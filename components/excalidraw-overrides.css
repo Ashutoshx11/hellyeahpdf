@@ -1,6 +1,0 @@
-/* Excalidraw UI overrides for Hell Yeah PDF workspace */
-
-/* Move the top-right library button more to the left to avoid corner decorator */
-.excalidraw-container .excalidraw .layer-ui__wrapper__top-right {
-  right: 6rem !important;
-}

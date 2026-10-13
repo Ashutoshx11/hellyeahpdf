@@ -1,7 +1,25 @@
 import rough from "roughjs";
 import type { RoughCanvas } from "roughjs/bin/canvas";
-import type { CanvasElement, Point, RectangleElement, StrokeStyle, Sloppiness } from "./types";
+import type { Options } from "roughjs/bin/core";
+import type {
+  ArrowElement,
+  CanvasElement,
+  EllipseElement,
+  LineElement,
+  Point,
+  RectangleElement,
+  StrokeStyle,
+  Sloppiness,
+} from "./types";
 import { getBoundingBox } from "./elements";
+
+type RenderOptions = Options & {
+  roughness: number;
+  seed: number;
+  stroke: string;
+  strokeLineDash: number[];
+  strokeWidth: number;
+};
 
 // Get roughness value based on sloppiness
 function getRoughness(sloppiness: Sloppiness): number {
@@ -63,7 +81,7 @@ export function renderElement(
     ctx.translate(-cx, -cy);
   }
 
-  const rc = rough.canvas({ getContext: () => ctx } as HTMLCanvasElement);
+  const rc = rough.canvas(ctx.canvas);
   
   const roughness = getRoughness(element.sloppiness);
   const bowing = getBowing(element.sloppiness);
@@ -124,7 +142,7 @@ function renderRectangle(
   ctx: CanvasRenderingContext2D,
   rc: RoughCanvas,
   element: RectangleElement,
-  options: any
+  options: RenderOptions
 ) {
   const { x, y, width, height, edgeStyle } = element;
   
@@ -179,8 +197,8 @@ function renderRectangle(
 function renderEllipse(
   ctx: CanvasRenderingContext2D,
   rc: RoughCanvas,
-  element: CanvasElement,
-  options: any
+  element: EllipseElement,
+  options: RenderOptions
 ) {
   const { x, y, width, height } = element;
   const cx = x + width / 2;
@@ -208,8 +226,8 @@ function renderEllipse(
 function renderLine(
   ctx: CanvasRenderingContext2D,
   rc: RoughCanvas,
-  element: CanvasElement & { points: Point[] },
-  options: any
+  element: LineElement,
+  options: RenderOptions
 ) {
   const { x, y, points } = element;
   if (points.length < 2) return;
@@ -246,8 +264,8 @@ function renderLine(
 function renderArrow(
   ctx: CanvasRenderingContext2D,
   rc: RoughCanvas,
-  element: CanvasElement & { points: Point[]; endArrowhead: string | null },
-  options: any
+  element: ArrowElement,
+  options: RenderOptions
 ) {
   const { x, y, points, endArrowhead } = element;
   if (points.length < 2) return;

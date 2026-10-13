@@ -23,7 +23,7 @@ import {
   ExportIcon,
   HelpIcon,
 } from "./icons";
-import type { CanvasElement, ElementType, Point } from "./types";
+import type { BaseElement, CanvasElement, ElementType, Point } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { renderElement } from "./renderer";
 
@@ -43,12 +43,29 @@ type StrokeStyle = "solid" | "dashed" | "dotted";
 type Sloppiness = "architect" | "artist" | "cartoonist";
 type EdgeStyle = "sharp" | "round";
 
+type ElementStyleUpdates = Partial<
+  Pick<
+    BaseElement,
+    | "strokeColor"
+    | "fillColor"
+    | "strokeWidth"
+    | "strokeStyle"
+    | "sloppiness"
+    | "opacity"
+  >
+> & { edgeStyle?: EdgeStyle };
+
 interface WhiteboardProps {
   roomId?: string;
   theme?: "light" | "dark";
 }
 
-const TOOLS: { type: Tool; icon: React.FC<any>; shortcut: string; fillable?: boolean }[] = [
+const TOOLS: {
+  type: Tool;
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement> & { size?: number }>;
+  shortcut: string;
+  fillable?: boolean;
+}[] = [
   { type: "hand", icon: HandIcon, shortcut: "H" },
   { type: "selection", icon: SelectionIcon, shortcut: "V", fillable: true },
   { type: "rectangle", icon: RectangleIcon, shortcut: "R", fillable: true },
@@ -123,15 +140,21 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
 
-  // Get selected element
-  const selectedElement = elements.find((el) => selectedIds.has(el.id));
-
   // Update selected element properties
-  const updateSelectedElement = useCallback((updates: Partial<CanvasElement>) => {
+  const updateSelectedElement = useCallback((updates: ElementStyleUpdates) => {
     if (selectedIds.size === 0) return;
-    setElements((prev) =>
-      prev.map((el) => (selectedIds.has(el.id) ? { ...el, ...updates } : el))
-    );
+    const { edgeStyle: nextEdgeStyle, ...sharedUpdates } = updates;
+
+    setElements((prev) => prev.map((element) => {
+      if (!selectedIds.has(element.id)) return element;
+
+      const updatedElement = { ...element, ...sharedUpdates };
+      if (updatedElement.type === "rectangle" && nextEdgeStyle !== undefined) {
+        return { ...updatedElement, edgeStyle: nextEdgeStyle };
+      }
+
+      return updatedElement;
+    }));
   }, [selectedIds]);
 
   // Resize observer
@@ -269,17 +292,17 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
         if (currentElement.type === "freedraw") {
           const newPoints = [
-            ...(currentElement as any).points,
+            ...currentElement.points,
             { x: point.x - currentElement.x, y: point.y - currentElement.y },
           ];
-          setCurrentElement(updateElement(currentElement, { points: newPoints } as any));
+          setCurrentElement(updateElement(currentElement, { points: newPoints }));
         } else if (currentElement.type === "line" || currentElement.type === "arrow") {
           setCurrentElement(
             updateElement(currentElement, {
               points: [{ x: 0, y: 0 }, { x: width, y: height }],
               width: Math.abs(width),
               height: Math.abs(height),
-            } as any)
+            })
           );
         } else {
           setCurrentElement(updateElement(currentElement, { width, height }));
@@ -374,6 +397,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       ref={containerRef}
       className="excalidraw-container"
       data-tool={activeTool}
+      data-room-id={roomId}
+      data-theme={theme}
     >
       {/* Canvas */}
       <canvas
@@ -559,7 +584,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${strokeStyle === "solid" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setStrokeStyle("solid");
-                    updateSelectedElement({ strokeStyle: "solid" } as any);
+                    updateSelectedElement({ strokeStyle: "solid" });
                   }}
                   title="Solid"
                 >
@@ -571,7 +596,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${strokeStyle === "dashed" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setStrokeStyle("dashed");
-                    updateSelectedElement({ strokeStyle: "dashed" } as any);
+                    updateSelectedElement({ strokeStyle: "dashed" });
                   }}
                   title="Dashed"
                 >
@@ -583,7 +608,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${strokeStyle === "dotted" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setStrokeStyle("dotted");
-                    updateSelectedElement({ strokeStyle: "dotted" } as any);
+                    updateSelectedElement({ strokeStyle: "dotted" });
                   }}
                   title="Dotted"
                 >
@@ -602,7 +627,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${sloppiness === "architect" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setSloppiness("architect");
-                    updateSelectedElement({ sloppiness: "architect" } as any);
+                    updateSelectedElement({ sloppiness: "architect" });
                   }}
                   title="Architect"
                 >
@@ -614,7 +639,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${sloppiness === "artist" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setSloppiness("artist");
-                    updateSelectedElement({ sloppiness: "artist" } as any);
+                    updateSelectedElement({ sloppiness: "artist" });
                   }}
                   title="Artist"
                 >
@@ -626,7 +651,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${sloppiness === "cartoonist" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setSloppiness("cartoonist");
-                    updateSelectedElement({ sloppiness: "cartoonist" } as any);
+                    updateSelectedElement({ sloppiness: "cartoonist" });
                   }}
                   title="Cartoonist"
                 >
@@ -645,7 +670,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${edgeStyle === "sharp" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setEdgeStyle("sharp");
-                    updateSelectedElement({ edgeStyle: "sharp" } as any);
+                    updateSelectedElement({ edgeStyle: "sharp" });
                   }}
                   title="Sharp"
                 >
@@ -657,7 +682,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   className={`property-btn ${edgeStyle === "round" ? "property-btn--selected" : ""}`}
                   onClick={() => {
                     setEdgeStyle("round");
-                    updateSelectedElement({ edgeStyle: "round" } as any);
+                    updateSelectedElement({ edgeStyle: "round" });
                   }}
                   title="Round"
                 >
