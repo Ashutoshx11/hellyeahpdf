@@ -584,7 +584,7 @@ export function ResearchBentoGrid({
         className,
       )}
     >
-      <div className="m-auto grid w-full max-w-[1120px] grid-cols-1 gap-2.5 sm:gap-3 @min-[840px]:h-[min(100%,656px)] @min-[840px]:grid-cols-12 @min-[840px]:grid-rows-2">
+      <div className="mr-auto ml-4 grid w-full max-w-[1120px] grid-cols-1 gap-2.5 sm:ml-6 sm:gap-3 lg:ml-8 @min-[840px]:h-[min(100%,656px)] @min-[840px]:grid-cols-12 @min-[840px]:grid-rows-2">
         <DesignsPanel
           brands={brands}
           selectedBrand={selectedBrand}

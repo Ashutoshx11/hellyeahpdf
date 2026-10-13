@@ -27,7 +27,7 @@ export function CollaborateSharePage() {
         
         {/* Overlay with action buttons */}
         <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#eeeeeb] via-[#eeeeeb]/80 to-transparent pb-8 pt-20 dark:from-[#020202] dark:via-[#020202]/80">
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 sm:flex-row sm:justify-center sm:gap-6">
+          <div className="ml-4 flex max-w-xl flex-col items-center gap-4 px-4 sm:ml-6 sm:flex-row sm:justify-start sm:gap-6 lg:ml-8">
             <Button
               size="lg"
               className="w-full rounded-full bg-[#edff00] px-8 py-6 text-base font-semibold text-black shadow-[0_8px_24px_rgba(237,255,0,0.25)] transition-all hover:bg-[#d4e600] hover:shadow-[0_12px_32px_rgba(237,255,0,0.35)] sm:w-auto"
