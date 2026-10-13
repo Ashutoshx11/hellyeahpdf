@@ -1,37 +1,47 @@
+import rough from "roughjs";
+import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { CanvasElement, Point, RectangleElement, StrokeStyle, Sloppiness } from "./types";
 import { getBoundingBox } from "./elements";
 
-// Get dash array based on stroke style
-function getStrokeDash(style: StrokeStyle, strokeWidth: number): number[] {
+// Get roughness value based on sloppiness
+function getRoughness(sloppiness: Sloppiness): number {
+  switch (sloppiness) {
+    case "architect":
+      return 0; // Clean lines
+    case "artist":
+      return 1; // Default hand-drawn
+    case "cartoonist":
+      return 2.5; // Very sketchy
+    default:
+      return 1;
+  }
+}
+
+// Get stroke dash array based on stroke style
+function getStrokeLineDash(style: StrokeStyle, strokeWidth: number): number[] {
   switch (style) {
     case "dashed":
-      return [strokeWidth * 4, strokeWidth * 2];
+      return [8, 8 + strokeWidth];
     case "dotted":
-      return [strokeWidth, strokeWidth * 2];
+      return [1.5, 6 + strokeWidth];
     case "solid":
     default:
       return [];
   }
 }
 
-// Add hand-drawn effect based on sloppiness
-function getSloppyOffset(sloppiness: Sloppiness): number {
+// Get bowing value (curve of lines) based on sloppiness
+function getBowing(sloppiness: Sloppiness): number {
   switch (sloppiness) {
     case "architect":
-      return 0; // No randomness
+      return 0;
     case "artist":
-      return 1; // Slight randomness
+      return 1;
     case "cartoonist":
-      return 3; // More randomness
+      return 2;
     default:
       return 1;
   }
-}
-
-// Generate a slightly random offset for hand-drawn effect
-function jitter(value: number, amount: number): number {
-  if (amount === 0) return value;
-  return value + (Math.random() - 0.5) * amount * 2;
 }
 
 export function renderElement(
@@ -43,15 +53,6 @@ export function renderElement(
 
   ctx.save();
   ctx.globalAlpha = element.opacity;
-  ctx.strokeStyle = element.strokeColor;
-  ctx.fillStyle = element.fillColor;
-  ctx.lineWidth = element.strokeWidth;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  
-  // Apply stroke style (dashed, dotted, solid)
-  const dashArray = getStrokeDash(element.strokeStyle, element.strokeWidth);
-  ctx.setLineDash(dashArray);
 
   // Apply rotation if any
   if (element.angle !== 0) {
@@ -62,20 +63,35 @@ export function renderElement(
     ctx.translate(-cx, -cy);
   }
 
-  const sloppyAmount = getSloppyOffset(element.sloppiness);
+  const rc = rough.canvas({ getContext: () => ctx } as HTMLCanvasElement);
+  
+  const roughness = getRoughness(element.sloppiness);
+  const bowing = getBowing(element.sloppiness);
+  const strokeLineDash = getStrokeLineDash(element.strokeStyle, element.strokeWidth);
+  
+  const options = {
+    stroke: element.strokeColor,
+    strokeWidth: element.strokeWidth,
+    fill: element.fillColor !== "transparent" ? element.fillColor : undefined,
+    fillStyle: "solid" as const,
+    roughness,
+    bowing,
+    strokeLineDash,
+    seed: hashCode(element.id), // Consistent randomness per element
+  };
 
   switch (element.type) {
     case "rectangle":
-      renderRectangle(ctx, element, sloppyAmount);
+      renderRectangle(ctx, rc, element, options);
       break;
     case "ellipse":
-      renderEllipse(ctx, element, sloppyAmount);
+      renderEllipse(ctx, rc, element, options);
       break;
     case "line":
-      renderLine(ctx, element, sloppyAmount);
+      renderLine(ctx, rc, element, options);
       break;
     case "arrow":
-      renderArrow(ctx, element, sloppyAmount);
+      renderArrow(ctx, rc, element, options);
       break;
     case "freedraw":
       renderFreedraw(ctx, element);
@@ -93,171 +109,174 @@ export function renderElement(
   }
 }
 
+// Simple hash function for consistent randomness
+function hashCode(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+}
+
 function renderRectangle(
   ctx: CanvasRenderingContext2D,
+  rc: RoughCanvas,
   element: RectangleElement,
-  sloppyAmount: number
+  options: any
 ) {
-  const { x, y, width, height, edgeStyle, fillColor } = element;
+  const { x, y, width, height, edgeStyle } = element;
   
-  // Calculate corner radius based on edge style
-  const roundness = edgeStyle === "round" ? Math.min(Math.abs(width), Math.abs(height)) * 0.1 : 0;
-  
-  if (sloppyAmount === 0) {
-    // Architect mode - clean lines
+  // For architect mode (roughness 0), use native canvas for cleaner lines
+  if (options.roughness === 0) {
+    const roundness = edgeStyle === "round" ? Math.min(Math.abs(width), Math.abs(height)) * 0.15 : 0;
+    
     ctx.beginPath();
+    ctx.strokeStyle = options.stroke;
+    ctx.lineWidth = options.strokeWidth;
+    ctx.setLineDash(options.strokeLineDash || []);
+    
     if (roundness > 0) {
       ctx.roundRect(x, y, width, height, roundness);
     } else {
       ctx.rect(x, y, width, height);
     }
     
-    if (fillColor !== "transparent") {
+    if (options.fill) {
+      ctx.fillStyle = options.fill;
       ctx.fill();
     }
     ctx.stroke();
+    return;
+  }
+
+  // For hand-drawn styles, use rough.js
+  if (edgeStyle === "round") {
+    // Rough.js doesn't support rounded rectangles directly, so we draw rounded corners manually
+    const r = Math.min(Math.abs(width), Math.abs(height)) * 0.15;
+    const w = width;
+    const h = height;
+    
+    // Draw the shape path for rough.js
+    const path = `M ${x + r} ${y} 
+      L ${x + w - r} ${y} 
+      Q ${x + w} ${y} ${x + w} ${y + r}
+      L ${x + w} ${y + h - r}
+      Q ${x + w} ${y + h} ${x + w - r} ${y + h}
+      L ${x + r} ${y + h}
+      Q ${x} ${y + h} ${x} ${y + h - r}
+      L ${x} ${y + r}
+      Q ${x} ${y} ${x + r} ${y}
+      Z`;
+    
+    rc.path(path, options);
   } else {
-    // Hand-drawn style with jitter
-    const corners = [
-      { x: jitter(x, sloppyAmount), y: jitter(y, sloppyAmount) },
-      { x: jitter(x + width, sloppyAmount), y: jitter(y, sloppyAmount) },
-      { x: jitter(x + width, sloppyAmount), y: jitter(y + height, sloppyAmount) },
-      { x: jitter(x, sloppyAmount), y: jitter(y + height, sloppyAmount) },
-    ];
-    
-    ctx.beginPath();
-    
-    if (roundness > 0) {
-      // Rounded corners with slight jitter
-      const r = roundness;
-      ctx.moveTo(corners[0].x + r, corners[0].y);
-      ctx.lineTo(corners[1].x - r, corners[1].y);
-      ctx.quadraticCurveTo(corners[1].x, corners[1].y, corners[1].x, corners[1].y + r);
-      ctx.lineTo(corners[2].x, corners[2].y - r);
-      ctx.quadraticCurveTo(corners[2].x, corners[2].y, corners[2].x - r, corners[2].y);
-      ctx.lineTo(corners[3].x + r, corners[3].y);
-      ctx.quadraticCurveTo(corners[3].x, corners[3].y, corners[3].x, corners[3].y - r);
-      ctx.lineTo(corners[0].x, corners[0].y + r);
-      ctx.quadraticCurveTo(corners[0].x, corners[0].y, corners[0].x + r, corners[0].y);
-    } else {
-      // Sharp corners
-      ctx.moveTo(corners[0].x, corners[0].y);
-      ctx.lineTo(corners[1].x, corners[1].y);
-      ctx.lineTo(corners[2].x, corners[2].y);
-      ctx.lineTo(corners[3].x, corners[3].y);
-      ctx.closePath();
-    }
-    
-    if (fillColor !== "transparent") {
-      ctx.fill();
-    }
-    ctx.stroke();
+    rc.rectangle(x, y, width, height, options);
   }
 }
 
 function renderEllipse(
-  ctx: CanvasRenderingContext2D, 
+  ctx: CanvasRenderingContext2D,
+  rc: RoughCanvas,
   element: CanvasElement,
-  sloppyAmount: number
+  options: any
 ) {
-  const { x, y, width, height, fillColor } = element;
+  const { x, y, width, height } = element;
   const cx = x + width / 2;
   const cy = y + height / 2;
-  const rx = Math.abs(width / 2);
-  const ry = Math.abs(height / 2);
 
-  if (sloppyAmount === 0) {
-    // Clean ellipse
+  // For architect mode, use native canvas
+  if (options.roughness === 0) {
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = options.stroke;
+    ctx.lineWidth = options.strokeWidth;
+    ctx.setLineDash(options.strokeLineDash || []);
+    ctx.ellipse(cx, cy, Math.abs(width / 2), Math.abs(height / 2), 0, 0, Math.PI * 2);
     
-    if (fillColor !== "transparent") {
+    if (options.fill) {
+      ctx.fillStyle = options.fill;
       ctx.fill();
     }
     ctx.stroke();
-  } else {
-    // Hand-drawn ellipse using bezier curves with jitter
-    ctx.beginPath();
-    
-    // Approximate ellipse with 4 bezier curves
-    const kappa = 0.5522848; // Magic number for bezier approximation of circle
-    const ox = rx * kappa;
-    const oy = ry * kappa;
-    
-    ctx.moveTo(cx - rx, cy);
-    ctx.bezierCurveTo(
-      jitter(cx - rx, sloppyAmount), jitter(cy - oy, sloppyAmount),
-      jitter(cx - ox, sloppyAmount), jitter(cy - ry, sloppyAmount),
-      jitter(cx, sloppyAmount), jitter(cy - ry, sloppyAmount)
-    );
-    ctx.bezierCurveTo(
-      jitter(cx + ox, sloppyAmount), jitter(cy - ry, sloppyAmount),
-      jitter(cx + rx, sloppyAmount), jitter(cy - oy, sloppyAmount),
-      jitter(cx + rx, sloppyAmount), jitter(cy, sloppyAmount)
-    );
-    ctx.bezierCurveTo(
-      jitter(cx + rx, sloppyAmount), jitter(cy + oy, sloppyAmount),
-      jitter(cx + ox, sloppyAmount), jitter(cy + ry, sloppyAmount),
-      jitter(cx, sloppyAmount), jitter(cy + ry, sloppyAmount)
-    );
-    ctx.bezierCurveTo(
-      jitter(cx - ox, sloppyAmount), jitter(cy + ry, sloppyAmount),
-      jitter(cx - rx, sloppyAmount), jitter(cy + oy, sloppyAmount),
-      jitter(cx - rx, sloppyAmount), jitter(cy, sloppyAmount)
-    );
-    
-    if (fillColor !== "transparent") {
-      ctx.fill();
-    }
-    ctx.stroke();
+    return;
   }
+
+  rc.ellipse(cx, cy, Math.abs(width), Math.abs(height), options);
 }
 
 function renderLine(
   ctx: CanvasRenderingContext2D,
+  rc: RoughCanvas,
   element: CanvasElement & { points: Point[] },
-  sloppyAmount: number
+  options: any
 ) {
   const { x, y, points } = element;
   if (points.length < 2) return;
 
-  ctx.beginPath();
-  ctx.moveTo(
-    jitter(x + points[0].x, sloppyAmount), 
-    jitter(y + points[0].y, sloppyAmount)
-  );
-  
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(
-      jitter(x + points[i].x, sloppyAmount), 
-      jitter(y + points[i].y, sloppyAmount)
+  // For architect mode, use native canvas
+  if (options.roughness === 0) {
+    ctx.beginPath();
+    ctx.strokeStyle = options.stroke;
+    ctx.lineWidth = options.strokeWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash(options.strokeLineDash || []);
+    
+    ctx.moveTo(x + points[0].x, y + points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(x + points[i].x, y + points[i].y);
+    }
+    ctx.stroke();
+    return;
+  }
+
+  // Use rough.js for hand-drawn lines
+  for (let i = 0; i < points.length - 1; i++) {
+    rc.line(
+      x + points[i].x,
+      y + points[i].y,
+      x + points[i + 1].x,
+      y + points[i + 1].y,
+      { ...options, seed: options.seed + i }
     );
   }
-  ctx.stroke();
 }
 
 function renderArrow(
   ctx: CanvasRenderingContext2D,
+  rc: RoughCanvas,
   element: CanvasElement & { points: Point[]; endArrowhead: string | null },
-  sloppyAmount: number
+  options: any
 ) {
   const { x, y, points, endArrowhead } = element;
   if (points.length < 2) return;
 
-  // Draw line
-  ctx.beginPath();
-  ctx.moveTo(
-    jitter(x + points[0].x, sloppyAmount), 
-    jitter(y + points[0].y, sloppyAmount)
-  );
-  
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(
-      jitter(x + points[i].x, sloppyAmount), 
-      jitter(y + points[i].y, sloppyAmount)
-    );
+  // Draw line part
+  if (options.roughness === 0) {
+    ctx.beginPath();
+    ctx.strokeStyle = options.stroke;
+    ctx.lineWidth = options.strokeWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash(options.strokeLineDash || []);
+    
+    ctx.moveTo(x + points[0].x, y + points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(x + points[i].x, y + points[i].y);
+    }
+    ctx.stroke();
+  } else {
+    for (let i = 0; i < points.length - 1; i++) {
+      rc.line(
+        x + points[i].x,
+        y + points[i].y,
+        x + points[i + 1].x,
+        y + points[i + 1].y,
+        { ...options, seed: options.seed + i }
+      );
+    }
   }
-  ctx.stroke();
 
   // Draw arrowhead
   if (endArrowhead === "arrow" && points.length >= 2) {
@@ -274,18 +293,22 @@ function renderArrow(
     const tipX = x + lastPoint.x;
     const tipY = y + lastPoint.y;
 
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(
-      jitter(tipX - arrowLength * Math.cos(angle - arrowAngle), sloppyAmount),
-      jitter(tipY - arrowLength * Math.sin(angle - arrowAngle), sloppyAmount)
-    );
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(
-      jitter(tipX - arrowLength * Math.cos(angle + arrowAngle), sloppyAmount),
-      jitter(tipY - arrowLength * Math.sin(angle + arrowAngle), sloppyAmount)
-    );
-    ctx.stroke();
+    const arrow1X = tipX - arrowLength * Math.cos(angle - arrowAngle);
+    const arrow1Y = tipY - arrowLength * Math.sin(angle - arrowAngle);
+    const arrow2X = tipX - arrowLength * Math.cos(angle + arrowAngle);
+    const arrow2Y = tipY - arrowLength * Math.sin(angle + arrowAngle);
+
+    if (options.roughness === 0) {
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(arrow1X, arrow1Y);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(arrow2X, arrow2Y);
+      ctx.stroke();
+    } else {
+      rc.line(tipX, tipY, arrow1X, arrow1Y, { ...options, seed: options.seed + 100 });
+      rc.line(tipX, tipY, arrow2X, arrow2Y, { ...options, seed: options.seed + 101 });
+    }
   }
 }
 
@@ -293,10 +316,16 @@ function renderFreedraw(
   ctx: CanvasRenderingContext2D,
   element: CanvasElement & { points: Point[] }
 ) {
-  const { x, y, points } = element;
+  const { x, y, points, strokeColor, strokeWidth, strokeStyle } = element;
   if (points.length < 2) return;
 
   ctx.beginPath();
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = strokeWidth;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.setLineDash(getStrokeLineDash(strokeStyle, strokeWidth));
+  
   ctx.moveTo(x + points[0].x, y + points[0].y);
   
   // Use quadratic curves for smoother lines
@@ -357,14 +386,14 @@ function renderSelectionBox(ctx: CanvasRenderingContext2D, element: CanvasElemen
   ctx.setLineDash([]);
   const handleSize = 8;
   const handles = [
-    { x: bounds.x - padding, y: bounds.y - padding }, // top-left
-    { x: bounds.x + bounds.width / 2, y: bounds.y - padding }, // top-center
-    { x: bounds.x + bounds.width + padding, y: bounds.y - padding }, // top-right
-    { x: bounds.x + bounds.width + padding, y: bounds.y + bounds.height / 2 }, // right-center
-    { x: bounds.x + bounds.width + padding, y: bounds.y + bounds.height + padding }, // bottom-right
-    { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height + padding }, // bottom-center
-    { x: bounds.x - padding, y: bounds.y + bounds.height + padding }, // bottom-left
-    { x: bounds.x - padding, y: bounds.y + bounds.height / 2 }, // left-center
+    { x: bounds.x - padding, y: bounds.y - padding },
+    { x: bounds.x + bounds.width / 2, y: bounds.y - padding },
+    { x: bounds.x + bounds.width + padding, y: bounds.y - padding },
+    { x: bounds.x + bounds.width + padding, y: bounds.y + bounds.height / 2 },
+    { x: bounds.x + bounds.width + padding, y: bounds.y + bounds.height + padding },
+    { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height + padding },
+    { x: bounds.x - padding, y: bounds.y + bounds.height + padding },
+    { x: bounds.x - padding, y: bounds.y + bounds.height / 2 },
   ];
   
   handles.forEach(handle => {
@@ -398,13 +427,11 @@ export function renderGrid(
 
   ctx.beginPath();
   
-  // Vertical lines
   for (let x = offsetX; x < width; x += scaledGridSize) {
     ctx.moveTo(x, 0);
     ctx.lineTo(x, height);
   }
   
-  // Horizontal lines
   for (let y = offsetY; y < height; y += scaledGridSize) {
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
