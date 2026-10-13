@@ -23,10 +23,6 @@ export interface ResearchBentoGridCopy {
 
 export interface ResearchBentoGridProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
-  monthlyPrice?: number;
-  previousPrice?: number;
-  currency?: string;
-  locale?: string;
   paused?: boolean;
   defaultPaused?: boolean;
   selectedBrand?: number;
@@ -45,7 +41,6 @@ export interface ResearchBentoGridProps
 const spring = { type: "spring", stiffness: 230, damping: 24 } as const;
 const LIFTED_TILES = new Set([5, 14, 23, 34, 41, 53, 62, 71, 79, 88, 97, 108, 119, 131, 146, 157, 169, 184, 199, 213, 226, 241]);
 const BRIGHT_TILES = new Set([17, 45, 76, 103, 138, 176, 205, 234]);
-const INVOICE_BARS = [62, 44, 70, 36, 56];
 const DEFAULT_COPY: ResearchBentoGridCopy = {
   showcaseTitle: "One team for your entire stack",
   showcaseDescription: "From product UI to production code, ship focused improvements with the tools your team already trusts.",
@@ -314,37 +309,31 @@ function DesignsPanel({
   );
 }
 
-interface InvoicePanelProps {
-  monthlyPrice: number;
-  previousPrice: number;
-  currency: string;
-  locale: string;
+interface PDFDocumentPanelProps {
   autoPlay: boolean;
   title: React.ReactNode;
   description: React.ReactNode;
 }
 
-function InvoicePanel({ monthlyPrice, previousPrice, currency, locale, autoPlay, title, description }: InvoicePanelProps) {
+const PDF_CONTENT_BARS = [72, 58, 65, 45, 52];
+
+function PDFDocumentPanel({ autoPlay, title, description }: PDFDocumentPanelProps) {
   const reduceMotion = useReducedMotion();
-  const [invoiceIndex, setInvoiceIndex] = React.useState(0);
-  const formatPrice = React.useMemo(
-    () => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }),
-    [currency, locale],
-  );
-  const invoices = [
-    { label: "Invoice", price: previousPrice, previousPrice: null, accent: false },
-    { label: "Invoice", price: monthlyPrice, previousPrice, accent: true },
+  const [docIndex, setDocIndex] = React.useState(0);
+  const documents = [
+    { name: "Contract.pdf", pages: 12 },
+    { name: "Report.pdf", pages: 8 },
   ];
 
   React.useEffect(() => {
     if (!autoPlay || reduceMotion) return;
     const interval = setInterval(() => {
-      setInvoiceIndex((current) => (current + 1) % invoices.length);
+      setDocIndex((current) => (current + 1) % documents.length);
     }, 3900);
     return () => clearInterval(interval);
-  }, [autoPlay, invoices.length, reduceMotion]);
+  }, [autoPlay, documents.length, reduceMotion]);
 
-  const invoice = invoices[invoiceIndex];
+  const doc = documents[docIndex];
 
   return (
     <Panel className="min-h-[420px] [container-type:inline-size] sm:min-h-[360px] @min-[840px]:col-span-7 @min-[840px]:min-h-[302px] @min-[840px]:row-span-1">
@@ -352,52 +341,87 @@ function InvoicePanel({ monthlyPrice, previousPrice, currency, locale, autoPlay,
       <div className="absolute inset-x-0 top-0 h-[58%] overflow-hidden sm:inset-y-0 sm:left-auto sm:right-0 sm:h-auto sm:w-[53%]">
         <AnimatePresence initial={false} mode="wait">
           <motion.div
-            key={invoiceIndex}
-            className="absolute left-[21%] top-5 h-[225px] w-[58%] overflow-hidden rounded-[10px] border border-black/[0.16] bg-[linear-gradient(145deg,#f5f5f2_0%,#eaeae6_46%,#dededa_100%)] p-3.5 shadow-[inset_0_1px_rgba(255,255,255,.9),0_18px_42px_rgba(24,24,27,.14),0_3px_8px_rgba(24,24,27,.08)] sm:left-auto sm:right-4 sm:h-[250px] sm:w-[89%] dark:border-[#343434]/80 dark:bg-[linear-gradient(145deg,#1c1c1c_0%,#161616_48%,#101010_100%)] dark:shadow-[inset_0_1px_rgba(255,255,255,.02),0_16px_36px_rgba(0,0,0,.38),0_3px_8px_rgba(0,0,0,.25)] @min-[520px]:right-7 @min-[520px]:p-5"
+            key={docIndex}
+            className="absolute left-[21%] top-5 h-[225px] w-[58%] overflow-hidden rounded-[12px] border border-black/[0.12] bg-[linear-gradient(145deg,#fafafa_0%,#f5f5f2_46%,#eeeeeb_100%)] shadow-[inset_0_1px_rgba(255,255,255,.9),0_18px_42px_rgba(24,24,27,.14),0_3px_8px_rgba(24,24,27,.08)] sm:left-auto sm:right-4 sm:h-[250px] sm:w-[89%] dark:border-[#343434]/80 dark:bg-[linear-gradient(145deg,#1c1c1c_0%,#161616_48%,#101010_100%)] dark:shadow-[inset_0_1px_rgba(255,255,255,.02),0_16px_36px_rgba(0,0,0,.38),0_3px_8px_rgba(0,0,0,.25)] @min-[520px]:right-7"
             initial={reduceMotion ? false : { y: 270, opacity: 0, rotate: -1.25 }}
             animate={{ y: 0, opacity: 1, rotate: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { y: 285, opacity: 0, rotate: 1.1 }}
             transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="flex items-start justify-between text-zinc-500 dark:text-[#a0a0a0]">
-              <span className="text-[12px]">{invoice.label}</span>
-              <span className="relative mt-0.5 size-4 rounded-full bg-zinc-500 dark:bg-[#9e9e9e]"><span className="absolute right-0 top-1/2 h-2 w-2 -translate-y-1/2 rounded-l-full bg-[#e7e7e3] dark:bg-[#222]" /></span>
+            {/* Top-right corner fold */}
+            <div className="absolute right-0 top-0 size-6 overflow-hidden">
+              <div className="absolute -right-3 -top-3 size-6 rotate-45 bg-black/[0.06] dark:bg-white/[0.04]" />
             </div>
-            <div className="mt-2 flex items-baseline gap-2 whitespace-nowrap">
-              <span className={cn("text-[26px] font-medium tracking-[-0.055em] @min-[520px]:text-[30px]", invoice.accent ? "text-[#a4b000] dark:text-[#edff00]" : "text-zinc-500 dark:text-[#8e8e8e]")}>
-                {formatPrice.format(invoice.price)}
+            
+            {/* PDF Header */}
+            <div className="flex items-center gap-2.5 p-3.5 @min-[520px]:p-4">
+              {/* PDF Badge */}
+              <span className="flex h-6 items-center rounded-[5px] bg-[#ff2a3b] px-2 text-[10px] font-bold tracking-wide text-white shadow-sm">
+                PDF
               </span>
-              {invoice.previousPrice && (
-                <span className="text-[14px] text-zinc-500 line-through @min-[520px]:text-[16px] dark:text-[#767676]">{formatPrice.format(invoice.previousPrice)}</span>
-              )}
+              {/* Document title */}
+              <div className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-zinc-800 dark:text-zinc-200">{doc.name}</span>
+                <span className="text-[10px] text-zinc-500 dark:text-zinc-500">{doc.pages} pages</span>
+              </div>
             </div>
-            <div className="mt-5 space-y-2.5">
-              <div className="h-1 w-[42%] rounded-full bg-black/[0.08] dark:bg-white/[0.07]" />
-              <div className="h-1 w-[27%] rounded-full bg-black/[0.055] dark:bg-white/[0.045]" />
-            </div>
-            <div className="mt-4 space-y-2.5">
-              {INVOICE_BARS.map((width, index) => (
-                <div key={index} className="flex items-center justify-between gap-4">
-                  <motion.span
-                    className="h-2.5 rounded-[3px] bg-black/[0.055] dark:bg-white/[0.045]"
+
+            {/* Document content skeleton */}
+            <div className="space-y-2 px-3.5 @min-[520px]:px-4">
+              {/* Title line */}
+              <div className="h-2.5 w-[55%] rounded-full bg-black/[0.12] dark:bg-white/[0.1]" />
+              <div className="h-1.5 w-[35%] rounded-full bg-black/[0.06] dark:bg-white/[0.05]" />
+              
+              {/* Paragraph lines */}
+              <div className="mt-4 space-y-1.5">
+                {PDF_CONTENT_BARS.map((width, index) => (
+                  <motion.div
+                    key={index}
+                    className="h-1.5 rounded-full bg-black/[0.055] dark:bg-white/[0.045]"
                     style={{ width: `${width}%` }}
-                    animate={reduceMotion ? undefined : { opacity: [0.35, 0.62, 0.35] }}
-                    transition={{ duration: 3.5, delay: index * 0.28, repeat: Infinity, ease: "easeInOut" }}
+                    animate={reduceMotion ? undefined : { opacity: [0.4, 0.7, 0.4] }}
+                    transition={{ duration: 3.5, delay: index * 0.2, repeat: Infinity, ease: "easeInOut" }}
                   />
-                  <span className="h-3 w-[28%] rounded-[4px] bg-black/[0.08] dark:bg-white/[0.07]" />
+                ))}
+              </div>
+
+              {/* Signature section */}
+              <div className="mt-5 border-t border-dashed border-black/[0.08] pt-3 dark:border-white/[0.06]">
+                <div className="h-1 w-[25%] rounded-full bg-black/[0.06] dark:bg-white/[0.04]" />
+                {/* Signature line */}
+                <div className="mt-2 flex items-end gap-2">
+                  <svg width="60" height="20" viewBox="0 0 60 20" fill="none" className="text-[#ff2a3b]">
+                    <path
+                      d="M2 16 C8 8, 12 4, 16 6 C20 8, 18 16, 24 14 C30 12, 34 6, 40 5 C46 4, 44 14, 52 12 C56 11, 58 6, 58 6"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </svg>
+                  <div className="h-px flex-1 bg-black/[0.1] dark:bg-white/[0.08]" />
                 </div>
-              ))}
+                {/* Verified badge */}
+                <div className="mt-2 flex items-center gap-1.5">
+                  <span className="flex size-4 items-center justify-center rounded-full border border-[#ff2a3b]/30 bg-[#ff2a3b]/10">
+                    <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+                      <path d="M1.5 4 L3 5.5 L6.5 2" stroke="#ff2a3b" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  <span className="text-[9px] font-medium text-[#ff2a3b]">Signed</span>
+                </div>
+              </div>
             </div>
+
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-[linear-gradient(to_bottom,transparent,rgba(222,222,218,.55)_52%,#dededa_100%)] dark:bg-[linear-gradient(to_bottom,transparent,rgba(17,17,17,.55)_52%,#111_100%)]"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-[linear-gradient(to_bottom,transparent,rgba(238,238,235,.55)_52%,#eeeeeb_100%)] dark:bg-[linear-gradient(to_bottom,transparent,rgba(17,17,17,.55)_52%,#111_100%)]"
             />
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Foreground fog: deliberately sits above the invoice and dotted field,
-          while FeatureCopy remains above it at z-20. */}
+      {/* Foreground fog */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[48%] bg-[linear-gradient(to_bottom,rgba(247,247,245,0)_0%,rgba(247,247,245,.12)_24%,rgba(247,247,245,.48)_58%,rgba(247,247,245,.88)_86%,#f7f7f5_100%)] dark:bg-[linear-gradient(to_bottom,rgba(8,8,8,0)_0%,rgba(8,8,8,.12)_24%,rgba(8,8,8,.48)_58%,rgba(8,8,8,.88)_86%,#080808_100%)]"
@@ -529,10 +553,6 @@ function PausePanel({
 }
 
 export function ResearchBentoGrid({
-  monthlyPrice = 1990,
-  previousPrice = 32000,
-  currency = "USD",
-  locale = "en-US",
   paused,
   defaultPaused = false,
   selectedBrand,
@@ -577,11 +597,7 @@ export function ResearchBentoGrid({
           description={content.showcaseDescription}
           onSelectedBrandChange={onSelectedBrandChange}
         />
-        <InvoicePanel
-          monthlyPrice={monthlyPrice}
-          previousPrice={previousPrice}
-          currency={currency}
-          locale={locale}
+        <PDFDocumentPanel
           autoPlay={autoPlay}
           title={content.pricingTitle}
           description={content.pricingDescription}

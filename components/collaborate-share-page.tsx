@@ -17,8 +17,8 @@ export function CollaborateSharePage() {
           copy={{
             showcaseTitle: "Collaborate in real-time",
             showcaseDescription: "Work together on documents with your team. See changes as they happen and stay in sync.",
-            pricingTitle: <>Start a session.<br />Invite anyone.</>,
-            pricingDescription: "Create a collaboration room and share the link. No sign-up required for guests to join.",
+            pricingTitle: <>Share PDFs.<br />Edit together.</>,
+            pricingDescription: "Open any PDF and invite others to view, comment, or sign. Changes sync instantly across all collaborators.",
             pauseTitle: <>Your session.<br />Your control.</>,
             activeDescription: "Session is active. Share your room code to let others join and collaborate.",
             pausedDescription: "Session paused. Resume when you're ready to continue collaborating.",
