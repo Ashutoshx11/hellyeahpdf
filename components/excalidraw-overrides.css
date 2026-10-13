@@ -2,10 +2,5 @@
 
 /* Move the top-right library button more to the left to avoid corner decorator */
 .excalidraw-container .excalidraw .layer-ui__wrapper__top-right {
-  right: 3.5rem !important;
-}
-
-/* Also adjust any elements that might be in the top right */
-.excalidraw-container .excalidraw .layer-ui__wrapper__top-right > * {
-  margin-right: 0.5rem;
+  right: 6rem !important;
 }
