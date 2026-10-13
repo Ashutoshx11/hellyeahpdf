@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Excalidraw, MainMenu, WelcomeScreen } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css"
+import "./excalidraw-overrides.css"
 
 interface ExcalidrawWrapperProps {
   roomId: string
@@ -27,7 +28,7 @@ export default function ExcalidrawWrapper({ roomId }: ExcalidrawWrapperProps) {
   }, [])
 
   return (
-    <div className="h-full w-full min-h-[500px]">
+    <div className="excalidraw-container h-full w-full min-h-[500px]">
       <Excalidraw
         theme={theme}
         name={`Room: ${roomId}`}
