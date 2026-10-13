@@ -1,0 +1,104 @@
+"use client"
+
+import * as React from "react"
+import { EyeOff, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
+import { useTheme } from "next-themes"
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+const BORING_MODE_KEY = "hell-yeah-pdf-boring-mode"
+
+function applyBoringMode(isBoring: boolean) {
+  document.documentElement.classList.toggle("boring-mode", isBoring)
+  document.documentElement.classList.toggle("expressive-mode", !isBoring)
+}
+
+export function WorkspaceSettings() {
+  const { theme, setTheme } = useTheme()
+  const [boringMode, setBoringMode] = React.useState(() => {
+    if (typeof window === "undefined") return true
+    const savedValue = window.localStorage.getItem(BORING_MODE_KEY)
+    return savedValue === null ? true : savedValue !== "false"
+  })
+
+  React.useEffect(() => {
+    applyBoringMode(boringMode)
+  }, [boringMode])
+
+  function toggleBoringMode() {
+    const nextValue = !boringMode
+    setBoringMode(nextValue)
+    window.localStorage.setItem(BORING_MODE_KEY, String(nextValue))
+  }
+
+  const themeOptions = [
+    { value: "light", label: "Light theme", icon: Sun },
+    { value: "system", label: "System theme", icon: Monitor },
+    { value: "dark", label: "Dark theme", icon: Moon },
+  ]
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Workspace settings"
+          className="flex size-7 items-center justify-center rounded-md text-foreground transition-none hover:bg-muted/50 data-[state=open]:bg-muted/60"
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end" sideOffset={8} className="w-[194px] rounded-xl border-border bg-popover/96 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl">
+        <div className="flex h-9 items-center justify-between gap-3 px-1.5">
+          <span className="text-[13px] font-medium">Theme</span>
+          <div className="flex items-center rounded-full border border-border bg-background/70 p-0.5" role="radiogroup" aria-label="Color theme">
+            {themeOptions.map((option) => {
+              const isActive = theme === option.value
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  aria-label={option.label}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setTheme(option.value)
+                  }}
+                  className={`flex size-7 items-center justify-center rounded-full transition-colors ${isActive ? "bg-foreground text-background shadow-xs font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <option.icon className="size-3.5" aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={boringMode}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            toggleBoringMode()
+          }}
+          className="mt-1 flex h-9 w-full items-center gap-2 rounded-lg px-1.5 text-left text-[13px] transition-colors hover:bg-muted/70 hover:text-foreground"
+        >
+          <EyeOff className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span className="flex-1">Boring Mode</span>
+          <span className={`relative h-5 w-9 rounded-full border transition-colors ${boringMode ? "border-transparent bg-foreground" : "border-border bg-muted"}`} aria-hidden="true">
+            <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${boringMode ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
+          </span>
+        </button>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
