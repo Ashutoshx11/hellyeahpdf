@@ -1,0 +1,283 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: hsl(0 0% 94%);
+  --foreground: hsl(0 0% 7%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(0 0% 12%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(0 0% 7%);
+  --primary: hsl(0 0% 8%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(0 0% 89%);
+  --secondary-foreground: hsl(0 0% 18%);
+  --muted: hsl(0 0% 87%);
+  --muted-foreground: hsl(0 0% 42%);
+  --accent: hsl(0 0% 90%);
+  --accent-foreground: hsl(0 0% 12%);
+  --destructive: hsl(0 0% 25%);
+  --border: hsl(0 0% 84%);
+  --input: hsl(0 0% 82%);
+  --ring: hsl(0 0% 20%);
+  --sidebar: hsl(0 0% 91%);
+  --sidebar-foreground: hsl(0 0% 18%);
+  --sidebar-primary: hsl(0 0% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(0 0% 97%);
+  --sidebar-accent-foreground: hsl(0 0% 12%);
+  --sidebar-border: hsl(0 0% 84%);
+  --sidebar-ring: hsl(0 0% 25%);
+  --heading: hsl(0 0% 36%);
+  --chat-background: hsl(0 0% 98%);
+  --chat-border: hsl(0 0% 82%);
+  --corner-solid: hsl(0 0% 91%);
+  --corner-fade: hsl(0 0% 91% / 0.8);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: hsl(0 0% 5%);
+  --foreground: hsl(0 0% 97%);
+  --card: hsl(0 0% 5%);
+  --card-foreground: hsl(0 0% 96%);
+  --popover: hsl(0 0% 6%);
+  --popover-foreground: hsl(0 0% 96%);
+  --primary: hsl(0 0% 96%);
+  --primary-foreground: hsl(0 0% 8%);
+  --secondary: hsl(0 0% 16%);
+  --secondary-foreground: hsl(0 0% 88%);
+  --muted: hsl(0 0% 22%);
+  --muted-foreground: hsl(0 0% 68%);
+  --accent: hsl(0 0% 20%);
+  --accent-foreground: hsl(0 0% 96%);
+  --destructive: hsl(0 0% 72%);
+  --border: hsl(0 0% 15%);
+  --input: hsl(0 0% 17%);
+  --ring: hsl(0 0% 68%);
+  --sidebar: hsl(0 0% 5%);
+  --sidebar-foreground: hsl(0 0% 96%);
+  --sidebar-primary: hsl(0 0% 96%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(0 0% 12%);
+  --sidebar-accent-foreground: hsl(0 0% 96%);
+  --sidebar-border: hsl(0 0% 0%);
+  --sidebar-ring: hsl(0 0% 60%);
+  --heading: hsl(0 0% 42%);
+  --chat-background: hsl(0 0% 9%);
+  --chat-border: hsl(0 0% 15%);
+  --corner-solid: hsl(0 0% 5%);
+  --corner-fade: hsl(0 0% 5% / 0.8);
+}
+
+:root.expressive-mode {
+  --primary: hsl(354 78% 46%);
+  --primary-foreground: hsl(0 0% 100%);
+  --accent: hsl(354 35% 95%);
+  --accent-foreground: hsl(354 75% 25%);
+  --ring: hsl(354 78% 46%);
+  --sidebar-primary: hsl(354 78% 46%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(354 35% 95%);
+  --sidebar-accent-foreground: hsl(354 78% 22%);
+  --sidebar-ring: hsl(354 78% 46%);
+  --heading: hsl(354 72% 38%);
+}
+
+.dark.expressive-mode {
+  --primary: hsl(354 82% 62%);
+  --primary-foreground: hsl(0 0% 100%);
+  --accent: hsl(354 32% 15%);
+  --accent-foreground: hsl(0 0% 98%);
+  --ring: hsl(354 82% 62%);
+  --sidebar-primary: hsl(354 82% 62%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(354 32% 13%);
+  --sidebar-accent-foreground: hsl(0 0% 98%);
+  --sidebar-ring: hsl(354 82% 62%);
+  --heading: hsl(354 84% 70%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  html {
+    font-size: 15px;
+    line-height: 1.5;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.bg-noise {
+  background-image: url("/images/noise.png");
+  background-repeat: repeat;
+  background-size: 96px 96px;
+}
+
+.chat-surface {
+  border-color: var(--chat-border);
+  background-color: var(--chat-background);
+}
+
+.corner-gradient {
+  background: linear-gradient(180deg, var(--corner-fade), transparent);
+}
+
+.placeholder-panel {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--chat-background) 78%, var(--foreground) 5%);
+}
+
+.dashboard-nature-background {
+  background-image: url("/images/dashboard-nature.png");
+  background-position: 56% 42%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  border-bottom-left-radius: 8rem;
+  box-shadow: -3rem 2rem 6rem rgb(0 0 0 / 0.28);
+  filter: grayscale(1) contrast(1.3) brightness(1.3);
+  opacity: 0.48;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.32) 18%, #000 46%),
+    linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.32) 18%, #000 46%),
+    linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.dark .dashboard-nature-background {
+  filter: grayscale(1) contrast(0.9) brightness(1);
+  opacity: 0.38;
+}
+
+.expressive-mode .dashboard-title-accent {
+  color: var(--primary);
+  text-shadow: 0 0 2.5rem color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.expressive-mode .brand-mode-pill {
+  border-color: color-mix(in srgb, var(--primary) 34%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.expressive-mode .brand-mode-search:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 68%, var(--border));
+  box-shadow: 0 12px 50px rgb(0 0 0 / 0.18), 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.expressive-mode .dashboard-tool-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+}
+
+.sidebar-cta {
+  border: 1px solid rgb(0 0 0 / 0.18);
+  background: linear-gradient(to bottom, rgb(48 48 48), rgb(28 28 28), rgb(12 12 12));
+  transition: none;
+}
+
+.sidebar-cta:hover {
+  background: linear-gradient(to bottom, rgb(66 66 66), rgb(38 38 38), rgb(18 18 18));
+}
+
+.dark .sidebar-cta {
+  border-color: rgb(255 255 255 / 0.14);
+  background: linear-gradient(to bottom, rgb(48 48 48 / 0.7), rgb(29 29 29 / 0.8), rgb(16 16 16 / 0.9));
+}
+
+.dark .sidebar-cta:hover {
+  background: linear-gradient(to bottom, rgb(68 68 68 / 0.8), rgb(40 40 40 / 0.9), rgb(22 22 22));
+}
+
+.expressive-mode .sidebar-cta,
+.dark.expressive-mode .sidebar-cta {
+  border-color: color-mix(in srgb, var(--primary) 68%, black);
+  background: linear-gradient(180deg, hsl(354 78% 54%), hsl(354 76% 46%) 56%, hsl(354 80% 38%));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.expressive-mode .sidebar-cta:hover,
+.dark.expressive-mode .sidebar-cta:hover {
+  background: linear-gradient(180deg, hsl(354 80% 58%), hsl(354 78% 50%) 56%, hsl(354 82% 42%));
+}
