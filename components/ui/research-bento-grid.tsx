@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { SiCloudflare, SiDocker, SiGithub, SiSupabase, SiVercel } from "react-icons/si";
+import { FileText, Highlighter, MessageSquare, PenLine, PenTool } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -129,11 +129,11 @@ function ArrowCursor({
 }
 
 const DEFAULT_BRANDS: readonly ResearchBentoBrand[] = [
-  { name: "Vercel", icon: SiVercel },
-  { name: "GitHub", icon: SiGithub },
-  { name: "Supabase", icon: SiSupabase },
-  { name: "Cloudflare", icon: SiCloudflare },
-  { name: "Docker", icon: SiDocker },
+  { name: "PDF", icon: FileText },
+  { name: "Annotate", icon: PenLine },
+  { name: "Highlight", icon: Highlighter },
+  { name: "Comment", icon: MessageSquare },
+  { name: "Sign", icon: PenTool },
 ];
 
 function BrandMark({ brand }: { brand: ResearchBentoBrand }) {
