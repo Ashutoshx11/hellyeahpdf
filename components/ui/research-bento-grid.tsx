@@ -36,6 +36,7 @@ export interface ResearchBentoGridProps
   collaboratorLabel?: string;
   onPausedChange?: (paused: boolean) => void;
   onSelectedBrandChange?: (index: number) => void;
+  actionButtons?: React.ReactNode;
 }
 
 const spring = { type: "spring", stiffness: 230, damping: 24 } as const;
@@ -193,6 +194,7 @@ interface DesignsPanelProps {
   title: React.ReactNode;
   description: React.ReactNode;
   onSelectedBrandChange?: (index: number) => void;
+  actionButtons?: React.ReactNode;
 }
 
 function DesignsPanel({
@@ -206,6 +208,7 @@ function DesignsPanel({
   title,
   description,
   onSelectedBrandChange,
+  actionButtons,
 }: DesignsPanelProps) {
   const [internalSelected, setInternalSelected] = React.useState(defaultSelectedBrand);
   const reduceMotion = useReducedMotion();
@@ -228,7 +231,7 @@ function DesignsPanel({
   }, [autoPlay, brands.length, reduceMotion, rotationInterval, selectBrand, selected]);
 
   return (
-    <Panel className="min-h-[350px] sm:min-h-[320px] @min-[840px]:col-span-12 @min-[840px]:min-h-[302px] @min-[840px]:row-span-1">
+    <Panel className="min-h-[380px] sm:min-h-[360px] @min-[840px]:col-span-12 @min-[840px]:min-h-[340px] @min-[840px]:row-span-1">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 grid h-[78%] grid-cols-[repeat(28,minmax(0,1fr))] grid-rows-[repeat(9,minmax(0,1fr))] gap-px overflow-hidden"
@@ -305,6 +308,13 @@ function DesignsPanel({
       <ArrowCursor label={collaboratorLabel} inverted className="left-[58%] top-[54%] sm:left-[62%] sm:top-[56%]" delay={0.9} />
 
       <FeatureCopy title={title}>{description}</FeatureCopy>
+      
+      {/* Action Buttons - Bottom Right */}
+      {actionButtons && (
+        <div className="absolute bottom-5 right-5 z-20 flex w-[320px] flex-col gap-3 sm:bottom-7 sm:right-7 sm:w-[420px] sm:flex-row sm:gap-4">
+          {actionButtons}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -567,6 +577,7 @@ export function ResearchBentoGrid({
   className,
   onPausedChange,
   onSelectedBrandChange,
+  actionButtons,
   ...props
 }: ResearchBentoGridProps) {
   const content = { ...DEFAULT_COPY, ...copy };
@@ -596,6 +607,7 @@ export function ResearchBentoGrid({
           title={content.showcaseTitle}
           description={content.showcaseDescription}
           onSelectedBrandChange={onSelectedBrandChange}
+          actionButtons={actionButtons}
         />
         <PDFDocumentPanel
           autoPlay={autoPlay}
