@@ -1,11 +1,10 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import Script from "next/script"
 import { use } from "react"
 
-const ExcalidrawWrapper = dynamic(
-  () => import("@/components/excalidraw-wrapper"),
+const Canvas = dynamic(
+  () => import("@/components/canvas/Canvas"),
   { ssr: false }
 )
 
@@ -14,10 +13,9 @@ export default function RoomPage({ params }: { params: Promise<{ slug: string }>
 
   return (
     <div className="flex h-full w-full flex-col">
-      <Script id="excalidraw-assets" strategy="beforeInteractive">
-        {`window["EXCALIDRAW_ASSET_PATH"] = window.origin;`}
-      </Script>
-      <ExcalidrawWrapper roomId={slug} />
+      <div className="flex-1 relative">
+        <Canvas showGrid={true} theme="dark" />
+      </div>
     </div>
   )
 }

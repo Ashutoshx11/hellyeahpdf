@@ -1,0 +1,87 @@
+// Canvas element types
+
+export type Point = { x: number; y: number };
+
+export type ElementType = 
+  | "selection"
+  | "rectangle" 
+  | "ellipse" 
+  | "line" 
+  | "arrow" 
+  | "freedraw"
+  | "text";
+
+export interface BaseElement {
+  id: string;
+  type: ElementType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  angle: number;
+  strokeColor: string;
+  fillColor: string;
+  strokeWidth: number;
+  opacity: number;
+  isDeleted: boolean;
+}
+
+export interface RectangleElement extends BaseElement {
+  type: "rectangle";
+  roundness: number;
+}
+
+export interface EllipseElement extends BaseElement {
+  type: "ellipse";
+}
+
+export interface LineElement extends BaseElement {
+  type: "line";
+  points: Point[];
+}
+
+export interface ArrowElement extends BaseElement {
+  type: "arrow";
+  points: Point[];
+  startArrowhead: "arrow" | "bar" | "dot" | null;
+  endArrowhead: "arrow" | "bar" | "dot" | null;
+}
+
+export interface FreedrawElement extends BaseElement {
+  type: "freedraw";
+  points: Point[];
+  pressures: number[];
+}
+
+export interface TextElement extends BaseElement {
+  type: "text";
+  text: string;
+  fontSize: number;
+  fontFamily: string;
+  textAlign: "left" | "center" | "right";
+}
+
+export type CanvasElement = 
+  | RectangleElement 
+  | EllipseElement 
+  | LineElement 
+  | ArrowElement 
+  | FreedrawElement
+  | TextElement;
+
+export interface CanvasState {
+  elements: CanvasElement[];
+  selectedElementIds: Set<string>;
+  activeTool: ElementType;
+  zoom: number;
+  scrollX: number;
+  scrollY: number;
+  strokeColor: string;
+  fillColor: string;
+  strokeWidth: number;
+}
+
+export interface CanvasAction {
+  type: string;
+  payload?: any;
+}
