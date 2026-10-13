@@ -11,10 +11,32 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { WorkspaceSettings } from "@/components/workspace-settings"
 import { useIsMobile } from "@/hooks/use-mobile"
 
+const SIDEBAR_MIN = 220
+const SIDEBAR_MAX = 420
+const SIDEBAR_DEFAULT = 272 // 17rem
+const SIDEBAR_STORAGE_KEY = "sidebar-width"
+
+function getSavedWidth(): number {
+  if (typeof window === "undefined") return SIDEBAR_DEFAULT
+  const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY)
+  if (saved) {
+    const n = parseInt(saved, 10)
+    if (!isNaN(n) && n >= SIDEBAR_MIN && n <= SIDEBAR_MAX) return n
+  }
+  return SIDEBAR_DEFAULT
+}
+
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile()
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = React.useState(true)
+  const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
+  const [isResizing, setIsResizing] = React.useState(false)
+
+  // Load saved width on mount
+  React.useEffect(() => {
+    setSidebarWidth(getSavedWidth())
+  }, [])
 
   const toggleSidebar = React.useCallback(() => {
     if (isMobile) setMobileSidebarOpen((open) => !open)
@@ -33,6 +55,41 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [toggleSidebar])
+
+  // Drag resize handler
+  const latestWidthRef = React.useRef(sidebarWidth)
+  latestWidthRef.current = sidebarWidth
+
+  const handleResizeStart = React.useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault()
+      setIsResizing(true)
+      const startX = e.clientX
+      const startWidth = latestWidthRef.current
+
+      function onMouseMove(ev: MouseEvent) {
+        const delta = ev.clientX - startX
+        const newWidth = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + delta))
+        setSidebarWidth(newWidth)
+      }
+
+      function onMouseUp() {
+        setIsResizing(false)
+        document.removeEventListener("mousemove", onMouseMove)
+        document.removeEventListener("mouseup", onMouseUp)
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(latestWidthRef.current))
+      }
+
+      document.addEventListener("mousemove", onMouseMove)
+      document.addEventListener("mouseup", onMouseUp)
+    },
+    []
+  )
+
+  const handleResizeDoubleClick = React.useCallback(() => {
+    setSidebarWidth(SIDEBAR_DEFAULT)
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(SIDEBAR_DEFAULT))
+  }, [])
 
   const isSidebarOpen = isMobile ? mobileSidebarOpen : desktopSidebarOpen
 
@@ -111,10 +168,29 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <AppSidebar isOpen={mobileSidebarOpen} isMobile onClose={() => setMobileSidebarOpen(false)} onRequestOpen={() => setMobileSidebarOpen(true)} />
       </div>
       <div
-        className={`hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] md:block ${desktopSidebarOpen ? "w-[17rem]" : "w-0"
-          }`}
+        className={`hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : "transition-[width] duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)]"}`}
+        style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}
       >
-        <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setDesktopSidebarOpen(false)} onRequestOpen={() => setDesktopSidebarOpen(true)} />
+        <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setDesktopSidebarOpen(false)} onRequestOpen={() => setDesktopSidebarOpen(true)} sidebarWidth={sidebarWidth} />
+        {/* Resize handle */}
+        {desktopSidebarOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            tabIndex={0}
+            onMouseDown={handleResizeStart}
+            onDoubleClick={handleResizeDoubleClick}
+            className={`fixed top-0 z-[52] hidden h-full w-1 cursor-col-resize select-none md:block group/resize ${
+              isResizing
+                ? "bg-primary/30"
+                : "bg-transparent hover:bg-primary/20"
+            }`}
+            style={{ left: sidebarWidth }}
+          >
+            <div className={`absolute inset-y-0 -left-1 -right-1`} />
+          </div>
+        )}
       </div>
 
       <div className="relative z-10 min-w-0 flex-1">
