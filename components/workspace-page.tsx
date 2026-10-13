@@ -1,5 +1,6 @@
 import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
 
+import { CollaborateSharePage } from "@/components/collaborate-share-page"
 import { DashboardContent } from "@/components/dashboard-page"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 
@@ -11,6 +12,7 @@ const highlights = [
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
+  if (route.path === "/tools/collaborate-share") return <CollaborateSharePage />
 
   return (
     <div className="flex min-h-full flex-col gap-5 p-4 md:p-6">
