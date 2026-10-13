@@ -12,13 +12,22 @@ export default function ExcalidrawWrapper({ roomId }: ExcalidrawWrapperProps) {
   const [theme, setTheme] = useState<"light" | "dark">("dark")
 
   useEffect(() => {
-    // Detect system theme
-    const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+    // Detect theme from document class
+    const isDark = document.documentElement.classList.contains("dark")
     setTheme(isDark ? "dark" : "light")
+
+    // Watch for theme changes
+    const observer = new MutationObserver(() => {
+      const isDark = document.documentElement.classList.contains("dark")
+      setTheme(isDark ? "dark" : "light")
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+
+    return () => observer.disconnect()
   }, [])
 
   return (
-    <div style={{ height: "100%", width: "100%" }}>
+    <div className="h-full w-full min-h-[500px]">
       <Excalidraw
         theme={theme}
         name={`Room: ${roomId}`}

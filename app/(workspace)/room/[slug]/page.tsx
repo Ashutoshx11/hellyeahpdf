@@ -13,7 +13,7 @@ export default function RoomPage({ params }: { params: Promise<{ slug: string }>
   const { slug } = use(params)
 
   return (
-    <div className="h-screen w-screen">
+    <div className="flex h-full w-full flex-col">
       <Script id="excalidraw-assets" strategy="beforeInteractive">
         {`window["EXCALIDRAW_ASSET_PATH"] = window.origin;`}
       </Script>
