@@ -14,20 +14,14 @@ import {
   TextIcon,
   EraserIcon,
   LibraryIcon,
-  MenuIcon,
-  HelpIcon,
   LockIcon,
   UnlockIcon,
-  UndoIcon,
-  RedoIcon,
-  TrashIcon,
   ZoomInIcon,
   ZoomOutIcon,
-  ResetZoomIcon,
 } from "./icons";
 import type { CanvasElement, ElementType, Point } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
-import { renderElement, renderGrid } from "./renderer";
+import { renderElement } from "./renderer";
 
 type Tool = 
   | "selection"
@@ -59,6 +53,17 @@ const TOOLS: { type: Tool; icon: React.FC<any>; shortcut: string; fillable?: boo
   { type: "eraser", icon: EraserIcon, shortcut: "E" },
 ];
 
+const STROKE_COLORS = [
+  "#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00", "#9c36b5"
+];
+
+const FILL_COLORS = [
+  "transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99", "#eebefa"
+];
+
+const STROKE_WIDTHS = [1, 2, 4];
+const CORNER_RADIUS = [0, 8, 16];
+
 export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,11 +80,23 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [strokeColor, setStrokeColor] = useState("#1e1e1e");
   const [fillColor, setFillColor] = useState("transparent");
   const [strokeWidth, setStrokeWidth] = useState(2);
+  const [cornerRadius, setCornerRadius] = useState(0);
   
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentElement, setCurrentElement] = useState<CanvasElement | null>(null);
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
+
+  // Get selected element
+  const selectedElement = elements.find((el) => selectedIds.has(el.id));
+
+  // Update selected element properties
+  const updateSelectedElement = useCallback((updates: Partial<CanvasElement>) => {
+    if (selectedIds.size === 0) return;
+    setElements((prev) =>
+      prev.map((el) => (selectedIds.has(el.id) ? { ...el, ...updates } : el))
+    );
+  }, [selectedIds]);
 
   // Resize observer
   useEffect(() => {
@@ -129,9 +146,6 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     ctx.scale(zoom, zoom);
     ctx.translate(scrollX, scrollY);
 
-    // Grid
-    renderGrid(ctx, canvasSize.width / zoom, canvasSize.height / zoom, -scrollX, -scrollY, 1, 20);
-
     // Elements
     elements.forEach((el) => {
       renderElement(ctx, el, selectedIds.has(el.id));
@@ -176,10 +190,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           fillColor,
           strokeWidth,
         });
+        // Add corner radius for rectangles
+        if (toolType === "rectangle") {
+          (newElement as any).roundness = cornerRadius;
+        }
         setCurrentElement(newElement);
       }
     },
-    [activeTool, elements, getCanvasPoint, isLocked, strokeColor, fillColor, strokeWidth]
+    [activeTool, elements, getCanvasPoint, isLocked, strokeColor, fillColor, strokeWidth, cornerRadius]
   );
 
   const handleMouseMove = useCallback(
@@ -261,21 +279,18 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-      // Delete
       if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.size > 0) {
         setElements((prev) => prev.filter((el) => !selectedIds.has(el.id)));
         setSelectedIds(new Set());
         return;
       }
 
-      // Tool shortcuts
       const key = e.key.toLowerCase();
       const tool = TOOLS.find((t) => t.shortcut.toLowerCase() === key);
       if (tool) {
         setActiveTool(tool.type);
       }
 
-      // Zoom shortcuts
       if ((e.ctrlKey || e.metaKey) && e.key === "=") {
         e.preventDefault();
         setZoom((prev) => Math.min(prev + 0.1, 5));
@@ -296,6 +311,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedIds]);
 
+  // Check if current tool or selection supports properties
+  const showPropertiesPanel = activeTool !== "hand" && activeTool !== "eraser";
+
   return (
     <div 
       ref={containerRef}
@@ -312,6 +330,124 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
       />
+
+      {/* Left Panel - Shape Properties */}
+      {showPropertiesPanel && (
+        <div className="properties-panel">
+          <div className="Island properties-panel__content">
+            {/* Stroke Color */}
+            <div className="property-group">
+              <label className="property-label">Stroke</label>
+              <div className="color-picker">
+                {STROKE_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    className={`color-swatch ${strokeColor === color ? "color-swatch--selected" : ""}`}
+                    style={{ backgroundColor: color }}
+                    onClick={() => {
+                      setStrokeColor(color);
+                      updateSelectedElement({ strokeColor: color });
+                    }}
+                    title={color}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Fill Color */}
+            <div className="property-group">
+              <label className="property-label">Background</label>
+              <div className="color-picker">
+                {FILL_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    className={`color-swatch ${fillColor === color ? "color-swatch--selected" : ""} ${color === "transparent" ? "color-swatch--transparent" : ""}`}
+                    style={{ backgroundColor: color === "transparent" ? "#fff" : color }}
+                    onClick={() => {
+                      setFillColor(color);
+                      updateSelectedElement({ fillColor: color });
+                    }}
+                    title={color === "transparent" ? "None" : color}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Stroke Width */}
+            <div className="property-group">
+              <label className="property-label">Stroke width</label>
+              <div className="stroke-width-picker">
+                {STROKE_WIDTHS.map((width) => (
+                  <button
+                    key={width}
+                    className={`stroke-width-btn ${strokeWidth === width ? "stroke-width-btn--selected" : ""}`}
+                    onClick={() => {
+                      setStrokeWidth(width);
+                      updateSelectedElement({ strokeWidth: width });
+                    }}
+                    title={`${width}px`}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 20 20">
+                      <line 
+                        x1="4" y1="10" x2="16" y2="10" 
+                        stroke="currentColor" 
+                        strokeWidth={width} 
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Corner Radius (for rectangles) */}
+            {(activeTool === "rectangle" || (selectedElement?.type === "rectangle")) && (
+              <div className="property-group">
+                <label className="property-label">Corners</label>
+                <div className="corner-radius-picker">
+                  {CORNER_RADIUS.map((radius) => (
+                    <button
+                      key={radius}
+                      className={`corner-radius-btn ${cornerRadius === radius ? "corner-radius-btn--selected" : ""}`}
+                      onClick={() => {
+                        setCornerRadius(radius);
+                        updateSelectedElement({ roundness: radius } as any);
+                      }}
+                      title={radius === 0 ? "Sharp" : `${radius}px`}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 20 20">
+                        <rect 
+                          x="3" y="3" width="14" height="14" 
+                          rx={radius / 2} 
+                          fill="none" 
+                          stroke="currentColor" 
+                          strokeWidth="1.5"
+                        />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Opacity */}
+            <div className="property-group">
+              <label className="property-label">Opacity</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={(selectedElement?.opacity ?? 1) * 100}
+                onChange={(e) => {
+                  const opacity = parseInt(e.target.value) / 100;
+                  updateSelectedElement({ opacity });
+                }}
+                className="opacity-slider"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top toolbar */}
       <div className="App-toolbar-container">
