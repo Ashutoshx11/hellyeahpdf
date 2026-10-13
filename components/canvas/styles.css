@@ -45,6 +45,7 @@
   --icon-fill-color: #1b1b1f;
   --keybinding-color: #868e96;
   --text-primary-color: #1b1b1f;
+  --text-secondary-color: #868e96;
   --ui-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   
   /* Shadows */
@@ -52,7 +53,7 @@
 }
 
 /* Dark theme */
-.dark {
+.excalidraw-container {
   --color-surface-low: #232329;
   --color-surface-lowest: #1a1a1f;
   --color-surface-mid: #2a2a30;
@@ -66,8 +67,9 @@
   --default-border-color: #3a3a42;
   --button-hover-bg: #2a2a30;
   --icon-fill-color: #f5f5f5;
-  --keybinding-color: #868e96;
+  --keybinding-color: #6b6b7b;
   --text-primary-color: #f5f5f5;
+  --text-secondary-color: #8b8b9b;
 }
 
 /* Main container */
@@ -98,10 +100,268 @@
   background-color: var(--island-bg-color);
   border-radius: var(--border-radius-lg);
   box-shadow: var(--shadow-island);
+  border: 1px solid var(--default-border-color);
+}
+
+/* ==================== MAIN MENU ==================== */
+.main-menu-container {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 100;
+}
+
+.main-menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--default-button-size);
+  height: var(--default-button-size);
+  border: none;
+  cursor: pointer;
+  color: var(--icon-fill-color);
   padding: 0.5rem;
 }
 
-/* Toolbar container */
+.main-menu-trigger:hover {
+  background-color: var(--button-hover-bg);
+}
+
+.main-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  min-width: 220px;
+  padding: 0.5rem 0;
+  z-index: 100;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: none;
+  background: none;
+  color: var(--text-primary-color);
+  font-size: 0.875rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background-color: var(--button-hover-bg);
+}
+
+.menu-item__icon {
+  width: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-item__shortcut {
+  margin-left: auto;
+  color: var(--text-secondary-color);
+  font-size: 0.75rem;
+}
+
+.menu-separator {
+  height: 1px;
+  background-color: var(--default-border-color);
+  margin: 0.5rem 0;
+}
+
+.menu-section {
+  padding: 0.5rem 1rem;
+}
+
+.menu-section__label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-secondary-color);
+  margin-bottom: 0.5rem;
+}
+
+.menu-color-picker {
+  display: flex;
+  gap: 0.375rem;
+}
+
+/* ==================== PROPERTIES PANEL ==================== */
+.properties-panel {
+  position: absolute;
+  top: 4rem;
+  left: 1rem;
+  z-index: 10;
+  max-height: calc(100% - 8rem);
+  overflow-y: auto;
+}
+
+.properties-panel__content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 0.75rem;
+  min-width: 200px;
+}
+
+.property-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.property-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-primary-color);
+}
+
+/* Color Picker Row */
+.color-picker-row {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.color-swatch {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.1s;
+  position: relative;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.color-swatch--selected {
+  box-shadow: 0 0 0 1px var(--island-bg-color), 0 0 0 3px var(--color-primary);
+}
+
+.color-swatch--transparent {
+  background-image: 
+    linear-gradient(45deg, #555 25%, transparent 25%),
+    linear-gradient(-45deg, #555 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #555 75%),
+    linear-gradient(-45deg, transparent 75%, #555 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0px;
+  background-color: #333;
+}
+
+.color-swatch--canvas {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.color-swatch--custom {
+  overflow: hidden;
+  background: conic-gradient(
+    red, yellow, lime, aqua, blue, magenta, red
+  );
+}
+
+.color-input-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Button Group (for stroke width, style, etc.) */
+.button-group {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.property-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--default-border-color);
+  background-color: transparent;
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+  color: var(--icon-fill-color);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.property-btn:hover {
+  background-color: var(--button-hover-bg);
+}
+
+.property-btn--selected {
+  background-color: var(--color-surface-primary-container);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary-container);
+}
+
+.property-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Opacity Slider */
+.opacity-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.opacity-slider {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--color-gray-70), var(--color-primary));
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.opacity-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+  border: 2px solid var(--island-bg-color);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+
+.opacity-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+  border: 2px solid var(--island-bg-color);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+
+.opacity-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.625rem;
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+/* ==================== TOP TOOLBAR ==================== */
 .App-toolbar-container {
   position: absolute;
   top: 1rem;
@@ -113,7 +373,8 @@
 .App-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.125rem;
+  padding: 0.25rem;
 }
 
 .App-toolbar__divider {
@@ -123,86 +384,68 @@
   margin: 0 0.25rem;
 }
 
-/* Tool Icon */
+/* Tool Icon Button */
 .ToolIcon {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  border-radius: var(--border-radius-lg);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.ToolIcon__icon {
-  width: var(--lg-button-size);
-  height: var(--lg-button-size);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: var(--border-radius-lg);
+  width: var(--default-button-size);
+  height: var(--default-button-size);
+  border: none;
+  background-color: transparent;
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
   color: var(--icon-fill-color);
-  transition: background-color 0.1s ease;
+  padding: 0;
 }
 
-.ToolIcon__icon svg {
-  width: var(--lg-icon-size);
-  height: var(--lg-icon-size);
-}
-
-.ToolIcon__icon:hover {
+.ToolIcon:hover {
   background-color: var(--button-hover-bg);
 }
 
-.ToolIcon__icon:active {
-  background-color: var(--button-hover-bg);
-  box-shadow: 0 0 0 1px var(--button-active-border) inset;
-}
-
-.ToolIcon--selected .ToolIcon__icon {
+.ToolIcon--selected {
   background-color: var(--color-surface-primary-container);
   color: var(--color-on-primary-container);
 }
 
-.ToolIcon--selected .ToolIcon__icon svg {
-  color: var(--color-on-primary-container);
+.ToolIcon__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--default-icon-size);
+  height: var(--default-icon-size);
 }
 
-.ToolIcon--selected.fillable .ToolIcon__icon svg {
-  fill: var(--color-on-primary-container);
+.ToolIcon__icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 .ToolIcon__keybinding {
   position: absolute;
-  bottom: 2px;
-  right: 3px;
-  font-size: 0.625rem;
+  bottom: 1px;
+  right: 2px;
+  font-size: 0.5rem;
+  font-weight: 600;
   color: var(--keybinding-color);
-  font-family: var(--ui-font);
-  pointer-events: none;
+  text-transform: uppercase;
 }
 
-.ToolIcon--selected .ToolIcon__keybinding {
-  color: var(--color-on-primary-container);
-}
-
-/* Bottom toolbar / zoom controls */
+/* ==================== BOTTOM BAR (Zoom) ==================== */
 .App-bottom-bar {
   position: absolute;
   bottom: 1rem;
   left: 1rem;
   z-index: 10;
-  display: flex;
-  gap: 0.5rem;
 }
 
 .zoom-actions {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.125rem;
+  padding: 0.25rem;
 }
 
 .zoom-button {
@@ -230,7 +473,7 @@
   font-family: var(--ui-font);
 }
 
-/* Library button (top right) */
+/* ==================== TOP RIGHT (Library) ==================== */
 .layer-ui__wrapper__top-right {
   position: absolute;
   top: 1rem;
@@ -240,7 +483,6 @@
   gap: 0.5rem;
 }
 
-/* Sidebar trigger button */
 .default-sidebar-trigger {
   display: flex;
   align-items: center;
@@ -264,7 +506,7 @@
   height: var(--default-icon-size);
 }
 
-/* Help button */
+/* ==================== HELP BUTTON ==================== */
 .help-icon {
   position: absolute;
   bottom: 1rem;
@@ -292,7 +534,7 @@
   background-color: var(--button-hover-bg);
 }
 
-/* Cursor styles */
+/* ==================== CURSOR STYLES ==================== */
 .excalidraw-container[data-tool="selection"] {
   cursor: default;
 }
@@ -316,186 +558,23 @@
 }
 
 .excalidraw-container[data-tool="eraser"] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L13.5 18'/%3E%3Cpath d='M18 13.5V19'/%3E%3C/svg%3E") 12 12, auto;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L13.5 18'/%3E%3C/svg%3E") 12 12, auto;
 }
 
-/* Selection box */
-.selection-box {
-  position: absolute;
-  border: 1px solid var(--color-primary);
-  background-color: rgba(105, 101, 219, 0.1);
-  pointer-events: none;
+/* ==================== SCROLLBAR ==================== */
+.properties-panel::-webkit-scrollbar {
+  width: 6px;
 }
 
-/* Properties Panel (Left Side) */
-.properties-panel {
-  position: absolute;
-  top: 5rem;
-  left: 1rem;
-  z-index: 10;
-  max-height: calc(100% - 8rem);
-  overflow-y: auto;
+.properties-panel::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.properties-panel__content {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 0.75rem;
-  min-width: 200px;
-}
-
-.property-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.property-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--text-primary-color);
-  text-transform: capitalize;
-}
-
-/* Color Picker */
-.color-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.color-swatch {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--border-radius-md);
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: transform 0.1s, border-color 0.1s;
-}
-
-.color-swatch:hover {
-  transform: scale(1.1);
-}
-
-.color-swatch--selected {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--island-bg-color), 0 0 0 4px var(--color-primary);
-}
-
-.color-swatch--transparent {
-  background-image: 
-    linear-gradient(45deg, #ccc 25%, transparent 25%),
-    linear-gradient(-45deg, #ccc 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #ccc 75%),
-    linear-gradient(-45deg, transparent 75%, #ccc 75%);
-  background-size: 8px 8px;
-  background-position: 0 0, 0 4px, 4px -4px, -4px 0px;
-}
-
-/* Stroke Width Picker */
-.stroke-width-picker {
-  display: flex;
-  gap: 0.375rem;
-}
-
-.stroke-width-btn {
-  width: 2rem;
-  height: 2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--default-border-color);
-  background-color: transparent;
-  border-radius: var(--border-radius-md);
-  cursor: pointer;
-  color: var(--icon-fill-color);
-  transition: background-color 0.1s, border-color 0.1s;
-}
-
-.stroke-width-btn:hover {
-  background-color: var(--button-hover-bg);
-}
-
-.stroke-width-btn--selected {
-  background-color: var(--color-surface-primary-container);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary-container);
-}
-
-/* Corner Radius Picker */
-.corner-radius-picker {
-  display: flex;
-  gap: 0.375rem;
-}
-
-.corner-radius-btn {
-  width: 2rem;
-  height: 2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--default-border-color);
-  background-color: transparent;
-  border-radius: var(--border-radius-md);
-  cursor: pointer;
-  color: var(--icon-fill-color);
-  transition: background-color 0.1s, border-color 0.1s;
-}
-
-.corner-radius-btn:hover {
-  background-color: var(--button-hover-bg);
-}
-
-.corner-radius-btn--selected {
-  background-color: var(--color-surface-primary-container);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary-container);
-}
-
-/* Opacity Slider */
-.opacity-slider {
-  width: 100%;
-  height: 6px;
+.properties-panel::-webkit-scrollbar-thumb {
+  background-color: var(--color-gray-60);
   border-radius: 3px;
-  background: var(--color-gray-40);
-  outline: none;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
-.opacity-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  cursor: pointer;
-  border: 2px solid var(--island-bg-color);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-}
-
-.opacity-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  cursor: pointer;
-  border: 2px solid var(--island-bg-color);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-}
-
-/* Dark theme adjustments */
-.dark .color-swatch--transparent {
-  background-image: 
-    linear-gradient(45deg, #444 25%, transparent 25%),
-    linear-gradient(-45deg, #444 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #444 75%),
-    linear-gradient(-45deg, transparent 75%, #444 75%);
-}
-
-.dark .opacity-slider {
-  background: var(--color-gray-70);
+.properties-panel::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-gray-70);
 }
