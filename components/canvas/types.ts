@@ -11,6 +11,10 @@ export type ElementType =
   | "freedraw"
   | "text";
 
+export type StrokeStyle = "solid" | "dashed" | "dotted";
+export type Sloppiness = "architect" | "artist" | "cartoonist";
+export type EdgeStyle = "sharp" | "round";
+
 export interface BaseElement {
   id: string;
   type: ElementType;
@@ -22,13 +26,15 @@ export interface BaseElement {
   strokeColor: string;
   fillColor: string;
   strokeWidth: number;
+  strokeStyle: StrokeStyle;
+  sloppiness: Sloppiness;
   opacity: number;
   isDeleted: boolean;
 }
 
 export interface RectangleElement extends BaseElement {
   type: "rectangle";
-  roundness: number;
+  edgeStyle: EdgeStyle;
 }
 
 export interface EllipseElement extends BaseElement {

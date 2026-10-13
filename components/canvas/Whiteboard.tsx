@@ -225,12 +225,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           strokeColor,
           fillColor: backgroundColor,
           strokeWidth,
+          strokeStyle,
+          sloppiness,
+          edgeStyle,
           opacity: opacity / 100,
         });
         setCurrentElement(newElement);
       }
     },
-    [activeTool, elements, getCanvasPoint, isLocked, strokeColor, backgroundColor, strokeWidth, opacity]
+    [activeTool, elements, getCanvasPoint, isLocked, strokeColor, backgroundColor, strokeWidth, strokeStyle, sloppiness, edgeStyle, opacity]
   );
 
   const handleMouseMove = useCallback(
@@ -554,7 +557,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
               <div className="button-group">
                 <button
                   className={`property-btn ${strokeStyle === "solid" ? "property-btn--selected" : ""}`}
-                  onClick={() => setStrokeStyle("solid")}
+                  onClick={() => {
+                    setStrokeStyle("solid");
+                    updateSelectedElement({ strokeStyle: "solid" } as any);
+                  }}
                   title="Solid"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -563,7 +569,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 </button>
                 <button
                   className={`property-btn ${strokeStyle === "dashed" ? "property-btn--selected" : ""}`}
-                  onClick={() => setStrokeStyle("dashed")}
+                  onClick={() => {
+                    setStrokeStyle("dashed");
+                    updateSelectedElement({ strokeStyle: "dashed" } as any);
+                  }}
                   title="Dashed"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -572,7 +581,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 </button>
                 <button
                   className={`property-btn ${strokeStyle === "dotted" ? "property-btn--selected" : ""}`}
-                  onClick={() => setStrokeStyle("dotted")}
+                  onClick={() => {
+                    setStrokeStyle("dotted");
+                    updateSelectedElement({ strokeStyle: "dotted" } as any);
+                  }}
                   title="Dotted"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -588,7 +600,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
               <div className="button-group">
                 <button
                   className={`property-btn ${sloppiness === "architect" ? "property-btn--selected" : ""}`}
-                  onClick={() => setSloppiness("architect")}
+                  onClick={() => {
+                    setSloppiness("architect");
+                    updateSelectedElement({ sloppiness: "architect" } as any);
+                  }}
                   title="Architect"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -597,7 +612,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 </button>
                 <button
                   className={`property-btn ${sloppiness === "artist" ? "property-btn--selected" : ""}`}
-                  onClick={() => setSloppiness("artist")}
+                  onClick={() => {
+                    setSloppiness("artist");
+                    updateSelectedElement({ sloppiness: "artist" } as any);
+                  }}
                   title="Artist"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -606,7 +624,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 </button>
                 <button
                   className={`property-btn ${sloppiness === "cartoonist" ? "property-btn--selected" : ""}`}
-                  onClick={() => setSloppiness("cartoonist")}
+                  onClick={() => {
+                    setSloppiness("cartoonist");
+                    updateSelectedElement({ sloppiness: "cartoonist" } as any);
+                  }}
                   title="Cartoonist"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -622,7 +643,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
               <div className="button-group">
                 <button
                   className={`property-btn ${edgeStyle === "sharp" ? "property-btn--selected" : ""}`}
-                  onClick={() => setEdgeStyle("sharp")}
+                  onClick={() => {
+                    setEdgeStyle("sharp");
+                    updateSelectedElement({ edgeStyle: "sharp" } as any);
+                  }}
                   title="Sharp"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">
@@ -631,7 +655,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 </button>
                 <button
                   className={`property-btn ${edgeStyle === "round" ? "property-btn--selected" : ""}`}
-                  onClick={() => setEdgeStyle("round")}
+                  onClick={() => {
+                    setEdgeStyle("round");
+                    updateSelectedElement({ edgeStyle: "round" } as any);
+                  }}
                   title="Round"
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24">

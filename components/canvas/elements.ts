@@ -1,30 +1,45 @@
 import { nanoid } from "nanoid";
-import type { CanvasElement, Point, ElementType, BaseElement } from "./types";
+import type { CanvasElement, Point, ElementType, BaseElement, StrokeStyle, Sloppiness, EdgeStyle } from "./types";
+
+export interface CreateElementOptions {
+  strokeColor?: string;
+  fillColor?: string;
+  strokeWidth?: number;
+  strokeStyle?: StrokeStyle;
+  sloppiness?: Sloppiness;
+  edgeStyle?: EdgeStyle;
+  opacity?: number;
+}
 
 export function createElement(
   type: ElementType,
   x: number,
   y: number,
-  options: Partial<BaseElement> = {}
+  options: CreateElementOptions = {}
 ): CanvasElement {
-  const base: BaseElement = {
+  const base: Omit<BaseElement, 'type'> = {
     id: nanoid(),
-    type,
     x,
     y,
     width: 0,
     height: 0,
     angle: 0,
-    strokeColor: options.strokeColor || "#1e1e1e",
+    strokeColor: options.strokeColor || "#ffffff",
     fillColor: options.fillColor || "transparent",
     strokeWidth: options.strokeWidth || 2,
-    opacity: options.opacity || 1,
+    strokeStyle: options.strokeStyle || "solid",
+    sloppiness: options.sloppiness || "artist",
+    opacity: options.opacity ?? 1,
     isDeleted: false,
   };
 
   switch (type) {
     case "rectangle":
-      return { ...base, type: "rectangle", roundness: 0 };
+      return { 
+        ...base, 
+        type: "rectangle", 
+        edgeStyle: options.edgeStyle || "round" 
+      };
     case "ellipse":
       return { ...base, type: "ellipse" };
     case "line":
@@ -49,7 +64,11 @@ export function createElement(
         textAlign: "left",
       };
     default:
-      return { ...base, type: "rectangle", roundness: 0 };
+      return { 
+        ...base, 
+        type: "rectangle", 
+        edgeStyle: options.edgeStyle || "round" 
+      };
   }
 }
 
