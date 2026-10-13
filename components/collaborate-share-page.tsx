@@ -1,9 +1,28 @@
 "use client"
 
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { ResearchBentoGrid } from "@/components/ui/research-bento-grid"
 import { Users, UserPlus } from "lucide-react"
 
+function generateRoomId() {
+  return Math.random().toString(36).substring(2, 10)
+}
+
 export function CollaborateSharePage() {
+  const router = useRouter()
+
+  const handleStartSession = () => {
+    const roomId = generateRoomId()
+    router.push(`/room/${roomId}`)
+  }
+
+  const handleJoinSession = () => {
+    toast.info("Coming soon!", {
+      description: "Join session feature is under development.",
+    })
+  }
+
   return (
     <div className="relative flex min-h-full flex-col overflow-hidden">
       <ResearchBentoGrid
@@ -22,11 +41,17 @@ export function CollaborateSharePage() {
         }}
         actionButtons={
           <>
-            <button className="sidebar-cta flex h-12 flex-1 select-none items-center justify-center gap-2.5 rounded-xl px-6 text-[15px] font-semibold text-white transition-none">
+            <button 
+              onClick={handleStartSession}
+              className="sidebar-cta flex h-12 flex-1 select-none items-center justify-center gap-2.5 rounded-xl px-6 text-[15px] font-semibold text-white transition-none"
+            >
               <Users className="size-5" />
               Start session
             </button>
-            <button className="sidebar-cta flex h-12 flex-1 select-none items-center justify-center gap-2.5 rounded-xl px-6 text-[15px] font-semibold text-white transition-none">
+            <button 
+              onClick={handleJoinSession}
+              className="sidebar-cta flex h-12 flex-1 select-none items-center justify-center gap-2.5 rounded-xl px-6 text-[15px] font-semibold text-white transition-none"
+            >
               <UserPlus className="size-5" />
               Join session
             </button>
