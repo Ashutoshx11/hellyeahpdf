@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic"
 import { use } from "react"
 
-const Canvas = dynamic(
-  () => import("@/components/canvas/Canvas"),
+const Whiteboard = dynamic(
+  () => import("@/components/canvas/Whiteboard"),
   { ssr: false }
 )
 
@@ -14,7 +14,7 @@ export default function RoomPage({ params }: { params: Promise<{ slug: string }>
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex-1 relative">
-        <Canvas showGrid={true} theme="dark" />
+        <Whiteboard roomId={slug} theme="dark" />
       </div>
     </div>
   )
