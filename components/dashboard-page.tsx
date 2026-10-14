@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
+import { PdfScenicBackground } from "@/components/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/tool-card-graphics"
 import {
@@ -128,17 +129,12 @@ export function DashboardContent() {
 
   return (
     <div className="relative isolate min-h-full text-foreground">
-      <div className="dashboard-nature-background pointer-events-none absolute top-0 right-0 z-0 hidden h-[760px] w-[68%] md:block" aria-hidden="true" />
+      <div className="dashboard-hero-background pointer-events-none absolute z-0 hidden lg:block" aria-hidden="true">
+        <PdfScenicBackground />
+      </div>
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
         <section aria-labelledby="dashboard-heading">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-            <span className="brand-mode-pill rounded-full border border-border bg-card/60 px-3 py-1.5">67 tools</span>
-            <span>Private by default</span>
-            <span aria-hidden="true">·</span>
-            <span>Works offline</span>
-          </div>
-
-          <h1 id="dashboard-heading" className="mt-7 max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
+          <h1 id="dashboard-heading" className="max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
             Your PDFs,
             <br />
             <span className="dashboard-title-accent">finally simple.</span>
