@@ -84,13 +84,13 @@ const resources = [
 ]
 
 const linkClassName =
-  "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transform-none motion-reduce:transition-none"
+  "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
 
 const sectionHeaderClassName =
-  "group/section flex h-9 w-full select-none items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] font-medium text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] active:bg-sidebar-accent/80 focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transform-none motion-reduce:transition-none"
+  "group/section flex h-9 w-full select-none items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] font-medium text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] active:bg-sidebar-accent/80 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 
 const childLinkClassName =
-  "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground motion-reduce:transform-none motion-reduce:transition-none"
+  "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
 
 type SidebarGroup = "scan-workflow" | "page-management" | "business"
 
@@ -191,7 +191,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
             <Link
               href="/dashboard"
               onClick={handleNavigate}
-              className="group/brand flex items-center gap-2 pt-2 transition-opacity hover:opacity-85"
+              className="group/brand flex items-center gap-2 pt-2 transition-none hover:opacity-85"
             >
               <span className="text-[15px] font-semibold tracking-tight text-foreground">
                 Hell Yeah <span className="font-medium text-muted-foreground">PDF</span>
@@ -269,7 +269,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                       aria-controls="scan-workflow-tools"
                       className={`${sectionHeaderClassName} ${scanWorkflowExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                         <ScanLine className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Scan &amp; Workflow</span>
@@ -308,7 +308,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                       aria-controls="page-management-tools"
                       className={`${sectionHeaderClassName} ${pageManagementExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                         <Files className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Page Management</span>
@@ -347,7 +347,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                       aria-controls="business-tools"
                       className={`${sectionHeaderClassName} ${businessExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                         <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
@@ -377,7 +377,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                 ) : (
                   <li key={item.href}>
                     <Link href={item.href} onClick={handleNavigate} data-active={pathname === item.href} aria-current={pathname === item.href ? "page" : undefined} className={sectionHeaderClassName}>
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                         <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
