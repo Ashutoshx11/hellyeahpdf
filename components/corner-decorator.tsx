@@ -2,7 +2,7 @@ export function CornerDecorator({ isOpen = true }: { isOpen?: boolean }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
       <div
-        className={`fixed top-0 right-0 transition-all duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] ${
+        className={`fixed top-0 right-0 transition-[transform,opacity] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${
           isOpen ? "md:translate-y-0 md:opacity-100" : "md:-translate-y-16 md:opacity-0"
         } -translate-y-[140px] opacity-0 md:opacity-100`}
       >

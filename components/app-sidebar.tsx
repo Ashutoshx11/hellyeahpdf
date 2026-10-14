@@ -5,37 +5,39 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Archive,
-  ArrowLeftRight,
-  BookOpen,
-  BriefcaseBusiness,
-  Camera,
-  Clock3,
-  CopyPlus,
-  Crop,
-  FilePlus2,
-  Files,
-  FlipHorizontal2,
-  Grid2X2,
-  HandHeart,
-  Info,
-  Layers3,
-  LayoutGrid,
-  Megaphone,
-  Minimize2,
-  Minus,
-  PenLine,
-  Plus,
-  RotateCw,
-  Scissors,
-  Search,
-  ScanLine,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Users,
-  Workflow,
-} from "lucide-react"
+  PiArrowClockwise as RotateCw,
+  PiArrowsIn as Minimize2,
+  PiArrowsLeftRight as ArrowLeftRight,
+  PiBookOpen as BookOpen,
+  PiBriefcase as BriefcaseBusiness,
+  PiCalculator,
+  PiCamera as Camera,
+  PiCaretDown as ChevronDown,
+  PiClipboardText,
+  PiClockCounterClockwise as Clock3,
+  PiCopySimple as CopyPlus,
+  PiCrop as Crop,
+  PiFilePlus as FilePlus2,
+  PiFiles as Files,
+  PiFileZip as Archive,
+  PiFlipHorizontal as FlipHorizontal2,
+  PiFlowArrow as Workflow,
+  PiGridFour as Grid2X2,
+  PiHandHeart as HandHeart,
+  PiInfo as Info,
+  PiMagnifyingGlass as Search,
+  PiMegaphone as Megaphone,
+  PiPencilLine as PenLine,
+  PiReceipt,
+  PiScan as ScanLine,
+  PiScissors as Scissors,
+  PiShieldCheck as ShieldCheck,
+  PiSparkle as Sparkles,
+  PiSquaresFour as LayoutGrid,
+  PiStack as Layers3,
+  PiStar as Star,
+  PiUsersThree as Users,
+} from "react-icons/pi"
 
 const navigation = [
   { title: "Recent files", href: "/recent-files", icon: Clock3 },
@@ -57,6 +59,12 @@ const scanWorkflowItems = [
   { title: "Workflow Builder", href: "/tools/workflow-builder", icon: Workflow },
 ]
 
+const businessItems = [
+  { title: "GST Invoice", href: "/tools/gst-invoice", icon: PiReceipt },
+  { title: "POS Billing", href: "/tools/pos-billing", icon: PiCalculator },
+  { title: "GST Filing Prep", href: "/tools/gst-filing-prep", icon: PiClipboardText },
+]
+
 const pageManagementItems = [
   { title: "Merge PDFs", href: "/tools/merge-pdfs", icon: CopyPlus },
   { title: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2 },
@@ -76,20 +84,38 @@ const resources = [
 ]
 
 const linkClassName =
-  "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+  "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transform-none motion-reduce:transition-none"
 
 const sectionHeaderClassName =
-  "group/section flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2.5 text-[13px] font-medium text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+  "group/section flex h-9 w-full select-none items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] font-medium text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] active:bg-sidebar-accent/80 focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transform-none motion-reduce:transition-none"
 
 const childLinkClassName =
-  "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
+  "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-[transform,background-color,color] duration-75 ease-out hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground motion-reduce:transform-none motion-reduce:transition-none"
 
-type SidebarGroup = "scan-workflow" | "page-management"
+type SidebarGroup = "scan-workflow" | "page-management" | "business"
 
 function getRouteGroup(pathname: string): SidebarGroup | null {
   if (pathname.startsWith("/tools/scan-") || pathname === "/tools/workflow-builder") return "scan-workflow"
   if (pageManagementItems.some((item) => item.href === pathname) || pathname === "/tools/page-management") return "page-management"
+  if (businessItems.some((item) => item.href === pathname) || pathname === "/tools/business") return "business"
   return null
+}
+
+function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChildren<{ id: string; expanded: boolean }>) {
+  return (
+    <div
+      className={`grid transition-[grid-template-rows,opacity,margin] duration-[250ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
+        expanded ? "mt-1.5 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0"
+      }`}
+      aria-hidden={!expanded}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <ul id={id} className="ml-[18px] flex flex-col gap-0.5 border-l border-border/70 pb-1 pl-2">
+          {children}
+        </ul>
+      </div>
+    </div>
+  )
 }
 
 type AppSidebarProps = {
@@ -128,14 +154,18 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
     "scan workflow scan document workflow builder".includes(normalizedQuery)
   const pageManagementMatches = !normalizedQuery ||
     `page management ${pageManagementItems.map((item) => item.title).join(" ")}`.toLowerCase().includes(normalizedQuery)
+  const businessMatches = !normalizedQuery ||
+    `business ${businessItems.map((item) => item.title).join(" ")}`.toLowerCase().includes(normalizedQuery)
   const filteredCategories = toolCategories.filter((category) =>
-    category.title.toLowerCase().includes(normalizedQuery)
+    category.title.toLowerCase().includes(normalizedQuery) ||
+    (category.href === "/tools/business" && businessMatches)
   )
   const openGroup = groupState.pathname === pathname
     ? groupState.openGroup
     : routeGroup ?? groupState.openGroup
   const scanWorkflowExpanded = openGroup === "scan-workflow" || Boolean(normalizedQuery && scanWorkflowMatches)
   const pageManagementExpanded = openGroup === "page-management" || Boolean(normalizedQuery && pageManagementMatches)
+  const businessExpanded = openGroup === "business" || Boolean(normalizedQuery && businessMatches)
 
   function toggleGroup(group: SidebarGroup) {
     setGroupState({ pathname, openGroup: openGroup === group ? null : group })
@@ -149,7 +179,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
     <aside
       aria-hidden={!isOpen}
       style={sidebarWidth && !isMobile ? { width: sidebarWidth } : undefined}
-      className={`fixed inset-y-0 left-0 z-50 flex h-svh flex-col bg-sidebar transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] md:relative md:z-auto md:bg-transparent ${
+      className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex h-svh flex-col bg-sidebar transition-[transform,opacity] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] md:relative md:z-auto md:translate-x-0 md:bg-transparent md:opacity-100 md:transition-none ${
         sidebarWidth && !isMobile ? "" : "w-[17rem]"
       } ${
         isOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-full opacity-0"
@@ -237,37 +267,36 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                       onClick={() => toggleGroup("scan-workflow")}
                       aria-expanded={scanWorkflowExpanded}
                       aria-controls="scan-workflow-tools"
-                      className={`${sectionHeaderClassName} ${scanWorkflowExpanded ? "bg-sidebar-accent/60 text-foreground" : ""}`}
+                      className={`${sectionHeaderClassName} ${scanWorkflowExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/30">
-                        <ScanLine className="size-3.5" aria-hidden="true" />
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                        <ScanLine className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Scan &amp; Workflow</span>
-                      <span className="rounded-md bg-background/40 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">2</span>
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background/20 text-muted-foreground">
-                        {scanWorkflowExpanded ? <Minus className="size-3" aria-hidden="true" /> : <Plus className="size-3" aria-hidden="true" />}
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">2</span>
+                      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
+                        <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${scanWorkflowExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                       </span>
                     </button>
-                    {scanWorkflowExpanded && (
-                      <ul id="scan-workflow-tools" className="ml-[18px] mt-1.5 flex flex-col gap-0.5 border-l border-border/70 pb-1 pl-2">
-                        {scanWorkflowItems
-                          .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "scan workflow".includes(normalizedQuery))
-                          .map((item) => (
-                            <li key={item.href}>
-                              <Link
-                                href={item.href}
-                                onClick={handleNavigate}
-                                data-active={pathname === item.href}
-                                aria-current={pathname === item.href ? "page" : undefined}
-                                className={childLinkClassName}
-                              >
-                                <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
-                                <span className="truncate">{item.title}</span>
-                              </Link>
-                            </li>
-                          ))}
-                      </ul>
-                    )}
+                    <CollapsibleSidebarItems id="scan-workflow-tools" expanded={scanWorkflowExpanded}>
+                      {scanWorkflowItems
+                        .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "scan workflow".includes(normalizedQuery))
+                        .map((item) => (
+                          <li key={item.href}>
+                            <Link
+                              href={item.href}
+                              onClick={handleNavigate}
+                              tabIndex={scanWorkflowExpanded ? undefined : -1}
+                              data-active={pathname === item.href}
+                              aria-current={pathname === item.href ? "page" : undefined}
+                              className={childLinkClassName}
+                            >
+                              <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{item.title}</span>
+                            </Link>
+                          </li>
+                        ))}
+                    </CollapsibleSidebarItems>
                   </li>
                 )}
                 {pageManagementMatches && (
@@ -277,47 +306,82 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                       onClick={() => toggleGroup("page-management")}
                       aria-expanded={pageManagementExpanded}
                       aria-controls="page-management-tools"
-                      className={`${sectionHeaderClassName} ${pageManagementExpanded ? "bg-sidebar-accent/60 text-foreground" : ""}`}
+                      className={`${sectionHeaderClassName} ${pageManagementExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/30">
-                        <Files className="size-3.5" aria-hidden="true" />
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                        <Files className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Page Management</span>
-                      <span className="rounded-md bg-background/40 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">10</span>
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background/20 text-muted-foreground">
-                        {pageManagementExpanded ? <Minus className="size-3" aria-hidden="true" /> : <Plus className="size-3" aria-hidden="true" />}
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">10</span>
+                      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
+                        <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${pageManagementExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                       </span>
                     </button>
-                    {pageManagementExpanded && (
-                      <ul id="page-management-tools" className="ml-[18px] mt-1.5 flex flex-col gap-0.5 border-l border-border/70 pb-1 pl-2">
-                        {pageManagementItems
-                          .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "page management".includes(normalizedQuery))
-                          .map((item) => (
-                            <li key={item.href}>
-                              <Link
-                                href={item.href}
-                                onClick={handleNavigate}
-                                data-active={pathname === item.href}
-                                aria-current={pathname === item.href ? "page" : undefined}
-                                className={childLinkClassName}
-                              >
-                                <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
-                                <span className="truncate">{item.title}</span>
-                              </Link>
-                            </li>
-                          ))}
-                      </ul>
-                    )}
+                    <CollapsibleSidebarItems id="page-management-tools" expanded={pageManagementExpanded}>
+                      {pageManagementItems
+                        .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "page management".includes(normalizedQuery))
+                        .map((item) => (
+                          <li key={item.href}>
+                            <Link
+                              href={item.href}
+                              onClick={handleNavigate}
+                              tabIndex={pageManagementExpanded ? undefined : -1}
+                              data-active={pathname === item.href}
+                              aria-current={pathname === item.href ? "page" : undefined}
+                              className={childLinkClassName}
+                            >
+                              <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{item.title}</span>
+                            </Link>
+                          </li>
+                        ))}
+                    </CollapsibleSidebarItems>
                   </li>
                 )}
-                {filteredCategories.map((item) => (
+                {filteredCategories.map((item) => item.href === "/tools/business" ? (
+                  <li key={item.href}>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup("business")}
+                      aria-expanded={businessExpanded}
+                      aria-controls="business-tools"
+                      className={`${sectionHeaderClassName} ${businessExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
+                    >
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                        <item.icon className="size-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{item.count}</span>
+                      <ChevronDown className={`size-3.5 shrink-0 transition-transform duration-300 ease-out motion-reduce:transition-none ${businessExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                    </button>
+                    <CollapsibleSidebarItems id="business-tools" expanded={businessExpanded}>
+                      {businessItems
+                        .filter((businessItem) => !normalizedQuery || businessItem.title.toLowerCase().includes(normalizedQuery) || "business".includes(normalizedQuery))
+                        .map((businessItem) => (
+                          <li key={businessItem.href}>
+                            <Link
+                              href={businessItem.href}
+                              onClick={handleNavigate}
+                              tabIndex={businessExpanded ? undefined : -1}
+                              data-active={pathname === businessItem.href}
+                              aria-current={pathname === businessItem.href ? "page" : undefined}
+                              className={childLinkClassName}
+                            >
+                              <businessItem.icon className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{businessItem.title}</span>
+                            </Link>
+                          </li>
+                        ))}
+                    </CollapsibleSidebarItems>
+                  </li>
+                ) : (
                   <li key={item.href}>
                     <Link href={item.href} onClick={handleNavigate} data-active={pathname === item.href} aria-current={pathname === item.href ? "page" : undefined} className={sectionHeaderClassName}>
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/30">
-                        <item.icon className="size-3.5" aria-hidden="true" />
+                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/section:text-foreground">
+                        <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      <span className="rounded-md bg-background/40 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">{item.count}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{item.count}</span>
                     </Link>
                   </li>
                 ))}

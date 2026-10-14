@@ -198,6 +198,26 @@
   background-color: var(--chat-background);
 }
 
+/* Give the light sidebar a distinct paper surface without changing dark mode. */
+@media (min-width: 768px) {
+  :root:not(.dark) .workspace-sidebar {
+    --muted-foreground: hsl(0 0% 34%);
+    --heading: hsl(0 0% 30%);
+    --sidebar-accent: hsl(0 0% 87%);
+    --sidebar-accent-foreground: hsl(0 0% 10%);
+    border-right: 1px solid hsl(0 0% 82% / 0.72);
+    background-color: hsl(0 0% 94% / 0.94);
+  }
+}
+
+.workspace-main-surface {
+  border-color: transparent;
+}
+
+.workspace-main-surface[data-sidebar-open="true"] {
+  border-color: var(--chat-border);
+}
+
 .corner-gradient {
   background: linear-gradient(180deg, var(--corner-fade), transparent);
 }

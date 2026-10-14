@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { PanelLeft, Plus, Search } from "lucide-react"
+import { PiMagnifyingGlass as Search, PiPlus as Plus, PiSidebarSimple as PanelLeft } from "react-icons/pi"
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { BackgroundGradient } from "@/components/background-gradient"
@@ -97,56 +97,57 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     <div className="relative flex h-svh w-full overflow-hidden">
       <BackgroundGradient />
 
-      <div className="fixed top-3.5 left-3.5 z-[60] flex items-center">
-        {isSidebarOpen ? (
+      <div
+        className={`fixed top-3.5 left-3.5 z-[60] flex items-center gap-0.5 rounded-lg border p-0.5 transition-[background-color,border-color,box-shadow] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${
+          isSidebarOpen
+            ? "border-transparent bg-transparent shadow-none"
+            : "border-border/60 bg-background/80 shadow-xs backdrop-blur-md dark:bg-card/75"
+        }`}
+      >
           <button
             type="button"
             onClick={toggleSidebar}
-            aria-label="Hide sidebar"
-            className="flex size-7 items-center justify-center rounded-md bg-transparent text-foreground transition-none hover:bg-muted/40"
+            aria-label={isSidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            aria-pressed={isSidebarOpen}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 active:scale-90 motion-reduce:transform-none motion-reduce:transition-none"
           >
             <PanelLeft className="size-4" aria-hidden="true" />
           </button>
-        ) : (
-          <div className="flex items-center gap-0.5 rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label="Show sidebar"
-              className="flex size-7 items-center justify-center rounded-md bg-transparent text-foreground transition-none hover:bg-muted/50"
-            >
-              <PanelLeft className="size-4" aria-hidden="true" />
-            </button>
+        <div
+          aria-hidden={isSidebarOpen}
+          className={`grid transition-[grid-template-columns,opacity] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] motion-reduce:transition-none ${
+            isSidebarOpen ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"
+          }`}
+        >
+          <div className="flex min-w-0 overflow-hidden">
             <button
               type="button"
               onClick={() => {
-                const searchEl = document.querySelector<HTMLInputElement>('input[type="search"]')
-                if (searchEl) {
-                  searchEl.focus()
-                } else {
-                  toggleSidebar()
-                }
+                toggleSidebar()
+                window.setTimeout(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus(), 260)
               }}
+              tabIndex={isSidebarOpen ? -1 : 0}
               aria-label="Search tools"
-              className="flex size-7 items-center justify-center rounded-md bg-transparent text-muted-foreground transition-none hover:bg-muted/50 hover:text-foreground"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-muted-foreground transition-[transform,background-color,color] duration-150 ease-out hover:bg-muted/50 hover:text-foreground active:scale-90 motion-reduce:transform-none motion-reduce:transition-none"
             >
               <Search className="size-3.5" aria-hidden="true" />
             </button>
             <Link
               href="/dashboard"
+              tabIndex={isSidebarOpen ? -1 : 0}
               aria-label="Dashboard"
-              className="flex size-7 items-center justify-center rounded-md bg-transparent text-muted-foreground transition-none hover:bg-muted/50 hover:text-foreground"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-muted-foreground transition-[transform,background-color,color] duration-150 ease-out hover:bg-muted/50 hover:text-foreground active:scale-90 motion-reduce:transform-none motion-reduce:transition-none"
             >
               <Plus className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Top Right Controls */}
       <div className="fixed top-3.5 right-3.5 z-50 flex items-center">
         <div
-          className={`flex items-center gap-0.5 transition-all duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] ${isSidebarOpen
+          className={`flex items-center gap-0.5 transition-all duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${isSidebarOpen
               ? "bg-transparent p-0"
               : "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75"
             }`}
@@ -159,7 +160,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         aria-label="Close sidebar"
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] md:hidden ${mobileSidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] md:hidden ${mobileSidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         onClick={() => setMobileSidebarOpen(false)}
       />
@@ -168,7 +169,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <AppSidebar isOpen={mobileSidebarOpen} isMobile onClose={() => setMobileSidebarOpen(false)} onRequestOpen={() => setMobileSidebarOpen(true)} />
       </div>
       <div
-        className={`hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : "transition-[width] duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)]"}`}
+        className={`hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : "transition-[width] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)]"}`}
         style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}
       >
         <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setDesktopSidebarOpen(false)} onRequestOpen={() => setDesktopSidebarOpen(true)} sidebarWidth={sidebarWidth} />
@@ -196,13 +197,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 min-w-0 flex-1">
         <main className="relative flex h-full w-full flex-col overflow-hidden transition-[width,height]">
           <div
-            className={`chat-surface absolute inset-0 overflow-hidden bg-fixed transition-all duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] ${desktopSidebarOpen
-                ? "md:translate-y-3.5 md:rounded-tl-xl md:border-t md:border-l"
-                : "md:translate-y-0 md:rounded-tl-none md:border-t-0 md:border-l-0"
+            data-sidebar-open={desktopSidebarOpen}
+            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] md:border-t md:border-l ${desktopSidebarOpen
+                ? "md:translate-y-3.5 md:rounded-tl-xl"
+                : "md:translate-y-0 md:rounded-tl-none"
               }`}
           >
             <div
-              className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-200 ${desktopSidebarOpen ? "md:-top-3.5" : "md:top-0"
+              className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${desktopSidebarOpen ? "md:-top-3.5" : "md:top-0"
                 }`}
             />
           </div>
@@ -210,7 +212,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <CornerDecorator isOpen={desktopSidebarOpen} />
 
           <div
-            className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin] duration-200 ease-[cubic-bezier(0.2,0.4,0.1,0.95)] ${desktopSidebarOpen ? "mt-4" : "mt-0"
+            className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${desktopSidebarOpen ? "mt-4" : "mt-0"
               }`}
           >
             {children}
