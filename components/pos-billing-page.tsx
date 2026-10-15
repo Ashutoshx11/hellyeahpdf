@@ -6,6 +6,7 @@ import {
   PiArrowLeft,
   PiBarcode,
   PiBank,
+  PiCaretDown,
   PiCheck,
   PiClockCounterClockwise,
   PiCreditCard,
@@ -54,8 +55,8 @@ const RECEIPTS_KEY = "hell-yeah-pdf-pos-receipts"
 type PosStage = "sale" | "payment" | "receipt"
 type HeldBill = { id: string; createdAt: string; draft: PosDraft }
 
-const fieldClass = "h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-muted-foreground/55 hover:border-foreground/25 focus:border-foreground/45 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:bg-white/[0.035] dark:shadow-none dark:hover:border-white/20"
-const compactFieldClass = "h-9 w-full rounded-lg border border-border/75 bg-background px-2.5 text-xs text-foreground outline-none transition-[border-color,box-shadow] duration-100 placeholder:text-muted-foreground/55 focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:bg-black/15"
+const fieldClass = "h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-muted-foreground/55 hover:border-foreground/25 focus:border-foreground/45 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:bg-white/[0.035] dark:shadow-none dark:hover:border-white/20 dark:[color-scheme:dark]"
+const compactFieldClass = "h-9 w-full rounded-lg border border-border/75 bg-background px-2.5 text-xs text-foreground outline-none transition-[border-color,box-shadow] duration-100 placeholder:text-muted-foreground/55 focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:bg-black/15 dark:[color-scheme:dark]"
 const quietIconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground outline-none transition-[background-color,color,transform] duration-100 hover:bg-muted hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-foreground/20 dark:border-white/10 dark:bg-white/[0.045] dark:hover:bg-white/[0.08]"
 
 function clampNumber(value: string, minimum = 0, maximum = Number.POSITIVE_INFINITY) {
@@ -397,7 +398,7 @@ export function PosBillingPage() {
             </main>
             <aside className="flex min-h-0 min-w-0 flex-col bg-neutral-100/55 dark:bg-white/[0.018]">
               {stage === "sale" ? (
-                <CartPanel draft={draft} products={products} shop={shop} totals={totals} onDraft={setDraft} onUpdateLine={updateLine} onRemoveLine={removeLine} onHold={holdBill} onReset={() => resetSale()} onCharge={startPayment} />
+                <CartPanel draft={draft} products={products} shop={shop} totals={totals} onDraft={setDraft} onShop={setShop} onUpdateLine={updateLine} onRemoveLine={removeLine} onHold={holdBill} onReset={() => resetSale()} onCharge={startPayment} />
               ) : (
                 <PaymentPanel draft={draft} totals={totals} onDraft={setDraft} onBack={() => setStage("sale")} onComplete={completeSale} />
               )}
@@ -442,15 +443,14 @@ function ProductBrowser({ shop, products, categories, category, query, searchRef
   )
 }
 
-function CartPanel({ draft, products, shop, totals, onDraft, onUpdateLine, onRemoveLine, onHold, onReset, onCharge }: { draft: PosDraft; products: PosProduct[]; shop: PosShop; totals: PosTotals; onDraft: React.Dispatch<React.SetStateAction<PosDraft>>; onUpdateLine: (id: string, patch: Partial<PosCartLine>) => void; onRemoveLine: (id: string) => void; onHold: () => void; onReset: () => void; onCharge: () => void }) {
+function CartPanel({ draft, products, shop, totals, onDraft, onShop, onUpdateLine, onRemoveLine, onHold, onReset, onCharge }: { draft: PosDraft; products: PosProduct[]; shop: PosShop; totals: PosTotals; onDraft: React.Dispatch<React.SetStateAction<PosDraft>>; onShop: React.Dispatch<React.SetStateAction<PosShop>>; onUpdateLine: (id: string, patch: Partial<PosCartLine>) => void; onRemoveLine: (id: string) => void; onHold: () => void; onReset: () => void; onCharge: () => void }) {
   const [view, setView] = useState<"bill" | "preview">("preview")
-  const previewReceipt: PosReceipt = { id: "LIVE PREVIEW", createdAt: "", shop, products, draft }
   const productMap = new Map(products.map((product) => [product.id, product]))
   return (
     <>
       <div className="shrink-0 border-b border-border/70 px-4 py-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">{view === "preview" ? "Live receipt" : "Current bill"}{view === "preview" ? <span className="rounded-full bg-foreground px-1.5 py-0.5 text-[8px] font-semibold tracking-wide text-background">LIVE</span> : null}</h2><p className="mt-0.5 text-[10px] text-muted-foreground">{totals.itemCount ? `${totals.itemCount} item${totals.itemCount === 1 ? "" : "s"} · updates automatically` : "Ready for your first item"}</p></div><div className="flex gap-1.5"><button type="button" className={quietIconButton} onClick={onHold} aria-label="Hold bill"><PiPause aria-hidden="true" /></button><button type="button" className={quietIconButton} onClick={onReset} aria-label="Reset bill"><PiArrowCounterClockwise aria-hidden="true" /></button></div></div>
-        <div className="mt-3 grid grid-cols-2 gap-2"><input className={compactFieldClass} placeholder="Customer name" value={draft.customerName} onChange={(event) => onDraft((current) => ({ ...current, customerName: event.target.value }))} /><input className={compactFieldClass} inputMode="tel" placeholder="Phone" value={draft.customerPhone} onChange={(event) => onDraft((current) => ({ ...current, customerPhone: event.target.value }))} /><input className={compactFieldClass} placeholder="Order ref / no." value={draft.orderReference} onChange={(event) => onDraft((current) => ({ ...current, orderReference: event.target.value }))} /><select className={compactFieldClass} value={draft.paymentMethod} onChange={(event) => onDraft((current) => ({ ...current, paymentMethod: event.target.value as PosPaymentMethod }))}><option>Cash</option><option>UPI</option><option>Card</option><option>Split</option></select></div>
+        <div className="mt-3 grid grid-cols-2 gap-2"><input className={compactFieldClass} placeholder="Customer name" value={draft.customerName} onChange={(event) => onDraft((current) => ({ ...current, customerName: event.target.value }))} /><input className={compactFieldClass} inputMode="tel" placeholder="Phone" value={draft.customerPhone} onChange={(event) => onDraft((current) => ({ ...current, customerPhone: event.target.value }))} /><input className={compactFieldClass} placeholder="Order ref / no." value={draft.orderReference} onChange={(event) => onDraft((current) => ({ ...current, orderReference: event.target.value }))} /><PaymentMethodSelect value={draft.paymentMethod} onChange={(paymentMethod) => onDraft((current) => ({ ...current, paymentMethod }))} /></div>
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-background/45 p-0.5 dark:border-white/10">
           <button type="button" className={`flex h-7 items-center justify-center gap-1.5 rounded-md text-[10px] font-medium transition-[background-color,color,box-shadow] duration-100 ${view === "bill" ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`} onClick={() => setView("bill")}><PiShoppingCartSimple className="size-3" aria-hidden="true" /> Bill</button>
           <button type="button" className={`flex h-7 items-center justify-center gap-1.5 rounded-md text-[10px] font-medium transition-[background-color,color,box-shadow] duration-100 ${view === "preview" ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`} onClick={() => setView("preview")}><PiReceipt className="size-3" aria-hidden="true" /> Live preview</button>
@@ -460,13 +460,14 @@ function CartPanel({ draft, products, shop, totals, onDraft, onUpdateLine, onRem
           {!draft.cart.length ? <div className="flex h-full min-h-52 flex-col items-center justify-center text-center"><span className="flex size-12 items-center justify-center rounded-2xl border border-dashed border-border text-muted-foreground/55"><PiShoppingCartSimple className="size-6" /></span><p className="mt-3 text-xs font-medium text-foreground">Your bill is empty</p><p className="mt-1 max-w-48 text-[10px] leading-4 text-muted-foreground">Tap any product to add it here. Everything stays on this device.</p></div> : null}
           <div className="divide-y divide-border/60">
             {draft.cart.map((line) => {
-              const product = productMap.get(line.productId)
-              if (!product) return null
+              const sourceProduct = productMap.get(line.productId)
+              if (!sourceProduct) return null
               const calculated = totals.lines.find((item) => item.product.id === line.productId)
+              const product = calculated?.product ?? sourceProduct
               return <div key={line.productId} className="py-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-semibold text-foreground">{product.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{formatPosMoney(product.price)} · GST {product.gstRate}%</p></div><p className="shrink-0 text-xs font-semibold text-foreground">{formatPosMoney(calculated?.total || 0)}</p></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center rounded-lg border border-border/70 bg-background"><button type="button" className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground" onClick={() => line.quantity <= 1 ? onRemoveLine(line.productId) : onUpdateLine(line.productId, { quantity: line.quantity - 1 })}><PiMinus className="size-3" /></button><span className="min-w-7 text-center text-[11px] font-semibold">{line.quantity}</span><button type="button" className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground" onClick={() => onUpdateLine(line.productId, { quantity: product.stock === null ? line.quantity + 1 : Math.min(product.stock, line.quantity + 1) })}><PiPlus className="size-3" /></button></div><label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">Discount <span className="relative"><input className="h-7 w-14 rounded-lg border border-border/70 bg-background pr-5 pl-2 text-right text-[11px] text-foreground outline-none focus:border-foreground/35" inputMode="decimal" value={line.discount || ""} placeholder="0" onChange={(event) => onUpdateLine(line.productId, { discount: clampNumber(event.target.value, 0, 100) })} /><span className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2">%</span></span></label><button type="button" className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onRemoveLine(line.productId)} aria-label={`Remove ${product.name}`}><PiTrash className="size-3.5" /></button></div></div>
             })}
           </div>
-        </div> : <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-200/65 px-4 py-5 [scrollbar-width:thin] dark:bg-black/15"><div className="mb-3 flex items-center justify-between text-[9px] text-muted-foreground"><span>Receipt preview</span><span>Changes appear instantly</span></div><ReceiptPaper receipt={previewReceipt} compact /></div>}
+        </div> : <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-200/65 px-4 py-5 [scrollbar-width:thin] dark:bg-black/15"><div className="mb-3 flex items-center justify-between text-[9px] text-muted-foreground"><span>Editable receipt</span><span>Click any highlighted value</span></div><EditableReceiptPaper draft={draft} shop={shop} totals={totals} onDraft={onDraft} onShop={onShop} onUpdateLine={onUpdateLine} onRemoveLine={onRemoveLine} /></div>}
       <div className="shrink-0 border-t border-border/70 bg-background/80 px-4 py-4 backdrop-blur-xl dark:bg-background/70">
         <label className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground"><span>Bill discount</span><span className="relative"><input className="h-8 w-20 rounded-lg border border-border/70 bg-background pr-6 pl-2 text-right text-xs text-foreground outline-none focus:border-foreground/35" inputMode="decimal" value={draft.billDiscount || ""} placeholder="0" onChange={(event) => onDraft((current) => ({ ...current, billDiscount: clampNumber(event.target.value, 0, 100) }))} /><span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">%</span></span></label>
         <SummaryRows totals={totals} />
@@ -490,6 +491,113 @@ const paymentOptions: Array<{ value: PosPaymentMethod; label: string; hint: stri
   { value: "Card", label: "Card", hint: "Credit or debit card", icon: PiCreditCard },
   { value: "Split", label: "Split", hint: "Multiple payment types", icon: PiWallet },
 ]
+
+function PaymentMethodSelect({ value, onChange, receipt = false }: { value: PosPaymentMethod; onChange: (value: PosPaymentMethod) => void; receipt?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const selected = paymentOptions.find((option) => option.value === value) ?? paymentOptions[0]
+  const SelectedIcon = selected.icon
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", closeOnOutsideClick)
+    document.addEventListener("keydown", closeOnEscape)
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick)
+      document.removeEventListener("keydown", closeOnEscape)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="relative min-w-0">
+      <button
+        type="button"
+        className={receipt
+          ? "group flex h-7 w-full items-center justify-end gap-1.5 rounded-md border border-transparent bg-transparent px-1.5 text-right text-[10px] font-bold text-zinc-800 outline-none transition-[border-color,background-color,box-shadow] duration-100 hover:border-zinc-200 hover:bg-zinc-50 focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-900/10"
+          : `${compactFieldClass} flex items-center justify-between gap-2 text-left`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Payment method"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="flex min-w-0 items-center gap-2"><SelectedIcon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{value}</span></span>
+        <PiCaretDown className={`size-3 shrink-0 transition-transform duration-100 ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div role="listbox" aria-label="Choose payment method" className={`absolute right-0 z-50 mt-1 min-w-36 overflow-hidden rounded-xl border p-1 shadow-[0_16px_40px_rgba(0,0,0,0.2)] ${receipt ? "border-zinc-200 bg-white text-zinc-900" : "border-border bg-background text-foreground dark:border-white/15 dark:bg-[#151515]"}`}>
+          {paymentOptions.map((option) => {
+            const Icon = option.icon
+            const active = option.value === value
+            return <button type="button" role="option" aria-selected={active} key={option.value} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-medium transition-colors duration-75 ${active ? (receipt ? "bg-zinc-900 text-white" : "bg-foreground text-background") : (receipt ? "text-zinc-700 hover:bg-zinc-100" : "text-foreground hover:bg-muted dark:hover:bg-white/[0.08]")}`} onClick={() => { onChange(option.value); setOpen(false) }}><Icon className="size-3.5 shrink-0" aria-hidden="true" /><span className="flex-1">{option.label}</span>{active ? <PiCheck className="size-3.5" aria-hidden="true" /> : null}</button>
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+const receiptEditClass = "min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-zinc-800 outline-none transition-[border-color,background-color,box-shadow] duration-100 placeholder:text-zinc-400 hover:border-zinc-200 hover:bg-zinc-50 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/10"
+
+function EditableReceiptPaper({ draft, shop, totals, onDraft, onShop, onUpdateLine, onRemoveLine }: { draft: PosDraft; shop: PosShop; totals: PosTotals; onDraft: React.Dispatch<React.SetStateAction<PosDraft>>; onShop: React.Dispatch<React.SetStateAction<PosShop>>; onUpdateLine: (id: string, patch: Partial<PosCartLine>) => void; onRemoveLine: (id: string) => void }) {
+  const patchShop = (patch: Partial<PosShop>) => onShop((current) => ({ ...current, ...patch }))
+  const patchDraft = (patch: Partial<PosDraft>) => onDraft((current) => ({ ...current, ...patch }))
+
+  return (
+    <article className="mx-auto w-full max-w-[340px] bg-white px-5 py-6 font-mono text-[10px] leading-4 text-zinc-800 shadow-[0_24px_70px_rgba(0,0,0,0.18)]">
+      <p className="mb-3 flex items-center justify-center gap-1.5 text-[8px] font-medium tracking-wide text-zinc-400"><PiPencilSimple className="size-2.5" aria-hidden="true" /> CLICK ANY VALUE TO EDIT</p>
+      <header className="text-center">
+        <input aria-label="Shop name on receipt" className={`${receiptEditClass} w-full text-center text-base font-bold tracking-[0.18em] uppercase`} value={shop.name} placeholder="Shop name" onChange={(event) => patchShop({ name: event.target.value })} />
+        <input aria-label="Shop tagline on receipt" className={`${receiptEditClass} mt-0.5 w-full text-center text-[9px] text-zinc-500`} value={shop.tagline} placeholder="Add a tagline" onChange={(event) => patchShop({ tagline: event.target.value })} />
+        <textarea aria-label="Shop address on receipt" rows={1} className={`${receiptEditClass} mt-1.5 w-full resize-none overflow-hidden text-center text-[9px] text-zinc-600 [field-sizing:content]`} value={shop.address} placeholder="Shop address" onChange={(event) => patchShop({ address: event.target.value })} />
+        <div className="mt-0.5 flex items-center justify-center gap-1 text-[9px] text-zinc-600"><span>Ph:</span><input aria-label="Shop phone on receipt" className={`${receiptEditClass} w-32 text-center`} value={shop.phone} placeholder="Phone" onChange={(event) => patchShop({ phone: event.target.value })} /></div>
+        <div className="flex items-center justify-center gap-1 text-[9px] text-zinc-600"><span>GSTIN:</span><input aria-label="Shop GSTIN on receipt" className={`${receiptEditClass} w-32 text-center uppercase`} maxLength={15} value={shop.gstin} placeholder="Add GSTIN" onChange={(event) => patchShop({ gstin: event.target.value.toUpperCase() })} /></div>
+      </header>
+      <div className="my-4 border-t border-dashed border-zinc-300" />
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-0.5">
+        <dt className="text-zinc-500">Bill no.</dt><dd className="text-right font-bold">LIVE PREVIEW</dd>
+        <dt className="text-zinc-500">Date</dt><dd className="text-right text-zinc-500">Updates live</dd>
+        <dt className="text-zinc-500">Customer</dt><dd><input aria-label="Customer name on receipt" className={`${receiptEditClass} w-full text-right font-bold`} value={draft.customerName} placeholder="Add customer" onChange={(event) => patchDraft({ customerName: event.target.value })} /></dd>
+        <dt className="text-zinc-500">Phone</dt><dd><input aria-label="Customer phone on receipt" className={`${receiptEditClass} w-full text-right`} inputMode="tel" value={draft.customerPhone} placeholder="Add phone" onChange={(event) => patchDraft({ customerPhone: event.target.value })} /></dd>
+        <dt className="text-zinc-500">Reference</dt><dd><input aria-label="Order reference on receipt" className={`${receiptEditClass} w-full text-right`} value={draft.orderReference} placeholder="Add reference" onChange={(event) => patchDraft({ orderReference: event.target.value })} /></dd>
+      </dl>
+      <div className="my-4 border-t border-dashed border-zinc-300" />
+      <div className="grid grid-cols-[minmax(0,1fr)_34px_68px] gap-2 border-b border-zinc-300 pb-2 text-[9px] font-bold"><span>ITEM</span><span className="text-right">QTY</span><span className="text-right">AMT</span></div>
+      {!totals.lines.length ? <div className="py-8 text-center text-[9px] leading-4 text-zinc-400"><PiShoppingCartSimple className="mx-auto mb-2 size-5" aria-hidden="true" />Tap a product to start the receipt.</div> : null}
+      <div className="divide-y divide-zinc-100">
+        {totals.lines.map((line) => {
+          const cartLine = draft.cart.find((item) => item.productId === line.product.id)
+          if (!cartLine) return null
+          return (
+            <div key={line.product.id} className="group py-2.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_34px_68px] items-start gap-2">
+                <input aria-label={`Item name for ${line.product.name}`} className={`${receiptEditClass} w-full font-bold`} value={line.product.name} onChange={(event) => onUpdateLine(line.product.id, { nameOverride: event.target.value })} />
+                <input aria-label={`Quantity for ${line.product.name}`} className={`${receiptEditClass} w-full text-right font-bold`} type="number" min={1} value={cartLine.quantity} onChange={(event) => onUpdateLine(line.product.id, { quantity: clampNumber(event.target.value, 1) })} />
+                <span className="pt-1 text-right font-bold">{line.total.toFixed(2)}</span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[8px] text-zinc-500">
+                <span>₹</span><input aria-label={`Unit price for ${line.product.name}`} className={`${receiptEditClass} w-14 px-1 text-right`} type="number" min={0} step="0.01" value={line.product.price} onChange={(event) => onUpdateLine(line.product.id, { unitPrice: clampNumber(event.target.value) })} />
+                <span>GST</span><input aria-label={`GST rate for ${line.product.name}`} className={`${receiptEditClass} w-9 px-1 text-right`} type="number" min={0} max={100} value={line.product.gstRate} onChange={(event) => onUpdateLine(line.product.id, { gstRateOverride: clampNumber(event.target.value, 0, 100) })} /><span>%</span>
+                <span>HSN</span><input aria-label={`HSN for ${line.product.name}`} className={`${receiptEditClass} w-12 px-1`} value={line.product.hsn} placeholder="—" onChange={(event) => onUpdateLine(line.product.id, { hsnOverride: event.target.value })} />
+                <span>OFF</span><input aria-label={`Discount for ${line.product.name}`} className={`${receiptEditClass} w-9 px-1 text-right`} type="number" min={0} max={100} value={cartLine.discount} onChange={(event) => onUpdateLine(line.product.id, { discount: clampNumber(event.target.value, 0, 100) })} /><span>%</span>
+                <button type="button" className="ml-auto flex size-6 items-center justify-center rounded-md text-zinc-400 opacity-60 hover:bg-zinc-100 hover:text-zinc-900 group-hover:opacity-100" onClick={() => onRemoveLine(line.product.id)} aria-label={`Remove ${line.product.name}`}><PiTrash className="size-3" /></button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="my-4 border-t border-dashed border-zinc-300" />
+      <div className="ml-auto w-52 space-y-1.5"><div className="flex justify-between text-zinc-500"><span>Taxable</span><span>{totals.taxable.toFixed(2)}</span></div><div className="flex justify-between text-zinc-500"><span>GST</span><span>{totals.tax.toFixed(2)}</span></div>{totals.discount > 0.004 ? <div className="flex justify-between text-zinc-500"><span>Discount</span><span>−{totals.discount.toFixed(2)}</span></div> : null}<div className="flex justify-between border-t border-zinc-300 pt-2 text-sm font-bold"><span>TOTAL</span><span>{formatPosMoney(totals.total)}</span></div></div>
+      <div className="mt-5 grid grid-cols-[1fr_130px] items-center border-y border-dashed border-zinc-300 py-1.5"><span className="text-zinc-500">Paid via</span><PaymentMethodSelect value={draft.paymentMethod} receipt onChange={(paymentMethod) => patchDraft({ paymentMethod })} /></div>
+      <footer className="mt-4 text-center"><input aria-label="Receipt footer" className={`${receiptEditClass} w-full text-center font-bold`} value={shop.footer} placeholder="Add a thank-you note" onChange={(event) => patchShop({ footer: event.target.value })} /><p className="mt-2 text-[8px] text-zinc-400">Generated locally by Hell Yeah PDF</p></footer>
+    </article>
+  )
+}
 
 function PaymentPanel({ draft, totals, onDraft, onBack, onComplete }: { draft: PosDraft; totals: PosTotals; onDraft: React.Dispatch<React.SetStateAction<PosDraft>>; onBack: () => void; onComplete: () => void }) {
   const change = Math.max(0, draft.amountReceived - totals.total)

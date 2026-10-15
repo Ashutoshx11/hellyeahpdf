@@ -15,6 +15,10 @@ export type PosCartLine = {
   productId: string
   quantity: number
   discount: number
+  nameOverride?: string
+  unitPrice?: number
+  gstRateOverride?: number
+  hsnOverride?: string
 }
 
 export type PosShop = {
@@ -111,17 +115,24 @@ export function calculatePosBill(draft: PosDraft, products: PosProduct[], prices
   const lines = draft.cart.flatMap<PosCalculatedLine>((cartLine) => {
     const product = productMap.get(cartLine.productId)
     if (!product) return []
+    const effectiveProduct = {
+      ...product,
+      name: cartLine.nameOverride ?? product.name,
+      price: cartLine.unitPrice ?? product.price,
+      gstRate: cartLine.gstRateOverride ?? product.gstRate,
+      hsn: cartLine.hsnOverride ?? product.hsn,
+    }
     const quantity = Math.max(1, cartLine.quantity || 1)
-    const listValue = Math.max(0, product.price) * quantity
+    const listValue = Math.max(0, effectiveProduct.price) * quantity
     const itemFactor = Math.max(0, Math.min(100, cartLine.discount)) / 100
     const combinedDiscount = 1 - (1 - itemFactor) * (1 - billFactor)
     const discountedValue = listValue * (1 - combinedDiscount)
-    const taxRate = Math.max(0, product.gstRate) / 100
+    const taxRate = Math.max(0, effectiveProduct.gstRate) / 100
     const taxable = pricesIncludeGst ? discountedValue / (1 + taxRate) : discountedValue
     const tax = pricesIncludeGst ? discountedValue - taxable : taxable * taxRate
     const total = taxable + tax
     return [{
-      product,
+      product: effectiveProduct,
       quantity,
       discount: cartLine.discount,
       listValue,
