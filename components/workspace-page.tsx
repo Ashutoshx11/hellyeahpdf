@@ -1,6 +1,7 @@
 import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
 
 import { DashboardContent } from "@/components/dashboard-page"
+import { GstInvoicePage } from "@/components/gst-invoice-page"
 import { PageManagementToolPage } from "@/components/page-management-tool-page"
 import { ScanDocumentPage } from "@/components/scan-document-page"
 import { WorkflowBuilderPage } from "@/components/workflow-builder-page"
@@ -29,6 +30,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
   if (route.path === "/tools/scan-document") return <ScanDocumentPage />
   if (route.path === "/tools/workflow-builder") return <WorkflowBuilderPage />
+  if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   return (

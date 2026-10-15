@@ -190,14 +190,14 @@ export function DashboardContent() {
                       aria-hidden="true"
                       className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 dark:opacity-60 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-85 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white dark:text-neutral-950" />
+                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full grayscale text-white dark:text-neutral-950" />
                     </div>
                   ) : (
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-55 dark:opacity-15 transition-all duration-300 ease-out group-hover:opacity-80 dark:group-hover:opacity-30 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} className="h-full w-full text-neutral-950 dark:text-white" />
+                      <ToolCardGraphic toolName={tool.name} className="h-full w-full grayscale text-neutral-950 dark:text-white" />
                     </div>
                   )}
                   <div className="flex items-start justify-between w-full relative z-10">
@@ -332,7 +332,7 @@ export function DashboardContent() {
                             <ToolCardGraphic
                               toolName={tool.name}
                               icon={tool.icon}
-                              className="h-full w-full text-neutral-950 dark:text-white"
+                              className="h-full w-full grayscale text-neutral-950 dark:text-white"
                             />
                           </div>
 

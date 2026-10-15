@@ -3,13 +3,13 @@
 <defs>
  <linearGradient id="paper" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e8e8ea"/></linearGradient>
  <linearGradient id="ink" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#191a20"/><stop offset="1" stop-color="#34343a"/></linearGradient>
- <linearGradient id="crimson" x1="0" y1="0" x2="0.5" y2="1"><stop stop-color="#ff5d4d"/><stop offset=".48" stop-color="#ff3443"/><stop offset="1" stop-color="#e91a32"/></linearGradient>
+ <linearGradient id="crimson" x1="0" y1="0" x2="0.5" y2="1"><stop stop-color="#111111"/><stop offset=".48" stop-color="#272727"/><stop offset="1" stop-color="#4a4a4a"/></linearGradient>
 </defs>
 <g id="mark">
 <!-- folded document -->
 <path fill="url(#ink)" fill-rule="evenodd" d="M671 635 L677 643 L681 644 L685 642 Z M726 619 L704 637 L711 637 L717 634 L721 630 Z M849 613 L785 687 L693 800 L815 800 L832 794 L840 787 L846 778 L849 768 Z M1048 370 L1009 385 L941 418 L893 446 L849 478 L900 443 L959 409 L1005 387 Z M478 282 L467 287 L460 293 L454 303 L452 311 L453 732 L458 742 L467 751 L481 757 L606 757 L491 574 L496 573 L586 603 L634 623 L663 638 L662 619 L664 598 L674 550 L677 552 L679 567 L684 584 L696 576 L716 569 L730 569 L738 526 L740 525 L747 544 L754 577 L774 550 L798 523 L845 480 L845 405 L757 405 L746 402 L735 396 L724 385 L716 368 L715 281 Z M589 749 L594 749 L596 752 L594 753 Z M503 499 L506 494 L513 489 L644 489 L653 497 L654 508 L653 511 L643 519 L513 519 L505 513 L503 509 Z M503 439 L510 431 L515 429 L732 429 L742 436 L744 447 L742 452 L736 458 L730 460 L516 460 L509 457 L504 451 Z M503 380 L510 371 L516 369 L658 369 L668 375 L671 381 L671 388 L668 394 L659 400 L515 400 L505 393 L503 389 Z"/>
 <path d="M717 275 L827 380 L743 380 Q718 379 717 350 Z" fill="url(#crimson)"/>
-<!-- brand checkmark with a broad red lower arm and rising wing -->
+<!-- brand checkmark with a broad monochrome lower arm and rising wing -->
 <path d="M484 563 C548 579 623 616 689 654 C788 510 937 415 1080 347 C990 409 951 458 941 527 C855 543 755 670 662 789 C588 687 527 596 484 563 Z" fill="url(#crimson)"/>
 <!-- dark wing inset, turning the tick into an abstract bat wing -->
 <path d="M496 577 C567 596 637 637 688 669 C787 530 939 422 1055 376 C984 429 953 463 943 516 C842 559 753 663 697 725 C743 613 858 480 1006 397 C870 474 769 577 690 680 C609 623 551 591 496 577 Z" fill="#222126"/>
@@ -17,7 +17,7 @@
 <path d="M652 628 Q649 596 668 583 Q696 565 722 580 Q750 589 751 625 L733 652 Q711 669 689 660 Z" fill="#222126"/>
 <path d="M659 623 Q668 628 677 637 Q665 635 659 623 Z" fill="#FFFFFF"/>
 <path d="M692 636 Q704 620 715 617 Q712 629 692 636 Z" fill="#FFFFFF"/>
-<!-- small red highlight outlining the moving check -->
-<path d="M697 653 C788 515 937 417 1077 349 C916 433 789 534 697 653 Z" fill="#FF5C4C" opacity=".85"/>
+<!-- small black highlight outlining the moving check -->
+<path d="M697 653 C788 515 937 417 1077 349 C916 433 789 534 697 653 Z" fill="#000000" opacity=".85"/>
 </g>
 </svg>

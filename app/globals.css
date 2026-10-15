@@ -187,6 +187,51 @@
   height: 0;
 }
 
+/* Keep browser autofill inside the workspace theme instead of painting fields blue. */
+.gst-field:-webkit-autofill,
+.gst-field:-webkit-autofill:hover,
+.gst-field:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  box-shadow: 0 0 0 1000px var(--background) inset;
+}
+
+/* Keep the dense invoice editor readable without changing the global light theme. */
+:root:not(.dark) .gst-invoice-workspace {
+  --muted: hsl(0 0% 84%);
+  --muted-foreground: hsl(0 0% 32%);
+  --border: hsl(0 0% 76%);
+  --input: hsl(0 0% 74%);
+}
+
+/* Invert Sonner notifications against the active workspace theme. */
+.app-toast[data-sonner-toast][data-styled="true"] {
+  border-color: hsl(0 0% 18%) !important;
+  background: hsl(0 0% 7% / 0.96) !important;
+  color: hsl(0 0% 98%) !important;
+  box-shadow: 0 12px 36px hsl(0 0% 0% / 0.22), inset 0 1px hsl(0 0% 100% / 0.1) !important;
+  backdrop-filter: blur(16px);
+}
+
+.app-toast-description {
+  color: hsl(0 0% 72%) !important;
+}
+
+.app-toast-icon {
+  color: inherit !important;
+}
+
+.dark .app-toast[data-sonner-toast][data-styled="true"] {
+  border-color: hsl(0 0% 84%) !important;
+  background: hsl(0 0% 100% / 0.97) !important;
+  color: hsl(0 0% 7%) !important;
+  box-shadow: 0 14px 40px hsl(0 0% 0% / 0.4), inset 0 1px hsl(0 0% 100%) !important;
+}
+
+.dark .app-toast-description {
+  color: hsl(0 0% 38%) !important;
+}
+
 .bg-noise {
   background-image: url("/images/noise.png");
   background-repeat: repeat;

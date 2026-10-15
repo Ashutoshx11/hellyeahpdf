@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Toaster } from "sonner";
 
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -21,6 +22,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
+          <Toaster
+            position="bottom-center"
+            toastOptions={{
+              classNames: {
+                toast: "app-toast",
+                description: "app-toast-description",
+                icon: "app-toast-icon",
+              },
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

@@ -32,10 +32,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = React.useState(true)
   const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
   const [isResizing, setIsResizing] = React.useState(false)
+  const latestWidthRef = React.useRef(SIDEBAR_DEFAULT)
 
   // Load saved width on mount
   React.useEffect(() => {
-    setSidebarWidth(getSavedWidth())
+    const timer = window.setTimeout(() => {
+      const savedWidth = getSavedWidth()
+      latestWidthRef.current = savedWidth
+      setSidebarWidth(savedWidth)
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [])
 
   const toggleSidebar = React.useCallback(() => {
@@ -57,9 +63,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   }, [toggleSidebar])
 
   // Drag resize handler
-  const latestWidthRef = React.useRef(sidebarWidth)
-  latestWidthRef.current = sidebarWidth
-
   const handleResizeStart = React.useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault()
@@ -70,6 +73,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       function onMouseMove(ev: MouseEvent) {
         const delta = ev.clientX - startX
         const newWidth = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + delta))
+        latestWidthRef.current = newWidth
         setSidebarWidth(newWidth)
       }
 
@@ -87,6 +91,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   )
 
   const handleResizeDoubleClick = React.useCallback(() => {
+    latestWidthRef.current = SIDEBAR_DEFAULT
     setSidebarWidth(SIDEBAR_DEFAULT)
     localStorage.setItem(SIDEBAR_STORAGE_KEY, String(SIDEBAR_DEFAULT))
   }, [])
