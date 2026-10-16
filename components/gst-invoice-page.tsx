@@ -512,9 +512,6 @@ export function GstInvoicePage() {
 
         <div className="grid lg:h-[calc(100svh-8.25rem)] lg:grid-cols-[minmax(430px,0.92fr)_minmax(520px,1.08fr)]">
           <main className={`${mobileView === "preview" ? "hidden lg:flex" : "flex"} relative z-10 min-h-0 min-w-0 flex-col overflow-hidden border-r border-black/15 bg-white/15 shadow-[10px_0_30px_-28px_rgba(0,0,0,0.55)] dark:border-border/70 dark:bg-transparent dark:shadow-[12px_0_34px_-28px_rgba(0,0,0,0.95)]`}>
-            <div className="grid grid-cols-2 gap-px border-b border-black/15 bg-black/15 shadow-[0_8px_18px_-20px_rgba(0,0,0,0.5)] dark:border-border/70 dark:bg-border/70 dark:shadow-[0_8px_20px_-18px_rgba(0,0,0,0.9)] sm:grid-cols-4">
-              {checks.map((check) => <div className="flex items-center gap-2 bg-neutral-100/90 px-3 py-2 text-[10px] dark:bg-background/35" key={check.label}>{check.complete ? <PiCheckCircleFill className="size-3.5 shrink-0 text-foreground" /> : <PiCircle className="size-3.5 shrink-0 text-neutral-500 dark:text-muted-foreground/55" />}<span className={check.complete ? "font-medium text-foreground" : "text-neutral-600 dark:text-muted-foreground"}>{check.label}</span></div>)}
-            </div>
             <GuidedSteps active={activeStep} onSelect={selectStep} />
             <div ref={editorRef} className="min-h-0 flex-1 space-y-0 overflow-y-auto overscroll-contain px-4 py-5 [scrollbar-color:rgba(128,128,128,0.45)_transparent] [scrollbar-width:thin] md:px-6 md:py-6">
               {activeStep === "Details" ? <>
