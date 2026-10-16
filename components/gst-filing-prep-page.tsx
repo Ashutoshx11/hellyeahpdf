@@ -15,7 +15,6 @@ import {
   PiPackage,
   PiPlus,
   PiSealCheck,
-  PiSlidersHorizontal,
   PiStack,
   PiTag,
   PiTrash,
@@ -89,7 +88,8 @@ export function GstFilingPrepPage() {
   const oversizedSources = files.filter((item) => item.file.size > portal.maxBytes).length
   const resultReady = outputs.length > 0 && outputs.every((output) => output.withinLimit) && outputs.length <= portal.fileLimit
   const canProcess = files.length > 0 && !isReading && !isProcessing
-  const actionLabel = mode === "single" ? "Prepare filing set" : mode === "batch" ? `Prepare ${files.length || ""} PDF${files.length === 1 ? "" : "s"}`.replace("  ", " ") : "Apply annexure labels"
+  const outputPages = outputs.reduce((sum, output) => sum + output.pageCount, 0)
+  const actionLabel = mode === "single" ? "Prepare filing set" : mode === "batch" ? (files.length ? `Prepare ${files.length} PDF${files.length === 1 ? "" : "s"}` : "Prepare batch") : "Apply annexure labels"
 
   const statusText = useMemo(() => {
     if (isReading) return "Reading documents…"
@@ -185,15 +185,15 @@ export function GstFilingPrepPage() {
   return (
     <div className="gst-filing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
       <div className="mx-auto isolate overflow-hidden">
-        <header className="relative z-20 flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-black/10 px-4 dark:border-white/[0.07]">
-          <div className="flex min-w-0 items-center gap-2"><PiFiles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><h1 className="truncate text-xs font-semibold text-foreground">GST Filing Prep</h1><span className="hidden text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase sm:inline">Browser workspace</span></div>
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground"><PiLockKey className="size-3.5" aria-hidden="true" />Files stay on this device</div>
+        <header className="relative z-20 flex min-h-11 flex-wrap items-center justify-between gap-3 border-b border-black/10 px-4 dark:border-white/[0.07]">
+          <div className="flex min-w-0 items-center gap-2"><PiFiles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><h1 className="truncate text-xs font-semibold text-foreground">GST Filing Prep</h1></div>
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><PiLockKey className="size-3.5" aria-hidden="true" />Local only</div>
         </header>
 
-        <div className="border-b border-black/10 px-4 py-3 dark:border-white/[0.07]">
+        <div className="border-b border-black/10 px-4 py-2.5 dark:border-white/[0.07]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <nav className="flex min-w-0 items-center gap-1" aria-label="GST preparation mode">
-              {modeOptions.map((item) => { const Icon = item.icon; const active = item.value === mode; return <button type="button" key={item.value} className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-medium transition-[background-color,color,transform] duration-75 active:scale-[0.98] ${active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`} onClick={() => changeMode(item.value)}><Icon className="size-3.5" aria-hidden="true" />{item.label}</button> })}
+              {modeOptions.map((item) => { const Icon = item.icon; const active = item.value === mode; return <button type="button" key={item.value} className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition-[background-color,color,transform] duration-75 active:scale-[0.98] ${active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`} onClick={() => changeMode(item.value)}><Icon className="size-3.5" aria-hidden="true" />{item.label}</button> })}
             </nav>
             <div className="flex items-center gap-1"><span className="mr-1 hidden text-[9px] font-medium tracking-[0.12em] text-muted-foreground uppercase sm:inline">Portal limit</span>{(["scn", "apl"] as GstPortalPreset[]).map((preset) => <button type="button" key={preset} className={`h-8 rounded-lg border px-2.5 text-[10px] font-medium transition-[border-color,background-color,color] duration-75 ${options.portal === preset ? "border-foreground bg-foreground text-background" : "border-border/80 text-muted-foreground hover:border-foreground/25 hover:text-foreground dark:border-white/10"}`} onClick={() => updateOptions({ portal: preset })}>{preset.toUpperCase()} · {GST_PORTAL_PRESETS[preset].fileLimit}×5 MB</button>)}</div>
           </div>
@@ -202,21 +202,21 @@ export function GstFilingPrepPage() {
         <div className="grid lg:h-[calc(100svh-11.25rem)] lg:grid-cols-[minmax(520px,1fr)_370px]">
           <main className="min-h-0 min-w-0 overflow-y-auto border-r border-black/10 px-4 py-5 dark:border-white/[0.07] md:px-6">
             <div className="mx-auto max-w-5xl">
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border/70 pb-4">
-                <div><p className="text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">{selectedMode.label}</p><h2 className="mt-1.5 text-xl font-semibold tracking-tight text-foreground">Source documents</h2><p className="mt-1 text-xs text-muted-foreground">{selectedMode.helper}</p></div>
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-border/70 pb-4">
+                <div><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">01</span><h2 className="text-base font-semibold tracking-tight text-foreground">Documents</h2></div><p className="mt-1.5 text-xs text-muted-foreground">{selectedMode.helper}</p></div>
                 {files.length ? <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium text-muted-foreground transition-colors duration-75 hover:bg-muted hover:text-foreground" onClick={() => inputRef.current?.click()}><PiPlus className="size-3.5" aria-hidden="true" />Add PDFs</button> : null}
               </div>
 
               <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
 
               {!files.length ? (
-                <button type="button" className={`flex min-h-[330px] w-full flex-col items-center justify-center border border-dashed px-6 text-center outline-none transition-[border-color,background-color] duration-100 focus-visible:ring-2 focus-visible:ring-foreground/15 ${isDragging ? "border-foreground bg-muted/45" : "border-border/90 hover:border-foreground/30 hover:bg-muted/20 dark:border-white/12"}`} onClick={() => inputRef.current?.click()} onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setIsDragging(false)} onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFiles(event.dataTransfer.files) }}>
-                  <PiUploadSimple className="size-6 text-muted-foreground" aria-hidden="true" /><span className="mt-4 text-sm font-semibold text-foreground">{isReading ? "Reading PDFs…" : "Drop filing PDFs here"}</span><span className="mt-1.5 text-xs text-muted-foreground">or click to browse this device</span><span className="mt-5 inline-flex h-8 items-center gap-2 rounded-lg border border-border px-3 text-[11px] font-medium text-foreground dark:border-white/12"><PiFolderOpen className="size-3.5" aria-hidden="true" />Choose PDFs</span><span className="mt-4 text-[9px] text-muted-foreground/70">PDF only · 250 MB per source · never uploaded</span>
+                <button type="button" className={`flex min-h-[300px] w-full flex-col items-center justify-center border border-dashed px-6 text-center outline-none transition-[border-color,background-color] duration-100 focus-visible:ring-2 focus-visible:ring-foreground/15 ${isDragging ? "border-foreground bg-muted/45" : "border-border/90 hover:border-foreground/30 hover:bg-muted/20 dark:border-white/12"}`} onClick={() => inputRef.current?.click()} onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setIsDragging(false)} onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFiles(event.dataTransfer.files) }}>
+                  <PiUploadSimple className="size-5 text-muted-foreground" aria-hidden="true" /><span className="mt-3 text-sm font-semibold text-foreground">{isReading ? "Reading PDFs…" : "Drop PDFs here"}</span><span className="mt-1 text-[11px] text-muted-foreground">or choose files from this device</span><span className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-foreground"><PiFolderOpen className="size-3.5" aria-hidden="true" />Browse files</span><span className="mt-3 text-[9px] text-muted-foreground/65">PDF only · 250 MB each · never uploaded</span>
                 </button>
               ) : (
                 <div>
-                  <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border/70 bg-border/70 dark:border-white/[0.08] dark:bg-white/[0.08]"><Metric label="Sources" value={String(files.length)} /><Metric label="Pages" value={String(totalPages)} /><Metric label="Working size" value={formatBytes(totalSize)} /></div>
-                  <ol className="mt-4 divide-y divide-border/70 border-y border-border/70">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-3 text-[10px] text-muted-foreground"><span><strong className="font-semibold text-foreground">{files.length}</strong> source{files.length === 1 ? "" : "s"}</span><span><strong className="font-semibold text-foreground">{totalPages}</strong> pages</span><span><strong className="font-semibold text-foreground">{formatBytes(totalSize)}</strong> total</span></div>
+                  <ol className="divide-y divide-border/70 border-y border-border/70">
                     {files.map((item, index) => (
                       <li key={item.id} className="group flex items-center gap-3 py-3">
                         <PiFilePdf className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -232,26 +232,26 @@ export function GstFilingPrepPage() {
 
               {outputs.length ? (
                 <section className="mt-7" aria-labelledby="filing-results-heading">
-                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div><p className="text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Results</p><h2 id="filing-results-heading" className="mt-1 text-sm font-semibold text-foreground">Prepared filing set</h2></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadGstOutputs(outputs)}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
+                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadGstOutputs(outputs)}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
                   <div className="divide-y divide-border/70">
-                    {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Part {index + 1} · {output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
+                    {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
                 </section>
               ) : null}
             </div>
           </main>
 
-          <aside className="flex min-h-0 min-w-0 flex-col bg-neutral-100/45 dark:bg-white/[0.018]">
+          <aside className="flex min-h-0 min-w-0 flex-col bg-neutral-100/35 dark:bg-white/[0.018]">
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 [scrollbar-width:thin]">
-              <div className="flex items-center gap-2"><PiSlidersHorizontal className="size-4 text-muted-foreground" aria-hidden="true" /><h2 className="text-sm font-semibold text-foreground">Preparation</h2></div>
-              <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">{portal.label} · {portal.helper}</p>
+              <div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">02</span><h2 className="text-sm font-semibold text-foreground">Options</h2></div>
+              <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Preparing for {portal.label.toLowerCase()} · {portal.helper.toLowerCase()}</p>
 
               {mode === "single" ? <SingleOptions options={options} onChange={updateOptions} totalPages={totalPages} /> : null}
               {mode === "batch" ? <BatchOptions options={options} onChange={updateOptions} /> : null}
               {mode === "annexure" ? <AnnexureOptions options={options} onChange={updateOptions} mappings={mappings} onMappings={(next) => { setMappings(next); setOutputs([]); setError(null) }} totalPages={totalPages} /> : null}
 
               <div className="mt-6 border-t border-border/70 pt-5">
-                <p className="text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Readiness</p>
+                <p className="text-[10px] font-medium text-foreground">Portal check</p>
                 <div className="mt-3 space-y-2.5"><ReadinessRow good={files.length > 0} label={files.length ? `${files.length} readable source${files.length === 1 ? "" : "s"}` : "Add source PDFs"} /><ReadinessRow good={oversizedSources === 0 || options.splitOversized} label={oversizedSources ? `${oversizedSources} oversized source${oversizedSources === 1 ? "" : "s"} will be split` : "Sources fit the 5 MB limit"} /><ReadinessRow good={outputs.length ? resultReady : true} label={outputs.length ? (resultReady ? `${outputs.length}/${portal.fileLimit} portal slots used` : "Result needs limit review") : `Up to ${portal.fileLimit} output files`} /><ReadinessRow good label="100% local browser processing" /></div>
               </div>
 
@@ -259,7 +259,7 @@ export function GstFilingPrepPage() {
             </div>
 
             <div className="shrink-0 border-t border-border/70 bg-background/75 px-5 py-4 backdrop-blur-xl dark:bg-background/70">
-              <div className="mb-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>{statusText}</span><span>{files.length ? `${totalPages} pages` : "Local only"}</span></div>
+              <div className="mb-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>{statusText}</span><span>{outputs.length ? `${outputPages} output pages` : files.length ? `${totalPages} pages` : "Local only"}</span></div>
               {isProcessing ? <div className="mb-3 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-foreground transition-[width] duration-150" style={{ width: `${progress}%` }} /></div> : null}
               <SoftPillButton type="button" variant="primary" className="w-full text-sm font-semibold disabled:pointer-events-none disabled:opacity-45" contentClassName="flex h-11 items-center justify-center gap-2 px-4" roundedClassName="rounded-xl" disabled={!canProcess} onClick={() => void prepare()}><PiFileArrowDown className="size-4" aria-hidden="true" />{isProcessing ? `Preparing ${progress}%` : actionLabel}</SoftPillButton>
             </div>
@@ -268,10 +268,6 @@ export function GstFilingPrepPage() {
       </div>
     </div>
   )
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="bg-background/85 px-3 py-2.5 dark:bg-[#121212]"><span className="block text-[9px] text-muted-foreground">{label}</span><span className="mt-0.5 block text-xs font-semibold text-foreground">{value}</span></div>
 }
 
 function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
