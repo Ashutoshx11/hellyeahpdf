@@ -21,16 +21,16 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
 
         {/* Vibrant crimson signature gradient */}
         <linearGradient id="sig-crimson-stroke" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ff5757" />
-          <stop offset="50%" stopColor="#ff2a3b" />
-          <stop offset="100%" stopColor="#de1328" />
+          <stop offset="0%" stopColor="var(--tool-accent, #dd626c)" />
+          <stop offset="50%" stopColor="var(--tool-accent, #dd626c)" />
+          <stop offset="100%" stopColor="var(--tool-accent, #dd626c)" />
         </linearGradient>
 
         {/* Glow at the pen nib contact point */}
         <radialGradient id="sig-nib-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#ff3344" stopOpacity="0.9" />
-          <stop offset="50%" stopColor="#ff3344" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#ff3344" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--tool-accent, #dd626c)" stopOpacity="0.9" />
+          <stop offset="50%" stopColor="var(--tool-accent, #dd626c)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--tool-accent, #dd626c)" stopOpacity="0" />
         </radialGradient>
 
         {/* Stylus barrel metallic gradient */}
@@ -89,7 +89,7 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
             width="30"
             height="15"
             rx="4"
-            fill="#ff2a3b"
+            fill="var(--tool-accent, #dd626c)"
             fillOpacity="0.9"
           />
           <text
@@ -144,18 +144,18 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
             width="142"
             height="26"
             rx="5"
-            fill="#ff2a3b"
+            fill="var(--tool-accent, #dd626c)"
             fillOpacity="0.08"
-            stroke="#ff2a3b"
+            stroke="var(--tool-accent, #dd626c)"
             strokeWidth="1.2"
             strokeDasharray="4 2.5"
           />
 
           {/* Corner anchor handles */}
-          <circle cx="0" cy="0" r="2.5" fill="#ff2a3b" />
-          <circle cx="142" cy="0" r="2.5" fill="#ff2a3b" />
-          <circle cx="0" cy="26" r="2.5" fill="#ff2a3b" />
-          <circle cx="142" cy="26" r="2.5" fill="#ff2a3b" />
+          <circle cx="0" cy="0" r="2.5" fill="var(--tool-accent, #dd626c)" />
+          <circle cx="142" cy="0" r="2.5" fill="var(--tool-accent, #dd626c)" />
+          <circle cx="0" cy="26" r="2.5" fill="var(--tool-accent, #dd626c)" />
+          <circle cx="142" cy="26" r="2.5" fill="var(--tool-accent, #dd626c)" />
 
           {/* Content inside selection */}
           <rect x="10" y="10" width="76" height="5" rx="2.5" fill="currentColor" fillOpacity="0.6" />
@@ -166,7 +166,7 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
             y1="7"
             x2="92"
             y2="19"
-            stroke="#ff2a3b"
+            stroke="var(--tool-accent, #dd626c)"
             strokeWidth="1.8"
             strokeLinecap="round"
           />
@@ -241,16 +241,16 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
               cx="10"
               cy="10"
               r="10"
-              fill="#ff2a3b"
+              fill="var(--tool-accent, #dd626c)"
               fillOpacity="0.12"
-              stroke="#ff2a3b"
+              stroke="var(--tool-accent, #dd626c)"
               strokeWidth="1"
               strokeDasharray="2 1.5"
             />
             <path
               d="M 6.5 10 L 9 12.5 L 14 7.5"
               fill="none"
-              stroke="#ff2a3b"
+              stroke="var(--tool-accent, #dd626c)"
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -303,7 +303,7 @@ export function SignatureCardGraphic({ className }: { className?: string }) {
           width="11"
           height="3"
           rx="0.5"
-          fill="#ff2a3b"
+          fill="var(--tool-accent, #dd626c)"
           opacity="0.9"
         />
       </g>

@@ -31,14 +31,14 @@ import {
 } from "lucide-react"
 
 const quickTools = [
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PenLine },
-  { name: "Sign PDF", href: "/tools/security-privacy", icon: FileSignature },
-  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: Files },
-  { name: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2 },
-  { name: "Split PDF", href: "/tools/split-pdf", icon: Scissors },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: FileText },
-  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: ImageIcon },
-  { name: "Scan Document", href: "/tools/scan-document", icon: Camera },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PenLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "Sign PDF", href: "/tools/security-privacy", icon: FileSignature, accent: "[--tool-accent:#349779]" },
+  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: Files, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Split PDF", href: "/tools/split-pdf", icon: Scissors, accent: "[--tool-accent:#c58b3b]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: FileText, accent: "[--tool-accent:#6476ca]" },
+  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: ImageIcon, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Scan Document", href: "/tools/scan-document", icon: Camera, accent: "[--tool-accent:#3996a2]" },
 ]
 
 const categories = [
@@ -55,6 +55,20 @@ const categories = [
 ] as const
 
 type Category = (typeof categories)[number]
+
+const categoryAccent: Record<Exclude<Category, "All">, string> = {
+  "Scan & Workflow": "[--tool-accent:#3996a2]",
+  "Page Management": "[--tool-accent:#c58b3b]",
+  "Edit & Annotate": "[--tool-accent:#dd626c]",
+  "Convert → PDF": "[--tool-accent:#4a86c5]",
+  "Convert → Other": "[--tool-accent:#6476ca]",
+  "Security & Privacy": "[--tool-accent:#349779]",
+  "AI Tools": "[--tool-accent:#826bc4]",
+  Business: "[--tool-accent:#ba7447]",
+  "Collaborate & Share": "[--tool-accent:#458fa6]",
+}
+
+const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
 
 const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   // Scan & Workflow
@@ -122,7 +136,7 @@ export function DashboardContent() {
     return isInCategory && matchesQuery
   })
 
-  const groupedTools = categories.slice(1).map((category) => ({
+  const groupedTools = toolCategories.map((category) => ({
     category,
     tools: visibleTools.filter((tool) => tool.category === category),
   })).filter((group) => group.tools.length > 0)
@@ -180,6 +194,7 @@ export function DashboardContent() {
                   contentClassName="flex h-full flex-col justify-between"
                   className={cn(
                     "text-left p-5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:-translate-y-0.5",
+                    tool.accent,
                     isFeature
                       ? "min-h-[292px] sm:col-span-2 lg:row-span-2 p-6 sm:p-7 relative overflow-hidden"
                       : "min-h-[140px] relative overflow-hidden"
@@ -188,16 +203,16 @@ export function DashboardContent() {
                   {isFeature ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 dark:opacity-60 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-85 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 saturate-75 dark:opacity-40 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-55 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full grayscale text-white dark:text-neutral-950" />
+                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white dark:text-neutral-950" />
                     </div>
                   ) : (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-55 dark:opacity-15 transition-all duration-300 ease-out group-hover:opacity-80 dark:group-hover:opacity-30 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                      className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} className="h-full w-full grayscale text-neutral-950 dark:text-white" />
+                      <ToolCardGraphic toolName={tool.name} className="h-full w-full text-neutral-950 dark:text-white" />
                     </div>
                   )}
                   <div className="flex items-start justify-between w-full relative z-10">
@@ -299,15 +314,11 @@ export function DashboardContent() {
                   <section
                     key={group.category}
                     aria-labelledby={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`}
+                    className={categoryAccent[group.category]}
                   >
                     {/* Category hairline divider */}
                     <div className="mb-6 flex items-center gap-3">
-                      <h3
-                        id={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`}
-                        className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
-                      >
-                        {group.category}
-                      </h3>
+                      <h3 id={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`} className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{group.category}</h3>
                       <div className="h-px flex-1 bg-border/40" />
                       <span className="text-[11px] font-medium tabular-nums text-muted-foreground/60">
                         {group.tools.length} {group.tools.length === 1 ? "tool" : "tools"}
@@ -327,12 +338,12 @@ export function DashboardContent() {
                         >
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-55 dark:opacity-15 transition-all duration-300 ease-out group-hover:opacity-80 dark:group-hover:opacity-30 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                            className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                           >
                             <ToolCardGraphic
                               toolName={tool.name}
                               icon={tool.icon}
-                              className="h-full w-full grayscale text-neutral-950 dark:text-white"
+                              className="h-full w-full text-neutral-950 dark:text-white"
                             />
                           </div>
 
