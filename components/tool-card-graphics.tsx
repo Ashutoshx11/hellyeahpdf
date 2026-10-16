@@ -1,13 +1,13 @@
 "use client"
 
-import * as React from "react"
 import { SignatureCardGraphic } from "@/components/signature-card-graphic"
+import type { IconType } from "react-icons"
 
 type ToolGraphicProps = {
   toolName: string
   isFeature?: boolean
   className?: string
-  icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>
+  icon?: IconType
 }
 
 export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: ToolGraphicProps) {
@@ -868,7 +868,7 @@ function UniversalToolGraphic({
   icon: Icon,
   className,
 }: {
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
+  icon: IconType
   className?: string
 }) {
   return (
@@ -893,7 +893,7 @@ function UniversalToolGraphic({
         </g>
       </svg>
       <div className="absolute top-[54%] left-[49%] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center text-[var(--tool-accent)] pointer-events-none">
-        <Icon className="size-7" strokeWidth={1.8} />
+        <Icon className="size-7" />
       </div>
     </div>
   )

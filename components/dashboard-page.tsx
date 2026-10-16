@@ -6,39 +6,40 @@ import { cn } from "@/lib/utils"
 import { PdfScenicBackground } from "@/components/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/tool-card-graphics"
+import type { IconType } from "react-icons"
 import {
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Camera,
-  EyeOff,
-  FileCheck2,
-  FileSignature,
-  FileText,
-  Files,
-  ImageIcon,
-  Lock,
-  MessageSquare,
-  Minimize2,
-  PenLine,
-  Presentation,
-  Receipt,
-  RotateCw,
-  ScanLine,
-  Scissors,
-  Search,
-  Share2,
-  Sparkles,
-} from "lucide-react"
+  PiArrowClockwise,
+  PiArrowsInSimple,
+  PiArrowUpRight,
+  PiBriefcase,
+  PiCamera,
+  PiChatCircleText,
+  PiEyeSlash,
+  PiFiles,
+  PiFileText,
+  PiImage,
+  PiListChecks,
+  PiLock,
+  PiMagnifyingGlass,
+  PiPencilSimpleLine,
+  PiPresentation,
+  PiReceipt,
+  PiScan,
+  PiScissors,
+  PiShareNetwork,
+  PiSignature,
+  PiSparkle,
+} from "react-icons/pi"
 
 const quickTools = [
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PenLine, accent: "[--tool-accent:#dd626c]" },
-  { name: "Sign PDF", href: "/tools/security-privacy", icon: FileSignature, accent: "[--tool-accent:#349779]" },
-  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: Files, accent: "[--tool-accent:#c58b3b]" },
-  { name: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2, accent: "[--tool-accent:#c58b3b]" },
-  { name: "Split PDF", href: "/tools/split-pdf", icon: Scissors, accent: "[--tool-accent:#c58b3b]" },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: FileText, accent: "[--tool-accent:#6476ca]" },
-  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: ImageIcon, accent: "[--tool-accent:#4a86c5]" },
-  { name: "Scan Document", href: "/tools/scan-document", icon: Camera, accent: "[--tool-accent:#3996a2]" },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "Sign PDF", href: "/tools/security-privacy", icon: PiSignature, accent: "[--tool-accent:#349779]" },
+  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
+  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
 ]
 
 const categories = [
@@ -70,46 +71,46 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
 
 const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
 
-const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType }[] = [
   // Scan & Workflow
-  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: ScanLine },
-  { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: Sparkles },
+  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
+  { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
 
   // Page Management
-  { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/merge-pdfs", icon: Files },
-  { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/split-pdf", icon: Scissors },
-  { name: "Organize Pages", description: "Reorder, duplicate, or delete specific pages easily.", category: "Page Management", href: "/tools/organize-pages", icon: Files },
-  { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: RotateCw },
+  { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/merge-pdfs", icon: PiFiles },
+  { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/split-pdf", icon: PiScissors },
+  { name: "Organize Pages", description: "Reorder, duplicate, or delete specific pages easily.", category: "Page Management", href: "/tools/organize-pages", icon: PiFiles },
+  { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: PiArrowClockwise },
 
   // Edit & Annotate
-  { name: "Edit PDF", description: "Add and update text, shapes, links, and images.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PenLine },
-  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: FileSignature },
-  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: FileCheck2 },
+  { name: "Edit PDF", description: "Add and update text, shapes, links, and images.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiPencilSimpleLine },
+  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiSignature },
+  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiListChecks },
 
   // Convert → PDF
-  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: ImageIcon },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: FileText },
+  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiImage },
+  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText },
 
   // Convert → Other
-  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: FileText },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: ImageIcon },
+  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText },
+  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage },
 
   // Security & Privacy
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: Lock },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: EyeOff },
+  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock },
+  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash },
 
   // AI Tools
-  { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: Sparkles },
-  { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: MessageSquare },
+  { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
+  { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: PiChatCircleText },
 
   // Business
-  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: Receipt },
-  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: BriefcaseBusiness },
+  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: PiReceipt },
+  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase },
 
   // Collaborate & Share
-  { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: Share2 },
-  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: Presentation },
-  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: ArrowUpRight },
+  { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiShareNetwork },
+  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiPresentation },
+  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiArrowUpRight },
 ]
 
 export function DashboardContent() {
@@ -158,7 +159,7 @@ export function DashboardContent() {
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
-            <Search className="size-[19px] shrink-0" aria-hidden="true" />
+            <PiMagnifyingGlass className="size-[19px] shrink-0" aria-hidden="true" />
             <span className="sr-only">Search PDF tools</span>
             <input
               ref={searchRef}
@@ -224,9 +225,9 @@ export function DashboardContent() {
                           : "size-10 border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14]"
                       )}
                     >
-                      <tool.icon className={isFeature ? "size-5" : "size-[18px]"} strokeWidth={1.7} aria-hidden="true" />
+                      <tool.icon className={isFeature ? "size-5" : "size-[18px]"} aria-hidden="true" />
                     </span>
-                    <ArrowUpRight
+                    <PiArrowUpRight
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
                         isFeature
@@ -351,9 +352,9 @@ export function DashboardContent() {
                             <span
                               className="size-10 flex items-center justify-center rounded-xl border border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14] transition-colors"
                             >
-                              <tool.icon className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
+                              <tool.icon className="size-[18px]" aria-hidden="true" />
                             </span>
-                            <ArrowUpRight
+                            <PiArrowUpRight
                               className="size-4 text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                               aria-hidden="true"
                             />
