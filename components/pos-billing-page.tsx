@@ -22,6 +22,7 @@ import {
   PiReceipt,
   PiShareNetwork,
   PiShoppingCartSimple,
+  PiStorefront,
   PiTrash,
   PiWallet,
   PiX,
@@ -371,17 +372,19 @@ export function PosBillingPage() {
   return (
     <div className="pos-billing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
       <div className="mx-auto isolate overflow-hidden">
-        <header className="relative z-20 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-black/12 bg-white/25 px-3 py-2 shadow-[0_8px_22px_-20px_rgba(0,0,0,0.48)] backdrop-blur-sm dark:border-white/[0.07] dark:bg-black/10 md:px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/10 bg-foreground text-background shadow-sm dark:border-white/15"><PiReceipt className="size-4" aria-hidden="true" /></span>
-            <div className="min-w-0"><p className="truncate text-xs font-semibold text-foreground">{shop.name}</p><p className="truncate text-[10px] text-muted-foreground">Local POS · automatically saved</p></div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden items-center rounded-lg border border-border/70 bg-background/45 p-0.5 sm:flex">
-              {(["sale", "payment", "receipt"] as PosStage[]).map((item, index) => <span key={item} className={`rounded-md px-2.5 py-1 text-[10px] font-medium capitalize ${stage === item ? "bg-foreground text-background shadow-sm" : "text-muted-foreground"}`}>{index + 1}. {item}</span>)}
+        <header className="relative z-20 flex min-h-11 items-center justify-between gap-4 border-b border-black/10 px-4 dark:border-white/[0.07]">
+          <button type="button" className="group flex min-w-0 items-center gap-2 text-left" onClick={() => setSettingsOpen(true)} aria-label="Edit shop details">
+            <PiStorefront className="size-4 shrink-0 text-muted-foreground transition-colors duration-75 group-hover:text-foreground" aria-hidden="true" />
+            <span className="truncate text-xs font-semibold text-foreground">{shop.name}</span>
+            <span className="hidden text-[9px] font-medium tracking-[0.14em] text-muted-foreground uppercase sm:inline">POS</span>
+          </button>
+          <div className="flex items-center gap-1">
+            <div className="mr-1 hidden items-center gap-1 sm:flex" aria-label="Checkout progress">
+              {(["sale", "payment", "receipt"] as PosStage[]).map((item, index) => <span key={item} className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] font-medium capitalize transition-colors duration-75 ${stage === item ? "text-foreground" : "text-muted-foreground/65"}`}><span className={`size-1 rounded-full ${stage === item ? "bg-foreground" : "bg-border"}`} />{index + 1}. {item}</span>)}
             </div>
-            <PixelSoftPillButton type="button" className="text-[11px] font-medium" contentClassName="flex h-8 items-center justify-center gap-2 px-3" roundedClassName="rounded-lg" onClick={() => setHeldOpen(true)}><PiClockCounterClockwise className="size-3.5" aria-hidden="true" /> Held{heldBills.length ? ` · ${heldBills.length}` : ""}</PixelSoftPillButton>
-            <button type="button" className={quietIconButton} onClick={() => setSettingsOpen(true)} aria-label="Shop settings"><PiGearSix aria-hidden="true" /></button>
+            <span className="mx-1 hidden h-4 w-px bg-border/80 sm:block" aria-hidden="true" />
+            <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[10px] font-medium text-muted-foreground outline-none transition-[background-color,color,transform] duration-75 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-white/[0.06]" onClick={() => setHeldOpen(true)}><PiClockCounterClockwise className="size-3.5" aria-hidden="true" /><span className="hidden sm:inline">Held{heldBills.length ? ` ${heldBills.length}` : ""}</span></button>
+            <button type="button" className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] duration-75 hover:bg-foreground/[0.055] hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-white/[0.06]" onClick={() => setSettingsOpen(true)} aria-label="Shop settings"><PiGearSix className="size-3.5" aria-hidden="true" /></button>
           </div>
         </header>
 
