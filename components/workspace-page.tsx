@@ -1,6 +1,7 @@
 import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
 
 import { DashboardContent } from "@/components/dashboard-page"
+import { GstFilingPrepPage } from "@/components/gst-filing-prep-page"
 import { GstInvoicePage } from "@/components/gst-invoice-page"
 import { PageManagementToolPage } from "@/components/page-management-tool-page"
 import { PosBillingPage } from "@/components/pos-billing-page"
@@ -33,6 +34,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/workflow-builder") return <WorkflowBuilderPage />
   if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
+  if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   return (
