@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   title: "Hell Yeah PDF",
   description: "Your complete PDF workspace.",
   icons: {
-    icon: [{ url: "/icon.svg?v=phosphor", type: "image/svg+xml" }],
-    shortcut: "/icon.svg?v=phosphor",
-    apple: "/icon.svg?v=phosphor",
+    icon: [{ url: "/icon.svg?v=brand-mark", type: "image/svg+xml" }],
+    shortcut: "/icon.svg?v=brand-mark",
+    apple: "/icon.svg?v=brand-mark",
   },
 };
 
