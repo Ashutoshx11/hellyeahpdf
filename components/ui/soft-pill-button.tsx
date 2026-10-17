@@ -8,7 +8,7 @@ export interface SoftPillButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: SoftPillVariant;
   as?: React.ElementType;
-  href?: any;
+  href?: string;
   target?: string;
   rel?: string;
   roundedClassName?: string;
@@ -50,8 +50,8 @@ const SoftPillButton = React.forwardRef<HTMLButtonElement, SoftPillButtonProps>(
             "pointer-events-none absolute inset-0 overflow-hidden transition-[background-color,border-color,box-shadow] duration-150 ease-out",
             radius,
             isPrimary
-              ? "bg-gradient-to-b from-neutral-900 via-neutral-900 to-neutral-950 border border-neutral-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,0.1)] dark:bg-gradient-to-b dark:from-white dark:via-white dark:to-neutral-100 dark:border-white/20 dark:shadow-[0_8px_32px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.9)]"
-              : "bg-white/80 hover:bg-white border border-black/[0.06] hover:border-black/[0.12] shadow-[0_1px_3px_rgba(0,0,0,0.03),0_4px_16px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] backdrop-blur-md dark:bg-card/50 dark:hover:bg-neutral-900/80 dark:border-white/[0.07] dark:hover:border-white/[0.15] dark:shadow-[0_2px_12px_rgba(0,0,0,0.25)] dark:hover:shadow-[0_6px_24px_rgba(0,0,0,0.4)]"
+              ? "border border-neutral-800 bg-gradient-to-b from-neutral-900 via-neutral-900 to-neutral-950 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,0.1)] dark:border-neutral-300 dark:bg-gradient-to-b dark:from-white dark:via-neutral-50 dark:to-neutral-200 dark:shadow-[0_1px_0_rgba(255,255,255,1)_inset,0_-1px_0_rgba(0,0,0,0.14)_inset,0_4px_10px_rgba(0,0,0,0.42)] dark:hover:border-neutral-200 dark:hover:from-white dark:hover:via-white dark:hover:to-neutral-100 dark:hover:shadow-[0_1px_0_rgba(255,255,255,1)_inset,0_-1px_0_rgba(0,0,0,0.1)_inset,0_6px_14px_rgba(0,0,0,0.48)]"
+              : "border border-black/[0.08] bg-white/95 shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_16px_rgba(0,0,0,0.03)] backdrop-blur-md hover:border-black/[0.14] hover:bg-white hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] dark:border-white/[0.12] dark:bg-neutral-900/95 dark:shadow-[0_2px_12px_rgba(0,0,0,0.35),inset_0_1px_rgba(255,255,255,0.05)] dark:hover:border-white/[0.2] dark:hover:bg-neutral-800/95 dark:hover:shadow-[0_6px_24px_rgba(0,0,0,0.48)]"
           )}
         >
           {/* Subtle top hairline highlight */}

@@ -3,33 +3,43 @@
 import * as React from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
+import { PdfScenicBackground } from "@/components/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/tool-card-graphics"
+import type { IconType } from "react-icons"
 import {
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Camera,
-  FileSignature,
-  FileText,
-  Files,
-  ImageIcon,
-  Minimize2,
-  PenLine,
-  ScanLine,
-  Scissors,
-  Search,
-  Sparkles,
-} from "lucide-react"
+  PiArrowClockwise,
+  PiArrowsInSimple,
+  PiArrowUpRight,
+  PiBriefcase,
+  PiCamera,
+  PiChatCircleText,
+  PiEyeSlash,
+  PiFiles,
+  PiFileText,
+  PiImage,
+  PiListChecks,
+  PiLock,
+  PiMagnifyingGlass,
+  PiPencilSimpleLine,
+  PiPresentation,
+  PiReceipt,
+  PiScan,
+  PiScissors,
+  PiShareNetwork,
+  PiSignature,
+  PiSparkle,
+} from "react-icons/pi"
 
 const quickTools = [
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PenLine },
-  { name: "Sign PDF", href: "/tools/security-privacy", icon: FileSignature },
-  { name: "Merge PDFs", href: "/tools/page-management", icon: Files },
-  { name: "Compress PDF", href: "/tools/page-management", icon: Minimize2 },
-  { name: "Split PDF", href: "/tools/page-management", icon: Scissors },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: FileText },
-  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: ImageIcon },
-  { name: "Scan Document", href: "/tools/scan-workflow", icon: Camera },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "Sign PDF", href: "/tools/security-privacy", icon: PiSignature, accent: "[--tool-accent:#349779]" },
+  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
+  { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
+  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
 ]
 
 const categories = [
@@ -47,23 +57,60 @@ const categories = [
 
 type Category = (typeof categories)[number]
 
-const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: typeof ScanLine }[] = [
-  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-workflow", icon: ScanLine },
-  { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/scan-workflow", icon: Sparkles },
-  { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/page-management", icon: Files },
-  { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/page-management", icon: Scissors },
-  { name: "Edit PDF", description: "Add and update text, shapes, links, and images.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PenLine },
-  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: FileSignature },
-  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: ImageIcon },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: FileText },
-  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: FileText },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: ImageIcon },
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: FileSignature },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PenLine },
-  { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: Sparkles },
-  { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: Search },
-  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: BriefcaseBusiness },
-  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: ArrowUpRight },
+const categoryAccent: Record<Exclude<Category, "All">, string> = {
+  "Scan & Workflow": "[--tool-accent:#3996a2]",
+  "Page Management": "[--tool-accent:#c58b3b]",
+  "Edit & Annotate": "[--tool-accent:#dd626c]",
+  "Convert → PDF": "[--tool-accent:#4a86c5]",
+  "Convert → Other": "[--tool-accent:#6476ca]",
+  "Security & Privacy": "[--tool-accent:#349779]",
+  "AI Tools": "[--tool-accent:#826bc4]",
+  Business: "[--tool-accent:#ba7447]",
+  "Collaborate & Share": "[--tool-accent:#458fa6]",
+}
+
+const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
+
+const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType }[] = [
+  // Scan & Workflow
+  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
+  { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
+
+  // Page Management
+  { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/merge-pdfs", icon: PiFiles },
+  { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/split-pdf", icon: PiScissors },
+  { name: "Organize Pages", description: "Reorder, duplicate, or delete specific pages easily.", category: "Page Management", href: "/tools/organize-pages", icon: PiFiles },
+  { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: PiArrowClockwise },
+
+  // Edit & Annotate
+  { name: "Edit PDF", description: "Add and update text, shapes, links, and images.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiPencilSimpleLine },
+  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiSignature },
+  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiListChecks },
+
+  // Convert → PDF
+  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiImage },
+  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText },
+
+  // Convert → Other
+  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText },
+  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage },
+
+  // Security & Privacy
+  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock },
+  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash },
+
+  // AI Tools
+  { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
+  { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: PiChatCircleText },
+
+  // Business
+  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: PiReceipt },
+  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase },
+
+  // Collaborate & Share
+  { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiShareNetwork },
+  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiPresentation },
+  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiArrowUpRight },
 ]
 
 export function DashboardContent() {
@@ -90,24 +137,19 @@ export function DashboardContent() {
     return isInCategory && matchesQuery
   })
 
-  const groupedTools = categories.slice(1).map((category) => ({
+  const groupedTools = toolCategories.map((category) => ({
     category,
     tools: visibleTools.filter((tool) => tool.category === category),
   })).filter((group) => group.tools.length > 0)
 
   return (
     <div className="relative isolate min-h-full text-foreground">
-      <div className="dashboard-nature-background pointer-events-none absolute top-0 right-0 z-0 hidden h-[760px] w-[68%] md:block" aria-hidden="true" />
+      <div className="dashboard-hero-background pointer-events-none absolute z-0 hidden lg:block" aria-hidden="true">
+        <PdfScenicBackground />
+      </div>
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
         <section aria-labelledby="dashboard-heading">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-            <span className="brand-mode-pill rounded-full border border-border bg-card/60 px-3 py-1.5">67 tools</span>
-            <span>Private by default</span>
-            <span aria-hidden="true">·</span>
-            <span>Works offline</span>
-          </div>
-
-          <h1 id="dashboard-heading" className="mt-7 max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
+          <h1 id="dashboard-heading" className="max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
             Your PDFs,
             <br />
             <span className="dashboard-title-accent">finally simple.</span>
@@ -117,7 +159,7 @@ export function DashboardContent() {
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
-            <Search className="size-[19px] shrink-0" aria-hidden="true" />
+            <PiMagnifyingGlass className="size-[19px] shrink-0" aria-hidden="true" />
             <span className="sr-only">Search PDF tools</span>
             <input
               ref={searchRef}
@@ -153,6 +195,7 @@ export function DashboardContent() {
                   contentClassName="flex h-full flex-col justify-between"
                   className={cn(
                     "text-left p-5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:-translate-y-0.5",
+                    tool.accent,
                     isFeature
                       ? "min-h-[292px] sm:col-span-2 lg:row-span-2 p-6 sm:p-7 relative overflow-hidden"
                       : "min-h-[140px] relative overflow-hidden"
@@ -161,14 +204,14 @@ export function DashboardContent() {
                   {isFeature ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 dark:opacity-60 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-85 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 saturate-75 dark:opacity-40 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-55 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
                       <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white dark:text-neutral-950" />
                     </div>
                   ) : (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-55 dark:opacity-15 transition-all duration-300 ease-out group-hover:opacity-80 dark:group-hover:opacity-30 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                      className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
                       <ToolCardGraphic toolName={tool.name} className="h-full w-full text-neutral-950 dark:text-white" />
                     </div>
@@ -182,9 +225,9 @@ export function DashboardContent() {
                           : "size-10 border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14]"
                       )}
                     >
-                      <tool.icon className={isFeature ? "size-5" : "size-[18px]"} strokeWidth={1.7} aria-hidden="true" />
+                      <tool.icon className={isFeature ? "size-5" : "size-[18px]"} aria-hidden="true" />
                     </span>
-                    <ArrowUpRight
+                    <PiArrowUpRight
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
                         isFeature
@@ -217,60 +260,128 @@ export function DashboardContent() {
           </div>
         </section>
 
-        <section className="mt-24 border-t border-border pt-16" aria-labelledby="professional-tools-heading">
-          <div className="grid gap-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
-            <div>
-              <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Explore</p>
-              <h2 id="professional-tools-heading" className="mt-2 text-[28px] leading-[1.05] font-semibold tracking-[-0.045em]">Every tool.<br />One quiet place.</h2>
-              <p className="mt-4 text-[13px] leading-5 text-muted-foreground">Browse the full toolkit by what you need to accomplish.</p>
+        <section className="mt-24 border-t border-border/70 pt-16" aria-labelledby="professional-tools-heading">
+          {/* Section Header */}
+          <div className="max-w-[680px]">
+            <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+              <span className="inline-block size-1.5 rounded-full bg-primary" aria-hidden="true" />
+              <span>Full Toolkit</span>
+              <span aria-hidden="true">·</span>
+              <span>67 Tools</span>
+            </div>
+            <h2 id="professional-tools-heading" className="mt-2.5 text-[28px] sm:text-[32px] font-semibold tracking-[-0.04em] text-foreground">
+              Professional PDF Tools
+            </h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+              All-in-one free PDF toolkit. 67 tools, no watermark, no sign-up, works offline.
+            </p>
+          </div>
 
-              <div className="no-scrollbar mt-7 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:items-start" role="tablist" aria-label="PDF tool categories">
-                {categories.map((category) => (
+          {/* Horizontal Category Pill Bar */}
+          <div className="relative mt-8">
+            <div
+              className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)]"
+              role="tablist"
+              aria-label="PDF tool categories"
+            >
+              {categories.map((category) => {
+                const isSelected = activeCategory === category
+
+                return (
                   <button
                     key={category}
                     type="button"
                     role="tab"
-                    aria-selected={activeCategory === category}
+                    aria-selected={isSelected}
                     onClick={() => setActiveCategory(category)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-left text-[12px] transition-colors ${activeCategory === category
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                      }`}
+                    className={`shrink-0 rounded-full border px-4 py-1.5 text-[13px] transition-all duration-150 whitespace-nowrap active:scale-[0.98] ${
+                      isSelected
+                        ? "border-foreground/35 bg-foreground/10 font-medium text-foreground shadow-[0_1px_8px_rgba(0,0,0,0.06)] dark:border-white/35 dark:bg-white/10 dark:text-white dark:shadow-[0_1px_8px_rgba(255,255,255,0.05)]"
+                        : "border-border/70 bg-card/30 text-muted-foreground hover:border-foreground/25 hover:bg-card/70 hover:text-foreground dark:border-white/10 dark:bg-card/20 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                    }`}
                   >
                     {category}
                   </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Tools Area */}
+          <div className="mt-12">
+            {groupedTools.length ? (
+              <div className="space-y-12">
+                {groupedTools.map((group) => (
+                  <section
+                    key={group.category}
+                    aria-labelledby={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`}
+                    className={categoryAccent[group.category]}
+                  >
+                    {/* Category hairline divider */}
+                    <div className="mb-6 flex items-center gap-3">
+                      <h3 id={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`} className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{group.category}</h3>
+                      <div className="h-px flex-1 bg-border/40" />
+                      <span className="text-[11px] font-medium tabular-nums text-muted-foreground/60">
+                        {group.tools.length} {group.tools.length === 1 ? "tool" : "tools"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                      {group.tools.map((tool) => (
+                        <SoftPillButton
+                          key={tool.name}
+                          as={Link}
+                          href={tool.href}
+                          variant="secondary"
+                          roundedClassName="rounded-2xl"
+                          contentClassName="flex h-full flex-col justify-between"
+                          className="text-left p-5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:-translate-y-0.5 min-h-[148px] relative overflow-hidden"
+                        >
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                          >
+                            <ToolCardGraphic
+                              toolName={tool.name}
+                              icon={tool.icon}
+                              className="h-full w-full text-neutral-950 dark:text-white"
+                            />
+                          </div>
+
+                          <div className="flex items-start justify-between w-full relative z-10">
+                            <span
+                              className="size-10 flex items-center justify-center rounded-xl border border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14] transition-colors"
+                            >
+                              <tool.icon className="size-[18px]" aria-hidden="true" />
+                            </span>
+                            <PiArrowUpRight
+                              className="size-4 text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                              aria-hidden="true"
+                            />
+                          </div>
+
+                          <div className="mt-auto pt-5 relative z-10">
+                            <span className="block text-[15px] font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white">
+                              {tool.name}
+                            </span>
+                            {tool.description && (
+                              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground line-clamp-2">
+                                {tool.description}
+                              </p>
+                            )}
+                          </div>
+                        </SoftPillButton>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
-            </div>
-
-            <div>
-              {groupedTools.length ? groupedTools.map((group) => (
-                <section key={group.category} className="mb-10" aria-labelledby={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`}>
-                  <h3 id={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`} className="border-b border-border pb-3 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-                    {group.category}
-                  </h3>
-                  <div>
-                    {group.tools.map((tool) => (
-                      <Link key={tool.name} href={tool.href} className="group flex min-h-[72px] items-center gap-4 border-b border-border/70 py-3 transition-colors hover:text-foreground">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card/70 transition-colors group-hover:border-muted-foreground/60">
-                          <tool.icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[14px] font-medium">{tool.name}</span>
-                          <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{tool.description}</span>
-                        </span>
-                        <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" aria-hidden="true" />
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              )) : (
-                <div className="rounded-2xl border border-dashed border-border py-14 text-center">
-                  <p className="text-sm font-medium">No tools found</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Try a different search or category.</p>
-                </div>
-              )}
-            </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border py-16 text-center">
+                <p className="text-sm font-medium">No tools found</p>
+                <p className="mt-1 text-xs text-muted-foreground">Try a different search or category.</p>
+              </div>
+            )}
           </div>
         </section>
       </div>

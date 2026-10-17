@@ -2,6 +2,12 @@ import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
 
 import { CollaborateSharePage } from "@/components/collaborate-share-page"
 import { DashboardContent } from "@/components/dashboard-page"
+import { GstFilingPrepPage } from "@/components/gst-filing-prep-page"
+import { GstInvoicePage } from "@/components/gst-invoice-page"
+import { PageManagementToolPage } from "@/components/page-management-tool-page"
+import { PosBillingPage } from "@/components/pos-billing-page"
+import { ScanDocumentPage } from "@/components/scan-document-page"
+import { WorkflowBuilderPage } from "@/components/workflow-builder-page"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 
 const highlights = [
@@ -10,9 +16,28 @@ const highlights = [
   { label: "Automations", value: "6", icon: WandSparkles },
 ]
 
+const pageManagementPaths = new Set([
+  "/tools/merge-pdfs",
+  "/tools/compress-pdf",
+  "/tools/split-pdf",
+  "/tools/alternate-mix",
+  "/tools/pages-per-sheet",
+  "/tools/flip-mirror",
+  "/tools/organize-pages",
+  "/tools/rotate-pdf",
+  "/tools/crop-resize",
+  "/tools/pdf-to-zip",
+])
+
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
   if (route.path === "/tools/collaborate-share") return <CollaborateSharePage />
+  if (route.path === "/tools/scan-document") return <ScanDocumentPage />
+  if (route.path === "/tools/workflow-builder") return <WorkflowBuilderPage />
+  if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
+  if (route.path === "/tools/pos-billing") return <PosBillingPage />
+  if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
+  if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   return (
     <div className="flex min-h-full flex-col gap-5 p-4 md:p-6">
