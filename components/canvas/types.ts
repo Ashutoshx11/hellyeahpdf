@@ -30,11 +30,13 @@ export interface BaseElement {
   sloppiness: Sloppiness;
   opacity: number;
   isDeleted: boolean;
+  shadow?: boolean;
 }
 
 export interface RectangleElement extends BaseElement {
   type: "rectangle";
   edgeStyle: EdgeStyle;
+  cornerRadius?: number;
 }
 
 export interface EllipseElement extends BaseElement {

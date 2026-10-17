@@ -70,15 +70,22 @@ export function renderElement(
   if (element.isDeleted) return;
 
   ctx.save();
-  ctx.globalAlpha = element.opacity;
 
-  // Apply rotation if any
   if (element.angle !== 0) {
-    const cx = element.x + element.width / 2;
-    const cy = element.y + element.height / 2;
+    const bounds = getBoundingBox(element);
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
     ctx.translate(cx, cy);
     ctx.rotate(element.angle);
     ctx.translate(-cx, -cy);
+  }
+
+  ctx.save();
+  ctx.globalAlpha = element.opacity;
+  if (element.shadow) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
   }
 
   const rc = rough.canvas(ctx.canvas);
@@ -121,10 +128,17 @@ export function renderElement(
 
   ctx.restore();
 
-  // Draw selection box
   if (isSelected) {
     renderSelectionBox(ctx, element);
   }
+
+  ctx.restore();
+}
+
+export function getCornerRadius(element: RectangleElement): number {
+  if (element.edgeStyle !== "round") return 0;
+  const max = Math.min(Math.abs(element.width), Math.abs(element.height)) / 2;
+  return Math.min(element.cornerRadius ?? Math.min(Math.abs(element.width), Math.abs(element.height)) * 0.15, max);
 }
 
 // Simple hash function for consistent randomness
@@ -144,12 +158,12 @@ function renderRectangle(
   element: RectangleElement,
   options: RenderOptions
 ) {
-  const { x, y, width, height, edgeStyle } = element;
-  
+  const { x, y, width, height } = element;
+  const roundness = getCornerRadius(element);
+
   // For architect mode (roughness 0), use native canvas for cleaner lines
   if (options.roughness === 0) {
-    const roundness = edgeStyle === "round" ? Math.min(Math.abs(width), Math.abs(height)) * 0.15 : 0;
-    
+
     ctx.beginPath();
     ctx.strokeStyle = options.stroke;
     ctx.lineWidth = options.strokeWidth;
@@ -170,9 +184,9 @@ function renderRectangle(
   }
 
   // For hand-drawn styles, use rough.js
-  if (edgeStyle === "round") {
+  if (roundness > 0) {
     // Rough.js doesn't support rounded rectangles directly, so we draw rounded corners manually
-    const r = Math.min(Math.abs(width), Math.abs(height)) * 0.15;
+    const r = roundness;
     const w = width;
     const h = height;
     
