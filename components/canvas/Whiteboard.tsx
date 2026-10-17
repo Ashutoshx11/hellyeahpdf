@@ -13,7 +13,6 @@ import {
   FreedrawIcon,
   TextIcon,
   EraserIcon,
-  LibraryIcon,
   LockIcon,
   UnlockIcon,
   ZoomInIcon,
@@ -22,14 +21,16 @@ import {
   TrashIcon,
   ExportIcon,
   HelpIcon,
+  SidebarIcon,
 } from "./icons";
-import type { BaseElement, CanvasElement, ElementType, Point } from "./types";
+import type { CanvasElement, ElementType, Point } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { renderElement } from "./renderer";
+import DesignSidebar, { CANVAS_BG_COLORS, type ShapeStyle } from "./DesignSidebar";
 
-type Tool = 
+type Tool =
   | "selection"
-  | "hand" 
+  | "hand"
   | "rectangle"
   | "diamond"
   | "ellipse"
@@ -38,22 +39,6 @@ type Tool =
   | "freedraw"
   | "text"
   | "eraser";
-
-type StrokeStyle = "solid" | "dashed" | "dotted";
-type Sloppiness = "architect" | "artist" | "cartoonist";
-type EdgeStyle = "sharp" | "round";
-
-type ElementStyleUpdates = Partial<
-  Pick<
-    BaseElement,
-    | "strokeColor"
-    | "fillColor"
-    | "strokeWidth"
-    | "strokeStyle"
-    | "sloppiness"
-    | "opacity"
-  >
-> & { edgeStyle?: EdgeStyle };
 
 interface WhiteboardProps {
   roomId?: string;
@@ -78,86 +63,75 @@ const TOOLS: {
   { type: "eraser", icon: EraserIcon, shortcut: "E" },
 ];
 
-// Excalidraw color palette
-const STROKE_COLORS = [
-  "#ffffff", // white
-  "#ff8787", // light red
-  "#51cf66", // green
-  "#339af0", // blue  
-  "#fcc419", // yellow
-  "#1e1e1e", // black
-];
+const DRAWING_TOOLS = new Set<Tool>(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text"]);
 
-const BACKGROUND_COLORS = [
-  "transparent",
-  "#2b4a3f", // dark green
-  "#3d5a4f", // medium green
-  "#4a5a40", // olive
-  "#3a4a5a", // dark blue
-  "#4a4a3a", // dark yellow/brown
-];
+const DEFAULT_STYLE: ShapeStyle = {
+  strokeColor: "#ffffff",
+  backgroundColor: "transparent",
+  strokeWidth: 2,
+  strokeStyle: "solid",
+  sloppiness: "artist",
+  edgeStyle: "round",
+  opacity: 100,
+};
 
-const CANVAS_BG_COLORS = [
-  "#121212", // dark
-  "#1e1e1e",
-  "#2d2d2d",
-  "#3d3d3d",
-  "#ffffff", // light
-];
+const ELEMENT_LABELS: Record<ElementType, string> = {
+  selection: "Selection",
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  line: "Line",
+  arrow: "Arrow",
+  freedraw: "Drawing",
+  text: "Text",
+};
 
 export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  
+
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeTool, setActiveTool] = useState<Tool>("selection");
   const [isLocked, setIsLocked] = useState(false);
-  
+
   const [zoom, setZoom] = useState(1);
   const [scrollX, setScrollX] = useState(0);
   const [scrollY, setScrollY] = useState(0);
-  
-  // Shape properties
-  const [strokeColor, setStrokeColor] = useState("#ffffff");
-  const [backgroundColor, setBackgroundColor] = useState("transparent");
-  const [strokeWidth, setStrokeWidth] = useState<1 | 2 | 4>(2);
-  const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>("solid");
-  const [sloppiness, setSloppiness] = useState<Sloppiness>("artist");
-  const [edgeStyle, setEdgeStyle] = useState<EdgeStyle>("round");
-  const [opacity, setOpacity] = useState(100);
-  
-  // Canvas background
-  const [canvasBgColor, setCanvasBgColor] = useState("#121212");
-  
-  // Menu state
+
+  const [style, setStyle] = useState<ShapeStyle>(DEFAULT_STYLE);
+  const [canvasBgColor, setCanvasBgColor] = useState(CANVAS_BG_COLORS[0]);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [customStrokeColor, setCustomStrokeColor] = useState("#ffffff");
-  const [customBgColor, setCustomBgColor] = useState("#2b4a3f");
-  
+
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentElement, setCurrentElement] = useState<CanvasElement | null>(null);
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
 
-  // Update selected element properties
-  const updateSelectedElement = useCallback((updates: ElementStyleUpdates) => {
-    if (selectedIds.size === 0) return;
-    const { edgeStyle: nextEdgeStyle, ...sharedUpdates } = updates;
+  const handleStyleChange = useCallback(
+    (updates: Partial<ShapeStyle>) => {
+      setStyle((prev) => ({ ...prev, ...updates }));
+      if (selectedIds.size === 0) return;
 
-    setElements((prev) => prev.map((element) => {
-      if (!selectedIds.has(element.id)) return element;
+      const { backgroundColor, opacity, edgeStyle, ...rest } = updates;
+      const shared: Partial<CanvasElement> = { ...rest };
+      if (backgroundColor !== undefined) shared.fillColor = backgroundColor;
+      if (opacity !== undefined) shared.opacity = opacity / 100;
 
-      const updatedElement = { ...element, ...sharedUpdates };
-      if (updatedElement.type === "rectangle" && nextEdgeStyle !== undefined) {
-        return { ...updatedElement, edgeStyle: nextEdgeStyle };
-      }
+      setElements((prev) =>
+        prev.map((element) => {
+          if (!selectedIds.has(element.id)) return element;
+          const updated = { ...element, ...shared } as CanvasElement;
+          if (updated.type === "rectangle" && edgeStyle !== undefined) {
+            return { ...updated, edgeStyle };
+          }
+          return updated;
+        })
+      );
+    },
+    [selectedIds]
+  );
 
-      return updatedElement;
-    }));
-  }, [selectedIds]);
-
-  // Resize observer
   useEffect(() => {
     if (!containerRef.current) return;
     const resizeObserver = new ResizeObserver((entries) => {
@@ -170,7 +144,6 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     return () => resizeObserver.disconnect();
   }, []);
 
-  // Get mouse position
   const getCanvasPoint = useCallback(
     (e: React.MouseEvent | MouseEvent): Point => {
       const canvas = canvasRef.current;
@@ -183,7 +156,6 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     [zoom, scrollX, scrollY]
   );
 
-  // Render
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -197,7 +169,6 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     canvas.style.height = `${canvasSize.height}px`;
     ctx.scale(dpr, dpr);
 
-    // Background
     ctx.fillStyle = canvasBgColor;
     ctx.fillRect(0, 0, canvasSize.width, canvasSize.height);
 
@@ -205,12 +176,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     ctx.scale(zoom, zoom);
     ctx.translate(scrollX, scrollY);
 
-    // Elements
     elements.forEach((el) => {
       renderElement(ctx, el, selectedIds.has(el.id));
     });
 
-    // Current element
     if (currentElement) {
       renderElement(ctx, currentElement, false);
     }
@@ -218,7 +187,6 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     ctx.restore();
   }, [elements, currentElement, selectedIds, canvasSize, zoom, scrollX, scrollY, canvasBgColor]);
 
-  // Mouse handlers
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       if (isLocked) return;
@@ -232,11 +200,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
       if (activeTool === "selection") {
         const element = getElementAtPosition(elements, point.x, point.y);
-        if (element) {
-          setSelectedIds(new Set([element.id]));
-        } else {
-          setSelectedIds(new Set());
-        }
+        setSelectedIds(element ? new Set([element.id]) : new Set());
       } else if (activeTool === "eraser") {
         const element = getElementAtPosition(elements, point.x, point.y);
         if (element) {
@@ -245,18 +209,18 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       } else {
         const toolType = activeTool === "diamond" ? "rectangle" : activeTool;
         const newElement = createElement(toolType as ElementType, point.x, point.y, {
-          strokeColor,
-          fillColor: backgroundColor,
-          strokeWidth,
-          strokeStyle,
-          sloppiness,
-          edgeStyle,
-          opacity: opacity / 100,
+          strokeColor: style.strokeColor,
+          fillColor: style.backgroundColor,
+          strokeWidth: style.strokeWidth,
+          strokeStyle: style.strokeStyle,
+          sloppiness: style.sloppiness,
+          edgeStyle: style.edgeStyle,
+          opacity: style.opacity / 100,
         });
         setCurrentElement(newElement);
       }
     },
-    [activeTool, elements, getCanvasPoint, isLocked, strokeColor, backgroundColor, strokeWidth, strokeStyle, sloppiness, edgeStyle, opacity]
+    [activeTool, elements, getCanvasPoint, isLocked, style]
   );
 
   const handleMouseMove = useCallback(
@@ -265,8 +229,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       const point = getCanvasPoint(e);
 
       if (activeTool === "hand") {
-        const dx = (e.movementX) / zoom;
-        const dy = (e.movementY) / zoom;
+        const dx = e.movementX / zoom;
+        const dy = e.movementY / zoom;
         setScrollX((prev) => prev + dx);
         setScrollY((prev) => prev + dy);
         return;
@@ -321,19 +285,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setStartPoint(null);
   }, [currentElement]);
 
-  // Wheel zoom/pan
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
-      const delta = -e.deltaY * 0.001;
-      setZoom((prev) => Math.min(Math.max(prev + delta, 0.1), 5));
-    } else {
-      setScrollX((prev) => prev - e.deltaX / zoom);
-      setScrollY((prev) => prev - e.deltaY / zoom);
-    }
-  }, [zoom]);
+  const handleWheel = useCallback(
+    (e: React.WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        const delta = -e.deltaY * 0.001;
+        setZoom((prev) => Math.min(Math.max(prev + delta, 0.1), 5));
+      } else {
+        setScrollX((prev) => prev - e.deltaX / zoom);
+        setScrollY((prev) => prev - e.deltaY / zoom);
+      }
+    },
+    [zoom]
+  );
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -344,25 +308,35 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         return;
       }
 
-      const key = e.key.toLowerCase();
-      const tool = TOOLS.find((t) => t.shortcut.toLowerCase() === key);
-      if (tool) {
-        setActiveTool(tool.type);
+      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+        e.preventDefault();
+        setSidebarOpen((open) => !open);
+        return;
       }
 
       if ((e.ctrlKey || e.metaKey) && e.key === "=") {
         e.preventDefault();
         setZoom((prev) => Math.min(prev + 0.1, 5));
+        return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "-") {
         e.preventDefault();
         setZoom((prev) => Math.max(prev - 0.1, 0.1));
+        return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "0") {
         e.preventDefault();
         setZoom(1);
         setScrollX(0);
         setScrollY(0);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      const tool = TOOLS.find((t) => t.shortcut.toLowerCase() === key);
+      if (tool) {
+        setActiveTool(tool.type);
       }
     };
 
@@ -370,434 +344,204 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedIds]);
 
-  // Close menu on outside click
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (menuOpen && !target.closest('.main-menu-container')) {
+      if (menuOpen && !target.closest(".main-menu-container")) {
         setMenuOpen(false);
       }
     };
-    document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
   }, [menuOpen]);
 
-  // Reset canvas
+  // Keep the page from scrolling/zooming while the wheel is used on the canvas.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const preventDefault = (e: WheelEvent) => e.preventDefault();
+    canvas.addEventListener("wheel", preventDefault, { passive: false });
+    return () => canvas.removeEventListener("wheel", preventDefault);
+  }, []);
+
   const resetCanvas = () => {
     setElements([]);
     setSelectedIds(new Set());
     setMenuOpen(false);
   };
 
-  // Check if current tool or selection supports properties
-  const showPropertiesPanel = activeTool !== "hand" && activeTool !== "eraser";
+  const selectedElements = elements.filter((el) => selectedIds.has(el.id));
+  const showShapeSections = selectedElements.length > 0 || DRAWING_TOOLS.has(activeTool);
+  const selectionLabel =
+    selectedElements.length > 1
+      ? `${selectedElements.length} elements`
+      : selectedElements.length === 1
+        ? ELEMENT_LABELS[selectedElements[0].type]
+        : null;
 
   return (
-    <div 
-      ref={containerRef}
-      className="excalidraw-container"
-      data-tool={activeTool}
-      data-room-id={roomId}
-      data-theme={theme}
-    >
-      {/* Canvas */}
-      <canvas
-        ref={canvasRef}
-        className="excalidraw-canvas"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onWheel={handleWheel}
-      />
+    <div className="editor-root" data-theme={theme}>
+      <div
+        ref={containerRef}
+        className="excalidraw-container"
+        data-tool={activeTool}
+        data-room-id={roomId}
+      >
+        <canvas
+          ref={canvasRef}
+          className="excalidraw-canvas"
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onWheel={handleWheel}
+        />
 
-      {/* Main Menu (Hamburger) */}
-      <div className="main-menu-container">
-        <button 
-          className="main-menu-trigger Island"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen(!menuOpen);
-          }}
-          title="Menu"
-        >
-          <MenuIcon size={20} />
-        </button>
-        
-        {menuOpen && (
-          <div className="main-menu-dropdown Island">
-            <button className="menu-item">
-              <span className="menu-item__icon">📂</span>
-              <span>Open .excalidraw file</span>
-            </button>
-            <button className="menu-item">
-              <span className="menu-item__icon">💾</span>
-              <span>Save as .excalidraw</span>
-            </button>
-            
-            <div className="menu-separator" />
-            
-            <button className="menu-item">
-              <span className="menu-item__icon">📚</span>
-              <span>Import library (.excalidrawlib)</span>
-            </button>
-            
-            <div className="menu-separator" />
-            
-            <button className="menu-item" onClick={resetCanvas}>
-              <TrashIcon size={16} />
-              <span>Reset the canvas</span>
-            </button>
-            <button className="menu-item">
-              <ExportIcon size={16} />
-              <span>Export image...</span>
-              <span className="menu-item__shortcut">Ctrl+Shift+E</span>
-            </button>
-            
-            <div className="menu-separator" />
-            
-            <div className="menu-section">
-              <label className="menu-section__label">Canvas background</label>
-              <div className="menu-color-picker">
-                {CANVAS_BG_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    className={`color-swatch color-swatch--canvas ${canvasBgColor === color ? "color-swatch--selected" : ""}`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => setCanvasBgColor(color)}
-                  />
-                ))}
-              </div>
-            </div>
-            
-            <div className="menu-separator" />
-            
-            <button className="menu-item">
-              <HelpIcon size={16} />
-              <span>Help</span>
-              <span className="menu-item__shortcut">?</span>
-            </button>
-          </div>
-        )}
-      </div>
+        <div className="main-menu-container">
+          <button
+            className="main-menu-trigger Island"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen(!menuOpen);
+            }}
+            title="Menu"
+          >
+            <MenuIcon size={20} />
+          </button>
 
-      {/* Left Panel - Shape Properties */}
-      {showPropertiesPanel && (
-        <div className="properties-panel">
-          <div className="Island properties-panel__content">
-            {/* Stroke Color */}
-            <div className="property-group">
-              <label className="property-label">Stroke</label>
-              <div className="color-picker-row">
-                {STROKE_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    className={`color-swatch ${strokeColor === color ? "color-swatch--selected" : ""}`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => {
-                      setStrokeColor(color);
-                      updateSelectedElement({ strokeColor: color });
-                    }}
-                  />
-                ))}
-                {/* Custom color picker */}
-                <div className="color-swatch color-swatch--custom">
-                  <input
-                    type="color"
-                    value={customStrokeColor}
-                    onChange={(e) => {
-                      setCustomStrokeColor(e.target.value);
-                      setStrokeColor(e.target.value);
-                      updateSelectedElement({ strokeColor: e.target.value });
-                    }}
-                    className="color-input-hidden"
-                  />
+          {menuOpen && (
+            <div className="main-menu-dropdown Island">
+              <button className="menu-item" onClick={resetCanvas}>
+                <TrashIcon size={16} />
+                <span>Reset the canvas</span>
+              </button>
+              <button className="menu-item">
+                <ExportIcon size={16} />
+                <span>Export image...</span>
+                <span className="menu-item__shortcut">Ctrl+Shift+E</span>
+              </button>
+
+              <div className="menu-separator" />
+
+              <div className="menu-section">
+                <label className="menu-section__label">Canvas background</label>
+                <div className="menu-color-picker">
+                  {CANVAS_BG_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      className={`color-swatch color-swatch--canvas ${canvasBgColor === color ? "color-swatch--selected" : ""}`}
+                      style={{ backgroundColor: color }}
+                      onClick={() => setCanvasBgColor(color)}
+                    />
+                  ))}
                 </div>
               </div>
-            </div>
 
-            {/* Background Color */}
-            <div className="property-group">
-              <label className="property-label">Background</label>
-              <div className="color-picker-row">
-                <button
-                  className={`color-swatch color-swatch--transparent ${backgroundColor === "transparent" ? "color-swatch--selected" : ""}`}
-                  onClick={() => {
-                    setBackgroundColor("transparent");
-                    updateSelectedElement({ fillColor: "transparent" });
-                  }}
-                />
-                {BACKGROUND_COLORS.slice(1).map((color) => (
-                  <button
-                    key={color}
-                    className={`color-swatch ${backgroundColor === color ? "color-swatch--selected" : ""}`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => {
-                      setBackgroundColor(color);
-                      updateSelectedElement({ fillColor: color });
-                    }}
-                  />
-                ))}
-                {/* Custom color picker */}
-                <div className="color-swatch color-swatch--custom">
-                  <input
-                    type="color"
-                    value={customBgColor}
-                    onChange={(e) => {
-                      setCustomBgColor(e.target.value);
-                      setBackgroundColor(e.target.value);
-                      updateSelectedElement({ fillColor: e.target.value });
-                    }}
-                    className="color-input-hidden"
-                  />
-                </div>
-              </div>
-            </div>
+              <div className="menu-separator" />
 
-            {/* Stroke Width */}
-            <div className="property-group">
-              <label className="property-label">Stroke width</label>
-              <div className="button-group">
-                {([1, 2, 4] as const).map((width) => (
-                  <button
-                    key={width}
-                    className={`property-btn ${strokeWidth === width ? "property-btn--selected" : ""}`}
-                    onClick={() => {
-                      setStrokeWidth(width);
-                      updateSelectedElement({ strokeWidth: width });
-                    }}
-                    title={width === 1 ? "Thin" : width === 2 ? "Medium" : "Bold"}
-                  >
-                    <svg width="24" height="24" viewBox="0 0 24 24">
-                      <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" strokeWidth={width} strokeLinecap="round" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
+              <button className="menu-item">
+                <HelpIcon size={16} />
+                <span>Help</span>
+                <span className="menu-item__shortcut">?</span>
+              </button>
             </div>
-
-            {/* Stroke Style */}
-            <div className="property-group">
-              <label className="property-label">Stroke style</label>
-              <div className="button-group">
-                <button
-                  className={`property-btn ${strokeStyle === "solid" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setStrokeStyle("solid");
-                    updateSelectedElement({ strokeStyle: "solid" });
-                  }}
-                  title="Solid"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <button
-                  className={`property-btn ${strokeStyle === "dashed" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setStrokeStyle("dashed");
-                    updateSelectedElement({ strokeStyle: "dashed" });
-                  }}
-                  title="Dashed"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" strokeWidth="2" strokeDasharray="6 3" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <button
-                  className={`property-btn ${strokeStyle === "dotted" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setStrokeStyle("dotted");
-                    updateSelectedElement({ strokeStyle: "dotted" });
-                  }}
-                  title="Dotted"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" strokeWidth="2" strokeDasharray="2 3" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            {/* Sloppiness */}
-            <div className="property-group">
-              <label className="property-label">Sloppiness</label>
-              <div className="button-group">
-                <button
-                  className={`property-btn ${sloppiness === "architect" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setSloppiness("architect");
-                    updateSelectedElement({ sloppiness: "architect" });
-                  }}
-                  title="Architect"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <path d="M4 16 C8 14, 12 14, 20 16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <button
-                  className={`property-btn ${sloppiness === "artist" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setSloppiness("artist");
-                    updateSelectedElement({ sloppiness: "artist" });
-                  }}
-                  title="Artist"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <path d="M4 16 C6 13, 10 17, 14 14 C18 11, 18 15, 20 14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <button
-                  className={`property-btn ${sloppiness === "cartoonist" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setSloppiness("cartoonist");
-                    updateSelectedElement({ sloppiness: "cartoonist" });
-                  }}
-                  title="Cartoonist"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <path d="M4 16 C5 10, 8 20, 12 12 C16 4, 17 18, 20 14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            {/* Edges */}
-            <div className="property-group">
-              <label className="property-label">Edges</label>
-              <div className="button-group">
-                <button
-                  className={`property-btn ${edgeStyle === "sharp" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setEdgeStyle("sharp");
-                    updateSelectedElement({ edgeStyle: "sharp" });
-                  }}
-                  title="Sharp"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <rect x="5" y="5" width="14" height="14" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                  </svg>
-                </button>
-                <button
-                  className={`property-btn ${edgeStyle === "round" ? "property-btn--selected" : ""}`}
-                  onClick={() => {
-                    setEdgeStyle("round");
-                    updateSelectedElement({ edgeStyle: "round" });
-                  }}
-                  title="Round"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24">
-                    <rect x="5" y="5" width="14" height="14" rx="3" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            {/* Opacity */}
-            <div className="property-group">
-              <label className="property-label">Opacity</label>
-              <div className="opacity-container">
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={opacity}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value);
-                    setOpacity(val);
-                    updateSelectedElement({ opacity: val / 100 });
-                  }}
-                  className="opacity-slider"
-                />
-                <div className="opacity-labels">
-                  <span>0</span>
-                  <span>100</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
-      )}
 
-      {/* Top toolbar */}
-      <div className="App-toolbar-container">
-        <div className="Island">
-          <div className="App-toolbar">
-            {/* Lock button */}
-            <button
-              className={`ToolIcon ${isLocked ? "ToolIcon--selected" : ""}`}
-              onClick={() => setIsLocked(!isLocked)}
-              title={isLocked ? "Unlock" : "Lock"}
-            >
-              <div className="ToolIcon__icon">
-                {isLocked ? <LockIcon size={22} /> : <UnlockIcon size={22} />}
-              </div>
-            </button>
-
-            <div className="App-toolbar__divider" />
-
-            {/* Tool buttons */}
-            {TOOLS.map((tool) => (
+        <div className="App-toolbar-container">
+          <div className="Island">
+            <div className="App-toolbar">
               <button
-                key={tool.type}
-                className={`ToolIcon ${activeTool === tool.type ? "ToolIcon--selected" : ""} ${tool.fillable ? "fillable" : ""}`}
-                onClick={() => setActiveTool(tool.type)}
-                title={`${tool.type} (${tool.shortcut})`}
+                className={`ToolIcon ${isLocked ? "ToolIcon--selected" : ""}`}
+                onClick={() => setIsLocked(!isLocked)}
+                title={isLocked ? "Unlock" : "Lock"}
               >
                 <div className="ToolIcon__icon">
-                  <tool.icon size={22} />
+                  {isLocked ? <LockIcon size={22} /> : <UnlockIcon size={22} />}
                 </div>
-                <span className="ToolIcon__keybinding">{tool.shortcut}</span>
               </button>
-            ))}
+
+              <div className="App-toolbar__divider" />
+
+              {TOOLS.map((tool) => (
+                <button
+                  key={tool.type}
+                  className={`ToolIcon ${activeTool === tool.type ? "ToolIcon--selected" : ""} ${tool.fillable ? "fillable" : ""}`}
+                  onClick={() => setActiveTool(tool.type)}
+                  title={`${tool.type} (${tool.shortcut})`}
+                >
+                  <div className="ToolIcon__icon">
+                    <tool.icon size={22} />
+                  </div>
+                  <span className="ToolIcon__keybinding">{tool.shortcut}</span>
+                </button>
+              ))}
+            </div>
           </div>
+          <p className="App-toolbar__hint">
+            To move canvas, hold Scroll wheel or Space while dragging, or use the hand tool
+          </p>
+        </div>
+
+        <div className="layer-ui__wrapper__top-right">
+          <button
+            className={`default-sidebar-trigger ${sidebarOpen ? "default-sidebar-trigger--active" : ""}`}
+            onClick={() => setSidebarOpen((open) => !open)}
+            title={sidebarOpen ? "Hide sidebar (Ctrl+\\)" : "Show sidebar (Ctrl+\\)"}
+            aria-pressed={sidebarOpen}
+          >
+            <SidebarIcon size={20} />
+          </button>
+        </div>
+
+        <div className="App-bottom-bar">
+          <div className="Island">
+            <div className="zoom-actions">
+              <button
+                className="zoom-button"
+                onClick={() => setZoom((prev) => Math.max(prev - 0.1, 0.1))}
+                title="Zoom out"
+              >
+                <ZoomOutIcon size={18} />
+              </button>
+              <button
+                className="zoom-button zoom-value"
+                onClick={() => {
+                  setZoom(1);
+                  setScrollX(0);
+                  setScrollY(0);
+                }}
+                title="Reset zoom"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                className="zoom-button"
+                onClick={() => setZoom((prev) => Math.min(prev + 0.1, 5))}
+                title="Zoom in"
+              >
+                <ZoomInIcon size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="help-icon">
+          <button title="Help">?</button>
         </div>
       </div>
 
-      {/* Top right - Library button */}
-      <div className="layer-ui__wrapper__top-right">
-        <button className="default-sidebar-trigger" title="Library">
-          <LibraryIcon size={20} />
-        </button>
-      </div>
-
-      {/* Bottom left - Zoom controls */}
-      <div className="App-bottom-bar">
-        <div className="Island">
-          <div className="zoom-actions">
-            <button
-              className="zoom-button"
-              onClick={() => setZoom((prev) => Math.max(prev - 0.1, 0.1))}
-              title="Zoom out"
-            >
-              <ZoomOutIcon size={18} />
-            </button>
-            <button
-              className="zoom-button zoom-value"
-              onClick={() => {
-                setZoom(1);
-                setScrollX(0);
-                setScrollY(0);
-              }}
-              title="Reset zoom"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              className="zoom-button"
-              onClick={() => setZoom((prev) => Math.min(prev + 0.1, 5))}
-              title="Zoom in"
-            >
-              <ZoomInIcon size={18} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom right - Help */}
-      <div className="help-icon">
-        <button title="Help">?</button>
-      </div>
+      {sidebarOpen && (
+        <DesignSidebar
+          zoom={zoom}
+          showShapeSections={showShapeSections}
+          selectionLabel={selectionLabel}
+          style={style}
+          onStyleChange={handleStyleChange}
+          canvasBgColor={canvasBgColor}
+          onCanvasBgChange={setCanvasBgColor}
+        />
+      )}
     </div>
   );
 }

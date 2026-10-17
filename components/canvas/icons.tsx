@@ -219,6 +219,14 @@ export const MoonIcon = createIcon(
   <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
 );
 
+// Right sidebar toggle
+export const SidebarIcon = createIcon(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </>
+);
+
 // Dots vertical (more options)
 export const DotsVerticalIcon = createIcon(
   <>

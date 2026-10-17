@@ -1,4 +1,5 @@
 import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
+import { redirect } from "next/navigation"
 
 import { CollaborateSharePage } from "@/components/collaborate-share-page"
 import { DashboardContent } from "@/components/dashboard-page"
@@ -30,6 +31,7 @@ const pageManagementPaths = new Set([
 ])
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
+  if (route.path === "/tools/edit-annotate") redirect("/editor")
   if (route.path === "/dashboard") return <DashboardContent />
   if (route.path === "/tools/collaborate-share") return <CollaborateSharePage />
   if (route.path === "/tools/scan-document") return <ScanDocumentPage />
