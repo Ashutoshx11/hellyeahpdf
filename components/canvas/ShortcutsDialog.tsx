@@ -27,6 +27,8 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     items: [
       ["Open PDFs, images or a project file", "Ctrl+O"],
       ["Save project file", "Ctrl+S"],
+      ["Insert image onto a page", "I"],
+      ["Add signature", "S"],
       ["Paste files from clipboard", "Ctrl+V"],
       ["Add files", "Drop anywhere"],
       ["Add pages to a PDF", "Drop onto it"],

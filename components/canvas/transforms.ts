@@ -83,11 +83,13 @@ export function transformElement(element: CanvasElement, m: Affine): CanvasEleme
       height: Math.max(...ys) - Math.min(...ys),
     } as CanvasElement;
   }
-  if (element.type === "text") {
+  // Text and pictures stay upright (a page turned sideways moves them, it doesn't stretch them).
+  if (element.type === "text" || (element.type === "image" && Math.abs(m[1]) > 1e-9)) {
     const center = applyAffine(m, { x: element.x + element.width / 2, y: element.y + element.height / 2 });
     const width = element.width * scale;
     const height = element.height * scale;
-    return { ...element, fontSize: element.fontSize * scale, width, height, x: center.x - width / 2, y: center.y - height / 2 };
+    const box = { width, height, x: center.x - width / 2, y: center.y - height / 2 };
+    return element.type === "text" ? { ...element, ...box, fontSize: element.fontSize * scale } : { ...element, ...box };
   }
   const a = applyAffine(m, { x: element.x, y: element.y });
   const b = applyAffine(m, { x: element.x + element.width, y: element.y + element.height });

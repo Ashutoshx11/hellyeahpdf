@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import JSZip from "jszip";
-import { PiFilePdf, PiFloppyDisk, PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
+import { PiFilePdf, PiFloppyDisk, PiFolderOpen, PiGithubLogo, PiSignature, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
 import "./styles.css";
 import { PdfEngine, pickRenderScale } from "@/lib/pdf-engine/client";
 import { PDF_ERROR_PASSWORD } from "@/lib/pdf-engine/protocol";
@@ -81,9 +81,10 @@ import {
   MenuIcon,
   SidebarIcon,
 } from "./icons";
-import type { CanvasElement, ElementType, Point, TextElement } from "./types";
+import type { CanvasElement, ElementType, ImageElement, Point, TextElement } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
-import { getCornerRadius, renderElement } from "./renderer";
+import { getCornerRadius, renderElement, setImageResolver } from "./renderer";
+import SignatureDialog from "./SignatureDialog";
 import {
   alignElements,
   flipElement,
@@ -202,6 +203,7 @@ const ELEMENT_LABELS: Record<ElementType, string> = {
   arrow: "Arrow",
   freedraw: "Drawing",
   text: "Text",
+  image: "Image",
 };
 
 type Snapshot = { elements: CanvasElement[]; frames: PdfFrame[] };
@@ -448,6 +450,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [signatureOpen, setSignatureOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: "page" | "frame" | "elements" | "canvas" } | null>(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -474,6 +477,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const engineRef = useRef<PdfEngine | null>(null);
   const imagesRef = useRef<ImageStore | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const interactionRef = useRef<Interaction | null>(null);
   const clipboardRef = useRef<Clipboard | null>(null);
   const historyRef = useRef({
@@ -582,6 +586,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     engineRef.current = engine;
     imagesRef.current = images;
     const unsubscribe = engine.subscribe(() => setRenderTick((t) => t + 1));
+    setImageResolver((id) => images.get(id)?.bitmap ?? null);
     const onFontsLoaded = () => setRenderTick((t) => t + 1);
     document.fonts.addEventListener("loadingdone", onFontsLoaded);
     void document.fonts.load(`20px ${LABEL_FONT}`).then(onFontsLoaded);
@@ -1200,7 +1205,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           handle: elementHandle,
           start: selectedElements,
           // Text and mixed selections scale uniformly; plain shapes stretch freely unless Shift is held.
-          proportional: e.shiftKey || selectedElements.some((el) => el.type === "text"),
+          proportional: e.shiftKey || selectedElements.some((el) => el.type === "text" || el.type === "image"),
         };
         return;
       }
@@ -1822,6 +1827,66 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     exportAll: () => exportFrames(frames),
   };
 
+  const openImagePicker = () => imageInputRef.current?.click();
+
+  /**
+   * Places a picture as an annotation, Figma-style: on the selected page (or the page in the middle of the view),
+   * sized to sit comfortably on it; otherwise in the middle of the view.
+   */
+  const placeImage = async (blob: Blob, name: string, kind: "image" | "signature") => {
+    const images = imagesRef.current;
+    if (!images) return;
+    const file = blob instanceof File ? blob : new File([blob], name, { type: blob.type || "image/png" });
+    let added: { id: string; width: number; height: number };
+    try {
+      added = await images.add(file);
+    } catch {
+      toast.error(`Couldn't read ${name}`, { description: "Use a PNG, JPG, WebP or GIF image." });
+      return;
+    }
+    const center = { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 };
+    const target =
+      (selectedPage ? pageLayoutById(selectedPage.page.id) : null) ??
+      layouts.flatMap((l) => l.pages).find((pl) => rectContains(pl.rect, center)) ??
+      null;
+    const maxWidth = target ? target.rect.width * (kind === "signature" ? 0.3 : 0.5) : Math.min(480, viewport.width * 0.4);
+    const fit = Math.min(1, maxWidth / added.width);
+    const width = added.width * fit;
+    const height = added.height * fit;
+    const anchor =
+      target && !rectContains(target.rect, center)
+        ? { x: target.rect.x + target.rect.width / 2, y: target.rect.y + target.rect.height / 2 }
+        : center;
+    let x = anchor.x - width / 2;
+    let y = anchor.y - height / 2;
+    if (target) {
+      const { rect } = target;
+      x = clamp(x, rect.x, rect.x + rect.width - width);
+      y = clamp(y, rect.y, rect.y + rect.height - height);
+    }
+    const element: ImageElement = {
+      id: nanoid(),
+      type: "image",
+      imageId: added.id,
+      x,
+      y,
+      width,
+      height,
+      angle: 0,
+      strokeColor: "transparent",
+      fillColor: "transparent",
+      strokeWidth: 0,
+      strokeStyle: "solid",
+      sloppiness: "architect",
+      opacity: 1,
+      isDeleted: false,
+    };
+    setElements((prev) => [...prev, attachToPage(element)]);
+    setSelectedIds(new Set([element.id]));
+    setDocSelection(null);
+    setActiveTool("selection");
+  };
+
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
   /** Right-click selects what's under the pointer (like Figma), then the menu acts on that selection. */
@@ -2024,6 +2089,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     zoomToBounds,
     selectionBounds,
     openFilePicker,
+    openImagePicker,
+    signatureOpen,
     saveProjectFile,
     editSelectedText: () => {
       const [only] = selectedElements;
@@ -2054,6 +2121,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableTarget(e.target)) return;
       const s = latestRef.current;
+      if (s.signatureOpen) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
@@ -2214,6 +2282,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       }
       if (mod || e.altKey || e.shiftKey) return;
 
+      if (key === "i") {
+        s.openImagePicker();
+        return;
+      }
+      if (key === "s") {
+        setSignatureOpen(true);
+        return;
+      }
       const tool = TOOLS.find((t) => t.shortcut.toLowerCase() === key);
       if (tool) setActiveTool(tool.type);
     };
@@ -2408,7 +2484,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   };
   const panelMode = {
     text: activeTool === "text" || textEdit !== null || selectedElements.some((el) => el.type === "text"),
-    shape: SHAPE_TOOLS.has(activeTool) || selectedElements.some((el) => el.type !== "text"),
+    shape: SHAPE_TOOLS.has(activeTool) || selectedElements.some((el) => el.type !== "text" && el.type !== "image"),
   };
   const showShapePanel = panelMode.text || panelMode.shape;
   const canvasTool = spacePressed || isPanning ? "hand" : activeTool;
@@ -2440,6 +2516,26 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
             if (files.length > 0) void importFiles(files);
           }}
         />
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void placeImage(file, file.name, "image");
+          }}
+        />
+        {signatureOpen && (
+          <SignatureDialog
+            onClose={() => setSignatureOpen(false)}
+            onInsert={(png) => {
+              setSignatureOpen(false);
+              void placeImage(png, "signature.png", "signature");
+            }}
+          />
+        )}
         <canvas
           ref={canvasRef}
           className="excalidraw-canvas"
@@ -2676,6 +2772,21 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   <span className="ToolIcon__keybinding">{tool.shortcut}</span>
                 </button>
               ))}
+
+              <div className="App-toolbar__divider" />
+
+              <button className="ToolIcon" onClick={openImagePicker} title="Insert image (I)">
+                <div className="ToolIcon__icon">
+                  <PiImage size={21} />
+                </div>
+                <span className="ToolIcon__keybinding">I</span>
+              </button>
+              <button className="ToolIcon" onClick={() => setSignatureOpen(true)} title="Signature (S)">
+                <div className="ToolIcon__icon">
+                  <PiSignature size={21} />
+                </div>
+                <span className="ToolIcon__keybinding">S</span>
+              </button>
             </div>
           </div>
           <p className="App-toolbar__hint">

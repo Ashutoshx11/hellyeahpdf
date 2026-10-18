@@ -58,6 +58,7 @@ export function referencedAssets(scene: SavedScene) {
       if (page.content.type === "image") ids.add(page.content.imageId);
     }
   }
+  for (const element of scene.elements) if (element.type === "image") ids.add(element.imageId);
   for (const font of scene.fonts) if (font.source === "custom") ids.add(assetKeyForFont(font.family));
   return ids;
 }

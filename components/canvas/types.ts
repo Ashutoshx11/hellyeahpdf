@@ -9,7 +9,8 @@ export type ElementType =
   | "line" 
   | "arrow" 
   | "freedraw"
-  | "text";
+  | "text"
+  | "image";
 
 export type StrokeStyle = "solid" | "dashed" | "dotted";
 export type Sloppiness = "architect" | "artist" | "cartoonist";
@@ -74,13 +75,20 @@ export interface TextElement extends BaseElement {
   textAlign: "left" | "center" | "right";
 }
 
+/** A placed picture (logo, photo, signature); the pixels live in the image store under `imageId`. */
+export interface ImageElement extends BaseElement {
+  type: "image";
+  imageId: string;
+}
+
 export type CanvasElement = 
   | RectangleElement 
   | EllipseElement 
   | LineElement 
   | ArrowElement 
   | FreedrawElement
-  | TextElement;
+  | TextElement
+  | ImageElement;
 
 export interface CanvasState {
   elements: CanvasElement[];

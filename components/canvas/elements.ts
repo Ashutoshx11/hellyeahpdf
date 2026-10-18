@@ -107,6 +107,7 @@ export function isPointInElement(
   switch (type) {
     case "rectangle":
     case "text":
+    case "image":
       return (
         px >= x - threshold &&
         px <= x + width + threshold &&

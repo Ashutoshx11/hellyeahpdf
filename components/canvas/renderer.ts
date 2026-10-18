@@ -15,6 +15,13 @@ import type {
 import { getBoundingBox } from "./elements";
 import { LINE_HEIGHT } from "./fonts";
 
+let resolveImage: (imageId: string) => CanvasImageSource | null = () => null;
+
+/** Where image elements get their pixels (the editor's image store). */
+export function setImageResolver(resolver: (imageId: string) => CanvasImageSource | null) {
+  resolveImage = resolver;
+}
+
 type RenderOptions = Options & {
   roughness: number;
   seed: number;
@@ -126,6 +133,16 @@ export function renderElement(
     case "text":
       renderText(ctx, element);
       break;
+    case "image": {
+      const source = resolveImage(element.imageId);
+      if (source) {
+        ctx.drawImage(source, element.x, element.y, element.width, element.height);
+      } else {
+        ctx.fillStyle = "rgba(127, 127, 127, 0.25)";
+        ctx.fillRect(element.x, element.y, element.width, element.height);
+      }
+      break;
+    }
   }
 
   ctx.restore();
