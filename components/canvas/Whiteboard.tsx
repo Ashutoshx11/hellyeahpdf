@@ -1,27 +1,58 @@
 "use client";
 
-import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
+import React, { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Caveat } from "next/font/google";
 import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
+import JSZip from "jszip";
+import { PiFilePdf, PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
 import "./styles.css";
-import { PdfEngine } from "@/lib/pdf-engine/client";
+import { PdfEngine, pickRenderScale } from "@/lib/pdf-engine/client";
 import { PDF_ERROR_PASSWORD } from "@/lib/pdf-engine/protocol";
 import {
+  CURSOR_FOR_HANDLE,
+  FRAME_GAP,
+  FRAME_PADDING,
   LABEL_HEIGHT_PX,
+  NO_ADJUSTMENTS,
+  cropWindowRect,
   describePageSize,
-  dropSlotRect,
+  findInsertionTarget,
+  hitTestFrameLabel,
   hitTestFrames,
+  hitTestHandles,
   layoutFrame,
+  newPage,
   nextFramePosition,
+  pageCrop,
+  pageDisplaySize,
+  rectContains,
+  rotateRect,
+  unrotateRect,
   type DocSelection,
   type FrameLayout,
+  type Handle,
+  type PageRotation,
   type PdfFrame,
+  type PdfPage,
+  type Rect,
 } from "./pdf/scene";
-import { drawDropSlot, drawFrames } from "./pdf/render";
+import { drawDropHint, drawFrames, drawInsertionLine, drawPageContent } from "./pdf/render";
+import { ImageStore, isImageFile } from "./pdf/images";
+import { buildPdf, renderPagePng, safeFileName, type ExportContext } from "./pdf/export";
+import {
+  clonePage,
+  cloneFrame,
+  copyName,
+  findPage,
+  insertPages,
+  movePage,
+  removePage,
+  updateFramePages,
+  updatePage,
+} from "./pdf/operations";
 import {
   SelectionIcon,
   HandIcon,
@@ -45,9 +76,11 @@ import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { getCornerRadius, renderElement } from "./renderer";
 import { alignElements, flipElement, getCommonBounds, normalizeElement, resizeElement, translateElement } from "./transforms";
 import ShapePropertiesPanel, { type ShapeStyle } from "./ShapePropertiesPanel";
+import ShortcutsDialog from "./ShortcutsDialog";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
   type AlignKind,
+  type DocActions,
   type DocumentInfo,
   type ExportSetting,
   type SelectionInfo,
@@ -94,9 +127,16 @@ const TOOLS: {
 
 const DRAWING_TOOLS = new Set<Tool>(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text"]);
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 5;
+const MIN_ZOOM = 0.05;
+const MAX_ZOOM = 8;
 const GITHUB_URL = "https://github.com/Ashutoshx7/hellyeahpdf";
+/** Written to the system clipboard on copy so paste knows to use the in-app clipboard. */
+const CLIPBOARD_MARKER = "hellyeahpdf/clipboard";
+/** Screen pixels a page must travel before a press becomes a drag. */
+const DRAG_THRESHOLD = 4;
+const MIN_CROP = 16;
+const MIN_PAGE_SCALE = 0.1;
+const MAX_PAGE_SCALE = 8;
 
 const DEFAULT_STYLE: ShapeStyle = {
   strokeColor: "#ffffff",
@@ -118,19 +158,42 @@ const ELEMENT_LABELS: Record<ElementType, string> = {
   text: "Text",
 };
 
+type Snapshot = { elements: CanvasElement[]; frames: PdfFrame[] };
+
+type Clipboard =
+  | { kind: "elements"; elements: CanvasElement[] }
+  | { kind: "pages"; pages: PdfPage[]; name: string }
+  | { kind: "frame"; frame: PdfFrame };
+
+type Interaction =
+  | { type: "frame-drag"; frameId: string; last: Point; elementIds: Set<string> }
+  | { type: "page-press"; pageId: string; start: Point; offset: Point }
+  | { type: "page-resize"; pageId: string; handle: Handle; startScale: number; center: Point; half: { w: number; h: number } }
+  | { type: "crop"; pageId: string; handle: Handle | null; start: Point; startCrop: Rect };
+
+interface PageDrag {
+  pageId: string;
+  point: Point;
+  offset: Point;
+}
+
 const clampZoom = (z: number) => Math.min(Math.max(z, MIN_ZOOM), MAX_ZOOM);
+const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
 
 const isPdfFile = (file: File) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-const fileStem = (name: string) => name.replace(/\.pdf$/i, "");
+const fileStem = (name: string) => name.replace(/\.[^.]+$/, "") || name;
 
-function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: number) {
-  const boxes = layouts.map((l) => ({
-    x: l.box.x,
-    y: l.box.y - LABEL_HEIGHT_PX / zoom,
-    width: l.box.width,
-    height: l.box.height + LABEL_HEIGHT_PX / zoom,
-  }));
-  if (elements.length > 0) boxes.push(getCommonBounds(elements));
+const isEditableTarget = (target: EventTarget | null) =>
+  target instanceof HTMLInputElement ||
+  target instanceof HTMLTextAreaElement ||
+  target instanceof HTMLSelectElement ||
+  (target instanceof HTMLElement && target.isContentEditable);
+
+const elementBounds = (element: CanvasElement) => getCommonBounds([element]);
+const rectsIntersect = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+function boundsOf(boxes: Rect[]): Rect | null {
   if (boxes.length === 0) return null;
   const minX = Math.min(...boxes.map((b) => b.x));
   const minY = Math.min(...boxes.map((b) => b.y));
@@ -138,6 +201,20 @@ function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: 
   const maxY = Math.max(...boxes.map((b) => b.y + b.height));
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
+
+const frameBoxWithLabel = (layout: FrameLayout, zoom: number): Rect => ({
+  x: layout.box.x,
+  y: layout.box.y - LABEL_HEIGHT_PX / zoom,
+  width: layout.box.width,
+  height: layout.box.height + LABEL_HEIGHT_PX / zoom,
+});
+
+function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: number) {
+  const boxes = layouts.map((l) => frameBoxWithLabel(l, zoom));
+  if (elements.length > 0) boxes.push(getCommonBounds(elements));
+  return boundsOf(boxes);
+}
+
 const toDegrees = (radians: number) => ((Math.round((radians * 180) / Math.PI) % 360) + 360) % 360;
 
 function styleFromElement(element: CanvasElement): ShapeStyle {
@@ -162,12 +239,19 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function exportElementsAsImages(
-  elements: CanvasElement[],
-  settings: ExportSetting[],
-  name: string,
-  background: string
-) {
+const pdfBlob = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: "application/pdf" });
+
+function uniqueNames(names: string[], extension: string) {
+  const seen = new Map<string, number>();
+  return names.map((name) => {
+    const base = safeFileName(name);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return count === 0 ? `${base}.${extension}` : `${base} (${count + 1}).${extension}`;
+  });
+}
+
+async function exportElementsAsImages(elements: CanvasElement[], settings: ExportSetting[], name: string, background: string) {
   const bounds = getCommonBounds(elements);
   const padding = 16;
   for (const setting of settings) {
@@ -193,6 +277,45 @@ async function exportElementsAsImages(
   }
 }
 
+/** Applies a crop-handle drag (in canvas units) to a page, starting from `startCrop` in rotated display points. */
+function cropPage(page: PdfPage, startCrop: Rect, handle: Handle | null, dx: number, dy: number): PdfPage {
+  const du = dx / page.scale;
+  const dv = dy / page.scale;
+  const swap = page.rotation % 180 !== 0;
+  const fullW = swap ? page.height : page.width;
+  const fullH = swap ? page.width : page.height;
+  let { x, y, width, height } = startCrop;
+  if (!handle) {
+    x = clamp(x + du, 0, fullW - width);
+    y = clamp(y + dv, 0, fullH - height);
+  } else {
+    if (handle.hx === -1) {
+      const nx = clamp(x + du, 0, x + width - MIN_CROP);
+      width += x - nx;
+      x = nx;
+    } else if (handle.hx === 1) {
+      width = clamp(width + du, MIN_CROP, fullW - x);
+    }
+    if (handle.vy === -1) {
+      const ny = clamp(y + dv, 0, y + height - MIN_CROP);
+      height += y - ny;
+      y = ny;
+    } else if (handle.vy === 1) {
+      height = clamp(height + dv, MIN_CROP, fullH - y);
+    }
+  }
+  const crop = unrotateRect({ x, y, width, height }, page.width, page.height, page.rotation);
+  const whole = crop.x < 0.5 && crop.y < 0.5 && crop.width > page.width - 0.5 && crop.height > page.height - 0.5;
+  return { ...page, crop: whole ? undefined : crop };
+}
+
+const displayCrop = (page: PdfPage) => rotateRect(pageCrop(page), page.width, page.height, page.rotation);
+
+const rotatePage = (page: PdfPage, delta: 90 | -90): PdfPage => ({
+  ...page,
+  rotation: ((((page.rotation + delta) % 360) + 360) % 360) as PageRotation,
+});
+
 export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -212,6 +335,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [canvasBgColor, setCanvasBgColor] = useState(CANVAS_BG_COLORS[0]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -220,29 +344,59 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null);
 
   const [frames, setFrames] = useState<PdfFrame[]>([]);
-  const [docSelection, setDocSelection] = useState<DocSelection>(null);
-  const [fileDragOver, setFileDragOver] = useState(false);
+  const [rawDocSelection, setDocSelection] = useState<DocSelection>(null);
+  const [rawCropPageId, setCropPageId] = useState<string | null>(null);
+  /** Crop mode entered with Ctrl+drag ends when the drag does. */
+  const [cropTemporary, setCropTemporary] = useState(false);
+  const [pageDrag, setPageDrag] = useState<PageDrag | null>(null);
+  const [fileDrag, setFileDrag] = useState<{ point: Point; count: number } | null>(null);
+  const [editingFrameId, setEditingFrameId] = useState<string | null>(null);
+  const [hoverCursor, setHoverCursor] = useState<string | null>(null);
   const [, setRenderTick] = useState(0);
-  const engineRef = useRef<PdfEngine | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const frameDragRef = useRef<{ frameId: string; last: Point } | null>(null);
 
-  const layouts = useMemo(() => frames.map(layoutFrame), [frames]);
+  const engineRef = useRef<PdfEngine | null>(null);
+  const imagesRef = useRef<ImageStore | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const interactionRef = useRef<Interaction | null>(null);
+  const clipboardRef = useRef<Clipboard | null>(null);
+  const historyRef = useRef({
+    past: [] as Snapshot[],
+    future: [] as Snapshot[],
+    current: { elements: [], frames: [] } as Snapshot,
+    lastAt: 0,
+    restoring: false,
+  });
+
+  // Selections can point at things that no longer exist (after undo, delete, moves); resolve them against the frames.
+  const docSelection = useMemo<DocSelection>(() => {
+    if (!rawDocSelection) return null;
+    if (rawDocSelection.kind === "frame") return frames.some((f) => f.id === rawDocSelection.frameId) ? rawDocSelection : null;
+    const found = findPage(frames, rawDocSelection.pageId);
+    if (!found) return null;
+    return found.frame.id === rawDocSelection.frameId ? rawDocSelection : { ...rawDocSelection, frameId: found.frame.id };
+  }, [rawDocSelection, frames]);
+  const cropPageId = rawCropPageId && findPage(frames, rawCropPageId) ? rawCropPageId : null;
+
+  const layouts = useMemo(() => frames.map((f) => layoutFrame(f, cropPageId)), [frames, cropPageId]);
   const selectedElements = useMemo(() => elements.filter((el) => selectedIds.has(el.id)), [elements, selectedIds]);
 
   useEffect(() => {
     const engine = new PdfEngine();
+    const images = new ImageStore();
     engineRef.current = engine;
+    imagesRef.current = images;
     const unsubscribe = engine.subscribe(() => setRenderTick((t) => t + 1));
     void document.fonts.load(`20px ${LABEL_FONT}`).then(() => setRenderTick((t) => t + 1));
     return () => {
       unsubscribe();
       engine.dispose();
+      images.dispose();
       engineRef.current = null;
+      imagesRef.current = null;
     };
   }, []);
 
-  // Center the world origin (where the drop slot sits) once the canvas has a size.
+  // Start with the world origin in the middle of the view.
   const centeredRef = useRef(false);
   useEffect(() => {
     if (!canvasSize || centeredRef.current) return;
@@ -250,6 +404,52 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setScrollX(canvasSize.width / 2);
     setScrollY(canvasSize.height / 2);
   }, [canvasSize]);
+
+  // Undo history: one entry per finished interaction; rapid changes (sliders, scrubbing) merge.
+  useEffect(() => {
+    if (isDrawing) return;
+    const history = historyRef.current;
+    if (history.restoring) {
+      history.restoring = false;
+      history.current = { elements, frames };
+      return;
+    }
+    if (history.current.elements === elements && history.current.frames === frames) return;
+    const now = performance.now();
+    if (now - history.lastAt > 500 || history.past.length === 0) {
+      history.past.push(history.current);
+      if (history.past.length > 200) history.past.shift();
+    }
+    history.current = { elements, frames };
+    history.future = [];
+    history.lastAt = now;
+  }, [elements, frames, isDrawing]);
+
+  const restore = (snapshot: Snapshot) => {
+    const history = historyRef.current;
+    history.restoring = snapshot.elements !== elements || snapshot.frames !== frames;
+    history.current = snapshot;
+    setElements(snapshot.elements);
+    setFrames(snapshot.frames);
+    setSelectedIds(new Set());
+    setCropPageId(null);
+  };
+
+  const undo = () => {
+    const history = historyRef.current;
+    const previous = history.past.pop();
+    if (!previous) return;
+    history.future.push(history.current);
+    restore(previous);
+  };
+
+  const redo = () => {
+    const history = historyRef.current;
+    const next = history.future.pop();
+    if (!next) return;
+    history.past.push(history.current);
+    restore(next);
+  };
 
   const updateSelected = useCallback(
     (update: (element: CanvasElement) => CanvasElement) => {
@@ -279,6 +479,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const viewWidth = canvasSize?.width ?? 800;
   const viewHeight = canvasSize?.height ?? 600;
+  const viewport: Rect = { x: -scrollX, y: -scrollY, width: viewWidth / zoom, height: viewHeight / zoom };
 
   const zoomAround = useCallback(
     (nextZoom: number, anchor?: Point) => {
@@ -293,13 +494,13 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   );
 
   const zoomToBounds = useCallback(
-    (bounds: { x: number; y: number; width: number; height: number }) => {
+    (bounds: Rect, maxZoom = 1) => {
       const padding = 80;
       const target = clampZoom(
         Math.min(
           (viewWidth - padding * 2) / Math.max(bounds.width, 1),
           (viewHeight - padding * 2) / Math.max(bounds.height, 1),
-          1
+          maxZoom
         )
       );
       setZoom(target);
@@ -320,55 +521,109 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     zoomToBounds(bounds);
   }, [elements, layouts, zoom, viewWidth, viewHeight, zoomToBounds]);
 
-  const importFiles = useCallback(
-    async (files: File[]) => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      const pdfs = files.filter(isPdfFile);
-      const skipped = files.length - pdfs.length;
-      if (skipped > 0) toast(`Skipped ${skipped} non-PDF ${skipped === 1 ? "file" : "files"}`);
-      if (pdfs.length === 0) return;
+  const selectionBounds = (): Rect | null => {
+    if (selectedElements.length > 0) return getCommonBounds(selectedElements);
+    if (!docSelection) return null;
+    const layout = layouts.find((l) => l.frame.id === docSelection.frameId);
+    if (!layout) return null;
+    if (docSelection.kind === "frame") return frameBoxWithLabel(layout, zoom);
+    return layout.pages.find((p) => p.page.id === docSelection.pageId)?.rect ?? null;
+  };
 
-      const loadingToast = toast.loading(`Opening ${pdfs.length} ${pdfs.length === 1 ? "PDF" : "PDFs"}…`);
-      const added: PdfFrame[] = [];
-      let placed = layouts;
-      for (const file of pdfs) {
-        try {
+  /**
+   * Opens PDFs and images. Drops land where the cursor is: into the frame under it (at the insertion line)
+   * or as new frames at that spot. Picker and paste go into the selected frame, or to the right of everything.
+   */
+  const importFiles = async (files: File[], placement: { point?: Point; target?: { frameId: string; index: number } } = {}) => {
+    const engine = engineRef.current;
+    const images = imagesRef.current;
+    if (!engine || !images) return;
+    const usable = files.filter((f) => isPdfFile(f) || isImageFile(f));
+    const skipped = files.length - usable.length;
+    if (skipped > 0) toast(`Skipped ${skipped} unsupported ${skipped === 1 ? "file" : "files"}`, { description: "Drop PDFs or PNG, JPG, WebP images." });
+    if (usable.length === 0) return;
+
+    const loadingToast = usable.length > 1 || usable.some(isPdfFile) ? toast.loading(`Opening ${usable.length} ${usable.length === 1 ? "file" : "files"}…`) : null;
+    const groups: { name: string; pages: PdfPage[] }[] = [];
+    let imageGroup: { name: string; pages: PdfPage[] } | null = null;
+    for (const file of usable) {
+      try {
+        if (isPdfFile(file)) {
           const opened = await engine.open(await file.arrayBuffer());
-          const position = nextFramePosition(placed);
-          const frame: PdfFrame = {
-            id: nanoid(),
+          groups.push({
             name: fileStem(file.name),
-            x: position.x,
-            y: position.y,
-            pages: opened.pages.map((size, pageIndex) => ({
-              id: nanoid(),
-              sourceId: opened.sourceId,
-              pageIndex,
-              width: size.width,
-              height: size.height,
-            })),
-          };
-          added.push(frame);
-          placed = [...placed, layoutFrame(frame)];
-        } catch (error) {
-          const code = (error as { code?: number }).code;
-          toast.error(`Couldn't open ${file.name}`, {
-            description: code === PDF_ERROR_PASSWORD ? "It's password-protected. Unlocking isn't supported yet." : "The file looks damaged or isn't a PDF.",
+            pages: opened.pages.map((size, pageIndex) =>
+              newPage({ type: "pdf", sourceId: opened.sourceId, pageIndex }, size.width, size.height, nanoid())
+            ),
           });
+        } else {
+          const image = await images.add(file);
+          const page = newPage({ type: "image", imageId: image.id }, image.width, image.height, nanoid());
+          if (!imageGroup) {
+            imageGroup = { name: fileStem(file.name), pages: [] };
+            groups.push(imageGroup);
+          } else {
+            imageGroup.name = "Images";
+          }
+          imageGroup.pages.push(page);
         }
+      } catch (error) {
+        const code = (error as { code?: number }).code;
+        toast.error(`Couldn't open ${file.name}`, {
+          description:
+            code === PDF_ERROR_PASSWORD
+              ? "It's password-protected. Unlocking isn't supported yet."
+              : isPdfFile(file)
+                ? "The file looks damaged or isn't a PDF."
+                : "The image couldn't be decoded.",
+        });
       }
-      toast.dismiss(loadingToast);
-      if (added.length === 0) return;
+    }
+    if (loadingToast !== null) toast.dismiss(loadingToast);
+    if (groups.length === 0) return;
+    const pageCount = groups.reduce((sum, g) => sum + g.pages.length, 0);
+    const pagesLabel = `${pageCount} ${pageCount === 1 ? "page" : "pages"}`;
 
-      setFrames((prev) => [...prev, ...added]);
-      const pageCount = added.reduce((sum, f) => sum + f.pages.length, 0);
-      toast.success(`Added ${added.length} ${added.length === 1 ? "PDF" : "PDFs"} · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`);
-      const bounds = contentBounds(elements, placed, zoom);
-      if (bounds) zoomToBounds(bounds);
-    },
-    [layouts, elements, zoom, zoomToBounds]
-  );
+    let target = placement.target;
+    if (!target && !placement.point && docSelection) {
+      const frame = frames.find((f) => f.id === docSelection.frameId);
+      if (frame) {
+        const index = docSelection.kind === "page" ? frame.pages.findIndex((p) => p.id === docSelection.pageId) + 1 : frame.pages.length;
+        target = { frameId: frame.id, index };
+      }
+    }
+    if (target && frames.some((f) => f.id === target.frameId)) {
+      const frameName = frames.find((f) => f.id === target.frameId)?.name;
+      const pages = groups.flatMap((g) => g.pages);
+      setFrames((prev) => insertPages(prev, target.frameId, target.index, pages));
+      setSelectedIds(new Set());
+      setDocSelection({ kind: "page", frameId: target.frameId, pageId: pages[0].id });
+      toast.success(`Added ${pagesLabel} to ${frameName}`);
+      return;
+    }
+
+    const added: PdfFrame[] = [];
+    let placed = layouts;
+    let cursor = placement.point ? { x: placement.point.x, y: placement.point.y - 24 / zoom } : null;
+    for (const group of groups) {
+      const frame: PdfFrame = { id: nanoid(), name: group.name, x: 0, y: 0, pages: group.pages };
+      const width = layoutFrame(frame).box.width;
+      const position = cursor ? { x: added.length === 0 ? cursor.x - width / 2 : cursor.x, y: cursor.y } : nextFramePosition(placed);
+      frame.x = position.x;
+      frame.y = position.y;
+      if (cursor) cursor = { x: position.x + width + FRAME_GAP, y: cursor.y };
+      added.push(frame);
+      placed = [...placed, layoutFrame(frame)];
+    }
+    const wasEmpty = frames.length === 0 && elements.length === 0;
+    setFrames((prev) => [...prev, ...added]);
+    setSelectedIds(new Set());
+    setDocSelection({ kind: "frame", frameId: added[added.length - 1].id });
+    toast.success(added.length === 1 ? `Added ${added[0].name} · ${pagesLabel}` : `Added ${added.length} PDFs · ${pagesLabel}`);
+
+    const newBounds = boundsOf(added.map((f) => frameBoxWithLabel(layoutFrame(f), zoom)));
+    if (newBounds && (wasEmpty || !placement.point)) zoomToBounds(newBounds);
+  };
 
   const openFilePicker = useCallback(() => fileInputRef.current?.click(), []);
 
@@ -397,16 +652,27 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   }, []);
 
   const getCanvasPoint = useCallback(
-    (e: React.MouseEvent | MouseEvent): Point => {
+    (e: { clientX: number; clientY: number }): Point => {
       const canvas = canvasRef.current;
       if (!canvas) return { x: 0, y: 0 };
       const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / zoom - scrollX;
-      const y = (e.clientY - rect.top) / zoom - scrollY;
-      return { x, y };
+      return { x: (e.clientX - rect.left) / zoom - scrollX, y: (e.clientY - rect.top) / zoom - scrollY };
     },
     [zoom, scrollX, scrollY]
   );
+
+  const pageSource = (page: PdfPage): CanvasImageSource | null => {
+    if (page.content.type === "pdf") {
+      const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+      const scale = pickRenderScale(page, zoom * dpr * page.scale);
+      return engineRef.current?.getBitmap(page.content.sourceId, page.content.pageIndex, scale) ?? null;
+    }
+    if (page.content.type === "image") return imagesRef.current?.get(page.content.imageId)?.bitmap ?? null;
+    return null;
+  };
+
+  const pageDropTarget = pageDrag ? findInsertionTarget(layouts, pageDrag.point, zoom) : null;
+  const fileDropTarget = fileDrag ? findInsertionTarget(layouts, fileDrag.point, zoom) : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -428,224 +694,698 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     ctx.scale(zoom, zoom);
     ctx.translate(scrollX, scrollY);
 
-    const viewport = { x: -scrollX, y: -scrollY, width: canvasSize.width / zoom, height: canvasSize.height / zoom };
+    const dropTarget = pageDropTarget ?? fileDropTarget;
     const wanted = drawFrames(ctx, layouts, {
       engine: engineRef.current,
+      images: imagesRef.current,
       zoom,
       dpr,
       viewport,
       selection: docSelection,
       labelFont: LABEL_FONT,
+      editingFrameId,
+      draggingPageId: pageDrag?.pageId,
+      dropFrameId: dropTarget?.frameId,
     });
     engineRef.current?.setWanted(wanted);
-    drawDropSlot(ctx, dropSlotRect(layouts, zoom), zoom, LABEL_FONT, fileDragOver);
 
-    elements.forEach((el) => {
-      renderElement(ctx, el, selectedIds.has(el.id));
-    });
+    elements.forEach((el) => renderElement(ctx, el, selectedIds.has(el.id)));
+    if (currentElement) renderElement(ctx, currentElement, false);
 
-    if (currentElement) {
-      renderElement(ctx, currentElement, false);
+    if (dropTarget) drawInsertionLine(ctx, dropTarget.lineX, dropTarget.lineY, dropTarget.lineWidth, zoom);
+
+    if (pageDrag) {
+      const found = findPage(frames, pageDrag.pageId);
+      if (found) {
+        const size = pageDisplaySize(found.page);
+        ctx.save();
+        ctx.translate(pageDrag.point.x - pageDrag.offset.x, pageDrag.point.y - pageDrag.offset.y);
+        ctx.globalAlpha = 0.92;
+        ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size.width, size.height);
+        ctx.shadowColor = "transparent";
+        drawPageContent(ctx, found.page, pageSource(found.page));
+        ctx.restore();
+        const name = frames.find((f) => f.id === pageDropTarget?.frameId)?.name;
+        drawDropHint(ctx, pageDrag.point, name ? `Move to ${name}` : "New PDF", zoom);
+      }
+    }
+    if (fileDrag) {
+      const name = frames.find((f) => f.id === fileDropTarget?.frameId)?.name;
+      const what = fileDrag.count > 1 ? `${fileDrag.count} files` : "file";
+      drawDropHint(ctx, fileDrag.point, name ? `Add ${what} to ${name}` : `Drop ${what} here`, zoom);
     }
 
     ctx.restore();
   });
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.button === 1 || spacePressed || activeTool === "hand") {
-        e.preventDefault();
-        setIsPanning(true);
+  const pageLayoutById = (pageId: string) => {
+    for (const layout of layouts) {
+      const found = layout.pages.find((p) => p.page.id === pageId);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  /** Hit-tests the page chrome the cursor can grab: crop handles, the crop window, or the selected page's handles. */
+  const hitPageChrome = (point: Point) => {
+    if (cropPageId) {
+      const pl = pageLayoutById(cropPageId);
+      if (pl) {
+        const window = cropWindowRect(pl);
+        const handle = hitTestHandles(window, point, zoom);
+        if (handle) return { kind: "crop-handle" as const, pl, handle };
+        if (rectContains(pl.rect, point)) return { kind: "crop-pan" as const, pl };
+      }
+    }
+    if (docSelection?.kind === "page" && !cropPageId) {
+      const pl = pageLayoutById(docSelection.pageId);
+      const handle = pl ? hitTestHandles(pl.rect, point, zoom) : null;
+      if (pl && handle) return { kind: "page-handle" as const, pl, handle };
+    }
+    return null;
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button === 1 || spacePressed || activeTool === "hand") {
+      e.preventDefault();
+      setIsPanning(true);
+      return;
+    }
+    if (isLocked || e.button !== 0) return;
+    const point = getCanvasPoint(e);
+    setStartPoint(point);
+    setIsDrawing(true);
+    setMenuOpen(false);
+
+    if (activeTool === "selection") {
+      const chrome = hitPageChrome(point);
+      if (chrome?.kind === "crop-handle" || chrome?.kind === "crop-pan") {
+        interactionRef.current = {
+          type: "crop",
+          pageId: chrome.pl.page.id,
+          handle: chrome.kind === "crop-handle" ? chrome.handle : null,
+          start: point,
+          startCrop: displayCrop(chrome.pl.page),
+        };
         return;
       }
-      if (isLocked || e.button !== 0) return;
-      const point = getCanvasPoint(e);
-      setStartPoint(point);
-      setIsDrawing(true);
+      if (chrome?.kind === "page-handle") {
+        const { page, rect } = chrome.pl;
+        if (e.ctrlKey || e.metaKey) {
+          setCropTemporary(true);
+          setCropPageId(page.id);
+          interactionRef.current = { type: "crop", pageId: page.id, handle: chrome.handle, start: point, startCrop: displayCrop(page) };
+        } else {
+          interactionRef.current = {
+            type: "page-resize",
+            pageId: page.id,
+            handle: chrome.handle,
+            startScale: page.scale,
+            center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+            half: { w: rect.width / 2, h: rect.height / 2 },
+          };
+        }
+        return;
+      }
+      if (cropPageId) {
+        setCropTemporary(false);
+        setCropPageId(null);
+      }
 
-      if (activeTool === "selection") {
-        const element = getElementAtPosition(elements, point.x, point.y);
-        if (!element) {
-          if (!e.shiftKey) setSelectedIds(new Set());
-          const docHit = hitTestFrames(layouts, point, zoom);
-          setDocSelection(docHit);
-          if (docHit) {
-            frameDragRef.current = { frameId: docHit.frameId, last: point };
-            setFrames((prev) => {
-              const index = prev.findIndex((f) => f.id === docHit.frameId);
-              if (index < 0 || index === prev.length - 1) return prev;
-              return [...prev.slice(0, index), ...prev.slice(index + 1), prev[index]];
-            });
-          } else {
-            const slot = dropSlotRect(layouts, zoom);
-            if (point.x >= slot.x && point.x <= slot.x + slot.width && point.y >= slot.y && point.y <= slot.y + slot.height) {
-              openFilePicker();
-            }
+      const element = getElementAtPosition(elements, point.x, point.y);
+      if (!element) {
+        if (!e.shiftKey) setSelectedIds(new Set());
+        const docHit = hitTestFrames(layouts, point, zoom);
+        setDocSelection(docHit);
+        if (docHit?.kind === "frame") {
+          const layout = layouts.find((l) => l.frame.id === docHit.frameId);
+          const box = layout?.box;
+          const elementIds = new Set(box ? elements.filter((el) => rectsIntersect(elementBounds(el), box)).map((el) => el.id) : []);
+          interactionRef.current = { type: "frame-drag", frameId: docHit.frameId, last: point, elementIds };
+        } else if (docHit?.kind === "page") {
+          const pl = pageLayoutById(docHit.pageId);
+          if (pl) interactionRef.current = { type: "page-press", pageId: docHit.pageId, start: point, offset: { x: point.x - pl.rect.x, y: point.y - pl.rect.y } };
+        }
+        return;
+      }
+      setDocSelection(null);
+      if (e.shiftKey) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(element.id)) next.delete(element.id);
+          else next.add(element.id);
+          return next;
+        });
+      } else if (!selectedIds.has(element.id)) {
+        setSelectedIds(new Set([element.id]));
+      }
+      setStyle(styleFromElement(element));
+    } else if (activeTool === "eraser") {
+      const element = getElementAtPosition(elements, point.x, point.y);
+      if (element) setElements((prev) => prev.filter((el) => el.id !== element.id));
+    } else {
+      const toolType = activeTool === "diamond" ? "rectangle" : activeTool;
+      // White ink is the dark-canvas default but vanishes on paper.
+      const onPage = hitTestFrames(layouts, point, zoom)?.kind === "page";
+      const newElement = createElement(toolType as ElementType, point.x, point.y, {
+        strokeColor: onPage && style.strokeColor === DEFAULT_STYLE.strokeColor ? "#1e1e1e" : style.strokeColor,
+        fillColor: style.backgroundColor,
+        strokeWidth: style.strokeWidth,
+        strokeStyle: style.strokeStyle,
+        sloppiness: style.sloppiness,
+        edgeStyle: style.edgeStyle,
+        opacity: style.opacity / 100,
+      });
+      setCurrentElement(newElement);
+    }
+  };
+
+  const updateHoverCursor = (point: Point) => {
+    let cursor: string | null = null;
+    if (activeTool === "selection" && !spacePressed) {
+      const chrome = hitPageChrome(point);
+      if (chrome?.kind === "crop-handle" || chrome?.kind === "page-handle") cursor = CURSOR_FOR_HANDLE[chrome.handle.id];
+      else if (chrome?.kind === "crop-pan") cursor = "move";
+    }
+    if (cursor !== hoverCursor) setHoverCursor(cursor);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isPanning) {
+      setScrollX((prev) => prev + e.movementX / zoom);
+      setScrollY((prev) => prev + e.movementY / zoom);
+      return;
+    }
+    const point = getCanvasPoint(e);
+    if (!isDrawing || !startPoint) {
+      updateHoverCursor(point);
+      return;
+    }
+
+    const interaction = interactionRef.current;
+    if (interaction) {
+      switch (interaction.type) {
+        case "frame-drag": {
+          const dx = point.x - interaction.last.x;
+          const dy = point.y - interaction.last.y;
+          interaction.last = point;
+          setFrames((prev) => prev.map((f) => (f.id === interaction.frameId ? { ...f, x: f.x + dx, y: f.y + dy } : f)));
+          if (interaction.elementIds.size > 0) {
+            setElements((prev) => prev.map((el) => (interaction.elementIds.has(el.id) ? translateElement(el, dx, dy) : el)));
           }
           return;
         }
-        setDocSelection(null);
-        if (e.shiftKey) {
-          setSelectedIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(element.id)) next.delete(element.id);
-            else next.add(element.id);
-            return next;
-          });
-        } else if (!selectedIds.has(element.id)) {
-          setSelectedIds(new Set([element.id]));
+        case "page-press": {
+          if (pageDrag) {
+            setPageDrag({ ...pageDrag, point });
+          } else if (Math.hypot(point.x - interaction.start.x, point.y - interaction.start.y) * zoom > DRAG_THRESHOLD) {
+            setPageDrag({ pageId: interaction.pageId, point, offset: interaction.offset });
+          }
+          return;
         }
-        setStyle(styleFromElement(element));
-      } else if (activeTool === "eraser") {
-        const element = getElementAtPosition(elements, point.x, point.y);
-        if (element) {
-          setElements((prev) => prev.filter((el) => el.id !== element.id));
+        case "page-resize": {
+          const factors: number[] = [];
+          if (interaction.handle.hx !== 0) factors.push(Math.abs(point.x - interaction.center.x) / interaction.half.w);
+          if (interaction.handle.vy !== 0) factors.push(Math.abs(point.y - interaction.center.y) / interaction.half.h);
+          const scale = clamp(Math.round(interaction.startScale * Math.max(...factors) * 100) / 100, MIN_PAGE_SCALE, MAX_PAGE_SCALE);
+          setFrames((prev) => updatePage(prev, interaction.pageId, (p) => (p.scale === scale ? p : { ...p, scale })));
+          return;
         }
-      } else {
-        const toolType = activeTool === "diamond" ? "rectangle" : activeTool;
-        const newElement = createElement(toolType as ElementType, point.x, point.y, {
-          strokeColor: style.strokeColor,
-          fillColor: style.backgroundColor,
-          strokeWidth: style.strokeWidth,
-          strokeStyle: style.strokeStyle,
-          sloppiness: style.sloppiness,
-          edgeStyle: style.edgeStyle,
-          opacity: style.opacity / 100,
-        });
-        setCurrentElement(newElement);
+        case "crop": {
+          const dx = point.x - interaction.start.x;
+          const dy = point.y - interaction.start.y;
+          setFrames((prev) => updatePage(prev, interaction.pageId, (p) => cropPage(p, interaction.startCrop, interaction.handle, dx, dy)));
+          return;
+        }
       }
-    },
-    [activeTool, elements, getCanvasPoint, isLocked, selectedIds, spacePressed, style, layouts, zoom, openFilePicker]
-  );
+    }
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (isPanning) {
-        setScrollX((prev) => prev + e.movementX / zoom);
-        setScrollY((prev) => prev + e.movementY / zoom);
-        return;
-      }
-      if (!isDrawing || !startPoint) return;
-      const point = getCanvasPoint(e);
-
-      const frameDrag = frameDragRef.current;
-      if (frameDrag) {
-        const dx = point.x - frameDrag.last.x;
-        const dy = point.y - frameDrag.last.y;
-        frameDrag.last = point;
-        setFrames((prev) => prev.map((f) => (f.id === frameDrag.frameId ? { ...f, x: f.x + dx, y: f.y + dy } : f)));
-        return;
-      }
-
-      if (activeTool === "selection" && selectedIds.size > 0) {
-        const dx = point.x - startPoint.x;
-        const dy = point.y - startPoint.y;
-        setElements((prev) =>
-          prev.map((el) => (selectedIds.has(el.id) ? updateElement(el, { x: el.x + dx, y: el.y + dy }) : el))
+    if (activeTool === "selection" && selectedIds.size > 0) {
+      const dx = point.x - startPoint.x;
+      const dy = point.y - startPoint.y;
+      setElements((prev) => prev.map((el) => (selectedIds.has(el.id) ? updateElement(el, { x: el.x + dx, y: el.y + dy }) : el)));
+      setStartPoint(point);
+    } else if (activeTool === "eraser") {
+      const element = getElementAtPosition(elements, point.x, point.y);
+      if (element) setElements((prev) => prev.filter((el) => el.id !== element.id));
+    } else if (currentElement) {
+      const width = point.x - currentElement.x;
+      const height = point.y - currentElement.y;
+      if (currentElement.type === "freedraw") {
+        const newPoints = [...currentElement.points, { x: point.x - currentElement.x, y: point.y - currentElement.y }];
+        setCurrentElement(updateElement(currentElement, { points: newPoints }));
+      } else if (currentElement.type === "line" || currentElement.type === "arrow") {
+        setCurrentElement(
+          updateElement(currentElement, {
+            points: [{ x: 0, y: 0 }, { x: width, y: height }],
+            width: Math.abs(width),
+            height: Math.abs(height),
+          })
         );
-        setStartPoint(point);
-      } else if (activeTool === "eraser") {
-        const element = getElementAtPosition(elements, point.x, point.y);
-        if (element) {
-          setElements((prev) => prev.filter((el) => el.id !== element.id));
-        }
-      } else if (currentElement) {
-        const width = point.x - currentElement.x;
-        const height = point.y - currentElement.y;
-
-        if (currentElement.type === "freedraw") {
-          const newPoints = [
-            ...currentElement.points,
-            { x: point.x - currentElement.x, y: point.y - currentElement.y },
-          ];
-          setCurrentElement(updateElement(currentElement, { points: newPoints }));
-        } else if (currentElement.type === "line" || currentElement.type === "arrow") {
-          setCurrentElement(
-            updateElement(currentElement, {
-              points: [{ x: 0, y: 0 }, { x: width, y: height }],
-              width: Math.abs(width),
-              height: Math.abs(height),
-            })
-          );
-        } else {
-          setCurrentElement(updateElement(currentElement, { width, height }));
-        }
+      } else {
+        setCurrentElement(updateElement(currentElement, { width, height }));
       }
-    },
-    [isPanning, isDrawing, startPoint, activeTool, selectedIds, currentElement, elements, getCanvasPoint, zoom]
-  );
+    }
+  };
 
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = () => {
     if (currentElement) {
       const finished = normalizeElement(currentElement);
       setElements((prev) => [...prev, finished]);
       setSelectedIds(new Set([finished.id]));
     }
-    frameDragRef.current = null;
+    const interaction = interactionRef.current;
+    if (interaction?.type === "page-press" && pageDrag) {
+      const found = findPage(frames, pageDrag.pageId);
+      if (found) {
+        const target = findInsertionTarget(layouts, pageDrag.point, zoom);
+        const to = target
+          ? { frameId: target.frameId, index: target.index }
+          : {
+              newFrameAt: { x: pageDrag.point.x - pageDrag.offset.x - FRAME_PADDING, y: pageDrag.point.y - pageDrag.offset.y - FRAME_PADDING },
+              name: `${found.frame.name} – page ${found.index + 1}`,
+            };
+        setFrames((prev) => movePage(prev, pageDrag.pageId, to));
+        setDocSelection({ kind: "page", frameId: target?.frameId ?? found.frame.id, pageId: pageDrag.pageId });
+      }
+    }
+    if (interaction?.type === "crop" && cropTemporary) {
+      setCropTemporary(false);
+      setCropPageId(null);
+    }
+    interactionRef.current = null;
+    setPageDrag(null);
     setIsDrawing(false);
     setIsPanning(false);
     setCurrentElement(null);
     setStartPoint(null);
-  }, [currentElement]);
+  };
 
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) {
-        const rect = canvasRef.current?.getBoundingClientRect();
-        const anchor = rect ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : undefined;
-        zoomAround(zoom * Math.exp(-e.deltaY * 0.002), anchor);
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if (activeTool !== "selection") return;
+    const point = getCanvasPoint(e);
+    const label = hitTestFrameLabel(layouts, point, zoom);
+    if (label) {
+      setDocSelection({ kind: "frame", frameId: label.frame.id });
+      setEditingFrameId(label.frame.id);
+      return;
+    }
+    const hit = hitTestFrames(layouts, point, zoom);
+    if (hit?.kind === "page" && cropPageId !== hit.pageId) {
+      setDocSelection(hit);
+      setCropTemporary(false);
+      setCropPageId(hit.pageId);
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const anchor = rect ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : undefined;
+      zoomAround(zoom * Math.exp(-e.deltaY * 0.002), anchor);
+    } else {
+      const dx = e.shiftKey ? e.deltaY : e.deltaX;
+      const dy = e.shiftKey ? 0 : e.deltaY;
+      setScrollX((prev) => prev - dx / zoom);
+      setScrollY((prev) => prev - dy / zoom);
+    }
+  };
+
+  // ---------- document actions ----------
+
+  const selectedFrame = docSelection ? frames.find((f) => f.id === docSelection.frameId) ?? null : null;
+  const selectedPage = docSelection?.kind === "page" ? findPage(frames, docSelection.pageId) : null;
+
+  const exportContext = (): ExportContext | null => {
+    const engine = engineRef.current;
+    const images = imagesRef.current;
+    if (!engine || !images) return null;
+    const flatLayouts = frames.map((f) => layoutFrame(f));
+    return {
+      engine,
+      images,
+      overlayFor: async (page) => {
+        const rect = flatLayouts.flatMap((l) => l.pages).find((p) => p.page.id === page.id)?.rect;
+        if (!rect) return null;
+        const over = elements.filter((el) => rectsIntersect(elementBounds(el), rect));
+        if (over.length === 0) return null;
+        const k = Math.min(3, 4096 / Math.max(rect.width, rect.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(rect.width * k));
+        canvas.height = Math.max(1, Math.round(rect.height * k));
+        const g = canvas.getContext("2d");
+        if (!g) return null;
+        g.scale(k, k);
+        g.translate(-rect.x, -rect.y);
+        over.forEach((el) => renderElement(g, el, false));
+        return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      },
+    };
+  };
+
+  const runExport = async (label: string, work: (ctx: ExportContext) => Promise<void>) => {
+    const ctx = exportContext();
+    if (!ctx) return;
+    const id = toast.loading(`Exporting ${label}…`);
+    try {
+      await work(ctx);
+      toast.success(`Exported ${label}`, { id });
+    } catch (error) {
+      toast.error(`Couldn't export ${label}`, { id, description: error instanceof Error ? error.message : undefined });
+    }
+  };
+
+  const exportFrames = (targets: PdfFrame[]) => {
+    if (targets.length === 0) {
+      toast("Nothing to export yet", { description: "Drop a PDF or an image on the canvas first." });
+      return;
+    }
+    if (targets.length === 1) {
+      const [frame] = targets;
+      void runExport(frame.name, async (ctx) => downloadBlob(pdfBlob(await buildPdf(frame.pages, ctx)), `${safeFileName(frame.name)}.pdf`));
+      return;
+    }
+    void runExport(`${targets.length} PDFs`, async (ctx) => {
+      const zip = new JSZip();
+      const names = uniqueNames(targets.map((f) => f.name), "pdf");
+      for (let i = 0; i < targets.length; i++) zip.file(names[i], await buildPdf(targets[i].pages, ctx));
+      downloadBlob(await zip.generateAsync({ type: "blob" }), "hellyeahpdf.zip");
+    });
+  };
+
+  const exportSelectionPdf = () => {
+    if (selectedPage) {
+      const name = `${selectedPage.frame.name} - page ${selectedPage.index + 1}`;
+      void runExport(name, async (ctx) => downloadBlob(pdfBlob(await buildPdf([selectedPage.page], ctx)), `${safeFileName(name)}.pdf`));
+    } else if (selectedFrame) {
+      exportFrames([selectedFrame]);
+    } else {
+      exportFrames(frames);
+    }
+  };
+
+  const exportSelectionPng = (pixelsPerPoint: number) => {
+    if (selectedPage) {
+      const name = `${selectedPage.frame.name} - page ${selectedPage.index + 1}`;
+      void runExport(name, async (ctx) => downloadBlob(await renderPagePng(selectedPage.page, ctx, pixelsPerPoint), `${safeFileName(name)}.png`));
+    } else if (selectedFrame) {
+      const frame = selectedFrame;
+      void runExport(`${frame.name} pages`, async (ctx) => {
+        const zip = new JSZip();
+        for (let i = 0; i < frame.pages.length; i++) {
+          zip.file(`${safeFileName(frame.name)}-${String(i + 1).padStart(2, "0")}.png`, await renderPagePng(frame.pages[i], ctx, pixelsPerPoint));
+        }
+        downloadBlob(await zip.generateAsync({ type: "blob" }), `${safeFileName(frame.name)}-pages.zip`);
+      });
+    }
+  };
+
+  const rotateSelection = (delta: 90 | -90) => {
+    if (selectedPage) setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => rotatePage(p, delta)));
+    else if (selectedFrame) setFrames((prev) => updateFramePages(prev, selectedFrame.id, (p) => rotatePage(p, delta)));
+  };
+
+  const addBlankPage = () => {
+    const frame = selectedFrame;
+    if (!frame) return;
+    const reference = selectedPage?.page ?? frame.pages[frame.pages.length - 1];
+    const size = reference ? pageDisplaySize(reference) : { width: 595, height: 842 };
+    const page = newPage({ type: "blank" }, size.width, size.height, nanoid());
+    const index = selectedPage ? selectedPage.index + 1 : frame.pages.length;
+    setFrames((prev) => insertPages(prev, frame.id, index, [page]));
+    setDocSelection({ kind: "page", frameId: frame.id, pageId: page.id });
+  };
+
+  const toggleCrop = () => {
+    if (!selectedPage) return;
+    setCropTemporary(false);
+    setCropPageId((id) => (id === selectedPage.page.id ? null : selectedPage.page.id));
+  };
+
+  const deleteSelection = () => {
+    if (selectedIds.size > 0) {
+      setElements((prev) => prev.filter((el) => !selectedIds.has(el.id)));
+      setSelectedIds(new Set());
+      return true;
+    }
+    if (selectedPage) {
+      const { frame, index } = selectedPage;
+      const nextPage = frame.pages[index + 1] ?? frame.pages[index - 1];
+      setFrames((prev) => removePage(prev, selectedPage.page.id));
+      setDocSelection(nextPage ? { kind: "page", frameId: frame.id, pageId: nextPage.id } : null);
+      return true;
+    }
+    if (selectedFrame) {
+      const box = layouts.find((l) => l.frame.id === selectedFrame.id)?.box;
+      setFrames((prev) => prev.filter((f) => f.id !== selectedFrame.id));
+      // Annotations drawn on the PDF go with it.
+      if (box) setElements((prev) => prev.filter((el) => !rectsIntersect(elementBounds(el), box)));
+      setDocSelection(null);
+      return true;
+    }
+    return false;
+  };
+
+  const copySelection = (): boolean => {
+    if (selectedElements.length > 0) {
+      clipboardRef.current = { kind: "elements", elements: selectedElements };
+      return true;
+    }
+    if (selectedPage) {
+      clipboardRef.current = { kind: "pages", pages: [selectedPage.page], name: selectedPage.frame.name };
+      return true;
+    }
+    if (selectedFrame) {
+      clipboardRef.current = { kind: "frame", frame: selectedFrame };
+      return true;
+    }
+    return false;
+  };
+
+  const pasteClipboard = (clip: Clipboard | null = clipboardRef.current) => {
+    if (!clip) return;
+    if (clip.kind === "elements") {
+      const copies = clip.elements.map((el) => ({ ...translateElement(el, 20, 20), id: nanoid() }) as CanvasElement);
+      clipboardRef.current = { kind: "elements", elements: copies };
+      setElements((prev) => [...prev, ...copies]);
+      setSelectedIds(new Set(copies.map((el) => el.id)));
+      setDocSelection(null);
+      return;
+    }
+    if (clip.kind === "pages") {
+      const pages = clip.pages.map(clonePage);
+      if (selectedFrame) {
+        const index = selectedPage ? selectedPage.index + 1 : selectedFrame.pages.length;
+        setFrames((prev) => insertPages(prev, selectedFrame.id, index, pages));
+        setDocSelection({ kind: "page", frameId: selectedFrame.id, pageId: pages[0].id });
       } else {
-        const dx = e.shiftKey ? e.deltaY : e.deltaX;
-        const dy = e.shiftKey ? 0 : e.deltaY;
-        setScrollX((prev) => prev - dx / zoom);
-        setScrollY((prev) => prev - dy / zoom);
+        const at = nextFramePosition(layouts);
+        const frame: PdfFrame = { id: nanoid(), name: copyName(clip.name, frames.map((f) => f.name)), ...at, pages };
+        setFrames((prev) => [...prev, frame]);
+        setDocSelection({ kind: "frame", frameId: frame.id });
       }
+      setSelectedIds(new Set());
+      return;
+    }
+    const frame = cloneFrame(clip.frame, nextFramePosition(layouts), copyName(clip.frame.name, frames.map((f) => f.name)));
+    setFrames((prev) => [...prev, frame]);
+    setSelectedIds(new Set());
+    setDocSelection({ kind: "frame", frameId: frame.id });
+  };
+
+  const duplicateSelection = () => {
+    if (selectedElements.length > 0) {
+      pasteClipboard({ kind: "elements", elements: selectedElements });
+    } else if (selectedPage) {
+      const copy = clonePage(selectedPage.page);
+      setFrames((prev) => insertPages(prev, selectedPage.frame.id, selectedPage.index + 1, [copy]));
+      setDocSelection({ kind: "page", frameId: selectedPage.frame.id, pageId: copy.id });
+    } else if (selectedFrame) {
+      pasteClipboard({ kind: "frame", frame: selectedFrame });
+    }
+  };
+
+  const nudge = (dx: number, dy: number) => {
+    if (selectedIds.size > 0) {
+      updateSelected((el) => translateElement(el, dx, dy));
+    } else if (selectedPage && dx === 0) {
+      const { frame, index, page } = selectedPage;
+      const to = dy < 0 ? index - 1 : index + 2;
+      if (to >= 0 && to <= frame.pages.length) setFrames((prev) => movePage(prev, page.id, { frameId: frame.id, index: to }));
+    } else if (selectedFrame && !selectedPage) {
+      setFrames((prev) => prev.map((f) => (f.id === selectedFrame.id ? { ...f, x: f.x + dx, y: f.y + dy } : f)));
+    }
+  };
+
+  const reorderElements = (direction: "forward" | "backward" | "front" | "back") => {
+    if (selectedIds.size === 0) return;
+    setElements((prev) => {
+      const picked = prev.filter((el) => selectedIds.has(el.id));
+      const rest = prev.filter((el) => !selectedIds.has(el.id));
+      if (direction === "front") return [...rest, ...picked];
+      if (direction === "back") return [...picked, ...rest];
+      const next = [...prev];
+      const indices = next.map((el, i) => (selectedIds.has(el.id) ? i : -1)).filter((i) => i >= 0);
+      if (direction === "forward") {
+        for (const i of indices.reverse()) {
+          if (i < next.length - 1 && !selectedIds.has(next[i + 1].id)) [next[i], next[i + 1]] = [next[i + 1], next[i]];
+        }
+      } else {
+        for (const i of indices) {
+          if (i > 0 && !selectedIds.has(next[i - 1].id)) [next[i], next[i - 1]] = [next[i - 1], next[i]];
+        }
+      }
+      return next;
+    });
+  };
+
+  const docActions: DocActions = {
+    renameFrame: (name) => selectedFrame && setFrames((prev) => prev.map((f) => (f.id === selectedFrame.id ? { ...f, name } : f))),
+    framePosition: ({ x, y }) =>
+      selectedFrame && setFrames((prev) => prev.map((f) => (f.id === selectedFrame.id ? { ...f, x: x ?? f.x, y: y ?? f.y } : f))),
+    rotate: rotateSelection,
+    addBlankPage,
+    setScale: (scale) =>
+      selectedPage &&
+      setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, scale: clamp(scale, MIN_PAGE_SCALE, MAX_PAGE_SCALE) }))),
+    toggleCrop,
+    resetCrop: () => selectedPage && setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, crop: undefined }))),
+    adjust: (updates) =>
+      selectedPage &&
+      setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, adjust: { ...(p.adjust ?? NO_ADJUSTMENTS), ...updates } }))),
+    resetAdjust: () => selectedPage && setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, adjust: undefined }))),
+    exportPdf: exportSelectionPdf,
+    exportPng: exportSelectionPng,
+    exportAll: () => exportFrames(frames),
+  };
+
+  // Keyboard and clipboard handlers read the latest render's state through this ref.
+  const latest = {
+    selectedIds,
+    selectedElements,
+    elements,
+    docSelection,
+    selectedFrame,
+    selectedPage,
+    cropPageId,
+    undo,
+    redo,
+    deleteSelection,
+    copySelection,
+    pasteClipboard,
+    duplicateSelection,
+    nudge,
+    reorderElements,
+    rotateSelection,
+    toggleCrop,
+    exportSelectionPdf,
+    importFiles,
+    handleZoomAction,
+    zoomAround,
+    zoomToBounds,
+    selectionBounds,
+    openFilePicker,
+    handleFlip: (axis: "h" | "v") => {
+      if (selectedElements.length === 0) return;
+      const around = getCommonBounds(selectedElements);
+      updateSelected((el) => flipElement(el, axis, around));
     },
-    [zoom, zoomAround]
-  );
+  };
+  const latestRef = useRef(latest);
+  useLayoutEffect(() => {
+    latestRef.current = latest;
+  });
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      if (isEditableTarget(e.target)) return;
+      const s = latestRef.current;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
 
       if (e.key === " ") {
         e.preventDefault();
         setSpacePressed(true);
         return;
       }
-
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.size > 0) {
-        setElements((prev) => prev.filter((el) => !selectedIds.has(el.id)));
-        setSelectedIds(new Set());
+      if (mod && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) s.redo();
+        else s.undo();
         return;
       }
-
-      if ((e.key === "Delete" || e.key === "Backspace") && docSelection) {
-        if (docSelection.kind === "frame") {
-          setFrames((prev) => prev.filter((f) => f.id !== docSelection.frameId));
-        } else {
-          setFrames((prev) =>
-            prev
-              .map((f) => (f.id === docSelection.frameId ? { ...f, pages: f.pages.filter((p) => p.id !== docSelection.pageId) } : f))
-              .filter((f) => f.pages.length > 0)
-          );
-        }
-        setDocSelection(null);
+      if (mod && key === "y") {
+        e.preventDefault();
+        s.redo();
         return;
       }
-
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (s.deleteSelection()) e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
+        if (s.cropPageId) {
+          setCropTemporary(false);
+          setCropPageId(null);
+          return;
+        }
         setSelectedIds(new Set());
         setDocSelection(null);
         setMenuOpen(false);
         return;
       }
-
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "o") {
+      if (e.key === "Enter") {
+        if (s.cropPageId) {
+          setCropPageId(null);
+        } else if (e.shiftKey && s.docSelection?.kind === "page") {
+          setDocSelection({ kind: "frame", frameId: s.docSelection.frameId });
+        } else if (s.selectedPage) {
+          s.toggleCrop();
+        } else if (s.selectedFrame?.pages[0]) {
+          setDocSelection({ kind: "page", frameId: s.selectedFrame.id, pageId: s.selectedFrame.pages[0].id });
+        }
         e.preventDefault();
-        openFilePicker();
+        return;
+      }
+      if (e.key.startsWith("Arrow")) {
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        if (s.selectedIds.size > 0 || s.docSelection) {
+          e.preventDefault();
+          s.nudge(dx, dy);
+        }
+        return;
+      }
+
+      if (mod && key === "o") {
+        e.preventDefault();
+        s.openFilePicker();
+        return;
+      }
+      if (mod && e.shiftKey && key === "e") {
+        e.preventDefault();
+        s.exportSelectionPdf();
+        return;
+      }
+      if (mod && key === "d") {
+        e.preventDefault();
+        s.duplicateSelection();
+        return;
+      }
+      if (mod && (key === "r" || e.key === "F2") && s.selectedFrame) {
+        e.preventDefault();
+        setDocSelection({ kind: "frame", frameId: s.selectedFrame.id });
+        setEditingFrameId(s.selectedFrame.id);
+        return;
+      }
+      if (e.key === "F2" && s.selectedFrame) {
+        e.preventDefault();
+        setEditingFrameId(s.selectedFrame.id);
         return;
       }
       if (mod && e.key === "\\") {
@@ -655,55 +1395,116 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       }
       if (mod && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
-        handleZoomAction("in");
+        s.handleZoomAction("in");
         return;
       }
       if (mod && e.key === "-") {
         e.preventDefault();
-        handleZoomAction("out");
+        s.handleZoomAction("out");
         return;
       }
       if (mod && e.key === "0") {
         e.preventDefault();
-        handleZoomAction("reset");
+        s.handleZoomAction("reset");
         return;
       }
-      if (mod && e.key.toLowerCase() === "a") {
+      if (mod && (e.key === "]" || e.key === "[")) {
         e.preventDefault();
-        setSelectedIds(new Set(elements.map((el) => el.id)));
+        const forward = e.key === "]";
+        s.reorderElements(e.shiftKey ? (forward ? "front" : "back") : forward ? "forward" : "backward");
         return;
       }
-      if (e.shiftKey && e.code === "Digit1") {
+      if (mod && key === "a") {
         e.preventDefault();
-        handleZoomAction("fit");
+        setDocSelection(null);
+        setSelectedIds(new Set(s.elements.map((el) => el.id)));
         return;
       }
-      if (mod || e.altKey) return;
+      if (e.shiftKey && !mod) {
+        if (e.code === "Digit0") {
+          e.preventDefault();
+          s.zoomAround(1);
+          return;
+        }
+        if (e.code === "Digit1") {
+          e.preventDefault();
+          s.handleZoomAction("fit");
+          return;
+        }
+        if (e.code === "Digit2") {
+          e.preventDefault();
+          const bounds = s.selectionBounds();
+          if (bounds) s.zoomToBounds(bounds, 4);
+          return;
+        }
+        if (e.code === "KeyR") {
+          e.preventDefault();
+          s.rotateSelection(e.altKey ? -90 : 90);
+          return;
+        }
+        if (e.code === "KeyH" || e.code === "KeyV") {
+          e.preventDefault();
+          s.handleFlip(e.code === "KeyH" ? "h" : "v");
+          return;
+        }
+      }
+      if (e.key === "?" || (mod && e.key === "/")) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (mod || e.altKey || e.shiftKey) return;
 
-      const key = e.key.toLowerCase();
       const tool = TOOLS.find((t) => t.shortcut.toLowerCase() === key);
-      if (tool) {
-        setActiveTool(tool.type);
-      }
+      if (tool) setActiveTool(tool.type);
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key === " ") setSpacePressed(false);
     };
+    const handleCopy = (e: ClipboardEvent, cut: boolean) => {
+      if (isEditableTarget(e.target) || window.getSelection()?.toString()) return;
+      const s = latestRef.current;
+      if (!s.copySelection()) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", CLIPBOARD_MARKER);
+      if (cut) s.deleteSelection();
+    };
+    const onCopy = (e: ClipboardEvent) => handleCopy(e, false);
+    const onCut = (e: ClipboardEvent) => handleCopy(e, true);
+    const onPaste = (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      const s = latestRef.current;
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.length > 0) {
+        e.preventDefault();
+        void s.importFiles(files);
+        return;
+      }
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (text === CLIPBOARD_MARKER || (!text && clipboardRef.current)) {
+        e.preventDefault();
+        s.pasteClipboard();
+      }
+    };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("copy", onCopy);
+    window.addEventListener("cut", onCut);
+    window.addEventListener("paste", onPaste);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("copy", onCopy);
+      window.removeEventListener("cut", onCut);
+      window.removeEventListener("paste", onPaste);
     };
-  }, [selectedIds, docSelection, elements, handleZoomAction, openFilePicker]);
+  }, []);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (menuOpen && !target.closest(".main-menu-container")) {
-        setMenuOpen(false);
-      }
+      if (menuOpen && !target.closest(".main-menu-container")) setMenuOpen(false);
     };
     document.addEventListener("click", handleClick);
     return () => document.removeEventListener("click", handleClick);
@@ -723,6 +1524,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setFrames([]);
     setSelectedIds(new Set());
     setDocSelection(null);
+    setCropPageId(null);
     setMenuOpen(false);
   };
 
@@ -736,16 +1538,23 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     const index = layout.frame.pages.findIndex((p) => p.id === docSelection.pageId);
     const page = layout.frame.pages[index];
     if (!page) return null;
+    const size = pageDisplaySize(page);
     return {
       kind: "page",
       frameName: layout.frame.name,
       index,
       total: layout.frame.pages.length,
-      width: page.width,
-      height: page.height,
-      sizeLabel: describePageSize(page.width, page.height),
+      width: size.width,
+      height: size.height,
+      scale: page.scale,
+      rotation: page.rotation,
+      cropped: Boolean(page.crop),
+      cropping: cropPageId === page.id,
+      sizeLabel: describePageSize(size.width, size.height),
+      contentType: page.content.type,
+      adjust: page.adjust ?? NO_ADJUSTMENTS,
     };
-  }, [docSelection, layouts]);
+  }, [docSelection, layouts, cropPageId]);
 
   const focusFrame = useCallback(
     (frameId: string) => {
@@ -753,7 +1562,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (!layout) return;
       setSelectedIds(new Set());
       setDocSelection({ kind: "frame", frameId });
-      zoomToBounds({ ...layout.box, y: layout.box.y - LABEL_HEIGHT_PX / zoom, height: layout.box.height + LABEL_HEIGHT_PX / zoom });
+      zoomToBounds(frameBoxWithLabel(layout, zoom));
     },
     [layouts, zoom, zoomToBounds]
   );
@@ -762,14 +1571,20 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (!e.dataTransfer.types.includes("Files")) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
-    if (!fileDragOver) setFileDragOver(true);
+    const point = getCanvasPoint(e);
+    const count = e.dataTransfer.items?.length ?? 1;
+    if (!fileDrag || Math.abs(fileDrag.point.x - point.x) * zoom > 1 || Math.abs(fileDrag.point.y - point.y) * zoom > 1) {
+      setFileDrag({ point, count });
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    setFileDragOver(false);
+    const point = getCanvasPoint(e);
+    const target = findInsertionTarget(layouts, point, zoom);
+    setFileDrag(null);
     const files = Array.from(e.dataTransfer.files);
-    if (files.length > 0) void importFiles(files);
+    if (files.length > 0) void importFiles(files, target ? { point, target: { frameId: target.frameId, index: target.index } } : { point });
   };
 
   const openCollaboration = () => router.push("/tools/collaborate-share");
@@ -822,16 +1637,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     [selectedElements]
   );
 
-  const handleFlip = useCallback(
-    (axis: "h" | "v") => {
-      const around = getCommonBounds(selectedElements);
-      updateSelected((el) => flipElement(el, axis, around));
-    },
-    [selectedElements, updateSelected]
-  );
-
+  const editingLayout = editingFrameId ? layouts.find((l) => l.frame.id === editingFrameId) : null;
+  const commitRename = (value: string) => {
+    const name = value.trim();
+    if (editingFrameId && name) setFrames((prev) => prev.map((f) => (f.id === editingFrameId && f.name !== name ? { ...f, name } : f)));
+    setEditingFrameId(null);
+  };
   const showShapePanel = selectedElements.length > 0 || DRAWING_TOOLS.has(activeTool);
   const canvasTool = spacePressed || isPanning ? "hand" : activeTool;
+  const isEmpty = frames.length === 0 && elements.length === 0 && !fileDrag;
+  const showCropBar = cropPageId !== null && !cropTemporary && !isDrawing;
 
   return (
     <div className="editor-root" data-theme={theme}>
@@ -842,14 +1657,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         data-room-id={roomId}
         onDragOver={handleDragOver}
         onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDragOver(false);
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrag(null);
         }}
         onDrop={handleDrop}
       >
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/avif"
           multiple
           hidden
           onChange={(e) => {
@@ -861,12 +1676,58 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         <canvas
           ref={canvasRef}
           className="excalidraw-canvas"
+          style={hoverCursor && !isPanning ? { cursor: hoverCursor } : pageDrag ? { cursor: "grabbing" } : undefined}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
+          onDoubleClick={handleDoubleClick}
           onWheel={handleWheel}
         />
+
+        {isEmpty && (
+          <div className="welcome-hint" style={{ fontFamily: LABEL_FONT }}>
+            <p className="welcome-hint__title">Drop PDFs or images anywhere</p>
+            <p className="welcome-hint__sub">
+              or <button onClick={openFilePicker}>open files</button> · paste with Ctrl+V
+            </p>
+            <p className="welcome-hint__keys">
+              <kbd>Ctrl</kbd>+<kbd>O</kbd> open · <kbd>?</kbd> shortcuts
+            </p>
+          </div>
+        )}
+
+        {editingLayout && (
+          <input
+            className="frame-rename"
+            autoFocus
+            defaultValue={editingLayout.frame.name}
+            style={{
+              left: (editingLayout.box.x + scrollX) * zoom,
+              top: (editingLayout.box.y + scrollY) * zoom - 32,
+              width: Math.max(160, Math.min(editingLayout.box.width * zoom, 360)),
+              height: 28,
+              fontFamily: LABEL_FONT,
+              fontSize: 20,
+            }}
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) => commitRename(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitRename(e.currentTarget.value);
+              if (e.key === "Escape") setEditingFrameId(null);
+            }}
+          />
+        )}
+
+        {showCropBar && (
+          <div className="crop-bar Island">
+            <span className="crop-bar__label">Drag the edges to crop · drag inside to reposition</span>
+            <button onClick={() => setFrames((prev) => updatePage(prev, cropPageId, (p) => ({ ...p, crop: undefined })))}>Reset</button>
+            <button className="crop-bar__done" onClick={() => setCropPageId(null)}>
+              Done <kbd>Enter</kbd>
+            </button>
+          </div>
+        )}
 
         <div className="main-menu-container">
           <button
@@ -890,8 +1751,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 }}
               >
                 <PiFolderOpen size={16} />
-                <span>Open PDFs...</span>
+                <span>Open...</span>
                 <span className="menu-item__shortcut">Ctrl+O</span>
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  exportFrames(frames);
+                  setMenuOpen(false);
+                }}
+              >
+                <PiFilePdf size={16} />
+                <span>Export PDFs...</span>
+                <span className="menu-item__shortcut">Ctrl+Shift+E</span>
               </button>
               <button
                 className="menu-item"
@@ -901,7 +1773,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 }}
               >
                 <PiImage size={16} />
-                <span>Export image...</span>
+                <span>Export drawing as image...</span>
               </button>
               <button className="menu-item" onClick={openCollaboration}>
                 <PiUsers size={16} />
@@ -922,7 +1794,13 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 <PiGithubLogo size={16} />
                 <span>GitHub</span>
               </a>
-              <button className="menu-item" onClick={() => toast("Shortcuts", { description: "V select · H hand · R rectangle · P pen · T text · Space+drag pan · Ctrl+\\ sidebar · Shift+1 fit" })}>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setShortcutsOpen(true);
+                  setMenuOpen(false);
+                }}
+              >
                 <PiQuestion size={16} />
                 <span>Help</span>
                 <span className="menu-item__shortcut">?</span>
@@ -957,9 +1835,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 onClick={() => setIsLocked(!isLocked)}
                 title={isLocked ? "Unlock" : "Lock"}
               >
-                <div className="ToolIcon__icon">
-                  {isLocked ? <LockIcon size={22} /> : <UnlockIcon size={22} />}
-                </div>
+                <div className="ToolIcon__icon">{isLocked ? <LockIcon size={22} /> : <UnlockIcon size={22} />}</div>
               </button>
 
               <div className="App-toolbar__divider" />
@@ -980,7 +1856,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
             </div>
           </div>
           <p className="App-toolbar__hint">
-            To move canvas, hold <kbd>Scroll wheel</kbd> or <kbd>Space</kbd> while dragging, or use the hand tool
+            {docSelection?.kind === "page" && !cropPageId ? (
+              <>
+                Hold <kbd>Ctrl</kbd> and drag a handle to crop, <kbd>Enter</kbd> for crop mode, drag the page to move it
+              </>
+            ) : (
+              <>
+                To move canvas, hold <kbd>Scroll wheel</kbd> or <kbd>Space</kbd> while dragging, or use the hand tool
+              </>
+            )}
           </p>
         </div>
 
@@ -1017,9 +1901,13 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         </div>
 
         <div className="help-icon">
-          <button title="Help">?</button>
+          <button title="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)}>
+            ?
+          </button>
         </div>
       </div>
+
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
       {sidebarOpen && (
         <DesignSidebar
@@ -1031,16 +1919,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           pdfs={frames.map((f) => ({ id: f.id, name: f.name, pageCount: f.pages.length }))}
           onFocusPdf={focusFrame}
           onOpenPdfs={openFilePicker}
-          onFramePosition={({ x, y }) => {
-            if (docSelection?.kind !== "frame") return;
-            setFrames((prev) =>
-              prev.map((f) => (f.id === docSelection.frameId ? { ...f, x: x ?? f.x, y: y ?? f.y } : f))
-            );
-          }}
+          docActions={docActions}
           onPosition={handlePosition}
           onResize={(size) => updateSelected((el) => resizeElement(el, size))}
           onRotate={(degrees) => updateSelected((el) => ({ ...el, angle: ((degrees % 360) * Math.PI) / 180 }))}
-          onFlip={handleFlip}
+          onFlip={latest.handleFlip}
           onAlign={handleAlign}
           onOpacity={(opacity) => handleStyleChange({ opacity })}
           onCornerRadius={(radius) =>

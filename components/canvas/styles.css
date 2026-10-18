@@ -622,3 +622,199 @@ a.menu-item {
   border-color: var(--color-primary);
 }
 
+
+/* Empty-canvas welcome (Excalidraw-style hint, no drop box) */
+.welcome-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -60%);
+  color: var(--text-secondary-color);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.welcome-hint__title {
+  margin: 0;
+  color: var(--color-on-surface);
+  font-size: 2rem;
+  opacity: 0.85;
+}
+
+.welcome-hint__sub {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.welcome-hint__sub button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-on-primary-container);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.welcome-hint__keys {
+  margin: 6px 0 0;
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.welcome-hint__keys kbd,
+.crop-bar kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--default-border-color);
+  border-radius: 4px;
+  font: inherit;
+}
+
+/* Floating crop toolbar */
+.crop-bar {
+  position: absolute;
+  bottom: 4.5rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  transform: translateX(-50%);
+  font-size: 0.8rem;
+  z-index: 3;
+}
+
+.crop-bar__label {
+  padding: 0 8px;
+  color: var(--text-secondary-color);
+}
+
+.crop-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2rem;
+  padding: 0 10px;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-on-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.crop-bar button:hover {
+  background: var(--color-surface-mid);
+}
+
+.crop-bar .crop-bar__done {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.crop-bar .crop-bar__done:hover {
+  background: var(--color-primary-darker);
+}
+
+/* In-place frame rename */
+.frame-rename {
+  position: absolute;
+  padding: 0 4px;
+  border: 1px solid #0d99ff;
+  border-radius: 4px;
+  background: var(--island-bg-color);
+  color: var(--color-on-surface);
+  outline: none;
+  z-index: 4;
+}
+
+/* Keyboard shortcuts dialog */
+.shortcuts-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 50;
+}
+
+.shortcuts-dialog {
+  width: min(880px, calc(100vw - 48px));
+  max-height: calc(100vh - 80px);
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  color: var(--color-on-surface);
+}
+
+.shortcuts-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.shortcuts-dialog__header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.shortcuts-dialog__close {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.shortcuts-dialog__close:hover {
+  background: var(--color-surface-mid);
+}
+
+.shortcuts-dialog__grid {
+  columns: 2 300px;
+  column-gap: 32px;
+}
+
+.shortcuts-group {
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+
+.shortcuts-group h3 {
+  margin: 0 0 6px;
+  color: var(--text-secondary-color);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--default-border-color);
+  font-size: 0.82rem;
+}
+
+.shortcuts-row kbd {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-surface-mid);
+  font: inherit;
+  font-size: 0.75rem;
+}

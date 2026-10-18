@@ -1,15 +1,33 @@
 import { MIN_RENDER_SCALE, pickRenderScale, type PdfEngine } from "@/lib/pdf-engine/client";
-import { LABEL_HEIGHT_PX, type DocSelection, type FrameLayout, type Rect } from "./scene";
+import type { ImageStore } from "./images";
+import {
+  LABEL_HEIGHT_PX,
+  cropWindowRect,
+  isAdjusted,
+  pageCrop,
+  rectHandles,
+  sourceToDisplay,
+  type DocSelection,
+  type FrameLayout,
+  type PdfPage,
+  type Rect,
+} from "./scene";
 
-const SELECTION_COLOR = "#0d99ff";
+export const SELECTION_COLOR = "#0d99ff";
 
 interface DrawOptions {
   engine: PdfEngine | null;
+  images: ImageStore | null;
   zoom: number;
   dpr: number;
   viewport: Rect;
   selection: DocSelection;
   labelFont: string;
+  /** Frame whose label is being edited in place; its canvas label is hidden. */
+  editingFrameId?: string | null;
+  /** Page being dragged; drawn faded in place. */
+  draggingPageId?: string | null;
+  dropFrameId?: string | null;
 }
 
 export interface RenderJob {
@@ -21,9 +39,123 @@ export interface RenderJob {
 const intersects = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
+export function adjustmentFilter(page: PdfPage) {
+  if (!page.adjust) return "none";
+  const { exposure, contrast, saturation } = page.adjust;
+  const parts: string[] = [];
+  if (exposure) parts.push(`brightness(${1 + exposure / 100})`);
+  if (contrast) parts.push(`contrast(${1 + contrast / 100})`);
+  if (saturation) parts.push(`saturate(${1 + saturation / 100})`);
+  return parts.length ? parts.join(" ") : "none";
+}
+
+function drawColorCast(ctx: CanvasRenderingContext2D, page: PdfPage, width: number, height: number) {
+  if (!page.adjust) return;
+  const casts: [number, string, string][] = [
+    [page.adjust.temperature, "#ff9a2e", "#2e8bff"],
+    [page.adjust.tint, "#ff2ed1", "#2eff6a"],
+  ];
+  for (const [amount, positive, negative] of casts) {
+    if (!amount) continue;
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha = (Math.abs(amount) / 100) * 0.7;
+    ctx.fillStyle = amount > 0 ? positive : negative;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+}
+
+/**
+ * Draws a page's content with its origin at the page's top-left, in canvas units.
+ * `source` is the rendered PDF page or the image; `null` draws a loading placeholder (or white for blank pages).
+ */
+export function drawPageContent(
+  ctx: CanvasRenderingContext2D,
+  page: PdfPage,
+  source: CanvasImageSource | null,
+  uncropped = false
+) {
+  const crop = uncropped ? { x: 0, y: 0, width: page.width, height: page.height } : pageCrop(page);
+  const swap = page.rotation % 180 !== 0;
+  const width = swap ? crop.height : crop.width;
+  const height = swap ? crop.width : crop.height;
+
+  ctx.save();
+  ctx.scale(page.scale, page.scale);
+  ctx.fillStyle = page.content.type === "blank" || source ? "#ffffff" : "#ececec";
+  ctx.fillRect(0, 0, width, height);
+  if (source) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+    ctx.transform(...sourceToDisplay(page, crop));
+    ctx.filter = adjustmentFilter(page);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, page.width, page.height);
+    ctx.restore();
+    if (isAdjusted(page)) drawColorCast(ctx, page, width, height);
+  }
+  ctx.restore();
+}
+
+function drawHandles(ctx: CanvasRenderingContext2D, rect: Rect, px: number) {
+  const size = 7 * px;
+  ctx.save();
+  ctx.lineWidth = 1 * px;
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.fillStyle = "#ffffff";
+  for (const handle of rectHandles(rect)) {
+    ctx.fillRect(handle.x - size / 2, handle.y - size / 2, size, size);
+    ctx.strokeRect(handle.x - size / 2, handle.y - size / 2, size, size);
+  }
+  ctx.restore();
+}
+
+function drawCropOverlay(ctx: CanvasRenderingContext2D, full: Rect, window: Rect, px: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(full.x, full.y, full.width, full.height);
+  ctx.rect(window.x, window.y, window.width, window.height);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.fill("evenodd");
+
+  ctx.lineWidth = 1 * px;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.strokeRect(window.x, window.y, window.width, window.height);
+  // Rule-of-thirds guides.
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.beginPath();
+  for (const t of [1 / 3, 2 / 3]) {
+    ctx.moveTo(window.x + window.width * t, window.y);
+    ctx.lineTo(window.x + window.width * t, window.y + window.height);
+    ctx.moveTo(window.x, window.y + window.height * t);
+    ctx.lineTo(window.x + window.width, window.y + window.height * t);
+  }
+  ctx.stroke();
+
+  // Figma-style crop corners and edge bars.
+  const len = Math.min(16 * px, window.width / 3, window.height / 3);
+  const thick = 3 * px;
+  ctx.fillStyle = "#ffffff";
+  const { x, y, width: w, height: h } = window;
+  const bars: [number, number, number, number][] = [
+    [x - thick, y - thick, len + thick, thick], [x - thick, y - thick, thick, len + thick],
+    [x + w - len, y - thick, len + thick, thick], [x + w, y - thick, thick, len + thick],
+    [x - thick, y + h, len + thick, thick], [x - thick, y + h - len, thick, len + thick],
+    [x + w - len, y + h, len + thick, thick], [x + w, y + h - len, thick, len + thick],
+    [x + w / 2 - len / 2, y - thick, len, thick], [x + w / 2 - len / 2, y + h, len, thick],
+    [x - thick, y + h / 2 - len / 2, thick, len], [x + w, y + h / 2 - len / 2, thick, len],
+  ];
+  for (const bar of bars) ctx.fillRect(...bar);
+  ctx.restore();
+}
+
 /** Draws frames and their pages; returns the page renders the current view still needs, highest priority first. */
 export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[], options: DrawOptions): RenderJob[] {
-  const { engine, zoom, dpr, viewport, selection, labelFont } = options;
+  const { engine, images, zoom, dpr, viewport, selection, labelFont, editingFrameId, draggingPageId, dropFrameId } = options;
   const px = 1 / zoom;
   const screenScale = zoom * dpr;
   const near: Rect = {
@@ -38,96 +170,115 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
   const visibleThumbs: (RenderJob & { d: number })[] = [];
   const visibleSharp: (RenderJob & { d: number })[] = [];
   const nearbyThumbs: (RenderJob & { d: number })[] = [];
+  let overlay: (() => void) | null = null;
 
   for (const layout of layouts) {
     const { frame, box } = layout;
     const frameSelected = selection?.frameId === frame.id;
+    const highlighted = (frameSelected && selection?.kind === "frame") || dropFrameId === frame.id;
 
     if (intersects({ ...box, y: box.y - LABEL_HEIGHT_PX * px, height: box.height + LABEL_HEIGHT_PX * px }, viewport)) {
       ctx.save();
-      ctx.font = `${20 * px}px ${labelFont}`;
-      ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#e3e3e8";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(frame.name, box.x + 4 * px, box.y - 8 * px, Math.max(box.width - 8 * px, 40 * px));
-
+      if (editingFrameId !== frame.id) {
+        ctx.font = `${20 * px}px ${labelFont}`;
+        ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#e3e3e8";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(frame.name, box.x + 4 * px, box.y - 8 * px, Math.max(box.width - 8 * px, 40 * px));
+      }
       ctx.beginPath();
       ctx.roundRect(box.x, box.y, box.width, box.height, 14);
-      ctx.lineWidth = (frameSelected && selection?.kind === "frame" ? 2 : 1.25) * px;
-      ctx.strokeStyle = frameSelected && selection?.kind === "frame" ? SELECTION_COLOR : "rgba(255, 255, 255, 0.55)";
+      if (dropFrameId === frame.id) {
+        ctx.fillStyle = "rgba(13, 153, 255, 0.06)";
+        ctx.fill();
+      }
+      ctx.lineWidth = (highlighted ? 2 : 1.25) * px;
+      ctx.strokeStyle = highlighted ? SELECTION_COLOR : "rgba(255, 255, 255, 0.55)";
       ctx.stroke();
       ctx.restore();
     }
 
-    for (const { page, rect } of layout.pages) {
+    for (const pageLayout of layout.pages) {
+      const { page, rect, uncropped } = pageLayout;
       if (!intersects(rect, near)) continue;
       const d = Math.hypot(rect.x + rect.width / 2 - centerX, rect.y + rect.height / 2 - centerY);
       const visible = intersects(rect, viewport);
-      const scale = pickRenderScale(page, screenScale);
 
-      if (engine && !engine.hasBitmap(page.sourceId, page.pageIndex, MIN_RENDER_SCALE)) {
-        (visible ? visibleThumbs : nearbyThumbs).push({ sourceId: page.sourceId, pageIndex: page.pageIndex, scale: MIN_RENDER_SCALE, d });
+      let source: CanvasImageSource | null = null;
+      if (page.content.type === "pdf") {
+        const { sourceId, pageIndex } = page.content;
+        const scale = pickRenderScale(page, screenScale * page.scale);
+        if (engine && !engine.hasBitmap(sourceId, pageIndex, MIN_RENDER_SCALE)) {
+          (visible ? visibleThumbs : nearbyThumbs).push({ sourceId, pageIndex, scale: MIN_RENDER_SCALE, d });
+        }
+        if (visible && engine && scale !== MIN_RENDER_SCALE && !engine.hasBitmap(sourceId, pageIndex, scale)) {
+          visibleSharp.push({ sourceId, pageIndex, scale, d });
+        }
+        source = visible ? engine?.getBitmap(sourceId, pageIndex, scale) ?? null : null;
+      } else if (page.content.type === "image") {
+        source = images?.get(page.content.imageId)?.bitmap ?? null;
       }
       if (!visible) continue;
-      if (engine && scale !== MIN_RENDER_SCALE && !engine.hasBitmap(page.sourceId, page.pageIndex, scale)) {
-        visibleSharp.push({ sourceId: page.sourceId, pageIndex: page.pageIndex, scale, d });
-      }
 
       // Canvas shadows are specified in screen pixels; they ignore the current transform.
       ctx.save();
+      if (page.id === draggingPageId) ctx.globalAlpha = 0.3;
       ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+      ctx.shadowColor = "transparent";
+      ctx.translate(rect.x, rect.y);
+      drawPageContent(ctx, page, source, uncropped);
       ctx.restore();
 
-      const bitmap = engine?.getBitmap(page.sourceId, page.pageIndex, scale);
-      if (bitmap) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
-      } else {
-        ctx.fillStyle = "#ececec";
-        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-      }
-
-      if (selection?.kind === "page" && selection.pageId === page.id) {
-        ctx.save();
-        ctx.lineWidth = 2 * px;
-        ctx.strokeStyle = SELECTION_COLOR;
-        ctx.strokeRect(rect.x - 1 * px, rect.y - 1 * px, rect.width + 2 * px, rect.height + 2 * px);
-        ctx.restore();
+      const pageSelected = selection?.kind === "page" && selection.pageId === page.id;
+      if (uncropped) {
+        overlay = () => drawCropOverlay(ctx, rect, cropWindowRect(pageLayout), px);
+      } else if (pageSelected && page.id !== draggingPageId) {
+        overlay = () => {
+          ctx.save();
+          ctx.lineWidth = 1.5 * px;
+          ctx.strokeStyle = SELECTION_COLOR;
+          ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+          ctx.restore();
+          drawHandles(ctx, rect, px);
+        };
       }
     }
   }
+  (overlay as (() => void) | null)?.();
 
   const byDistance = (a: { d: number }, b: { d: number }) => a.d - b.d;
   return [...visibleThumbs.sort(byDistance), ...visibleSharp.sort(byDistance), ...nearbyThumbs.sort(byDistance)];
 }
 
-export function drawDropSlot(ctx: CanvasRenderingContext2D, rect: Rect, zoom: number, labelFont: string, active: boolean) {
+export function drawInsertionLine(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, zoom: number) {
   const px = 1 / zoom;
   ctx.save();
+  ctx.fillStyle = SELECTION_COLOR;
+  ctx.fillRect(x, y - 1.5 * px, width, 3 * px);
   ctx.beginPath();
-  ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 12 * px);
-  if (active) {
-    ctx.fillStyle = "rgba(168, 165, 255, 0.08)";
-    ctx.fill();
-  }
-  ctx.setLineDash([6 * px, 6 * px]);
-  ctx.lineWidth = 1.25 * px;
-  ctx.strokeStyle = active ? "#a8a5ff" : "rgba(255, 255, 255, 0.5)";
-  ctx.stroke();
+  ctx.arc(x, y, 4 * px, 0, Math.PI * 2);
+  ctx.arc(x + width, y, 4 * px, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
 
-  ctx.setLineDash([]);
-  ctx.fillStyle = active ? "#a8a5ff" : "#d8d8de";
-  ctx.textAlign = "center";
+/** Label shown while dragging something over the canvas: where it will land. */
+export function drawDropHint(ctx: CanvasRenderingContext2D, point: { x: number; y: number }, text: string, zoom: number) {
+  const px = 1 / zoom;
+  ctx.save();
+  ctx.font = `500 ${12 * px}px Inter, system-ui, sans-serif`;
+  const width = ctx.measureText(text).width + 16 * px;
+  const x = point.x + 14 * px;
+  const y = point.y + 14 * px;
+  ctx.fillStyle = SELECTION_COLOR;
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, 22 * px, 5 * px);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
   ctx.textBaseline = "middle";
-  const size = rect.width / 10;
-  ctx.font = `${size}px ${labelFont}`;
-  ctx.fillText("Drag and drop here", rect.x + rect.width / 2, rect.y + rect.height / 2 - size * 0.5);
-  ctx.font = `${size * 0.7}px ${labelFont}`;
-  ctx.fillStyle = "rgba(216, 216, 222, 0.6)";
-  ctx.fillText("or click to open PDFs", rect.x + rect.width / 2, rect.y + rect.height / 2 + size * 0.9);
+  ctx.fillText(text, x + 8 * px, y + 11 * px);
   ctx.restore();
 }

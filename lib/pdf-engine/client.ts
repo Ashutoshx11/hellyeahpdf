@@ -117,6 +117,13 @@ export class PdfEngine {
     return best?.bitmap ?? null;
   }
 
+  /** One-off render outside the cache, e.g. for flattening a page on export. The caller owns the bitmap. */
+  async renderOnce(sourceId: string, pageIndex: number, scale: number): Promise<ImageBitmap> {
+    const response = await this.call({ type: "render", sourceId, pageIndex, scale });
+    if (response.type !== "rendered") throw new Error("Unexpected engine response");
+    return response.bitmap;
+  }
+
   hasBitmap(sourceId: string, pageIndex: number, scale: number) {
     return this.cache.get(pageKey(sourceId, pageIndex))?.has(scale) ?? false;
   }

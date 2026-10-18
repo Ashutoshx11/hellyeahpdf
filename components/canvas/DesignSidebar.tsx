@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { StrokeStyle } from "./types";
+import type { PageAdjustments } from "./pdf/scene";
 import "./design-sidebar.css";
 
 export const CANVAS_BG_COLORS = ["#121212", "#1e1e1e", "#2d2d2d", "#3d3d3d", "#ffffff"];
@@ -37,10 +38,32 @@ export type DocumentInfo =
       frameName: string;
       index: number;
       total: number;
+      /** On-canvas size after crop, rotation and scale, in points. */
       width: number;
       height: number;
+      scale: number;
+      rotation: number;
+      cropped: boolean;
+      cropping: boolean;
       sizeLabel: string;
+      contentType: "pdf" | "image" | "blank";
+      adjust: PageAdjustments;
     };
+
+export interface DocActions {
+  renameFrame: (name: string) => void;
+  framePosition: (pos: { x?: number; y?: number }) => void;
+  rotate: (delta: 90 | -90) => void;
+  addBlankPage: () => void;
+  setScale: (scale: number) => void;
+  toggleCrop: () => void;
+  resetCrop: () => void;
+  adjust: (updates: Partial<PageAdjustments>) => void;
+  resetAdjust: () => void;
+  exportPdf: () => void;
+  exportPng: (pixelsPerPoint: number) => void;
+  exportAll: () => void;
+}
 
 export interface PdfListItem {
   id: string;
@@ -56,7 +79,7 @@ interface DesignSidebarProps {
   documentInfo: DocumentInfo | null;
   pdfs: PdfListItem[];
   onFocusPdf: (id: string) => void;
-  onFramePosition: (pos: { x?: number; y?: number }) => void;
+  docActions: DocActions;
   onOpenPdfs: () => void;
   onPosition: (pos: { x?: number; y?: number }) => void;
   onResize: (size: { width?: number; height?: number }) => void;
@@ -99,6 +122,10 @@ const Icons = {
   shadow: svg(<><rect x="2.5" y="2.5" width="9" height="9" rx="1" /><path d="M13.5 5v8.5H5" /></>),
   eye: svg(<><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></>),
   file: svg(<><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M9.5 1.5v3h3" /></>, 14),
+  rotateLeft: svg(<><path d="M3.5 7.5A4.5 4.5 0 1 0 8 3H6" /><path d="M7 1L5 3l2 2" /></>),
+  crop: svg(<><path d="M4 1.5V12h10.5" /><path d="M1.5 4H12v10.5" /></>),
+  reset: svg(<><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9" /><path d="M2.5 2v3h3" /></>, 14),
+  addPage: svg(<><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M8.25 7v5M5.75 9.5h5" /></>),
   eyeOff: svg(<><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><path d="M2 14L14 2" /></>),
 };
 
@@ -393,18 +420,79 @@ function ExportSection({ name, onExport }: { name: string; onExport: (settings: 
   );
 }
 
-function FrameSections({ info, onFramePosition }: { info: Extract<DocumentInfo, { kind: "frame" }>; onFramePosition: DesignSidebarProps["onFramePosition"] }) {
+function NameField({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft.trim() && draft.trim() !== value) onCommit(draft.trim());
+    setDraft(null);
+  };
+  return (
+    <input
+      className="fg-name-input"
+      value={draft ?? value}
+      onFocus={(e) => {
+        setDraft(value);
+        e.target.select();
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") {
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      aria-label="Name"
+    />
+  );
+}
+
+function DocExportSection({ label, actions, pngScales = true }: { label: string; actions: DocActions; pngScales?: boolean }) {
+  const [scale, setScale] = useState(2);
+  return (
+    <Section title="Export">
+      <button className="fg-button fg-button--primary" onClick={actions.exportPdf}>
+        Export {label} as PDF
+      </button>
+      {pngScales && (
+        <div className="fg-export-row">
+          <select className="fg-select" value={scale} onChange={(e) => setScale(parseFloat(e.target.value))}>
+            {[1, 2, 3, 4].map((s) => (
+              <option key={s} value={s}>
+                {s}x
+              </option>
+            ))}
+          </select>
+          <button className="fg-button fg-button--inline" onClick={() => actions.exportPng(scale)}>
+            PNG
+          </button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function FrameSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "frame" }>; actions: DocActions }) {
   return (
     <>
       <div className="fg-layer-title fg-layer-title--stacked">
-        <span>{info.name}</span>
+        <NameField value={info.name} onCommit={actions.renameFrame} />
         <span className="fg-layer-subtitle">PDF · {info.pageCount} {info.pageCount === 1 ? "page" : "pages"}</span>
       </div>
       <Section title="Position">
         <div className="fg-grid-2">
-          <NumberField label="X" value={info.bounds.x} onCommit={(x) => onFramePosition({ x })} />
-          <NumberField label="Y" value={info.bounds.y} onCommit={(y) => onFramePosition({ y })} />
+          <NumberField label="X" value={info.bounds.x} onCommit={(x) => actions.framePosition({ x })} />
+          <NumberField label="Y" value={info.bounds.y} onCommit={(y) => actions.framePosition({ y })} />
         </div>
+      </Section>
+      <Section title="Pages" action={<IconButton icon={Icons.addPage} title="Add blank page" onClick={actions.addBlankPage} />}>
+        <SubLabel>Rotate all pages</SubLabel>
+        <div className="fg-btn-group fg-btn-group--fit">
+          <IconButton icon={Icons.rotateLeft} title="Rotate left" onClick={() => actions.rotate(-90)} />
+          <IconButton icon={Icons.rotate90} title="Rotate right (Shift+R)" onClick={() => actions.rotate(90)} />
+        </div>
+        <p className="fg-hint">Drag pages to reorder them or move them into another PDF.</p>
       </Section>
       <Section title="Layout">
         <SubLabel>Dimensions</SubLabel>
@@ -412,41 +500,107 @@ function FrameSections({ info, onFramePosition }: { info: Extract<DocumentInfo, 
           <NumberField label="W" value={info.bounds.width} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
           <NumberField label="H" value={info.bounds.height} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
         </div>
-        <p className="fg-hint">Pages stack vertically and the frame hugs them.</p>
       </Section>
+      <DocExportSection label="PDF" actions={actions} />
     </>
   );
 }
 
-function PageSections({ info }: { info: Extract<DocumentInfo, { kind: "page" }> }) {
+const ADJUSTMENTS: { key: keyof PageAdjustments; label: string }[] = [
+  { key: "exposure", label: "Exposure" },
+  { key: "contrast", label: "Contrast" },
+  { key: "saturation", label: "Saturation" },
+  { key: "temperature", label: "Temperature" },
+  { key: "tint", label: "Tint" },
+];
+
+function SliderRow({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="fg-slider-row">
+      <span className="fg-slider-row__label">{label}</span>
+      <input
+        type="range"
+        min={-100}
+        max={100}
+        value={value}
+        className="fg-slider"
+        style={{ "--fill": `${(value + 100) / 2}%` } as React.CSSProperties}
+        onChange={(e) => onChange(parseInt(e.target.value, 10))}
+        onDoubleClick={() => onChange(0)}
+      />
+      <span className="fg-slider-row__value">{value}</span>
+    </div>
+  );
+}
+
+function PageSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "page" }>; actions: DocActions }) {
+  const adjusted = ADJUSTMENTS.some(({ key }) => info.adjust[key] !== 0);
+  const kind = info.contentType === "image" ? "Image" : info.contentType === "blank" ? "Blank page" : "Page";
   return (
     <>
       <div className="fg-layer-title fg-layer-title--stacked">
-        <span>Page {info.index + 1}</span>
+        <span>
+          {kind} {info.index + 1}
+        </span>
         <span className="fg-layer-subtitle">
           {info.frameName} · {info.index + 1} of {info.total}
         </span>
       </div>
+      <Section title="Transform">
+        <SubLabel>Rotation</SubLabel>
+        <div className="fg-rotation-row">
+          <NumberField label={Icons.angle} value={info.rotation} suffix="°" disabled onCommit={() => {}} />
+          <div className="fg-btn-group">
+            <IconButton icon={Icons.rotateLeft} title="Rotate left" onClick={() => actions.rotate(-90)} />
+            <IconButton icon={Icons.rotate90} title="Rotate right (Shift+R)" onClick={() => actions.rotate(90)} />
+          </div>
+        </div>
+        <SubLabel>Crop</SubLabel>
+        <div className="fg-crop-row">
+          <button className={`fg-button fg-button--inline ${info.cropping ? "fg-button--active" : ""}`} onClick={actions.toggleCrop}>
+            {Icons.crop}
+            <span>{info.cropping ? "Done" : "Crop"}</span>
+            <kbd>{info.cropping ? "Enter" : "Ctrl+drag"}</kbd>
+          </button>
+          <IconButton icon={Icons.reset} title="Reset crop" onClick={actions.resetCrop} disabled={!info.cropped} />
+        </div>
+      </Section>
       <Section title="Layout">
         <SubLabel>Dimensions (pt)</SubLabel>
         <div className="fg-grid-2">
-          <NumberField label="W" value={info.width} disabled onCommit={() => {}} />
-          <NumberField label="H" value={info.height} disabled onCommit={() => {}} />
+          <NumberField label="W" value={info.width} min={10} onCommit={(w) => actions.setScale((info.scale * w) / info.width)} />
+          <NumberField label="H" value={info.height} min={10} onCommit={(h) => actions.setScale((info.scale * h) / info.height)} />
         </div>
-        <div className="fg-info-row">
-          <span className="fg-sublabel">Size</span>
-          <span>{info.sizeLabel}</span>
+        <div className="fg-grid-2">
+          <NumberField label="%" value={Math.round(info.scale * 100)} min={10} max={800} onCommit={(pct) => actions.setScale(pct / 100)} />
+          <div className="fg-info-row fg-info-row--inline">
+            <span>{info.sizeLabel}</span>
+          </div>
         </div>
       </Section>
+      {info.contentType !== "blank" && (
+        <Section
+          title="Adjust"
+          action={adjusted ? <IconButton icon={Icons.reset} title="Reset adjustments" onClick={actions.resetAdjust} /> : undefined}
+        >
+          {ADJUSTMENTS.map(({ key, label }) => (
+            <SliderRow key={key} label={label} value={info.adjust[key]} onChange={(value) => actions.adjust({ [key]: value })} />
+          ))}
+          {adjusted && info.contentType === "pdf" && (
+            <p className="fg-hint">Adjusted pages are flattened to an image when exported; text won&apos;t be selectable.</p>
+          )}
+        </Section>
+      )}
+      <DocExportSection label="page" actions={actions} />
     </>
   );
 }
 
-function PdfList({ pdfs, onFocusPdf, onOpenPdfs }: Pick<DesignSidebarProps, "pdfs" | "onFocusPdf" | "onOpenPdfs">) {
+function PdfList({ pdfs, onFocusPdf, onOpenPdfs, docActions }: Pick<DesignSidebarProps, "pdfs" | "onFocusPdf" | "onOpenPdfs" | "docActions">) {
   return (
-    <Section title="PDFs" action={<IconButton icon={Icons.plus} title="Open PDFs" onClick={onOpenPdfs} />}>
+    <Section title="PDFs" action={<IconButton icon={Icons.plus} title="Open PDFs (Ctrl+O)" onClick={onOpenPdfs} />}>
       {pdfs.length === 0 ? (
-        <p className="fg-empty">No PDFs in this workspace yet. Drop some on the canvas.</p>
+        <p className="fg-empty">Drop PDFs or images anywhere on the canvas, or paste them with Ctrl+V.</p>
       ) : (
         <div className="fg-list">
           {pdfs.map((pdf) => (
@@ -457,6 +611,11 @@ function PdfList({ pdfs, onFocusPdf, onOpenPdfs }: Pick<DesignSidebarProps, "pdf
             </button>
           ))}
         </div>
+      )}
+      {pdfs.length > 0 && (
+        <button className="fg-button fg-button--primary" onClick={docActions.exportAll}>
+          {pdfs.length === 1 ? "Export PDF" : `Export all ${pdfs.length} PDFs (.zip)`}
+        </button>
       )}
     </Section>
   );
@@ -469,9 +628,9 @@ export default function DesignSidebar(props: DesignSidebarProps) {
   if (selection) {
     body = <SelectionSections {...props} selection={selection} />;
   } else if (documentInfo?.kind === "frame") {
-    body = <FrameSections info={documentInfo} onFramePosition={props.onFramePosition} />;
+    body = <FrameSections info={documentInfo} actions={props.docActions} />;
   } else if (documentInfo?.kind === "page") {
-    body = <PageSections info={documentInfo} />;
+    body = <PageSections info={documentInfo} actions={props.docActions} />;
   }
 
   return (
@@ -507,7 +666,7 @@ export default function DesignSidebar(props: DesignSidebarProps) {
               ))}
             </div>
           </Section>
-          <PdfList pdfs={props.pdfs} onFocusPdf={props.onFocusPdf} onOpenPdfs={props.onOpenPdfs} />
+          <PdfList pdfs={props.pdfs} onFocusPdf={props.onFocusPdf} onOpenPdfs={props.onOpenPdfs} docActions={props.docActions} />
           <ExportSection name="canvas" onExport={onExport} />
         </>
       )}
