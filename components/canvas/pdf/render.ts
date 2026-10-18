@@ -1,4 +1,5 @@
 import { MIN_RENDER_SCALE, pickRenderScale, type PdfEngine } from "@/lib/pdf-engine/client";
+import type { PageEdits } from "@/lib/pdf-engine/protocol";
 import type { ImageStore } from "./images";
 import { drawTemplate } from "./templates";
 import {
@@ -39,6 +40,7 @@ export interface RenderJob {
   sourceId: string;
   pageIndex: number;
   scale: number;
+  edits?: PageEdits;
 }
 
 const intersects = (a: Rect, b: Rect) =>
@@ -242,14 +244,15 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
       let source: CanvasImageSource | null = null;
       if (page.content.type === "pdf") {
         const { sourceId, pageIndex } = page.content;
+        const { edits } = page;
         const scale = pickRenderScale(page, screenScale * page.scale);
-        if (engine && !engine.hasBitmap(sourceId, pageIndex, MIN_RENDER_SCALE)) {
-          (visible ? visibleThumbs : nearbyThumbs).push({ sourceId, pageIndex, scale: MIN_RENDER_SCALE, d });
+        if (engine && !engine.hasBitmap(sourceId, pageIndex, MIN_RENDER_SCALE, edits)) {
+          (visible ? visibleThumbs : nearbyThumbs).push({ sourceId, pageIndex, scale: MIN_RENDER_SCALE, edits, d });
         }
-        if (visible && engine && scale !== MIN_RENDER_SCALE && !engine.hasBitmap(sourceId, pageIndex, scale)) {
-          visibleSharp.push({ sourceId, pageIndex, scale, d });
+        if (visible && engine && scale !== MIN_RENDER_SCALE && !engine.hasBitmap(sourceId, pageIndex, scale, edits)) {
+          visibleSharp.push({ sourceId, pageIndex, scale, edits, d });
         }
-        source = visible ? engine?.getBitmap(sourceId, pageIndex, scale) ?? null : null;
+        source = visible ? engine?.getBitmap(sourceId, pageIndex, scale, edits) ?? null : null;
       } else if (page.content.type === "image") {
         source = images?.get(page.content.imageId)?.bitmap ?? null;
       }

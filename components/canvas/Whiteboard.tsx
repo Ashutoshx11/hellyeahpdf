@@ -42,6 +42,7 @@ import {
   type DocSelection,
   type FrameLayout,
   type Handle,
+  type PageLayout,
   type PageRotation,
   type PdfFrame,
   type PdfPage,
@@ -51,6 +52,8 @@ import { SELECTION_COLOR, drawDropHint, drawFrames, drawInsertionLine, drawPageC
 import { ImageStore, isImageFile } from "./pdf/images";
 import { PAGE_TEMPLATES, type PageTemplate } from "./pdf/templates";
 import { findMatches, rangeRects, rangeText, type SearchHit } from "./pdf/search";
+import { OBJECT_LABELS, editedObjects, hitTestObject, withObjectEdit } from "./pdf/objects";
+import type { ObjectEdit, PdfObjectInfo } from "@/lib/pdf-engine/protocol";
 import FindBar from "./FindBar";
 import { buildPdf, renderPagePng, safeFileName, type ExportContext } from "./pdf/export";
 import {
@@ -230,7 +233,17 @@ type Interaction =
   | { type: "frame-drag"; frameId: string; last: Point; elementIds: Set<string> }
   | { type: "page-press"; pageId: string; start: Point; offset: Point; group: string[] }
   | { type: "page-resize"; pageId: string; handle: Handle; startScale: number; center: Point; half: { w: number; h: number } }
-  | { type: "crop"; pageId: string; handle: Handle | null; start: Point; startCrop: Rect };
+  | { type: "crop"; pageId: string; handle: Handle | null; start: Point; startCrop: Rect }
+  /** Dragging a PDF object in object mode; the offset is previewed until release. */
+  | { type: "object-move"; pageId: string; index: number; start: Point; delta: { dx: number; dy: number } | null };
+
+/** Converts a canvas-space vector to the page's source space (undoing its rotation and scale). */
+function worldToSourceDelta(pl: PageLayout, dx: number, dy: number) {
+  const inv = invertAffine(pageWorldTransform(pl));
+  const a = applyAffine(inv, { x: 0, y: 0 });
+  const b = applyAffine(inv, { x: dx, y: dy });
+  return { dx: b.x - a.x, dy: b.y - a.y };
+}
 
 interface PageDrag {
   pageId: string;
@@ -473,6 +486,12 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   /** `reveal` asks the next render to scroll to the first hit (a new query just finished). */
   const [findResult, setFindResult] = useState<{ query: string; hits: SearchHit[]; reveal: boolean } | null>(null);
   const [findIndex, setFindIndex] = useState(0);
+  /** Object mode: editing the PDF content of one page (double-click it). */
+  const [rawObjectMode, setObjectMode] = useState<{ pageId: string; selected: number | null } | null>(null);
+  const [pageObjects, setPageObjects] = useState<{ key: string; objects: PdfObjectInfo[] } | null>(null);
+  const [hoverObject, setHoverObject] = useState<number | null>(null);
+  /** Offset of the object being dragged, in page source points. */
+  const [objectDrag, setObjectDrag] = useState<{ dx: number; dy: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: ContextMenuKind } | null>(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -773,6 +792,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const findCount = !find.open || !findQuery ? 0 : findCurrent ? findHits.length : null;
   const findActive = Math.min(findIndex, Math.max(0, findHits.length - 1));
 
+  const objectModePage = rawObjectMode ? findPage(frames, rawObjectMode.pageId) : null;
+  const objectContent = objectModePage?.page.content.type === "pdf" ? objectModePage.page.content : null;
+  const objectMode = objectContent ? rawObjectMode : null;
+  const objectModeLayout = objectMode ? (layouts.flatMap((l) => l.pages).find((pl) => pl.page.id === objectMode.pageId) ?? null) : null;
+  const objectSourceKey = objectContent ? `${objectContent.sourceId}:${objectContent.pageIndex}` : null;
+  const loadedObjects = objectSourceKey && pageObjects?.key === objectSourceKey ? pageObjects.objects : null;
+  const objectEdits = objectModePage?.page.edits;
+  const shownObjects = useMemo(() => (loadedObjects ? editedObjects(loadedObjects, objectEdits) : []), [loadedObjects, objectEdits]);
+  const selectedObject = objectMode?.selected != null ? (shownObjects.find((o) => o.index === objectMode.selected) ?? null) : null;
+
   const zoomAround = useCallback(
     (nextZoom: number, anchor?: Point) => {
       const target = clampZoom(nextZoom);
@@ -846,6 +875,27 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       clearTimeout(timer);
     };
   }, [find.open, find.query, frames]);
+
+  const objectSourceId = objectContent?.sourceId ?? null;
+  const objectPageIndex = objectContent?.pageIndex ?? -1;
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !objectSourceId) return;
+    let cancelled = false;
+    engine
+      .getObjects(objectSourceId, objectPageIndex)
+      .then((objects) => {
+        if (!cancelled) setPageObjects({ key: `${objectSourceId}:${objectPageIndex}`, objects });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        toast.error("Couldn't read this page's objects");
+        setObjectMode(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [objectSourceId, objectPageIndex]);
 
   // Restored or opened projects land framed in view.
   useEffect(() => {
@@ -1057,7 +1107,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (page.content.type === "pdf") {
       const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
       const scale = pickRenderScale(page, zoom * dpr * page.scale);
-      return engineRef.current?.getBitmap(page.content.sourceId, page.content.pageIndex, scale) ?? null;
+      return engineRef.current?.getBitmap(page.content.sourceId, page.content.pageIndex, scale, page.edits) ?? null;
     }
     if (page.content.type === "image") return imagesRef.current?.get(page.content.imageId)?.bitmap ?? null;
     return null;
@@ -1157,6 +1207,48 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       drawSelectionBox(ctx, selectionRect, zoom);
     }
 
+    if (objectMode && objectModeLayout) {
+      const m = pageWorldTransform(objectModeLayout);
+      const px = 1 / zoom;
+      ctx.save();
+      ctx.lineWidth = 1.5 * px;
+      ctx.strokeStyle = SELECTION_COLOR;
+      ctx.setLineDash([6 * px, 4 * px]);
+      const page = objectModeLayout.rect;
+      ctx.strokeRect(page.x - 3 * px, page.y - 3 * px, page.width + 6 * px, page.height + 6 * px);
+      ctx.setLineDash([]);
+      const hovered = shownObjects.find((o) => o.index === hoverObject && o.index !== objectMode.selected);
+      if (hovered && !objectDrag) {
+        const r = transformRect(m, hovered.rect);
+        ctx.lineWidth = 1 * px;
+        ctx.strokeRect(r.x, r.y, r.width, r.height);
+      }
+      if (selectedObject) {
+        const moved = objectDrag
+          ? { ...selectedObject.rect, x: selectedObject.rect.x + objectDrag.dx, y: selectedObject.rect.y + objectDrag.dy }
+          : selectedObject.rect;
+        if (objectDrag) {
+          const from = transformRect(m, selectedObject.rect);
+          ctx.setLineDash([3 * px, 3 * px]);
+          ctx.lineWidth = 1 * px;
+          ctx.strokeRect(from.x, from.y, from.width, from.height);
+          ctx.setLineDash([]);
+        }
+        const r = transformRect(m, moved);
+        ctx.fillStyle = "rgba(13, 153, 255, 0.1)";
+        ctx.fillRect(r.x, r.y, r.width, r.height);
+        ctx.lineWidth = 1.5 * px;
+        ctx.strokeRect(r.x, r.y, r.width, r.height);
+        const size = 5 * px;
+        ctx.fillStyle = "#ffffff";
+        for (const [cx, cy] of [[r.x, r.y], [r.x + r.width, r.y], [r.x, r.y + r.height], [r.x + r.width, r.y + r.height]]) {
+          ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
+          ctx.strokeRect(cx - size / 2, cy - size / 2, size, size);
+        }
+      }
+      ctx.restore();
+    }
+
     if (dropTarget) drawInsertionLine(ctx, dropTarget.lineX, dropTarget.lineY, dropTarget.lineWidth, zoom);
 
     if (pageDrag) {
@@ -1240,6 +1332,43 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const openFind = () => setFind((f) => ({ ...f, open: true, focus: f.focus + 1 }));
 
+  /** The PDF object under a canvas point in object mode. */
+  const objectAt = (point: Point) => {
+    if (!objectModeLayout) return null;
+    const source = applyAffine(invertAffine(pageWorldTransform(objectModeLayout)), point);
+    return hitTestObject(shownObjects, source, 3 / (zoom * objectModeLayout.page.scale));
+  };
+
+  const enterObjectMode = (pageId: string) => {
+    const found = findPage(frames, pageId);
+    if (found?.page.content.type !== "pdf") return;
+    if (textEdit) commitTextEdit();
+    setCropPageId(null);
+    setSelectedIds(new Set());
+    setDocSelection(null);
+    setActiveTool("selection");
+    setObjectMode({ pageId, selected: null });
+  };
+
+  const editObject = (change: (edit: ObjectEdit) => ObjectEdit) => {
+    if (!objectMode || objectMode.selected == null) return;
+    const index = objectMode.selected;
+    setFrames((prev) => updatePage(prev, objectMode.pageId, (p) => ({ ...p, edits: withObjectEdit(p.edits, index, change) })));
+  };
+
+  /** Moves the selected object by a canvas-space offset. */
+  const moveObject = (dx: number, dy: number) => {
+    if (!objectModeLayout) return;
+    const d = worldToSourceDelta(objectModeLayout, dx, dy);
+    editObject((e) => ({ ...e, dx: (e.dx ?? 0) + d.dx, dy: (e.dy ?? 0) + d.dy }));
+  };
+
+  const deleteObject = () => {
+    if (!selectedObject || !objectMode) return;
+    editObject(() => ({ deleted: true }));
+    setObjectMode({ ...objectMode, selected: null });
+  };
+
   /** Hit-tests the page chrome the cursor can grab: crop handles, the crop window, or the selected page's handles. */
   const hitPageChrome = (point: Point) => {
     if (cropPageId) {
@@ -1302,6 +1431,17 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setStartPoint(point);
     setIsDrawing(true);
     setMenuOpen(false);
+
+    if (activeTool === "selection" && objectMode) {
+      if (objectModeLayout && rectContains(objectModeLayout.rect, point)) {
+        const hit = objectAt(point);
+        setObjectMode({ ...objectMode, selected: hit?.index ?? null });
+        if (hit) interactionRef.current = { type: "object-move", pageId: objectMode.pageId, index: hit.index, start: point, delta: null };
+        return;
+      }
+      // Clicking off the page leaves object mode, then acts as a normal click.
+      setObjectMode(null);
+    }
 
     if (activeTool === "selection") {
       const chrome = hitPageChrome(point);
@@ -1451,6 +1591,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const updateHoverCursor = (point: Point) => {
     let cursor: string | null = null;
     let addPageId: string | null = null;
+    if (objectMode && activeTool === "selection" && !spacePressed) {
+      const hit = objectModeLayout && rectContains(objectModeLayout.rect, point) ? objectAt(point) : null;
+      const index = hit?.index ?? null;
+      if (index !== hoverObject) setHoverObject(index);
+      cursor = hit && hit.index === objectMode.selected ? "move" : null;
+      if (cursor !== hoverCursor) setHoverCursor(cursor);
+      return;
+    }
     if (activeTool === "selection" && !spacePressed) {
       const chrome = hitPageChrome(point);
       const addPage = chrome ? null : hitTestAddPage(layouts, point, zoom);
@@ -1555,6 +1703,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           setFrames((prev) => updatePage(prev, interaction.pageId, (p) => cropPage(p, interaction.startCrop, interaction.handle, dx, dy)));
           return;
         }
+        case "object-move": {
+          const dx = point.x - interaction.start.x;
+          const dy = point.y - interaction.start.y;
+          if (!interaction.delta && Math.hypot(dx, dy) * zoom < DRAG_THRESHOLD) return;
+          const pl = pageLayoutById(interaction.pageId);
+          if (!pl) return;
+          interaction.delta = worldToSourceDelta(pl, dx, dy);
+          setObjectDrag(interaction.delta);
+          return;
+        }
       }
     }
 
@@ -1632,6 +1790,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       setCropTemporary(false);
       setCropPageId(null);
     }
+    if (interaction?.type === "object-move" && interaction.delta) {
+      const { index, pageId, delta } = interaction;
+      setFrames((prev) =>
+        updatePage(prev, pageId, (p) => ({
+          ...p,
+          edits: withObjectEdit(p.edits, index, (e) => ({ ...e, dx: (e.dx ?? 0) + delta.dx, dy: (e.dy ?? 0) + delta.dy })),
+        }))
+      );
+    }
+    setObjectDrag(null);
     interactionRef.current = null;
     setPageDrag(null);
     setIsDrawing(false);
@@ -1660,6 +1828,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       return;
     }
     const hit = hitTestFrames(layouts, point, zoom);
+    if (hit?.kind === "page" && findPage(frames, hit.pageId)?.page.content.type === "pdf" && cropPageId !== hit.pageId) {
+      // Like entering a group in Figma: double-click goes into the page's own PDF content.
+      enterObjectMode(hit.pageId);
+      return;
+    }
     if (hit?.kind === "page" && cropPageId !== hit.pageId) {
       setDocSelection(hit);
       setCropTemporary(false);
@@ -2000,6 +2173,24 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     exportPdf: exportSelectionPdf,
     exportPng: exportSelectionPng,
     exportAll: () => exportFrames(frames),
+    editObjects: () => selectedPage && enterObjectMode(selectedPage.page.id),
+    resetEdits: () => {
+      const pageId = objectMode?.pageId ?? selectedPage?.page.id;
+      if (!pageId) return;
+      setFrames((prev) => updatePage(prev, pageId, (p) => ({ ...p, edits: undefined })));
+      if (objectMode) setObjectMode({ ...objectMode, selected: null });
+    },
+    exitObjectMode: () => setObjectMode(null),
+    objectPosition: ({ x, y }) => {
+      if (!selectedObject) return;
+      const dx = x === undefined ? 0 : x - selectedObject.rect.x;
+      const dy = y === undefined ? 0 : y - selectedObject.rect.y;
+      editObject((e) => ({ ...e, dx: (e.dx ?? 0) + dx, dy: (e.dy ?? 0) + dy }));
+    },
+    objectColor: (color) => editObject((e) => ({ ...e, color })),
+    objectText: (text) => editObject((e) => ({ ...e, text })),
+    deleteObject,
+    resetObject: () => editObject(() => ({})),
   };
 
   const openImagePicker = () => imageInputRef.current?.click();
@@ -2294,6 +2485,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     openFilePicker,
     openImagePicker,
     openFind,
+    zoom,
+    objectMode,
+    deleteObject,
+    moveObject,
     signatureOpen,
     saveProjectFile,
     editSelectedText: () => {
@@ -2328,6 +2523,26 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (s.signatureOpen) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
+
+      if (s.objectMode) {
+        const picked = s.objectMode.selected != null;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setObjectMode(picked ? { ...s.objectMode, selected: null } : null);
+          return;
+        }
+        if (picked && (e.key === "Delete" || e.key === "Backspace")) {
+          e.preventDefault();
+          s.deleteObject();
+          return;
+        }
+        if (picked && e.key.startsWith("Arrow")) {
+          e.preventDefault();
+          const step = (e.shiftKey ? 10 : 1) / s.zoom;
+          s.moveObject(e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0, e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0);
+          return;
+        }
+      }
 
       if (e.key === " ") {
         e.preventDefault();
@@ -2575,7 +2790,29 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setMenuOpen(false);
   };
 
+  const objectPageLabel = objectModePage ? `${objectModePage.frame.name} · page ${objectModePage.index + 1}` : "";
+  const objectEditCount = Object.keys(objectModePage?.page.edits ?? {}).length;
   const documentInfo: DocumentInfo | null = useMemo(() => {
+    if (objectMode && selectedObject) {
+      const r = selectedObject.rect;
+      return {
+        kind: "object",
+        label: OBJECT_LABELS[selectedObject.kind],
+        pageLabel: objectPageLabel,
+        x: Math.round(r.x * 10) / 10,
+        y: Math.round(r.y * 10) / 10,
+        width: Math.round(r.width * 10) / 10,
+        height: Math.round(r.height * 10) / 10,
+        text: selectedObject.kind === "text" ? (selectedObject.text ?? "") : null,
+        fontSize: selectedObject.fontSize ?? null,
+        color: selectedObject.kind === "text" || selectedObject.kind === "path" ? (selectedObject.color ?? "#000000") : null,
+        edited: selectedObject.edited,
+        index: selectedObject.index,
+      };
+    }
+    if (objectMode) {
+      return { kind: "object-mode", pageLabel: objectPageLabel, objectCount: loadedObjects ? shownObjects.length : null, editCount: objectEditCount };
+    }
     if (!docSelection) return null;
     const layout = layouts.find((l) => l.frame.id === docSelection.frameId);
     if (!layout) return null;
@@ -2602,8 +2839,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       template: page.content.type === "blank" ? page.content.template ?? null : null,
       adjust: page.adjust ?? NO_ADJUSTMENTS,
       selectedCount: selectedPageIds(docSelection).length,
+      editCount: Object.keys(page.edits ?? {}).length,
     };
-  }, [docSelection, layouts, cropPageId]);
+  }, [docSelection, layouts, cropPageId, objectMode, selectedObject, objectPageLabel, loadedObjects, shownObjects, objectEditCount]);
 
   const focusFrame = useCallback(
     (frameId: string) => {
@@ -3024,9 +3262,13 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
             </div>
           </div>
           <p className="App-toolbar__hint">
-            {docSelection?.kind === "page" && !cropPageId ? (
+            {objectMode ? (
               <>
-                Hold <kbd>Ctrl</kbd> and drag a handle to crop, <kbd>Enter</kbd> for crop mode, drag the page to move it
+                Editing the PDF: click text, images or shapes to select, drag to move, <kbd>Del</kbd> removes, <kbd>Esc</kbd> to finish
+              </>
+            ) : docSelection?.kind === "page" && !cropPageId ? (
+              <>
+                Double-click to edit its text and objects, <kbd>Ctrl</kbd>+drag a handle to crop, <kbd>Enter</kbd> for crop mode
               </>
             ) : (
               <>

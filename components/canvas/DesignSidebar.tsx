@@ -52,7 +52,27 @@ export type DocumentInfo =
       adjust: PageAdjustments;
       /** Pages selected in total (Shift/Ctrl-click); per-page sections are hidden when more than one. */
       selectedCount: number;
-    };
+      /** Objects changed in object mode. */
+      editCount: number;
+    }
+  | {
+      /** A PDF object picked in object mode (double-click a page). */
+      kind: "object";
+      label: string;
+      pageLabel: string;
+      /** Position on the page in points, from its top-left corner. */
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      text: string | null;
+      fontSize: number | null;
+      color: string | null;
+      edited: boolean;
+      /** Index of the object, so per-object fields reset when another one is picked. */
+      index: number;
+    }
+  | { kind: "object-mode"; pageLabel: string; objectCount: number | null; editCount: number };
 
 export interface DocActions {
   renameFrame: (name: string) => void;
@@ -72,6 +92,14 @@ export interface DocActions {
   exportPdf: () => void;
   exportPng: (pixelsPerPoint: number) => void;
   exportAll: () => void;
+  editObjects: () => void;
+  resetEdits: () => void;
+  exitObjectMode: () => void;
+  objectPosition: (pos: { x?: number; y?: number }) => void;
+  objectColor: (color: string) => void;
+  objectText: (text: string) => void;
+  deleteObject: () => void;
+  resetObject: () => void;
 }
 
 export interface PdfListItem {
@@ -701,7 +729,117 @@ function PageSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "
           )}
         </Section>
       )}
+      {info.contentType === "pdf" && (
+        <Section title="Content">
+          <button className="fg-button" onClick={actions.editObjects}>
+            Edit text &amp; objects <kbd>Dbl-click</kbd>
+          </button>
+          {info.editCount > 0 && (
+            <button className="fg-button" onClick={actions.resetEdits}>
+              Reset {info.editCount} object {info.editCount === 1 ? "change" : "changes"}
+            </button>
+          )}
+        </Section>
+      )}
       <DocExportSection label="page" actions={actions} />
+    </>
+  );
+}
+
+function ObjectModeSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "object-mode" }>; actions: DocActions }) {
+  return (
+    <>
+      <div className="fg-layer-title fg-layer-title--stacked">
+        <span>Editing PDF objects</span>
+        <span className="fg-layer-subtitle">{info.pageLabel}</span>
+      </div>
+      <Section title="Objects">
+        <p className="fg-hint">
+          {info.objectCount === null
+            ? "Reading the page…"
+            : `${info.objectCount} ${info.objectCount === 1 ? "object" : "objects"} on this page. Click one to select it, drag to move it.`}
+        </p>
+        {info.editCount > 0 && (
+          <button className="fg-button" onClick={actions.resetEdits}>
+            Reset {info.editCount} {info.editCount === 1 ? "change" : "changes"}
+          </button>
+        )}
+        <button className="fg-button" onClick={actions.exitObjectMode}>
+          Done <kbd>Esc</kbd>
+        </button>
+      </Section>
+    </>
+  );
+}
+
+function ObjectTextField({ value, onCommit }: { value: string; onCommit: (text: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft !== value) onCommit(draft);
+    setDraft(null);
+  };
+  return (
+    <textarea
+      className="fg-textarea"
+      rows={Math.min(6, Math.max(2, Math.ceil(value.length / 32)))}
+      value={draft ?? value}
+      onFocus={() => setDraft(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        }
+        if (e.key === "Escape") {
+          setDraft(null);
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+      aria-label="Text"
+    />
+  );
+}
+
+function ObjectSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "object" }>; actions: DocActions }) {
+  return (
+    <>
+      <div className="fg-layer-title fg-layer-title--stacked">
+        <span>{info.label}</span>
+        <span className="fg-layer-subtitle">{info.pageLabel} · PDF object</span>
+      </div>
+      <Section title="Position">
+        <div className="fg-grid-2">
+          <NumberField label="X" value={info.x} onCommit={(x) => actions.objectPosition({ x })} />
+          <NumberField label="Y" value={info.y} onCommit={(y) => actions.objectPosition({ y })} />
+        </div>
+        <div className="fg-grid-2">
+          <NumberField label="W" value={info.width} disabled onCommit={() => {}} />
+          <NumberField label="H" value={info.height} disabled onCommit={() => {}} />
+        </div>
+      </Section>
+      {info.text !== null && (
+        <Section title="Text">
+          <ObjectTextField value={info.text} onCommit={actions.objectText} />
+          {info.fontSize !== null && <p className="fg-hint">{info.fontSize} pt · keeps the PDF&apos;s own font</p>}
+          <p className="fg-hint">Characters the embedded font doesn&apos;t include can&apos;t be shown; cover with whiteout and type over it instead.</p>
+        </Section>
+      )}
+      {info.color !== null && (
+        <Section title="Fill">
+          <ColorRow color={info.color} onChange={actions.objectColor} />
+        </Section>
+      )}
+      <Section title="Object">
+        {info.edited && (
+          <button className="fg-button" onClick={actions.resetObject}>
+            Reset changes
+          </button>
+        )}
+        <button className="fg-button fg-button--danger" onClick={actions.deleteObject}>
+          Delete object <kbd>Del</kbd>
+        </button>
+      </Section>
     </>
   );
 }
@@ -741,6 +879,10 @@ export default function DesignSidebar(props: DesignSidebarProps) {
     body = <FrameSections info={documentInfo} actions={props.docActions} />;
   } else if (documentInfo?.kind === "page") {
     body = <PageSections info={documentInfo} actions={props.docActions} />;
+  } else if (documentInfo?.kind === "object") {
+    body = <ObjectSections key={documentInfo.index} info={documentInfo} actions={props.docActions} />;
+  } else if (documentInfo?.kind === "object-mode") {
+    body = <ObjectModeSections info={documentInfo} actions={props.docActions} />;
   }
 
   return (

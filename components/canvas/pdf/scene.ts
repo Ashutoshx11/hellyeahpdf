@@ -1,4 +1,5 @@
 import type { Point } from "../types";
+import type { PageEdits } from "@/lib/pdf-engine/protocol";
 import type { PageTemplate } from "./templates";
 
 export type PageContent =
@@ -30,6 +31,8 @@ export interface PdfPage {
   crop?: Rect;
   scale: number;
   adjust?: PageAdjustments;
+  /** Object-mode edits to a PDF page's own content (move, recolor, retype, delete). */
+  edits?: PageEdits;
 }
 
 export interface PdfFrame {

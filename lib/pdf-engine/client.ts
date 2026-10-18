@@ -1,4 +1,4 @@
-import type { PageSize, PageText, WorkerRequest, WorkerResponse } from "./protocol";
+import { editsKey, hasEdits, type PageEdits, type PageSize, type PageText, type PdfObjectInfo, type WorkerRequest, type WorkerResponse } from "./protocol";
 
 export interface OpenedSource {
   sourceId: string;
@@ -16,6 +16,7 @@ interface RenderJob {
   sourceId: string;
   pageIndex: number;
   scale: number;
+  edits?: PageEdits;
 }
 
 const MAX_CACHE_BYTES = 384 * 1024 * 1024;
@@ -31,7 +32,13 @@ async function hashBytes(bytes: ArrayBuffer) {
   return Array.from(new Uint8Array(digest.slice(0, 12)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const pageKey = (sourceId: string, pageIndex: number) => `${sourceId}:${pageIndex}`;
+const baseKey = (sourceId: string, pageIndex: number) => `${sourceId}:${pageIndex}`;
+
+/** Cache key of a page as rendered with `edits` (object edits make a separate variant). */
+function pageKey(sourceId: string, pageIndex: number, edits?: PageEdits) {
+  const variant = editsKey(edits);
+  return variant ? `${baseKey(sourceId, pageIndex)}#${variant}` : baseKey(sourceId, pageIndex);
+}
 
 /** Picks a power-of-two render scale for a page drawn at `screenScale` device pixels per PDF point. */
 export function pickRenderScale(page: PageSize, screenScale: number) {
@@ -48,12 +55,15 @@ export class PdfEngine {
   private sources = new Map<string, PageSize[]>();
   private sourceBytes = new Map<string, ArrayBuffer>();
   private cache = new Map<string, Map<number, CachedBitmap>>();
+  /** The bitmap stored last for each page regardless of edits, shown while a new variant renders. */
+  private recent = new Map<string, CachedBitmap>();
   private cacheBytes = 0;
   private queue = new Map<string, RenderJob>();
   private inflight = new Set<string>();
   private failed = new Set<string>();
   private listeners = new Set<() => void>();
   private texts = new Map<string, Promise<PageText>>();
+  private objects = new Map<string, Promise<PdfObjectInfo[]>>();
 
   constructor() {
     this.worker = new Worker(new URL("./pdf.worker.ts", import.meta.url), { type: "module" });
@@ -104,30 +114,33 @@ export class PdfEngine {
     return this.sourceBytes.get(sourceId) ?? null;
   }
 
-  /** Best bitmap currently cached for a page: the requested scale, else the closest one available. */
-  getBitmap(sourceId: string, pageIndex: number, scale: number): ImageBitmap | null {
-    const entries = this.cache.get(pageKey(sourceId, pageIndex));
-    if (!entries || entries.size === 0) return null;
-    let best: CachedBitmap | null = entries.get(scale) ?? null;
-    if (!best) {
+  /**
+   * Best bitmap currently cached for a page: the requested scale, else the closest one available,
+   * else (while a new set of edits renders) whatever was rendered for the page last.
+   */
+  getBitmap(sourceId: string, pageIndex: number, scale: number, edits?: PageEdits): ImageBitmap | null {
+    const entries = this.cache.get(pageKey(sourceId, pageIndex, edits));
+    let best: CachedBitmap | null = entries?.get(scale) ?? null;
+    if (!best && entries) {
       for (const entry of entries.values()) {
         if (!best || Math.abs(Math.log2(entry.scale / scale)) < Math.abs(Math.log2(best.scale / scale))) best = entry;
       }
     }
+    if (!best) best = this.recent.get(baseKey(sourceId, pageIndex)) ?? null;
     if (best) best.lastUsed = performance.now();
     return best?.bitmap ?? null;
   }
 
   /** One-off render outside the cache, e.g. for flattening a page on export. The caller owns the bitmap. */
-  async renderOnce(sourceId: string, pageIndex: number, scale: number): Promise<ImageBitmap> {
-    const response = await this.call({ type: "render", sourceId, pageIndex, scale });
+  async renderOnce(sourceId: string, pageIndex: number, scale: number, edits?: PageEdits): Promise<ImageBitmap> {
+    const response = await this.call({ type: "render", sourceId, pageIndex, scale, edits: hasEdits(edits) ? edits : undefined });
     if (response.type !== "rendered") throw new Error("Unexpected engine response");
     return response.bitmap;
   }
 
   /** A page's characters and their boxes; cached, since the text of a source never changes. */
   getText(sourceId: string, pageIndex: number): Promise<PageText> {
-    const key = pageKey(sourceId, pageIndex);
+    const key = baseKey(sourceId, pageIndex);
     let text = this.texts.get(key);
     if (!text) {
       text = this.call({ type: "text", sourceId, pageIndex }).then((response) => {
@@ -140,16 +153,38 @@ export class PdfEngine {
     return text;
   }
 
-  hasBitmap(sourceId: string, pageIndex: number, scale: number) {
-    return this.cache.get(pageKey(sourceId, pageIndex))?.has(scale) ?? false;
+  /** The page's original objects (before any edits), in content order. */
+  getObjects(sourceId: string, pageIndex: number): Promise<PdfObjectInfo[]> {
+    const key = baseKey(sourceId, pageIndex);
+    let objects = this.objects.get(key);
+    if (!objects) {
+      objects = this.call({ type: "objects", sourceId, pageIndex }).then((response) => {
+        if (response.type !== "objects") throw new Error("Unexpected engine response");
+        return response.objects;
+      });
+      objects.catch(() => this.objects.delete(key));
+      this.objects.set(key, objects);
+    }
+    return objects;
+  }
+
+  /** The source document with one page's object edits written in, as PDF bytes. */
+  async saveEdited(sourceId: string, pageIndex: number, edits: PageEdits): Promise<ArrayBuffer> {
+    const response = await this.call({ type: "save", sourceId, pageIndex, edits });
+    if (response.type !== "saved") throw new Error("Unexpected engine response");
+    return response.bytes;
+  }
+
+  hasBitmap(sourceId: string, pageIndex: number, scale: number, edits?: PageEdits) {
+    return this.cache.get(pageKey(sourceId, pageIndex, edits))?.has(scale) ?? false;
   }
 
   /** Replaces the render queue with what the viewport needs right now, in priority order. */
   setWanted(jobs: RenderJob[]) {
     this.queue.clear();
     for (const job of jobs) {
-      const key = `${pageKey(job.sourceId, job.pageIndex)}@${job.scale}`;
-      if (this.inflight.has(key) || this.failed.has(key) || this.hasBitmap(job.sourceId, job.pageIndex, job.scale)) continue;
+      const key = `${pageKey(job.sourceId, job.pageIndex, job.edits)}@${job.scale}`;
+      if (this.inflight.has(key) || this.failed.has(key) || this.hasBitmap(job.sourceId, job.pageIndex, job.scale, job.edits)) continue;
       this.queue.set(key, job);
     }
     this.pump();
@@ -160,7 +195,13 @@ export class PdfEngine {
       const [key, job] = this.queue.entries().next().value as [string, RenderJob];
       this.queue.delete(key);
       this.inflight.add(key);
-      this.call({ type: "render", sourceId: job.sourceId, pageIndex: job.pageIndex, scale: job.scale })
+      this.call({
+        type: "render",
+        sourceId: job.sourceId,
+        pageIndex: job.pageIndex,
+        scale: job.scale,
+        edits: hasEdits(job.edits) ? job.edits : undefined,
+      })
         .then((response) => {
           if (response.type === "rendered") this.store(job, response.bitmap);
         })
@@ -174,15 +215,21 @@ export class PdfEngine {
   }
 
   private store(job: RenderJob, bitmap: ImageBitmap) {
-    const key = pageKey(job.sourceId, job.pageIndex);
+    const key = pageKey(job.sourceId, job.pageIndex, job.edits);
     let entries = this.cache.get(key);
     if (!entries) {
       entries = new Map();
       this.cache.set(key, entries);
     }
     const bytes = bitmap.width * bitmap.height * 4;
-    entries.get(job.scale)?.bitmap.close();
-    entries.set(job.scale, { bitmap, scale: job.scale, bytes, lastUsed: performance.now() });
+    const replaced = entries.get(job.scale);
+    if (replaced) {
+      replaced.bitmap.close();
+      this.cacheBytes -= replaced.bytes;
+    }
+    const entry = { bitmap, scale: job.scale, bytes, lastUsed: performance.now() };
+    entries.set(job.scale, entry);
+    this.recent.set(baseKey(job.sourceId, job.pageIndex), entry);
     this.cacheBytes += bytes;
     this.evict();
   }
@@ -202,6 +249,7 @@ export class PdfEngine {
       entry.bitmap.close();
       this.cache.get(key)?.delete(entry.scale);
       this.cacheBytes -= entry.bytes;
+      for (const [page, recent] of this.recent) if (recent === entry) this.recent.delete(page);
     }
   }
 
@@ -209,6 +257,7 @@ export class PdfEngine {
     this.worker.terminate();
     for (const entries of this.cache.values()) entries.forEach((entry) => entry.bitmap.close());
     this.cache.clear();
+    this.recent.clear();
     this.listeners.clear();
   }
 }

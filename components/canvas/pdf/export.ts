@@ -10,6 +10,7 @@ import {
   type PDFImage,
 } from "pdf-lib";
 import type { PdfEngine } from "@/lib/pdf-engine/client";
+import { editsKey, hasEdits, type PageEdits } from "@/lib/pdf-engine/protocol";
 import type { ImageStore } from "./images";
 import { drawPageContent } from "./render";
 import { TEMPLATE_DOT_COLOR, templateMarks } from "./templates";
@@ -127,7 +128,7 @@ async function paintPage(page: PdfPage, ctx: ExportContext, pixelsPerPoint: numb
   let owned = false;
   if (page.content.type === "pdf") {
     const scale = Math.min(k * page.scale, MAX_RASTER_SIDE / Math.max(page.width, page.height));
-    source = await ctx.engine.renderOnce(page.content.sourceId, page.content.pageIndex, scale);
+    source = await ctx.engine.renderOnce(page.content.sourceId, page.content.pageIndex, scale, page.edits);
     owned = true;
   } else if (page.content.type === "image") {
     source = ctx.images.get(page.content.imageId)?.bitmap ?? null;
@@ -145,13 +146,15 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
   const out = await PDFDocument.create();
   const sources = new Map<string, PDFDocument>();
 
-  const loadSource = async (sourceId: string) => {
-    let doc = sources.get(sourceId);
+  /** The source document, or for a page with object edits, a copy with those edits written into that page. */
+  const loadSource = async (sourceId: string, pageIndex: number, edits?: PageEdits) => {
+    const key = hasEdits(edits) ? `${sourceId}:${pageIndex}#${editsKey(edits)}` : sourceId;
+    let doc = sources.get(key);
     if (!doc) {
-      const bytes = ctx.engine.getSourceBytes(sourceId);
+      const bytes = hasEdits(edits) ? await ctx.engine.saveEdited(sourceId, pageIndex, edits) : ctx.engine.getSourceBytes(sourceId);
       if (!bytes) throw new Error("Original PDF is no longer available");
       doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      sources.set(sourceId, doc);
+      sources.set(key, doc);
     }
     return doc;
   };
@@ -162,7 +165,7 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
 
     if (page.content.type === "pdf" && !isAdjusted(page)) {
       // Keep the page vector (text stays selectable, links keep working): crop via CropBox, rotate via /Rotate.
-      const src = await loadSource(page.content.sourceId);
+      const src = await loadSource(page.content.sourceId, page.content.pageIndex, page.edits);
       const [copied] = await out.copyPages(src, [page.content.pageIndex]);
       out.addPage(copied);
 

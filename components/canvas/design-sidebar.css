@@ -691,3 +691,45 @@
   background-image: radial-gradient(circle, #9aa4b2 0.8px, transparent 1px);
   background-size: 5px 5px;
 }
+
+.fg-section__body > .fg-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.fg-button kbd {
+  color: var(--fg-tertiary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.fg-button--danger {
+  color: #ff6b6b;
+}
+
+.fg-button--danger:hover {
+  border-color: rgba(255, 107, 107, 0.5);
+  background: rgba(255, 107, 107, 0.08);
+}
+
+.fg-textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--fg-input);
+  color: var(--fg-text);
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+  outline: none;
+}
+
+.fg-textarea:focus {
+  border-color: var(--fg-accent);
+}
