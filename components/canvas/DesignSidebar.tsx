@@ -6,7 +6,18 @@ import { PAGE_SIZES, type PageAdjustments } from "./pdf/scene";
 import { PAGE_TEMPLATES, type PageTemplate } from "./pdf/templates";
 import "./design-sidebar.css";
 
-export const CANVAS_BG_COLORS = ["#121212", "#1e1e1e", "#2d2d2d", "#3d3d3d", "#ffffff"];
+export const CANVAS_BG_COLORS = ["#121212", "#1e1e1e", "#2d2d2d", "#3d3d3d", "#232329"];
+/** Light-theme counterparts of `CANVAS_BG_COLORS`, index for index. */
+export const LIGHT_CANVAS_BG_COLORS = ["#ffffff", "#f8f9fa", "#f1f3f5", "#fffce8", "#fdf8f6"];
+
+export const canvasBgPresets = (theme: "light" | "dark") => (theme === "light" ? LIGHT_CANVAS_BG_COLORS : CANVAS_BG_COLORS);
+
+/** A preset background shown in the current theme's palette; custom colors stay as they are. */
+export function themedCanvasBg(color: string, theme: "light" | "dark") {
+  const [from, to] = theme === "light" ? [CANVAS_BG_COLORS, LIGHT_CANVAS_BG_COLORS] : [LIGHT_CANVAS_BG_COLORS, CANVAS_BG_COLORS];
+  const i = from.indexOf(color);
+  return i >= 0 ? to[i] : color;
+}
 
 export type AlignKind = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 export type ZoomAction = "in" | "out" | "reset" | "fit";
@@ -130,6 +141,7 @@ interface DesignSidebarProps {
   onShadow: (enabled: boolean) => void;
   canvasBgColor: string;
   onCanvasBgChange: (color: string) => void;
+  theme: "light" | "dark";
   onExport: (settings: ExportSetting[]) => void;
 }
 
@@ -870,7 +882,7 @@ function PdfList({ pdfs, onFocusPdf, onOpenPdfs, docActions }: Pick<DesignSideba
 }
 
 export default function DesignSidebar(props: DesignSidebarProps) {
-  const { zoom, onZoom, onShare, selection, documentInfo, canvasBgColor, onCanvasBgChange, onExport } = props;
+  const { zoom, onZoom, onShare, selection, documentInfo, canvasBgColor, onCanvasBgChange, theme, onExport } = props;
 
   let body: React.ReactNode;
   if (selection) {
@@ -907,7 +919,7 @@ export default function DesignSidebar(props: DesignSidebarProps) {
           <Section title="Page">
             <ColorRow color={canvasBgColor} onChange={onCanvasBgChange} trailing={<span className="fg-paint__pct">100 %</span>} />
             <div className="fg-preset-swatches">
-              {CANVAS_BG_COLORS.map((color) => (
+              {canvasBgPresets(theme).map((color) => (
                 <button
                   key={color}
                   className={`fg-preset ${canvasBgColor === color ? "fg-preset--selected" : ""}`}
