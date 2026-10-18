@@ -48,6 +48,8 @@ export type DocumentInfo =
       sizeLabel: string;
       contentType: "pdf" | "image" | "blank";
       adjust: PageAdjustments;
+      /** Pages selected in total (Shift/Ctrl-click); per-page sections are hidden when more than one. */
+      selectedCount: number;
     };
 
 export interface DocActions {
@@ -55,6 +57,7 @@ export interface DocActions {
   framePosition: (pos: { x?: number; y?: number }) => void;
   rotate: (delta: 90 | -90) => void;
   addBlankPage: () => void;
+  newPdfFromSelection: () => void;
   setScale: (scale: number) => void;
   toggleCrop: () => void;
   resetCrop: () => void;
@@ -536,6 +539,30 @@ function SliderRow({ label, value, onChange }: { label: string; value: number; o
 function PageSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "page" }>; actions: DocActions }) {
   const adjusted = ADJUSTMENTS.some(({ key }) => info.adjust[key] !== 0);
   const kind = info.contentType === "image" ? "Image" : info.contentType === "blank" ? "Blank page" : "Page";
+  if (info.selectedCount > 1) {
+    return (
+      <>
+        <div className="fg-layer-title fg-layer-title--stacked">
+          <span>{info.selectedCount} pages</span>
+          <span className="fg-layer-subtitle">Shift-click pages to add or remove</span>
+        </div>
+        <Section title="Transform">
+          <SubLabel>Rotate all</SubLabel>
+          <div className="fg-btn-group fg-btn-group--fit">
+            <IconButton icon={Icons.rotateLeft} title="Rotate left" onClick={() => actions.rotate(-90)} />
+            <IconButton icon={Icons.rotate90} title="Rotate right (Shift+R)" onClick={() => actions.rotate(90)} />
+          </div>
+        </Section>
+        <Section title="Pages">
+          <button className="fg-button" onClick={actions.newPdfFromSelection}>
+            New PDF from selection
+          </button>
+          <p className="fg-hint">Drag them into another PDF to move them; hold Alt while dropping to copy.</p>
+        </Section>
+        <DocExportSection label={`${info.selectedCount} pages`} actions={actions} />
+      </>
+    );
+  }
   return (
     <>
       <div className="fg-layer-title fg-layer-title--stacked">

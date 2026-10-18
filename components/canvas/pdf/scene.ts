@@ -41,8 +41,12 @@ export interface PdfFrame {
 
 export type DocSelection =
   | { kind: "frame"; frameId: string }
-  | { kind: "page"; frameId: string; pageId: string }
+  /** `pageId` is the primary page (shown in the sidebar); `more` holds other selected pages, in any frame. */
+  | { kind: "page"; frameId: string; pageId: string; more?: string[] }
   | null;
+
+export const selectedPageIds = (selection: DocSelection): string[] =>
+  selection?.kind === "page" ? [selection.pageId, ...(selection.more ?? [])] : [];
 
 export interface Rect {
   x: number;

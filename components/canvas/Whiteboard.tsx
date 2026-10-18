@@ -32,6 +32,7 @@ import {
   pageDisplaySize,
   rectContains,
   rotateRect,
+  selectedPageIds,
   unrotateRect,
   type DocSelection,
   type FrameLayout,
@@ -51,7 +52,11 @@ import {
   findPage,
   insertPages,
   movePage,
+  movePages,
+  pagesInOrder,
   removePage,
+  removePages,
+  updatePages,
   updateFramePages,
   updatePage,
 } from "./pdf/operations";
@@ -196,7 +201,7 @@ type Clipboard =
 type Interaction =
   | { type: "elements-move"; ids: Set<string>; last: Point }
   | { type: "frame-drag"; frameId: string; last: Point; elementIds: Set<string> }
-  | { type: "page-press"; pageId: string; start: Point; offset: Point }
+  | { type: "page-press"; pageId: string; start: Point; offset: Point; group: string[] }
   | { type: "page-resize"; pageId: string; handle: Handle; startScale: number; center: Point; half: { w: number; h: number } }
   | { type: "crop"; pageId: string; handle: Handle | null; start: Point; startCrop: Rect };
 
@@ -204,6 +209,10 @@ interface PageDrag {
   pageId: string;
   point: Point;
   offset: Point;
+  /** Every page being dragged (the pressed one plus the rest of a multi-selection). */
+  group: string[];
+  /** Alt held: drop copies instead of moving. */
+  copy: boolean;
 }
 
 const clampZoom = (z: number) => Math.min(Math.max(z, MIN_ZOOM), MAX_ZOOM);
@@ -444,7 +453,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (rawDocSelection.kind === "frame") return frames.some((f) => f.id === rawDocSelection.frameId) ? rawDocSelection : null;
     const found = findPage(frames, rawDocSelection.pageId);
     if (!found) return null;
-    return found.frame.id === rawDocSelection.frameId ? rawDocSelection : { ...rawDocSelection, frameId: found.frame.id };
+    const more = rawDocSelection.more?.filter((id) => id !== rawDocSelection.pageId && findPage(frames, id));
+    const sameMore = more?.length === rawDocSelection.more?.length;
+    if (found.frame.id === rawDocSelection.frameId && sameMore) return rawDocSelection;
+    return { ...rawDocSelection, frameId: found.frame.id, more: more?.length ? more : undefined };
   }, [rawDocSelection, frames]);
   const cropPageId = rawCropPageId && findPage(frames, rawCropPageId) ? rawCropPageId : null;
 
@@ -941,7 +953,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       selection: docSelection,
       labelFont: LABEL_FONT,
       editingFrameId,
-      draggingPageId: pageDrag?.pageId,
+      draggingPageId: pageDrag && !pageDrag.copy ? pageDrag.pageId : null,
       dropFrameId: dropTarget?.frameId,
     });
     engineRef.current?.setWanted(wanted);
@@ -957,6 +969,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       const found = findPage(frames, pageDrag.pageId);
       if (found) {
         const size = pageDisplaySize(found.page);
+        const count = pageDrag.group.length;
         ctx.save();
         ctx.translate(pageDrag.point.x - pageDrag.offset.x, pageDrag.point.y - pageDrag.offset.y);
         ctx.globalAlpha = 0.92;
@@ -964,12 +977,20 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         ctx.shadowBlur = 24;
         ctx.shadowOffsetY = 8;
         ctx.fillStyle = "#ffffff";
+        // A multi-page drag shows a small stack behind the pressed page.
+        for (let i = Math.min(count - 1, 2); i > 0; i--) {
+          ctx.fillStyle = i === 1 ? "#f1f1f4" : "#e2e2e8";
+          ctx.fillRect((i * 10) / zoom, (i * 10) / zoom, size.width, size.height);
+        }
+        ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, size.width, size.height);
         ctx.shadowColor = "transparent";
         drawPageContent(ctx, found.page, pageSource(found.page));
         ctx.restore();
         const name = frames.find((f) => f.id === pageDropTarget?.frameId)?.name;
-        drawDropHint(ctx, pageDrag.point, name ? `Move to ${name}` : "New PDF", zoom);
+        const what = count > 1 ? `${count} pages` : "";
+        const verb = pageDrag.copy ? "Copy" : "Move";
+        drawDropHint(ctx, pageDrag.point, name ? `${verb} ${what ? `${what} ` : ""}to ${name}` : `New PDF${what ? ` from ${what}` : ""}`, zoom);
       }
     }
     if (fileDrag) {
@@ -1000,7 +1021,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         if (rectContains(pl.rect, point)) return { kind: "crop-pan" as const, pl };
       }
     }
-    if (docSelection?.kind === "page" && !cropPageId) {
+    if (docSelection?.kind === "page" && !docSelection.more?.length && !cropPageId) {
       const pl = pageLayoutById(docSelection.pageId);
       const handle = pl ? hitTestHandles(pl.rect, point, zoom) : null;
       if (pl && handle) return { kind: "page-handle" as const, pl, handle };
@@ -1078,7 +1099,25 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (!element) {
         if (!e.shiftKey) setSelectedIds(new Set());
         const docHit = hitTestFrames(layouts, point, zoom);
-        setDocSelection(docHit);
+        const toggle = e.shiftKey || e.ctrlKey || e.metaKey;
+        if (toggle && docHit?.kind === "page" && docSelection?.kind === "page") {
+          const ids = selectedPageIds(docSelection);
+          if (ids.includes(docHit.pageId)) {
+            const rest = ids.filter((id) => id !== docHit.pageId);
+            const next = rest.length > 0 ? findPage(frames, rest[0]) : null;
+            setDocSelection(next ? { kind: "page", frameId: next.frame.id, pageId: rest[0], more: rest.slice(1) } : null);
+          } else {
+            setDocSelection({ ...docHit, more: ids });
+          }
+          return;
+        }
+        const keepGroup = docHit?.kind === "page" && selectedPageIds(docSelection).length > 1 && selectedPageIds(docSelection).includes(docHit.pageId);
+        if (keepGroup && docSelection?.kind === "page") {
+          // Pressing a page that's already in a multi-selection keeps the group so it can be dragged together.
+          setDocSelection({ ...docHit, more: selectedPageIds(docSelection).filter((id) => id !== docHit.pageId) });
+        } else {
+          setDocSelection(docHit);
+        }
         if (docHit?.kind === "frame") {
           const layout = layouts.find((l) => l.frame.id === docHit.frameId);
           const box = layout?.box;
@@ -1086,7 +1125,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           interactionRef.current = { type: "frame-drag", frameId: docHit.frameId, last: point, elementIds };
         } else if (docHit?.kind === "page") {
           const pl = pageLayoutById(docHit.pageId);
-          if (pl) interactionRef.current = { type: "page-press", pageId: docHit.pageId, start: point, offset: { x: point.x - pl.rect.x, y: point.y - pl.rect.y } };
+          if (pl) {
+            interactionRef.current = {
+              type: "page-press",
+              pageId: docHit.pageId,
+              start: point,
+              offset: { x: point.x - pl.rect.x, y: point.y - pl.rect.y },
+              group: keepGroup ? selectedPageIds(docSelection) : [docHit.pageId],
+            };
+          }
         }
         return;
       }
@@ -1190,9 +1237,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         }
         case "page-press": {
           if (pageDrag) {
-            setPageDrag({ ...pageDrag, point });
+            setPageDrag({ ...pageDrag, point, copy: e.altKey });
           } else if (Math.hypot(point.x - interaction.start.x, point.y - interaction.start.y) * zoom > DRAG_THRESHOLD) {
-            setPageDrag({ pageId: interaction.pageId, point, offset: interaction.offset });
+            setPageDrag({ pageId: interaction.pageId, point, offset: interaction.offset, group: interaction.group, copy: e.altKey });
           }
           return;
         }
@@ -1249,15 +1296,25 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       const found = findPage(frames, pageDrag.pageId);
       if (found) {
         const target = findInsertionTarget(layouts, pageDrag.point, zoom);
-        const to = target
-          ? { frameId: target.frameId, index: target.index }
-          : {
-              newFrameAt: { x: pageDrag.point.x - pageDrag.offset.x - FRAME_PADDING, y: pageDrag.point.y - pageDrag.offset.y - FRAME_PADDING },
-              name: `${found.frame.name} – page ${found.index + 1}`,
-            };
-        setFrames((prev) => movePage(prev, pageDrag.pageId, to));
-        setDocSelection({ kind: "page", frameId: target?.frameId ?? found.frame.id, pageId: pageDrag.pageId });
+        const newFrameAt = { x: pageDrag.point.x - pageDrag.offset.x - FRAME_PADDING, y: pageDrag.point.y - pageDrag.offset.y - FRAME_PADDING };
+        const single = pageDrag.group.length === 1 && !pageDrag.copy;
+        if (single) {
+          const to = target ? { frameId: target.frameId, index: target.index } : { newFrameAt, name: `${found.frame.name} – page ${found.index + 1}` };
+          setFrames((prev) => movePage(prev, pageDrag.pageId, to));
+          setDocSelection({ kind: "page", frameId: target?.frameId ?? found.frame.id, pageId: pageDrag.pageId });
+        } else {
+          const name = pageDrag.group.length === 1 ? `${found.frame.name} – page ${found.index + 1}` : `${found.frame.name} – ${pageDrag.group.length} pages`;
+          const to = target ? { frameId: target.frameId, index: target.index } : { newFrameAt, name };
+          const result = movePages(frames, pageDrag.group, to, pageDrag.copy);
+          setFrames(result.frames);
+          const placed = result.pages.map((p) => p.id);
+          const primary = pageDrag.copy ? placed[pagesInOrder(frames, pageDrag.group).findIndex((p) => p.page.id === pageDrag.pageId)] : pageDrag.pageId;
+          setDocSelection({ kind: "page", frameId: "", pageId: primary, more: placed.filter((id) => id !== primary) });
+        }
       }
+    }
+    if (interaction?.type === "page-press" && !pageDrag && interaction.group.length > 1) {
+      setDocSelection({ kind: "page", frameId: "", pageId: interaction.pageId });
     }
     if (interaction?.type === "crop" && cropTemporary) {
       setCropTemporary(false);
@@ -1315,6 +1372,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const selectedFrame = docSelection ? frames.find((f) => f.id === docSelection.frameId) ?? null : null;
   const selectedPage = docSelection?.kind === "page" ? findPage(frames, docSelection.pageId) : null;
+  /** All selected pages in document order; more than one when Shift/Ctrl-clicking pages. */
+  const pageSelection = pagesInOrder(frames, selectedPageIds(docSelection));
+  const multiPage = pageSelection.length > 1;
+  const pageSelectionName = selectedPage ? `${selectedPage.frame.name} – ${multiPage ? `${pageSelection.length} pages` : `page ${selectedPage.index + 1}`}` : "";
 
   const exportContext = (): ExportContext | null => {
     const engine = engineRef.current;
@@ -1375,8 +1436,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const exportSelectionPdf = () => {
     if (selectedPage) {
-      const name = `${selectedPage.frame.name} - page ${selectedPage.index + 1}`;
-      void runExport(name, async (ctx) => downloadBlob(pdfBlob(await buildPdf([selectedPage.page], ctx)), `${safeFileName(name)}.pdf`));
+      const name = pageSelectionName;
+      const pages = pageSelection.map((p) => p.page);
+      void runExport(name, async (ctx) => downloadBlob(pdfBlob(await buildPdf(pages, ctx)), `${safeFileName(name)}.pdf`));
     } else if (selectedFrame) {
       exportFrames([selectedFrame]);
     } else {
@@ -1385,24 +1447,37 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   };
 
   const exportSelectionPng = (pixelsPerPoint: number) => {
-    if (selectedPage) {
-      const name = `${selectedPage.frame.name} - page ${selectedPage.index + 1}`;
+    const zipPages = (label: string, name: string, pages: PdfPage[]) =>
+      void runExport(label, async (ctx) => {
+        const zip = new JSZip();
+        for (let i = 0; i < pages.length; i++) {
+          zip.file(`${safeFileName(name)}-${String(i + 1).padStart(2, "0")}.png`, await renderPagePng(pages[i], ctx, pixelsPerPoint));
+        }
+        downloadBlob(await zip.generateAsync({ type: "blob" }), `${safeFileName(name)}-pages.zip`);
+      });
+    if (selectedPage && multiPage) {
+      zipPages(pageSelectionName, selectedPage.frame.name, pageSelection.map((p) => p.page));
+    } else if (selectedPage) {
+      const name = pageSelectionName;
       void runExport(name, async (ctx) => downloadBlob(await renderPagePng(selectedPage.page, ctx, pixelsPerPoint), `${safeFileName(name)}.png`));
     } else if (selectedFrame) {
-      const frame = selectedFrame;
-      void runExport(`${frame.name} pages`, async (ctx) => {
-        const zip = new JSZip();
-        for (let i = 0; i < frame.pages.length; i++) {
-          zip.file(`${safeFileName(frame.name)}-${String(i + 1).padStart(2, "0")}.png`, await renderPagePng(frame.pages[i], ctx, pixelsPerPoint));
-        }
-        downloadBlob(await zip.generateAsync({ type: "blob" }), `${safeFileName(frame.name)}-pages.zip`);
-      });
+      zipPages(`${selectedFrame.name} pages`, selectedFrame.name, selectedFrame.pages);
     }
   };
 
   const rotateSelection = (delta: 90 | -90) => {
-    if (selectedPage) setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => rotatePage(p, delta)));
+    if (selectedPage) setFrames((prev) => updatePages(prev, selectedPageIds(docSelection), (p) => rotatePage(p, delta)));
     else if (selectedFrame) setFrames((prev) => updateFramePages(prev, selectedFrame.id, (p) => rotatePage(p, delta)));
+  };
+
+  /** Copies the selected pages into a new PDF next to the others, leaving the originals in place. */
+  const newPdfFromSelection = () => {
+    if (!selectedPage) return;
+    const result = movePages(frames, selectedPageIds(docSelection), { newFrameAt: nextFramePosition(layouts), name: pageSelectionName }, true);
+    setFrames(result.frames);
+    const [first, ...rest] = result.pages.map((p) => p.id);
+    setDocSelection({ kind: "page", frameId: "", pageId: first, more: rest });
+    toast.success(`New PDF with ${result.pages.length} ${result.pages.length === 1 ? "page" : "pages"}`);
   };
 
   const addBlankPage = () => {
@@ -1426,6 +1501,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (selectedIds.size > 0) {
       setElements((prev) => prev.filter((el) => !selectedIds.has(el.id)));
       setSelectedIds(new Set());
+      return true;
+    }
+    if (selectedPage && multiPage) {
+      setFrames((prev) => removePages(prev, selectedPageIds(docSelection)));
+      setDocSelection(null);
       return true;
     }
     if (selectedPage) {
@@ -1452,7 +1532,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       return true;
     }
     if (selectedPage) {
-      clipboardRef.current = { kind: "pages", pages: [selectedPage.page], name: selectedPage.frame.name };
+      clipboardRef.current = { kind: "pages", pages: pageSelection.map((p) => p.page), name: selectedPage.frame.name };
       return true;
     }
     if (selectedFrame) {
@@ -1497,9 +1577,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (selectedElements.length > 0) {
       pasteClipboard({ kind: "elements", elements: selectedElements });
     } else if (selectedPage) {
-      const copy = clonePage(selectedPage.page);
-      setFrames((prev) => insertPages(prev, selectedPage.frame.id, selectedPage.index + 1, [copy]));
-      setDocSelection({ kind: "page", frameId: selectedPage.frame.id, pageId: copy.id });
+      // Each copy lands right after its original.
+      const copies = new Map(pageSelection.map((p) => [p.page.id, clonePage(p.page)]));
+      setFrames((prev) =>
+        prev.map((f) =>
+          f.pages.some((p) => copies.has(p.id)) ? { ...f, pages: f.pages.flatMap((p) => (copies.has(p.id) ? [p, copies.get(p.id)!] : [p])) } : f
+        )
+      );
+      const primary = copies.get(selectedPage.page.id)!.id;
+      const rest = [...copies.values()].map((p) => p.id).filter((id) => id !== primary);
+      setDocSelection({ kind: "page", frameId: selectedPage.frame.id, pageId: primary, more: rest });
     } else if (selectedFrame) {
       pasteClipboard({ kind: "frame", frame: selectedFrame });
     }
@@ -1508,7 +1595,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const nudge = (dx: number, dy: number) => {
     if (selectedIds.size > 0) {
       updateSelected((el) => translateElement(el, dx, dy));
-    } else if (selectedPage && dx === 0) {
+    } else if (selectedPage && !multiPage && dx === 0) {
       const { frame, index, page } = selectedPage;
       const to = dy < 0 ? index - 1 : index + 2;
       if (to >= 0 && to <= frame.pages.length) setFrames((prev) => movePage(prev, page.id, { frameId: frame.id, index: to }));
@@ -1545,6 +1632,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       selectedFrame && setFrames((prev) => prev.map((f) => (f.id === selectedFrame.id ? { ...f, x: x ?? f.x, y: y ?? f.y } : f))),
     rotate: rotateSelection,
     addBlankPage,
+    newPdfFromSelection,
     setScale: (scale) =>
       selectedPage &&
       setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, scale: clamp(scale, MIN_PAGE_SCALE, MAX_PAGE_SCALE) }))),
@@ -1577,7 +1665,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setSelectedIds(new Set());
     const label = hitTestFrameLabel(layouts, point, zoom);
     const hit: DocSelection = label ? { kind: "frame", frameId: label.frame.id } : hitTestFrames(layouts, point, zoom);
-    setDocSelection(hit);
+    // Right-clicking inside a multi-page selection keeps it.
+    if (!(hit?.kind === "page" && multiPage && selectedPageIds(docSelection).includes(hit.pageId))) setDocSelection(hit);
     setContextMenu({ ...position, kind: hit?.kind ?? "canvas" });
   };
 
@@ -1588,6 +1677,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const movePageTo = (frameId: string | null) => {
     if (!selectedPage) return;
     const { page, frame, index } = selectedPage;
+    if (multiPage) {
+      const target = frameId ? frames.find((f) => f.id === frameId) : null;
+      const to = target ? { frameId: target.id, index: target.pages.length } : { newFrameAt: nextFramePosition(layouts), name: pageSelectionName };
+      const result = movePages(frames, selectedPageIds(docSelection), to);
+      setFrames(result.frames);
+      toast.success(`Moved ${result.pages.length} pages to ${target?.name ?? "a new PDF"}`);
+      return;
+    }
     if (frameId) {
       const target = frames.find((f) => f.id === frameId);
       if (!target) return;
@@ -1613,16 +1710,22 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const contextMenuItems = (kind: "page" | "frame" | "elements" | "canvas"): MenuEntry[] => {
     if (kind === "page" && selectedPage) {
-      const others = frames.filter((f) => f.id !== selectedPage.frame.id);
+      const others = multiPage ? frames : frames.filter((f) => f.id !== selectedPage.frame.id);
+      const what = multiPage ? `${pageSelection.length} pages` : "page";
       return [
         { label: "Rotate right", shortcut: "Shift+R", onSelect: () => rotateSelection(90) },
         { label: "Rotate left", shortcut: "Shift+Alt+R", onSelect: () => rotateSelection(-90) },
-        { label: cropPageId === selectedPage.page.id ? "Finish crop" : "Crop", shortcut: "Enter", onSelect: toggleCrop },
-        ...(selectedPage.page.crop ? [{ label: "Reset crop", onSelect: docActions.resetCrop }] : []),
+        ...(multiPage
+          ? []
+          : [
+              { label: cropPageId === selectedPage.page.id ? "Finish crop" : "Crop", shortcut: "Enter", onSelect: toggleCrop },
+              ...(selectedPage.page.crop ? [{ label: "Reset crop", onSelect: docActions.resetCrop }] : []),
+            ]),
         "separator",
         { label: "Copy", shortcut: "Ctrl+C", onSelect: copyToClipboard },
         { label: "Duplicate", shortcut: "Ctrl+D", onSelect: duplicateSelection },
-        { label: "Insert blank page after", onSelect: addBlankPage },
+        ...(multiPage ? [] : [{ label: "Insert blank page after", onSelect: addBlankPage }]),
+        { label: multiPage ? `New PDF from ${what}` : "New PDF from page", onSelect: newPdfFromSelection },
         {
           label: "Move to",
           submenu: [
@@ -1632,10 +1735,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           ],
         },
         "separator",
-        { label: "Export page as PDF", onSelect: exportSelectionPdf },
-        { label: "Export page as PNG", onSelect: () => exportSelectionPng(2) },
+        { label: `Export ${what} as PDF`, onSelect: exportSelectionPdf },
+        { label: `Export ${what} as PNG`, onSelect: () => exportSelectionPng(2) },
         "separator",
-        { label: "Delete page", shortcut: "Del", danger: true, onSelect: deleteSelection },
+        { label: `Delete ${what}`, shortcut: "Del", danger: true, onSelect: deleteSelection },
       ];
     }
     if (kind === "frame" && selectedFrame) {
@@ -2037,6 +2140,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       sizeLabel: describePageSize(size.width, size.height),
       contentType: page.content.type,
       adjust: page.adjust ?? NO_ADJUSTMENTS,
+      selectedCount: selectedPageIds(docSelection).length,
     };
   }, [docSelection, layouts, cropPageId]);
 

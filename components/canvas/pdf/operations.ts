@@ -65,6 +65,52 @@ export function movePage(
   return insertPages(without, to.frameId, index, [found.page]).filter((f) => f.pages.length > 0);
 }
 
+/** The given pages in document order (frame by frame, top to bottom). */
+export function pagesInOrder(frames: PdfFrame[], pageIds: Iterable<string>) {
+  const wanted = new Set(pageIds);
+  return frames.flatMap((frame) => frame.pages.flatMap((page, index) => (wanted.has(page.id) ? [{ frame, page, index }] : [])));
+}
+
+export function updatePages(frames: PdfFrame[], pageIds: string[], update: (page: PdfPage) => PdfPage): PdfFrame[] {
+  const ids = new Set(pageIds);
+  return frames.map((frame) =>
+    frame.pages.some((p) => ids.has(p.id)) ? { ...frame, pages: frame.pages.map((p) => (ids.has(p.id) ? update(p) : p)) } : frame
+  );
+}
+
+export function removePages(frames: PdfFrame[], pageIds: string[]): PdfFrame[] {
+  const ids = new Set(pageIds);
+  return frames.map((frame) => ({ ...frame, pages: frame.pages.filter((p) => !ids.has(p.id)) })).filter((frame) => frame.pages.length > 0);
+}
+
+/**
+ * Moves (or with `copy`, duplicates) several pages, keeping their document order, to `index` in a frame
+ * or into a new frame. Returns the pages as placed (copies have new ids).
+ */
+export function movePages(
+  frames: PdfFrame[],
+  pageIds: string[],
+  to: { frameId: string; index: number } | { newFrameAt: Point; name: string },
+  copy = false
+): { frames: PdfFrame[]; pages: PdfPage[] } {
+  const picked = pagesInOrder(frames, pageIds);
+  if (picked.length === 0) return { frames, pages: [] };
+  const pages = picked.map((p) => (copy ? clonePage(p.page) : p.page));
+  const ids = new Set(picked.map((p) => p.page.id));
+  const remaining = copy ? frames : frames.map((f) => ({ ...f, pages: f.pages.filter((p) => !ids.has(p.id)) }));
+
+  if ("newFrameAt" in to) {
+    const frame: PdfFrame = { id: nanoid(), name: to.name, x: to.newFrameAt.x, y: to.newFrameAt.y, pages };
+    return { frames: [...remaining.filter((f) => f.pages.length > 0), frame], pages };
+  }
+  const target = frames.find((f) => f.id === to.frameId);
+  if (!target) return { frames, pages: [] };
+  // The insertion index counts the target's pages as they were; skip the ones being moved out.
+  const index = copy ? to.index : target.pages.slice(0, to.index).filter((p) => !ids.has(p.id)).length;
+  const placed = insertPages(remaining, to.frameId, index, pages).filter((f) => f.pages.length > 0);
+  return { frames: placed, pages };
+}
+
 export const clonePage = (page: PdfPage): PdfPage => ({ ...page, id: nanoid() });
 
 export const cloneFrame = (frame: PdfFrame, at: Point, name = frame.name): PdfFrame => ({

@@ -240,18 +240,26 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
       drawPageContent(ctx, page, source, uncropped);
       ctx.restore();
 
-      const pageSelected = selection?.kind === "page" && selection.pageId === page.id;
+      const outline = () => {
+        ctx.save();
+        ctx.lineWidth = 1.5 * px;
+        ctx.strokeStyle = SELECTION_COLOR;
+        ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+        ctx.restore();
+      };
+      const primary = selection?.kind === "page" && selection.pageId === page.id;
+      const multiSelected = selection?.kind === "page" && (selection.more?.length ?? 0) > 0;
       if (uncropped) {
         overlay = () => drawCropOverlay(ctx, rect, cropWindowRect(pageLayout), px);
-      } else if (pageSelected && page.id !== draggingPageId) {
+      } else if (page.id === draggingPageId) {
+        // The dragged page is drawn as a ghost by the caller.
+      } else if (primary && !multiSelected) {
         overlay = () => {
-          ctx.save();
-          ctx.lineWidth = 1.5 * px;
-          ctx.strokeStyle = SELECTION_COLOR;
-          ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
-          ctx.restore();
+          outline();
           drawHandles(ctx, rect, px);
         };
+      } else if (primary || (multiSelected && selection.more?.includes(page.id))) {
+        outline();
       }
     }
   }
