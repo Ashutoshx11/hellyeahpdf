@@ -30,11 +30,34 @@ export interface SelectionInfo {
   shadow: boolean;
 }
 
+export type DocumentInfo =
+  | { kind: "frame"; name: string; pageCount: number; bounds: SelectionInfo["bounds"] }
+  | {
+      kind: "page";
+      frameName: string;
+      index: number;
+      total: number;
+      width: number;
+      height: number;
+      sizeLabel: string;
+    };
+
+export interface PdfListItem {
+  id: string;
+  name: string;
+  pageCount: number;
+}
+
 interface DesignSidebarProps {
   zoom: number;
   onZoom: (action: ZoomAction) => void;
   onShare: () => void;
   selection: SelectionInfo | null;
+  documentInfo: DocumentInfo | null;
+  pdfs: PdfListItem[];
+  onFocusPdf: (id: string) => void;
+  onFramePosition: (pos: { x?: number; y?: number }) => void;
+  onOpenPdfs: () => void;
   onPosition: (pos: { x?: number; y?: number }) => void;
   onResize: (size: { width?: number; height?: number }) => void;
   onRotate: (degrees: number) => void;
@@ -75,6 +98,7 @@ const Icons = {
   strokeWeight: svg(<><path d="M3 4h10" strokeWidth="1" /><path d="M3 8h10" strokeWidth="2" /><path d="M3 12.5h10" strokeWidth="3" /></>, 12),
   shadow: svg(<><rect x="2.5" y="2.5" width="9" height="9" rx="1" /><path d="M13.5 5v8.5H5" /></>),
   eye: svg(<><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></>),
+  file: svg(<><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M9.5 1.5v3h3" /></>, 14),
   eyeOff: svg(<><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><path d="M2 14L14 2" /></>),
 };
 
@@ -369,8 +393,86 @@ function ExportSection({ name, onExport }: { name: string; onExport: (settings: 
   );
 }
 
+function FrameSections({ info, onFramePosition }: { info: Extract<DocumentInfo, { kind: "frame" }>; onFramePosition: DesignSidebarProps["onFramePosition"] }) {
+  return (
+    <>
+      <div className="fg-layer-title fg-layer-title--stacked">
+        <span>{info.name}</span>
+        <span className="fg-layer-subtitle">PDF · {info.pageCount} {info.pageCount === 1 ? "page" : "pages"}</span>
+      </div>
+      <Section title="Position">
+        <div className="fg-grid-2">
+          <NumberField label="X" value={info.bounds.x} onCommit={(x) => onFramePosition({ x })} />
+          <NumberField label="Y" value={info.bounds.y} onCommit={(y) => onFramePosition({ y })} />
+        </div>
+      </Section>
+      <Section title="Layout">
+        <SubLabel>Dimensions</SubLabel>
+        <div className="fg-grid-2">
+          <NumberField label="W" value={info.bounds.width} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
+          <NumberField label="H" value={info.bounds.height} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
+        </div>
+        <p className="fg-hint">Pages stack vertically and the frame hugs them.</p>
+      </Section>
+    </>
+  );
+}
+
+function PageSections({ info }: { info: Extract<DocumentInfo, { kind: "page" }> }) {
+  return (
+    <>
+      <div className="fg-layer-title fg-layer-title--stacked">
+        <span>Page {info.index + 1}</span>
+        <span className="fg-layer-subtitle">
+          {info.frameName} · {info.index + 1} of {info.total}
+        </span>
+      </div>
+      <Section title="Layout">
+        <SubLabel>Dimensions (pt)</SubLabel>
+        <div className="fg-grid-2">
+          <NumberField label="W" value={info.width} disabled onCommit={() => {}} />
+          <NumberField label="H" value={info.height} disabled onCommit={() => {}} />
+        </div>
+        <div className="fg-info-row">
+          <span className="fg-sublabel">Size</span>
+          <span>{info.sizeLabel}</span>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function PdfList({ pdfs, onFocusPdf, onOpenPdfs }: Pick<DesignSidebarProps, "pdfs" | "onFocusPdf" | "onOpenPdfs">) {
+  return (
+    <Section title="PDFs" action={<IconButton icon={Icons.plus} title="Open PDFs" onClick={onOpenPdfs} />}>
+      {pdfs.length === 0 ? (
+        <p className="fg-empty">No PDFs in this workspace yet. Drop some on the canvas.</p>
+      ) : (
+        <div className="fg-list">
+          {pdfs.map((pdf) => (
+            <button key={pdf.id} className="fg-list__item" onClick={() => onFocusPdf(pdf.id)} title="Zoom to PDF">
+              <span className="fg-list__icon">{Icons.file}</span>
+              <span className="fg-list__name">{pdf.name}</span>
+              <span className="fg-list__meta">{pdf.pageCount}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export default function DesignSidebar(props: DesignSidebarProps) {
-  const { zoom, onZoom, onShare, selection, canvasBgColor, onCanvasBgChange, onExport } = props;
+  const { zoom, onZoom, onShare, selection, documentInfo, canvasBgColor, onCanvasBgChange, onExport } = props;
+
+  let body: React.ReactNode;
+  if (selection) {
+    body = <SelectionSections {...props} selection={selection} />;
+  } else if (documentInfo?.kind === "frame") {
+    body = <FrameSections info={documentInfo} onFramePosition={props.onFramePosition} />;
+  } else if (documentInfo?.kind === "page") {
+    body = <PageSections info={documentInfo} />;
+  }
 
   return (
     <aside className="design-sidebar" onWheel={(e) => e.stopPropagation()}>
@@ -386,7 +488,7 @@ export default function DesignSidebar(props: DesignSidebarProps) {
         <ZoomMenu zoom={zoom} onZoom={onZoom} />
       </div>
 
-      {selection ? <SelectionSections {...props} selection={selection} /> : (
+      {body ?? (
         <>
           <div className="fg-layer-title">
             <span>Canvas</span>
@@ -405,9 +507,7 @@ export default function DesignSidebar(props: DesignSidebarProps) {
               ))}
             </div>
           </Section>
-          <Section title="PDFs">
-            <p className="fg-empty">No PDFs in this workspace yet.</p>
-          </Section>
+          <PdfList pdfs={props.pdfs} onFocusPdf={props.onFocusPdf} onOpenPdfs={props.onOpenPdfs} />
           <ExportSection name="canvas" onExport={onExport} />
         </>
       )}

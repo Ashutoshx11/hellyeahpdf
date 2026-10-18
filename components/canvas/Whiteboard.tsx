@@ -2,10 +2,26 @@
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { Caveat } from "next/font/google";
 import { useRouter } from "next/navigation";
+import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
+import { PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
 import "./styles.css";
+import { PdfEngine } from "@/lib/pdf-engine/client";
+import { PDF_ERROR_PASSWORD } from "@/lib/pdf-engine/protocol";
+import {
+  LABEL_HEIGHT_PX,
+  describePageSize,
+  dropSlotRect,
+  hitTestFrames,
+  layoutFrame,
+  nextFramePosition,
+  type DocSelection,
+  type FrameLayout,
+  type PdfFrame,
+} from "./pdf/scene";
+import { drawDropSlot, drawFrames } from "./pdf/render";
 import {
   SelectionIcon,
   HandIcon,
@@ -32,10 +48,14 @@ import ShapePropertiesPanel, { type ShapeStyle } from "./ShapePropertiesPanel";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
   type AlignKind,
+  type DocumentInfo,
   type ExportSetting,
   type SelectionInfo,
   type ZoomAction,
 } from "./DesignSidebar";
+
+const handFont = Caveat({ subsets: ["latin"], weight: ["500"] });
+const LABEL_FONT = handFont.style.fontFamily;
 
 type Tool =
   | "selection"
@@ -99,6 +119,25 @@ const ELEMENT_LABELS: Record<ElementType, string> = {
 };
 
 const clampZoom = (z: number) => Math.min(Math.max(z, MIN_ZOOM), MAX_ZOOM);
+
+const isPdfFile = (file: File) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+const fileStem = (name: string) => name.replace(/\.pdf$/i, "");
+
+function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: number) {
+  const boxes = layouts.map((l) => ({
+    x: l.box.x,
+    y: l.box.y - LABEL_HEIGHT_PX / zoom,
+    width: l.box.width,
+    height: l.box.height + LABEL_HEIGHT_PX / zoom,
+  }));
+  if (elements.length > 0) boxes.push(getCommonBounds(elements));
+  if (boxes.length === 0) return null;
+  const minX = Math.min(...boxes.map((b) => b.x));
+  const minY = Math.min(...boxes.map((b) => b.y));
+  const maxX = Math.max(...boxes.map((b) => b.x + b.width));
+  const maxY = Math.max(...boxes.map((b) => b.y + b.height));
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
 const toDegrees = (radians: number) => ((Math.round((radians * 180) / Math.PI) % 360) + 360) % 360;
 
 function styleFromElement(element: CanvasElement): ShapeStyle {
@@ -178,9 +217,39 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [isPanning, setIsPanning] = useState(false);
   const [currentElement, setCurrentElement] = useState<CanvasElement | null>(null);
   const [startPoint, setStartPoint] = useState<Point | null>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null);
 
+  const [frames, setFrames] = useState<PdfFrame[]>([]);
+  const [docSelection, setDocSelection] = useState<DocSelection>(null);
+  const [fileDragOver, setFileDragOver] = useState(false);
+  const [, setRenderTick] = useState(0);
+  const engineRef = useRef<PdfEngine | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const frameDragRef = useRef<{ frameId: string; last: Point } | null>(null);
+
+  const layouts = useMemo(() => frames.map(layoutFrame), [frames]);
   const selectedElements = useMemo(() => elements.filter((el) => selectedIds.has(el.id)), [elements, selectedIds]);
+
+  useEffect(() => {
+    const engine = new PdfEngine();
+    engineRef.current = engine;
+    const unsubscribe = engine.subscribe(() => setRenderTick((t) => t + 1));
+    void document.fonts.load(`20px ${LABEL_FONT}`).then(() => setRenderTick((t) => t + 1));
+    return () => {
+      unsubscribe();
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  // Center the world origin (where the drop slot sits) once the canvas has a size.
+  const centeredRef = useRef(false);
+  useEffect(() => {
+    if (!canvasSize || centeredRef.current) return;
+    centeredRef.current = true;
+    setScrollX(canvasSize.width / 2);
+    setScrollY(canvasSize.height / 2);
+  }, [canvasSize]);
 
   const updateSelected = useCallback(
     (update: (element: CanvasElement) => CanvasElement) => {
@@ -208,38 +277,100 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     [updateSelected]
   );
 
+  const viewWidth = canvasSize?.width ?? 800;
+  const viewHeight = canvasSize?.height ?? 600;
+
   const zoomAround = useCallback(
     (nextZoom: number, anchor?: Point) => {
       const target = clampZoom(nextZoom);
-      const ax = anchor?.x ?? canvasSize.width / 2;
-      const ay = anchor?.y ?? canvasSize.height / 2;
+      const ax = anchor?.x ?? viewWidth / 2;
+      const ay = anchor?.y ?? viewHeight / 2;
       setScrollX((sx) => sx + ax / target - ax / zoom);
       setScrollY((sy) => sy + ay / target - ay / zoom);
       setZoom(target);
     },
-    [canvasSize, zoom]
+    [viewWidth, viewHeight, zoom]
+  );
+
+  const zoomToBounds = useCallback(
+    (bounds: { x: number; y: number; width: number; height: number }) => {
+      const padding = 80;
+      const target = clampZoom(
+        Math.min(
+          (viewWidth - padding * 2) / Math.max(bounds.width, 1),
+          (viewHeight - padding * 2) / Math.max(bounds.height, 1),
+          1
+        )
+      );
+      setZoom(target);
+      setScrollX(viewWidth / target / 2 - (bounds.x + bounds.width / 2));
+      setScrollY(viewHeight / target / 2 - (bounds.y + bounds.height / 2));
+    },
+    [viewWidth, viewHeight]
   );
 
   const zoomToFit = useCallback(() => {
-    if (elements.length === 0) {
+    const bounds = contentBounds(elements, layouts, zoom);
+    if (!bounds) {
       setZoom(1);
-      setScrollX(0);
-      setScrollY(0);
+      setScrollX(viewWidth / 2);
+      setScrollY(viewHeight / 2);
       return;
     }
-    const bounds = getCommonBounds(elements);
-    const padding = 80;
-    const target = clampZoom(
-      Math.min(
-        (canvasSize.width - padding * 2) / Math.max(bounds.width, 1),
-        (canvasSize.height - padding * 2) / Math.max(bounds.height, 1),
-        1
-      )
-    );
-    setZoom(target);
-    setScrollX(canvasSize.width / target / 2 - (bounds.x + bounds.width / 2));
-    setScrollY(canvasSize.height / target / 2 - (bounds.y + bounds.height / 2));
-  }, [elements, canvasSize]);
+    zoomToBounds(bounds);
+  }, [elements, layouts, zoom, viewWidth, viewHeight, zoomToBounds]);
+
+  const importFiles = useCallback(
+    async (files: File[]) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const pdfs = files.filter(isPdfFile);
+      const skipped = files.length - pdfs.length;
+      if (skipped > 0) toast(`Skipped ${skipped} non-PDF ${skipped === 1 ? "file" : "files"}`);
+      if (pdfs.length === 0) return;
+
+      const loadingToast = toast.loading(`Opening ${pdfs.length} ${pdfs.length === 1 ? "PDF" : "PDFs"}…`);
+      const added: PdfFrame[] = [];
+      let placed = layouts;
+      for (const file of pdfs) {
+        try {
+          const opened = await engine.open(await file.arrayBuffer());
+          const position = nextFramePosition(placed);
+          const frame: PdfFrame = {
+            id: nanoid(),
+            name: fileStem(file.name),
+            x: position.x,
+            y: position.y,
+            pages: opened.pages.map((size, pageIndex) => ({
+              id: nanoid(),
+              sourceId: opened.sourceId,
+              pageIndex,
+              width: size.width,
+              height: size.height,
+            })),
+          };
+          added.push(frame);
+          placed = [...placed, layoutFrame(frame)];
+        } catch (error) {
+          const code = (error as { code?: number }).code;
+          toast.error(`Couldn't open ${file.name}`, {
+            description: code === PDF_ERROR_PASSWORD ? "It's password-protected. Unlocking isn't supported yet." : "The file looks damaged or isn't a PDF.",
+          });
+        }
+      }
+      toast.dismiss(loadingToast);
+      if (added.length === 0) return;
+
+      setFrames((prev) => [...prev, ...added]);
+      const pageCount = added.reduce((sum, f) => sum + f.pages.length, 0);
+      toast.success(`Added ${added.length} ${added.length === 1 ? "PDF" : "PDFs"} · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`);
+      const bounds = contentBounds(elements, placed, zoom);
+      if (bounds) zoomToBounds(bounds);
+    },
+    [layouts, elements, zoom, zoomToBounds]
+  );
+
+  const openFilePicker = useCallback(() => fileInputRef.current?.click(), []);
 
   const handleZoomAction = useCallback(
     (action: ZoomAction) => {
@@ -253,6 +384,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   useEffect(() => {
     if (!containerRef.current) return;
+    const initial = containerRef.current.getBoundingClientRect();
+    setCanvasSize({ width: initial.width, height: initial.height });
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
@@ -277,7 +410,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !canvasSize) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -295,6 +428,18 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     ctx.scale(zoom, zoom);
     ctx.translate(scrollX, scrollY);
 
+    const viewport = { x: -scrollX, y: -scrollY, width: canvasSize.width / zoom, height: canvasSize.height / zoom };
+    const wanted = drawFrames(ctx, layouts, {
+      engine: engineRef.current,
+      zoom,
+      dpr,
+      viewport,
+      selection: docSelection,
+      labelFont: LABEL_FONT,
+    });
+    engineRef.current?.setWanted(wanted);
+    drawDropSlot(ctx, dropSlotRect(layouts, zoom), zoom, LABEL_FONT, fileDragOver);
+
     elements.forEach((el) => {
       renderElement(ctx, el, selectedIds.has(el.id));
     });
@@ -304,7 +449,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
 
     ctx.restore();
-  }, [elements, currentElement, selectedIds, canvasSize, zoom, scrollX, scrollY, canvasBgColor]);
+  });
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -322,8 +467,24 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         const element = getElementAtPosition(elements, point.x, point.y);
         if (!element) {
           if (!e.shiftKey) setSelectedIds(new Set());
+          const docHit = hitTestFrames(layouts, point, zoom);
+          setDocSelection(docHit);
+          if (docHit) {
+            frameDragRef.current = { frameId: docHit.frameId, last: point };
+            setFrames((prev) => {
+              const index = prev.findIndex((f) => f.id === docHit.frameId);
+              if (index < 0 || index === prev.length - 1) return prev;
+              return [...prev.slice(0, index), ...prev.slice(index + 1), prev[index]];
+            });
+          } else {
+            const slot = dropSlotRect(layouts, zoom);
+            if (point.x >= slot.x && point.x <= slot.x + slot.width && point.y >= slot.y && point.y <= slot.y + slot.height) {
+              openFilePicker();
+            }
+          }
           return;
         }
+        setDocSelection(null);
         if (e.shiftKey) {
           setSelectedIds((prev) => {
             const next = new Set(prev);
@@ -354,7 +515,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         setCurrentElement(newElement);
       }
     },
-    [activeTool, elements, getCanvasPoint, isLocked, selectedIds, spacePressed, style]
+    [activeTool, elements, getCanvasPoint, isLocked, selectedIds, spacePressed, style, layouts, zoom, openFilePicker]
   );
 
   const handleMouseMove = useCallback(
@@ -366,6 +527,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       }
       if (!isDrawing || !startPoint) return;
       const point = getCanvasPoint(e);
+
+      const frameDrag = frameDragRef.current;
+      if (frameDrag) {
+        const dx = point.x - frameDrag.last.x;
+        const dy = point.y - frameDrag.last.y;
+        frameDrag.last = point;
+        setFrames((prev) => prev.map((f) => (f.id === frameDrag.frameId ? { ...f, x: f.x + dx, y: f.y + dy } : f)));
+        return;
+      }
 
       if (activeTool === "selection" && selectedIds.size > 0) {
         const dx = point.x - startPoint.x;
@@ -411,6 +581,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       setElements((prev) => [...prev, finished]);
       setSelectedIds(new Set([finished.id]));
     }
+    frameDragRef.current = null;
     setIsDrawing(false);
     setIsPanning(false);
     setCurrentElement(null);
@@ -450,13 +621,33 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         return;
       }
 
+      if ((e.key === "Delete" || e.key === "Backspace") && docSelection) {
+        if (docSelection.kind === "frame") {
+          setFrames((prev) => prev.filter((f) => f.id !== docSelection.frameId));
+        } else {
+          setFrames((prev) =>
+            prev
+              .map((f) => (f.id === docSelection.frameId ? { ...f, pages: f.pages.filter((p) => p.id !== docSelection.pageId) } : f))
+              .filter((f) => f.pages.length > 0)
+          );
+        }
+        setDocSelection(null);
+        return;
+      }
+
       if (e.key === "Escape") {
         setSelectedIds(new Set());
+        setDocSelection(null);
         setMenuOpen(false);
         return;
       }
 
       const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        openFilePicker();
+        return;
+      }
       if (mod && e.key === "\\") {
         e.preventDefault();
         setSidebarOpen((open) => !open);
@@ -505,7 +696,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [selectedIds, elements, handleZoomAction]);
+  }, [selectedIds, docSelection, elements, handleZoomAction, openFilePicker]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -529,8 +720,56 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const resetCanvas = () => {
     setElements([]);
+    setFrames([]);
     setSelectedIds(new Set());
+    setDocSelection(null);
     setMenuOpen(false);
+  };
+
+  const documentInfo: DocumentInfo | null = useMemo(() => {
+    if (!docSelection) return null;
+    const layout = layouts.find((l) => l.frame.id === docSelection.frameId);
+    if (!layout) return null;
+    if (docSelection.kind === "frame") {
+      return { kind: "frame", name: layout.frame.name, pageCount: layout.frame.pages.length, bounds: layout.box };
+    }
+    const index = layout.frame.pages.findIndex((p) => p.id === docSelection.pageId);
+    const page = layout.frame.pages[index];
+    if (!page) return null;
+    return {
+      kind: "page",
+      frameName: layout.frame.name,
+      index,
+      total: layout.frame.pages.length,
+      width: page.width,
+      height: page.height,
+      sizeLabel: describePageSize(page.width, page.height),
+    };
+  }, [docSelection, layouts]);
+
+  const focusFrame = useCallback(
+    (frameId: string) => {
+      const layout = layouts.find((l) => l.frame.id === frameId);
+      if (!layout) return;
+      setSelectedIds(new Set());
+      setDocSelection({ kind: "frame", frameId });
+      zoomToBounds({ ...layout.box, y: layout.box.y - LABEL_HEIGHT_PX / zoom, height: layout.box.height + LABEL_HEIGHT_PX / zoom });
+    },
+    [layouts, zoom, zoomToBounds]
+  );
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    if (!fileDragOver) setFileDragOver(true);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setFileDragOver(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) void importFiles(files);
   };
 
   const openCollaboration = () => router.push("/tools/collaborate-share");
@@ -601,7 +840,24 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         className="excalidraw-container"
         data-tool={canvasTool}
         data-room-id={roomId}
+        onDragOver={handleDragOver}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDragOver(false);
+        }}
+        onDrop={handleDrop}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (files.length > 0) void importFiles(files);
+          }}
+        />
         <canvas
           ref={canvasRef}
           className="excalidraw-canvas"
@@ -626,6 +882,17 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
           {menuOpen && (
             <div className="main-menu-dropdown Island">
+              <button
+                className="menu-item"
+                onClick={() => {
+                  openFilePicker();
+                  setMenuOpen(false);
+                }}
+              >
+                <PiFolderOpen size={16} />
+                <span>Open PDFs...</span>
+                <span className="menu-item__shortcut">Ctrl+O</span>
+              </button>
               <button
                 className="menu-item"
                 onClick={() => {
@@ -760,6 +1027,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           onZoom={handleZoomAction}
           onShare={openCollaboration}
           selection={selectionInfo}
+          documentInfo={documentInfo}
+          pdfs={frames.map((f) => ({ id: f.id, name: f.name, pageCount: f.pages.length }))}
+          onFocusPdf={focusFrame}
+          onOpenPdfs={openFilePicker}
+          onFramePosition={({ x, y }) => {
+            if (docSelection?.kind !== "frame") return;
+            setFrames((prev) =>
+              prev.map((f) => (f.id === docSelection.frameId ? { ...f, x: x ?? f.x, y: y ?? f.y } : f))
+            );
+          }}
           onPosition={handlePosition}
           onResize={(size) => updateSelected((el) => resizeElement(el, size))}
           onRotate={(degrees) => updateSelected((el) => ({ ...el, angle: ((degrees % 360) * Math.PI) / 180 }))}

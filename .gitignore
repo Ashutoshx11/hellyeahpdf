@@ -47,3 +47,6 @@ next-env.d.ts
 /.agents/
 /.aws/
 /.codex/
+
+# copied from @embedpdf/pdfium by scripts/copy-pdfium-wasm.mjs
+/public/pdfium/

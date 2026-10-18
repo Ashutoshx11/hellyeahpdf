@@ -157,6 +157,78 @@
   font-weight: 600;
 }
 
+.fg-layer-title--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  height: 56px;
+}
+
+.fg-layer-subtitle {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fg-hint {
+  margin: 0;
+  color: var(--fg-tertiary);
+  line-height: 1.45;
+}
+
+.fg-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fg-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -8px;
+}
+
+.fg-list__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fg-list__item:hover {
+  background: var(--fg-input);
+}
+
+.fg-list__icon {
+  display: flex;
+  color: var(--fg-secondary);
+}
+
+.fg-list__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fg-list__meta {
+  color: var(--fg-tertiary);
+}
+
 /* Sections */
 .fg-section {
   padding: 8px 16px 16px;
