@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import FontPicker from "./FontPicker";
 import type { FontOption } from "./fonts";
+import { NOTE_COLORS } from "./notes";
 import type { EdgeStyle, Sloppiness, StrokeStyle } from "./types";
 
 export type TextAlign = "left" | "center" | "right";
@@ -18,6 +19,7 @@ export interface ShapeStyle {
   fontFamily: string;
   fontSize: number;
   textAlign: TextAlign;
+  noteColor: string;
 }
 
 const STROKE_COLORS = ["#ffffff", "#ff8787", "#51cf66", "#339af0", "#fcc419", "#1e1e1e"];
@@ -33,6 +35,7 @@ export const FONT_SIZES = [
 export interface PanelMode {
   shape: boolean;
   text: boolean;
+  note: boolean;
 }
 
 interface ShapePropertiesPanelProps {
@@ -196,6 +199,13 @@ export default function ShapePropertiesPanel({ style, mode, fonts, onAddFont, on
           <label className="property-label">Stroke</label>
           <ColorRow colors={STROKE_COLORS} value={style.strokeColor} onChange={(strokeColor) => onChange({ strokeColor })} />
         </div>
+
+        {mode.note && (
+          <div className="property-group">
+            <label className="property-label">Note color</label>
+            <ColorRow colors={NOTE_COLORS} value={style.noteColor} onChange={(noteColor) => onChange({ noteColor })} />
+          </div>
+        )}
 
         {mode.text && <TextSections style={style} fonts={fonts} onAddFont={onAddFont} onChange={onChange} />}
 

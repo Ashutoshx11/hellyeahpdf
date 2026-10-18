@@ -39,6 +39,7 @@ import rough from "roughjs";
 import type { Drawable } from "roughjs/bin/core";
 import { getBoundingBox } from "../elements";
 import { LINE_HEIGHT } from "../fonts";
+import { NOTE_COLORS, noteShape, noteText } from "../notes";
 import { arrowheadBarbs, getCornerRadius, getStrokeLineDash, renderElement, roughOptions, roundedRectPath } from "../renderer";
 import type { CanvasElement, FreedrawElement, Point, TextElement } from "../types";
 import type { ImageStore } from "./images";
@@ -267,7 +268,27 @@ export class VectorWriter {
     return ops;
   }
 
+  private notePaper(page: PDFPage, note: TextElement): PDFOperator[] {
+    const { outline, fold } = noteShape(note);
+    const paper = parseColor(note.fillColor) ?? parseColor(NOTE_COLORS[0]);
+    if (!paper) return [];
+    return [
+      setFillingRgbColor(...paper.rgb),
+      ...polyline(outline),
+      closePath(),
+      fill(),
+      pushGraphicsState(),
+      ...this.graphicsState(page, 0.12 * note.opacity, false),
+      setFillingRgbColor(0, 0, 0),
+      ...polyline(fold),
+      closePath(),
+      fill(),
+      popGraphicsState(),
+    ];
+  }
+
   private async text(page: PDFPage, el: TextElement): Promise<PDFOperator[]> {
+    if (el.note) return [...this.notePaper(page, el), ...(await this.text(page, noteText(el)))];
     const color = parseColor(el.strokeColor);
     if (!el.text.trim() || !color) return [];
     const { lines, widths, ascent } = measureLines(el);

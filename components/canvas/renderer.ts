@@ -15,6 +15,7 @@ import type {
 } from "./types";
 import { getBoundingBox } from "./elements";
 import { LINE_HEIGHT } from "./fonts";
+import { NOTE_COLORS, noteShape, noteText } from "./notes";
 
 let resolveImage: (imageId: string) => CanvasImageSource | null = () => null;
 
@@ -394,10 +395,37 @@ function renderFreedraw(
   ctx.stroke();
 }
 
+export function renderNotePaper(ctx: CanvasRenderingContext2D, note: TextElement) {
+  const { outline, fold } = noteShape(note);
+  const trace = (points: Point[]) => {
+    ctx.beginPath();
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.22)";
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = note.fillColor === "transparent" ? NOTE_COLORS[0] : note.fillColor;
+  trace(outline);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+  trace(fold);
+  ctx.fill();
+  ctx.restore();
+}
+
 function renderText(
   ctx: CanvasRenderingContext2D,
   element: TextElement
 ) {
+  if (element.note) {
+    renderNotePaper(ctx, element);
+    renderText(ctx, noteText(element));
+    return;
+  }
   const { x, y, width, text, fontSize, fontFamily, strokeColor, textAlign } = element;
 
   ctx.font = `${fontSize}px ${fontFamily}`;

@@ -28,6 +28,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["Open PDFs, images or a project file", "Ctrl+O"],
       ["Save project file", "Ctrl+S"],
       ["Find text in all PDFs", "Ctrl+F"],
+      ["Sticky note", "N"],
       ["Edit a page's text and objects", "Double-click page"],
       ["Insert image onto a page", "I"],
       ["Add signature", "S"],

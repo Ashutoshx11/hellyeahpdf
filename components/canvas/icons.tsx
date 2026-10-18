@@ -116,6 +116,14 @@ export const WhiteoutIcon = createIcon(
   </>
 );
 
+export const NoteIcon = createIcon(
+  <>
+    <path d="M5 4h14v10l-5 6H5z" />
+    <path d="M19 14h-5v6" />
+    <path d="M8.5 9h7M8.5 12.5h4" />
+  </>
+);
+
 // Image icon
 export const ImageIcon = createIcon(
   <>

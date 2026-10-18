@@ -82,6 +82,7 @@ import {
   FreedrawIcon,
   HighlighterIcon,
   WhiteoutIcon,
+  NoteIcon,
   TextIcon,
   EraserIcon,
   LockIcon,
@@ -91,6 +92,7 @@ import {
   MenuIcon,
   SidebarIcon,
 } from "./icons";
+import { NOTE_COLORS, NOTE_INK, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_PADDING } from "./notes";
 import type { CanvasElement, ElementType, ImageElement, Point, TextElement } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { getCornerRadius, renderElement, setImageResolver } from "./renderer";
@@ -150,6 +152,7 @@ type Tool =
   | "highlighter"
   | "whiteout"
   | "text"
+  | "note"
   | "eraser";
 
 interface WhiteboardProps {
@@ -174,10 +177,11 @@ const TOOLS: {
   { type: "highlighter", icon: HighlighterIcon, shortcut: "M" },
   { type: "whiteout", icon: WhiteoutIcon, shortcut: "W" },
   { type: "text", icon: TextIcon, shortcut: "T" },
+  { type: "note", icon: NoteIcon, shortcut: "N" },
   { type: "eraser", icon: EraserIcon, shortcut: "E" },
 ];
 
-const TOOL_LABELS: Partial<Record<Tool, string>> = { highlighter: "highlighter", whiteout: "whiteout (cover content)", freedraw: "pen" };
+const TOOL_LABELS: Partial<Record<Tool, string>> = { highlighter: "highlighter", whiteout: "whiteout (cover content)", freedraw: "pen", note: "sticky note" };
 
 const SHAPE_TOOLS = new Set<Tool>(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "highlighter"]);
 const HIGHLIGHT_COLOR = "#fcc419";
@@ -204,6 +208,7 @@ const DEFAULT_STYLE: ShapeStyle = {
   fontFamily: LABEL_FONT,
   fontSize: 20,
   textAlign: "left",
+  noteColor: NOTE_COLORS[0],
 };
 
 const ELEMENT_LABELS: Record<ElementType, string> = {
@@ -365,12 +370,20 @@ function styleFromElement(element: CanvasElement, current: ShapeStyle): ShapeSty
     fontFamily: element.type === "text" ? element.fontFamily : current.fontFamily,
     fontSize: element.type === "text" ? element.fontSize : current.fontSize,
     textAlign: element.type === "text" ? element.textAlign : current.textAlign,
+    noteColor: element.type === "text" && element.note ? element.fillColor : current.noteColor,
   };
 }
 
-/** Re-measures a text element after its text or font changed. */
+/** Re-measures a text element after its text or font changed; sticky notes keep a minimum paper size. */
 function fitText(element: TextElement): TextElement {
   const size = measureText(element.text, element.fontSize, element.fontFamily);
+  if (element.note) {
+    return {
+      ...element,
+      width: Math.max(size.width + NOTE_PADDING * 2, NOTE_MIN_WIDTH),
+      height: Math.max(size.height + NOTE_PADDING * 2, NOTE_MIN_HEIGHT),
+    };
+  }
   return { ...element, width: size.width, height: size.height };
 }
 
@@ -724,7 +737,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const handleStyleChange = useCallback(
     (updates: Partial<ShapeStyle>) => {
       setStyle((prev) => ({ ...prev, ...updates }));
-      const { backgroundColor, opacity, edgeStyle, fontFamily, fontSize, textAlign, ...rest } = updates;
+      const { backgroundColor, opacity, edgeStyle, fontFamily, fontSize, textAlign, noteColor, ...rest } = updates;
       const shared: Partial<CanvasElement> = { ...rest };
       if (backgroundColor !== undefined) shared.fillColor = backgroundColor;
       if (opacity !== undefined) shared.opacity = opacity / 100;
@@ -734,9 +747,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (textAlign !== undefined) textUpdates.textAlign = textAlign;
       const touchesText = Object.keys(textUpdates).length > 0;
 
-      setTextEdit((edit) => (edit ? { ...edit, element: fitText({ ...edit.element, ...shared, ...textUpdates } as TextElement) } : edit));
+      const paper = (element: CanvasElement) => (noteColor !== undefined && element.type === "text" && element.note ? { fillColor: noteColor } : {});
+
+      setTextEdit((edit) => (edit ? { ...edit, element: fitText({ ...edit.element, ...shared, ...textUpdates, ...paper(edit.element) } as TextElement) } : edit));
       updateSelected((element) => {
-        const updated = { ...element, ...shared } as CanvasElement;
+        const updated = { ...element, ...shared, ...paper(element) } as CanvasElement;
         if (updated.type === "rectangle" && edgeStyle !== undefined) {
           return { ...updated, edgeStyle, cornerRadius: undefined };
         }
@@ -780,6 +795,12 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       opacity: style.opacity / 100,
     }) as TextElement;
     return fitText({ ...base, text, fontFamily: style.fontFamily, fontSize: style.fontSize, textAlign: style.textAlign });
+  };
+
+  /** A sticky note centred on `at`. */
+  const newNote = (at: Point): TextElement => {
+    const note = fitText({ ...newTextElement(at), note: true, fillColor: style.noteColor, strokeColor: NOTE_INK, opacity: 1 });
+    return { ...note, x: at.x - note.width / 2, y: at.y - note.height / 2 };
   };
 
   const viewWidth = canvasSize?.width ?? 800;
@@ -1557,6 +1578,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         const draft = newTextElement({ x: point.x, y: point.y - (style.fontSize * LINE_HEIGHT) / 2 });
         startTextEdit({ ...draft, strokeColor: inkFor(point, draft.strokeColor) }, true);
       }
+    } else if (activeTool === "note") {
+      setIsDrawing(false);
+      const hit = getElementAtPosition(elements, point.x, point.y);
+      startTextEdit(hit?.type === "text" && hit.note ? hit : newNote(point), !(hit?.type === "text" && hit.note));
     } else {
       const toolType = activeTool === "diamond" || activeTool === "whiteout" ? "rectangle" : activeTool === "highlighter" ? "freedraw" : activeTool;
       let newElement = createElement(toolType as ElementType, point.x, point.y, {
@@ -2923,8 +2948,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     setEditingFrameId(null);
   };
   const panelMode = {
-    text: activeTool === "text" || textEdit !== null || selectedElements.some((el) => el.type === "text"),
+    text: activeTool === "text" || activeTool === "note" || textEdit !== null || selectedElements.some((el) => el.type === "text"),
     shape: SHAPE_TOOLS.has(activeTool) || selectedElements.some((el) => el.type !== "text" && el.type !== "image"),
+    note: activeTool === "note" || !!textEdit?.element.note || selectedElements.some((el) => el.type === "text" && el.note),
   };
   const showShapePanel = panelMode.text || panelMode.shape;
   const canvasTool = spacePressed || isPanning ? "hand" : activeTool;
@@ -3187,13 +3213,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
             style={{
               left: (textEdit.element.x + scrollX) * zoom,
               top: (textEdit.element.y + scrollY) * zoom,
-              width: Math.max(textEdit.element.width, textEdit.element.fontSize) * zoom + 8,
-              height: textEdit.element.height * zoom + 4,
+              width: textEdit.element.note ? textEdit.element.width * zoom : Math.max(textEdit.element.width, textEdit.element.fontSize) * zoom + 8,
+              height: textEdit.element.note ? textEdit.element.height * zoom : textEdit.element.height * zoom + 4,
               font: `${textEdit.element.fontSize * zoom}px ${textEdit.element.fontFamily}`,
               lineHeight: LINE_HEIGHT,
               color: textEdit.element.strokeColor,
               opacity: textEdit.element.opacity,
               textAlign: textEdit.element.textAlign,
+              ...(textEdit.element.note && {
+                padding: NOTE_PADDING * zoom,
+                boxSizing: "border-box" as const,
+                background: textEdit.element.fillColor,
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.22)",
+              }),
             }}
             onChange={(e) => {
               const text = e.target.value;

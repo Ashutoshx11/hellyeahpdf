@@ -73,6 +73,8 @@ export interface TextElement extends BaseElement {
   fontSize: number;
   fontFamily: string;
   textAlign: "left" | "center" | "right";
+  /** A sticky note: the text sits on a paper square filled with `fillColor`. */
+  note?: boolean;
 }
 
 /** A placed picture (logo, photo, signature); the pixels live in the image store under `imageId`. */
