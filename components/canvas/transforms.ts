@@ -38,6 +38,62 @@ export function getCommonBounds(elements: CanvasElement[]): Bounds {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+/** 2D affine transform in canvas order: x' = a·x + c·y + e, y' = b·x + d·y + f. */
+export type Affine = [number, number, number, number, number, number];
+
+export const applyAffine = (m: Affine, p: Point): Point => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+
+/** `outer ∘ inner`: apply `inner` first. */
+export const multiplyAffine = (outer: Affine, inner: Affine): Affine => [
+  outer[0] * inner[0] + outer[2] * inner[1],
+  outer[1] * inner[0] + outer[3] * inner[1],
+  outer[0] * inner[2] + outer[2] * inner[3],
+  outer[1] * inner[2] + outer[3] * inner[3],
+  outer[0] * inner[4] + outer[2] * inner[5] + outer[4],
+  outer[1] * inner[4] + outer[3] * inner[5] + outer[5],
+];
+
+export function invertAffine([a, b, c, d, e, f]: Affine): Affine {
+  const det = a * d - b * c;
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+
+export const sameAffine = (m: Affine | undefined, n: Affine) => !!m && m.every((v, i) => Math.abs(v - n[i]) < 1e-6);
+
+/**
+ * Applies a transform made of quarter turns, uniform scale and translation (how pages move) to an element.
+ * Boxes stay axis-aligned; text keeps reading left to right and scales its font.
+ */
+export function transformElement(element: CanvasElement, m: Affine): CanvasElement {
+  const scale = Math.hypot(m[0], m[1]);
+  if (hasPoints(element)) {
+    const origin = applyAffine(m, { x: element.x, y: element.y });
+    const points = element.points.map((p) => {
+      const q = applyAffine(m, { x: element.x + p.x, y: element.y + p.y });
+      return { x: q.x - origin.x, y: q.y - origin.y };
+    });
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    return {
+      ...element,
+      x: origin.x,
+      y: origin.y,
+      points,
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+    } as CanvasElement;
+  }
+  if (element.type === "text") {
+    const center = applyAffine(m, { x: element.x + element.width / 2, y: element.y + element.height / 2 });
+    const width = element.width * scale;
+    const height = element.height * scale;
+    return { ...element, fontSize: element.fontSize * scale, width, height, x: center.x - width / 2, y: center.y - height / 2 };
+  }
+  const a = applyAffine(m, { x: element.x, y: element.y });
+  const b = applyAffine(m, { x: element.x + element.width, y: element.y + element.height });
+  return { ...element, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+}
+
 export function translateElement(element: CanvasElement, dx: number, dy: number): CanvasElement {
   return { ...element, x: element.x + dx, y: element.y + dy };
 }

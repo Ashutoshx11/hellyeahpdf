@@ -30,6 +30,7 @@ import {
   nextFramePosition,
   pageCrop,
   pageDisplaySize,
+  pageWorldTransform,
   rectContains,
   rotateRect,
   selectedPageIds,
@@ -82,8 +83,20 @@ import {
 } from "./icons";
 import type { CanvasElement, ElementType, Point, TextElement } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
-import { getCornerRadius, renderElement } from "./renderer";
-import { alignElements, flipElement, getCommonBounds, normalizeElement, resizeElement, translateElement } from "./transforms";
+import { getCornerRadius, renderElement, renderElementSelection } from "./renderer";
+import {
+  alignElements,
+  flipElement,
+  getCommonBounds,
+  invertAffine,
+  multiplyAffine,
+  normalizeElement,
+  resizeElement,
+  sameAffine,
+  transformElement,
+  translateElement,
+  type Affine,
+} from "./transforms";
 import ShapePropertiesPanel, { type ShapeStyle } from "./ShapePropertiesPanel";
 import { LINE_HEIGHT, builtinFonts, loadFontBytes, loadGoogleFont, measureText, type FontOption } from "./fonts";
 import {
@@ -275,6 +288,20 @@ function collectAssets(
   return assets;
 }
 
+const NO_TRANSFORM: Affine = [NaN, NaN, NaN, NaN, NaN, NaN];
+
+/** Moves annotations along with their pages; ones whose page is gone are removed with it. */
+function followPages(elements: CanvasElement[], transforms: Map<string, Affine>) {
+  return elements.flatMap((el) => {
+    if (!el.pageId) return [el];
+    const now = transforms.get(el.pageId);
+    if (!now) return [];
+    if (!el.anchor) return [{ ...el, anchor: now }];
+    if (sameAffine(el.anchor, now)) return [el];
+    return [{ ...transformElement(el, multiplyAffine(now, invertAffine(el.anchor))), anchor: now }];
+  });
+}
+
 function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: number) {
   const boxes = layouts.map((l) => frameBoxWithLabel(l, zoom));
   if (elements.length > 0) boxes.push(getCommonBounds(elements));
@@ -461,6 +488,43 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const cropPageId = rawCropPageId && findPage(frames, rawCropPageId) ? rawCropPageId : null;
 
   const layouts = useMemo(() => frames.map((f) => layoutFrame(f, cropPageId)), [frames, cropPageId]);
+
+  const pageTransforms = useMemo(() => {
+    const map = new Map<string, Affine>();
+    for (const layout of layouts) for (const pl of layout.pages) map.set(pl.page.id, pageWorldTransform(pl));
+    return map;
+  }, [layouts]);
+
+  // Annotations follow their page. This adjusts state during render (not in an effect) so the page change and
+  // the annotation change land in one commit, and undo treats them as one step.
+  const annotationsDrifted = useMemo(
+    () => elements.some((el) => el.pageId && !sameAffine(el.anchor, pageTransforms.get(el.pageId) ?? NO_TRANSFORM)),
+    [elements, pageTransforms]
+  );
+  if (annotationsDrifted) setElements((prev) => followPages(prev, pageTransforms));
+
+  /** Copies annotations from original pages onto their copies; they keep the original's anchor and get moved onto the copy. */
+  const cloneAnnotations = (originalToCopy: Map<string, string>) => {
+    if (originalToCopy.size === 0) return;
+    setElements((prev) => [
+      ...prev,
+      ...prev.flatMap((el) => (el.pageId && originalToCopy.has(el.pageId) ? [{ ...el, id: nanoid(), pageId: originalToCopy.get(el.pageId) }] : [])),
+    ]);
+  };
+
+  /** Attaches an element to the page under its center, or detaches it when it's off every page. */
+  const attachToPage = (element: CanvasElement): CanvasElement => {
+    const bounds = elementBounds(element);
+    const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    let hit: string | null = null;
+    for (const layout of layouts) for (const pl of layout.pages) if (rectContains(pl.rect, center)) hit = pl.page.id;
+    if (hit) return { ...element, pageId: hit, anchor: pageTransforms.get(hit) };
+    if (!element.pageId) return element;
+    const detached = { ...element };
+    delete detached.pageId;
+    delete detached.anchor;
+    return detached;
+  };
   const selectedElements = useMemo(() => elements.filter((el) => selectedIds.has(el.id)), [elements, selectedIds]);
 
   /** Autosave starts only after the saved workspace has been restored, so an empty first render can't overwrite it. */
@@ -646,7 +710,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (!isNew) setElements((prev) => prev.filter((el) => el.id !== element.id));
       return;
     }
-    const finished = fitText({ ...element, text });
+    const finished = attachToPage(fitText({ ...element, text }));
     setElements((prev) => (isNew ? [...prev, finished] : prev.map((el) => (el.id === finished.id ? finished : el))));
     setSelectedIds(new Set([finished.id]));
     if (!isLocked) setActiveTool("selection");
@@ -958,8 +1022,22 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     });
     engineRef.current?.setWanted(wanted);
 
+    const pageRects = new Map(layouts.flatMap((l) => l.pages.map((pl) => [pl.page.id, pl.rect] as const)));
     elements.forEach((el) => {
-      if (el.id !== textEdit?.element.id) renderElement(ctx, el, selectedIds.has(el.id));
+      if (el.id === textEdit?.element.id) return;
+      const clip = el.pageId ? pageRects.get(el.pageId) : undefined;
+      if (!clip) {
+        renderElement(ctx, el, selectedIds.has(el.id));
+        return;
+      }
+      // Annotations are clipped to their page (so cropping hides them too); the selection outline isn't.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(clip.x, clip.y, clip.width, clip.height);
+      ctx.clip();
+      renderElement(ctx, el, false);
+      ctx.restore();
+      if (selectedIds.has(el.id)) renderElementSelection(ctx, el);
     });
     if (currentElement) renderElement(ctx, currentElement, false);
 
@@ -1121,7 +1199,8 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         if (docHit?.kind === "frame") {
           const layout = layouts.find((l) => l.frame.id === docHit.frameId);
           const box = layout?.box;
-          const elementIds = new Set(box ? elements.filter((el) => rectsIntersect(elementBounds(el), box)).map((el) => el.id) : []);
+          // Loose drawings over the PDF come along; ones attached to pages already follow them.
+          const elementIds = new Set(box ? elements.filter((el) => !el.pageId && rectsIntersect(elementBounds(el), box)).map((el) => el.id) : []);
           interactionRef.current = { type: "frame-drag", frameId: docHit.frameId, last: point, elementIds };
         } else if (docHit?.kind === "page") {
           const pl = pageLayoutById(docHit.pageId);
@@ -1287,11 +1366,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const handleMouseUp = () => {
     if (currentElement) {
-      const finished = normalizeElement(currentElement);
+      const finished = attachToPage(normalizeElement(currentElement));
       setElements((prev) => [...prev, finished]);
       setSelectedIds(new Set([finished.id]));
     }
     const interaction = interactionRef.current;
+    if (interaction?.type === "elements-move" || (interaction?.type === "frame-drag" && interaction.elementIds.size > 0)) {
+      const ids = interaction.type === "elements-move" ? interaction.ids : interaction.elementIds;
+      setElements((prev) => prev.map((el) => (ids.has(el.id) ? attachToPage(el) : el)));
+    }
     if (interaction?.type === "page-press" && pageDrag) {
       const found = findPage(frames, pageDrag.pageId);
       if (found) {
@@ -1307,6 +1390,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           const to = target ? { frameId: target.frameId, index: target.index } : { newFrameAt, name };
           const result = movePages(frames, pageDrag.group, to, pageDrag.copy);
           setFrames(result.frames);
+          if (pageDrag.copy) cloneAnnotations(new Map(pagesInOrder(frames, pageDrag.group).map((p, i) => [p.page.id, result.pages[i].id])));
           const placed = result.pages.map((p) => p.id);
           const primary = pageDrag.copy ? placed[pagesInOrder(frames, pageDrag.group).findIndex((p) => p.page.id === pageDrag.pageId)] : pageDrag.pageId;
           setDocSelection({ kind: "page", frameId: "", pageId: primary, more: placed.filter((id) => id !== primary) });
@@ -1386,9 +1470,15 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       engine,
       images,
       overlayFor: async (page) => {
-        const rect = flatLayouts.flatMap((l) => l.pages).find((p) => p.page.id === page.id)?.rect;
-        if (!rect) return null;
-        const over = elements.filter((el) => rectsIntersect(elementBounds(el), rect));
+        const pl = flatLayouts.flatMap((l) => l.pages).find((p) => p.page.id === page.id);
+        if (!pl) return null;
+        const { rect } = pl;
+        const placed = pageWorldTransform(pl);
+        const over = elements.flatMap((el) => {
+          if (!el.pageId) return rectsIntersect(elementBounds(el), rect) ? [el] : [];
+          if (el.pageId !== page.id || !el.anchor) return [];
+          return [sameAffine(el.anchor, placed) ? el : transformElement(el, multiplyAffine(placed, invertAffine(el.anchor)))];
+        });
         if (over.length === 0) return null;
         const k = Math.min(3, 4096 / Math.max(rect.width, rect.height));
         const canvas = document.createElement("canvas");
@@ -1475,6 +1565,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (!selectedPage) return;
     const result = movePages(frames, selectedPageIds(docSelection), { newFrameAt: nextFramePosition(layouts), name: pageSelectionName }, true);
     setFrames(result.frames);
+    cloneAnnotations(new Map(pageSelection.map((p, i) => [p.page.id, result.pages[i].id])));
     const [first, ...rest] = result.pages.map((p) => p.id);
     setDocSelection({ kind: "page", frameId: "", pageId: first, more: rest });
     toast.success(`New PDF with ${result.pages.length} ${result.pages.length === 1 ? "page" : "pages"}`);
@@ -1545,7 +1636,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const pasteClipboard = (clip: Clipboard | null = clipboardRef.current) => {
     if (!clip) return;
     if (clip.kind === "elements") {
-      const copies = clip.elements.map((el) => ({ ...translateElement(el, 20, 20), id: nanoid() }) as CanvasElement);
+      const copies = clip.elements.map((el) => attachToPage({ ...translateElement(el, 20, 20), id: nanoid() } as CanvasElement));
       clipboardRef.current = { kind: "elements", elements: copies };
       setElements((prev) => [...prev, ...copies]);
       setSelectedIds(new Set(copies.map((el) => el.id)));
@@ -1554,6 +1645,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
     if (clip.kind === "pages") {
       const pages = clip.pages.map(clonePage);
+      cloneAnnotations(new Map(clip.pages.map((p, i) => [p.id, pages[i].id])));
       if (selectedFrame) {
         const index = selectedPage ? selectedPage.index + 1 : selectedFrame.pages.length;
         setFrames((prev) => insertPages(prev, selectedFrame.id, index, pages));
@@ -1569,6 +1661,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
     const frame = cloneFrame(clip.frame, nextFramePosition(layouts), copyName(clip.frame.name, frames.map((f) => f.name)));
     setFrames((prev) => [...prev, frame]);
+    cloneAnnotations(new Map(clip.frame.pages.map((p, i) => [p.id, frame.pages[i].id])));
     setSelectedIds(new Set());
     setDocSelection({ kind: "frame", frameId: frame.id });
   };
@@ -1584,6 +1677,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           f.pages.some((p) => copies.has(p.id)) ? { ...f, pages: f.pages.flatMap((p) => (copies.has(p.id) ? [p, copies.get(p.id)!] : [p])) } : f
         )
       );
+      cloneAnnotations(new Map([...copies].map(([id, copy]) => [id, copy.id])));
       const primary = copies.get(selectedPage.page.id)!.id;
       const rest = [...copies.values()].map((p) => p.id).filter((id) => id !== primary);
       setDocSelection({ kind: "page", frameId: selectedPage.frame.id, pageId: primary, more: rest });
@@ -1594,7 +1688,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const nudge = (dx: number, dy: number) => {
     if (selectedIds.size > 0) {
-      updateSelected((el) => translateElement(el, dx, dy));
+      updateSelected((el) => attachToPage(translateElement(el, dx, dy)));
     } else if (selectedPage && !multiPage && dx === 0) {
       const { frame, index, page } = selectedPage;
       const to = dy < 0 ? index - 1 : index + 2;
@@ -1860,7 +1954,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       const center = { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 };
       const element = newTextElement(center, text);
       const placed = { ...element, x: center.x - element.width / 2, y: center.y - element.height / 2 };
-      setElements((prev) => [...prev, { ...placed, strokeColor: inkFor(center, placed.strokeColor) }]);
+      setElements((prev) => [...prev, attachToPage({ ...placed, strokeColor: inkFor(center, placed.strokeColor) })]);
       setSelectedIds(new Set([placed.id]));
       setDocSelection(null);
     },

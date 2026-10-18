@@ -113,6 +113,14 @@ export function sourceToDisplay(page: PdfPage, crop: Rect = pageCrop(page)): [nu
   }
 }
 
+/** Transform from a page's source coordinates to world coordinates, as currently laid out. */
+export function pageWorldTransform({ page, rect, uncropped }: PageLayout): [number, number, number, number, number, number] {
+  const crop = uncropped ? { x: 0, y: 0, width: page.width, height: page.height } : pageCrop(page);
+  const [a, b, c, d, e, f] = sourceToDisplay(page, crop);
+  const s = page.scale;
+  return [a * s, b * s, c * s, d * s, e * s + rect.x, f * s + rect.y];
+}
+
 /** Rotates a rect inside a `width`×`height` space clockwise by `rotation`. */
 export function rotateRect(rect: Rect, width: number, height: number, rotation: PageRotation): Rect {
   switch (rotation) {

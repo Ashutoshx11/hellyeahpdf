@@ -137,6 +137,21 @@ export function renderElement(
   ctx.restore();
 }
 
+/** Just the selection outline and handles, for elements whose body is drawn separately (e.g. clipped). */
+export function renderElementSelection(ctx: CanvasRenderingContext2D, element: CanvasElement) {
+  ctx.save();
+  if (element.angle !== 0) {
+    const bounds = getBoundingBox(element);
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate(element.angle);
+    ctx.translate(-cx, -cy);
+  }
+  renderSelectionBox(ctx, element);
+  ctx.restore();
+}
+
 export function getCornerRadius(element: RectangleElement): number {
   if (element.edgeStyle !== "round") return 0;
   const max = Math.min(Math.abs(element.width), Math.abs(element.height)) / 2;

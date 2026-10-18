@@ -31,6 +31,10 @@ export interface BaseElement {
   opacity: number;
   isDeleted: boolean;
   shadow?: boolean;
+  /** PDF page this annotation sits on; it follows the page when it moves, rotates, crops or scales. */
+  pageId?: string;
+  /** The page's world transform when the element was last synced to it (see `pageWorldTransform`). */
+  anchor?: [number, number, number, number, number, number];
 }
 
 export interface RectangleElement extends BaseElement {
