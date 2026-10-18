@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import JSZip from "jszip";
-import { PiFilePdf, PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
+import { PiFilePdf, PiFloppyDisk, PiFolderOpen, PiGithubLogo, PiImage, PiQuestion, PiSquaresFour, PiTrash, PiUsers } from "react-icons/pi";
 import "./styles.css";
 import { PdfEngine, pickRenderScale } from "@/lib/pdf-engine/client";
 import { PDF_ERROR_PASSWORD } from "@/lib/pdf-engine/protocol";
@@ -78,7 +78,19 @@ import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { getCornerRadius, renderElement } from "./renderer";
 import { alignElements, flipElement, getCommonBounds, normalizeElement, resizeElement, translateElement } from "./transforms";
 import ShapePropertiesPanel, { type ShapeStyle } from "./ShapePropertiesPanel";
-import { LINE_HEIGHT, builtinFonts, measureText, type FontOption } from "./fonts";
+import { LINE_HEIGHT, builtinFonts, loadFontBytes, loadGoogleFont, measureText, type FontOption } from "./fonts";
+import {
+  PROJECT_EXTENSION,
+  assetKeyForFont,
+  exportProject,
+  importProject,
+  isProjectFile,
+  loadWorkspace,
+  referencedAssets,
+  saveWorkspace,
+  type SavedScene,
+  type StoredAsset,
+} from "./persistence";
 import ShortcutsDialog from "./ShortcutsDialog";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
@@ -222,6 +234,34 @@ const frameBoxWithLabel = (layout: FrameLayout, zoom: number): Rect => ({
   width: layout.box.width,
   height: layout.box.height + LABEL_HEIGHT_PX / zoom,
 });
+
+/** Bytes for every asset the scene references, except ids in `skip` (already stored). */
+function collectAssets(
+  scene: SavedScene,
+  engine: PdfEngine | null,
+  images: ImageStore | null,
+  fontBytes: Map<string, ArrayBuffer>,
+  skip?: Set<string>
+) {
+  const assets = new Map<string, StoredAsset>();
+  for (const id of referencedAssets(scene)) {
+    if (skip?.has(id)) continue;
+    const font = scene.fonts.find((f) => assetKeyForFont(f.family) === id);
+    if (font) {
+      const bytes = fontBytes.get(font.family);
+      if (bytes) assets.set(id, { kind: "font", bytes, family: font.family, label: font.label });
+      continue;
+    }
+    const pdf = engine?.getSourceBytes(id);
+    if (pdf) {
+      assets.set(id, { kind: "pdf", bytes: pdf });
+      continue;
+    }
+    const image = images?.get(id);
+    if (image) assets.set(id, { kind: "image", bytes: image.bytes, mime: image.mime });
+  }
+  return assets;
+}
 
 function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: number) {
   const boxes = layouts.map((l) => frameBoxWithLabel(l, zoom));
@@ -407,21 +447,79 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const layouts = useMemo(() => frames.map((f) => layoutFrame(f, cropPageId)), [frames, cropPageId]);
   const selectedElements = useMemo(() => elements.filter((el) => selectedIds.has(el.id)), [elements, selectedIds]);
 
+  /** Autosave starts only after the saved workspace has been restored, so an empty first render can't overwrite it. */
+  const persistReadyRef = useRef(false);
+  const savedAssetsRef = useRef(new Set<string>());
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingFitRef = useRef(false);
+
+  const applyProject = useCallback(
+    async (engine: PdfEngine, images: ImageStore, { scene, assets }: { scene: SavedScene; assets: Map<string, StoredAsset> }) => {
+      let missing = 0;
+      for (const [id, asset] of assets) {
+        try {
+          if (asset.kind === "pdf") await engine.open(asset.bytes);
+          else if (asset.kind === "image") await images.restore(id, asset.bytes, asset.mime);
+          else fontBytesRef.current.set((await loadFontBytes(asset.label, asset.bytes)).family, asset.bytes);
+        } catch {
+          missing++;
+        }
+      }
+      missing += referencedAssets(scene).size - assets.size;
+      for (const font of scene.fonts) if (font.source === "google") void loadGoogleFont(font.label).catch(() => {});
+
+      const history = historyRef.current;
+      history.past = [];
+      history.future = [];
+      history.current = { elements: scene.elements, frames: scene.frames };
+      history.restoring = true;
+      setFonts([...builtinFonts(LABEL_FONT), ...scene.fonts]);
+      setElements(scene.elements);
+      setFrames(scene.frames);
+      setCanvasBgColor(scene.canvasBgColor);
+      setSelectedIds(new Set());
+      setDocSelection(null);
+      setCropPageId(null);
+      pendingFitRef.current = true;
+      return { missing };
+    },
+    []
+  );
+
   useEffect(() => {
     const engine = new PdfEngine();
     const images = new ImageStore();
     engineRef.current = engine;
     imagesRef.current = images;
     const unsubscribe = engine.subscribe(() => setRenderTick((t) => t + 1));
-    void document.fonts.load(`20px ${LABEL_FONT}`).then(() => setRenderTick((t) => t + 1));
+    const onFontsLoaded = () => setRenderTick((t) => t + 1);
+    document.fonts.addEventListener("loadingdone", onFontsLoaded);
+    void document.fonts.load(`20px ${LABEL_FONT}`).then(onFontsLoaded);
+
+    let cancelled = false;
+    loadWorkspace()
+      .then(async (saved) => {
+        if (cancelled || !saved) return;
+        savedAssetsRef.current = new Set(saved.assets.keys());
+        const { missing } = await applyProject(engine, images, saved);
+        if (missing > 0) toast.error("Some files couldn't be restored", { description: "Their pages show as blank." });
+      })
+      .catch(() => toast.error("Couldn't restore your last session", { description: "Browser storage isn't available." }))
+      .finally(() => {
+        if (!cancelled) persistReadyRef.current = true;
+      });
+
     return () => {
+      cancelled = true;
+      persistReadyRef.current = false;
+      document.fonts.removeEventListener("loadingdone", onFontsLoaded);
       unsubscribe();
       engine.dispose();
       images.dispose();
       engineRef.current = null;
       imagesRef.current = null;
     };
-  }, []);
+  }, [applyProject]);
 
   // Start with the world origin in the middle of the view.
   const centeredRef = useRef(false);
@@ -590,6 +688,67 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     zoomToBounds(bounds);
   }, [elements, layouts, zoom, viewWidth, viewHeight, zoomToBounds]);
 
+  // Restored or opened projects land framed in view.
+  useEffect(() => {
+    if (!pendingFitRef.current || !canvasSize) return;
+    pendingFitRef.current = false;
+    zoomToFit();
+  }, [zoomToFit, canvasSize]);
+
+  const sceneSnapshot = (): SavedScene => ({
+    version: 1,
+    frames,
+    elements,
+    canvasBgColor,
+    fonts: fonts.filter((f) => f.source !== "builtin"),
+  });
+
+  // Autosave to IndexedDB. Saves run one at a time; file bytes are written once and pruned when unused.
+  useEffect(() => {
+    if (!persistReadyRef.current || isDrawing) return;
+    const scene: SavedScene = { version: 1, frames, elements, canvasBgColor, fonts: fonts.filter((f) => f.source !== "builtin") };
+    const timer = window.setTimeout(() => {
+      saveChainRef.current = saveChainRef.current.then(async () => {
+        const stored = savedAssetsRef.current;
+        const added = collectAssets(scene, engineRef.current, imagesRef.current, fontBytesRef.current, stored);
+        try {
+          await saveWorkspace(scene, added);
+          savedAssetsRef.current = new Set([...referencedAssets(scene)].filter((id) => stored.has(id) || added.has(id)));
+        } catch {
+          toast.error("Couldn't autosave", { id: "autosave", description: "Browser storage may be full. Save a project file with Ctrl+S." });
+        }
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [frames, elements, canvasBgColor, fonts, isDrawing]);
+
+  const saveProjectFile = async () => {
+    const scene = sceneSnapshot();
+    if (scene.frames.length === 0 && scene.elements.length === 0) {
+      toast("Nothing to save yet");
+      return;
+    }
+    const blob = await exportProject(scene, collectAssets(scene, engineRef.current, imagesRef.current, fontBytesRef.current));
+    downloadBlob(blob, `${safeFileName(scene.frames[0]?.name ?? "Untitled")}${PROJECT_EXTENSION}`);
+    toast.success("Saved project file", { description: "Open it with Ctrl+O to keep editing, on any device." });
+  };
+
+  const openProjectFile = async (file: File) => {
+    const engine = engineRef.current;
+    const images = imagesRef.current;
+    if (!engine || !images) return;
+    if ((frames.length > 0 || elements.length > 0) && !window.confirm(`Replace the current canvas with ${file.name}?`)) return;
+    const loadingToast = toast.loading(`Opening ${file.name}…`);
+    try {
+      const { missing } = await applyProject(engine, images, await importProject(file));
+      toast.success(`Opened ${file.name}`, missing > 0 ? { description: `${missing} embedded files couldn't be loaded.` } : undefined);
+    } catch (error) {
+      toast.error(`Couldn't open ${file.name}`, { description: error instanceof Error ? error.message : undefined });
+    } finally {
+      toast.dismiss(loadingToast);
+    }
+  };
+
   const selectionBounds = (): Rect | null => {
     if (selectedElements.length > 0) return getCommonBounds(selectedElements);
     if (!docSelection) return null;
@@ -607,6 +766,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     const engine = engineRef.current;
     const images = imagesRef.current;
     if (!engine || !images) return;
+    const project = files.find(isProjectFile);
+    if (project) {
+      await openProjectFile(project);
+      return;
+    }
     const usable = files.filter((f) => isPdfFile(f) || isImageFile(f));
     const skipped = files.length - usable.length;
     if (skipped > 0) toast(`Skipped ${skipped} unsupported ${skipped === 1 ? "file" : "files"}`, { description: "Drop PDFs or PNG, JPG, WebP images." });
@@ -1403,6 +1567,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     zoomToBounds,
     selectionBounds,
     openFilePicker,
+    saveProjectFile,
     editSelectedText: () => {
       const [only] = selectedElements;
       if (selectedElements.length !== 1 || only.type !== "text") return false;
@@ -1497,6 +1662,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (mod && key === "o") {
         e.preventDefault();
         s.openFilePicker();
+        return;
+      }
+      if (mod && key === "s") {
+        e.preventDefault();
+        void s.saveProjectFile();
         return;
       }
       if (mod && e.shiftKey && key === "e") {
@@ -1803,7 +1973,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/avif"
+          accept={`application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/avif,${PROJECT_EXTENSION}`}
           multiple
           hidden
           onChange={(e) => {
@@ -1831,7 +2001,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
               or <button onClick={openFilePicker}>open files</button> · paste with Ctrl+V
             </p>
             <p className="welcome-hint__keys">
-              <kbd>Ctrl</kbd>+<kbd>O</kbd> open · <kbd>?</kbd> shortcuts
+              <kbd>Ctrl</kbd>+<kbd>O</kbd> open · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>?</kbd> shortcuts
             </p>
           </div>
         )}
@@ -1892,6 +2062,17 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                 <PiFolderOpen size={16} />
                 <span>Open...</span>
                 <span className="menu-item__shortcut">Ctrl+O</span>
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  void saveProjectFile();
+                  setMenuOpen(false);
+                }}
+              >
+                <PiFloppyDisk size={16} />
+                <span>Save to file...</span>
+                <span className="menu-item__shortcut">Ctrl+S</span>
               </button>
               <button
                 className="menu-item"

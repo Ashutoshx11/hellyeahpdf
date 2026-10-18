@@ -99,8 +99,11 @@ export const isFontFile = (file: File) => /\.(ttf|otf|woff2?)$/i.test(file.name)
 
 /** Registers an uploaded font file with the document. Returns the option plus the raw bytes (kept for export and saving). */
 export async function loadFontFile(file: File): Promise<FontOption & { bytes: ArrayBuffer }> {
-  const bytes = await file.arrayBuffer();
   const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, "").replace(/[-_]+/g, " ").trim() || "Custom font";
+  return loadFontBytes(name, await file.arrayBuffer());
+}
+
+export async function loadFontBytes(name: string, bytes: ArrayBuffer): Promise<FontOption & { bytes: ArrayBuffer }> {
   const face = new FontFace(name, bytes.slice(0));
   await face.load();
   document.fonts.add(face);

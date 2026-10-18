@@ -25,6 +25,13 @@ export class ImageStore {
     return { id, width: bitmap.width * PT_PER_PX * fit, height: bitmap.height * PT_PER_PX * fit };
   }
 
+  /** Re-adds a saved image under its original id. */
+  async restore(id: string, bytes: ArrayBuffer, mime: string) {
+    if (this.images.has(id)) return;
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: mime }));
+    this.images.set(id, { bitmap, bytes, mime });
+  }
+
   get(id: string) {
     return this.images.get(id) ?? null;
   }
