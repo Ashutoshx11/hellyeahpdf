@@ -102,6 +102,17 @@ export function drawPageContent(
   ctx.restore();
 }
 
+/** Figma-style selection: a solid outline with eight white square handles, constant size on screen. */
+export function drawSelectionBox(ctx: CanvasRenderingContext2D, rect: Rect, zoom: number) {
+  const px = 1 / zoom;
+  ctx.save();
+  ctx.lineWidth = 1.5 * px;
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+  ctx.restore();
+  drawHandles(ctx, rect, px);
+}
+
 function drawHandles(ctx: CanvasRenderingContext2D, rect: Rect, px: number) {
   const size = 7 * px;
   ctx.save();

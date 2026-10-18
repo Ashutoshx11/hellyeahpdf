@@ -43,7 +43,7 @@ import {
   type PdfPage,
   type Rect,
 } from "./pdf/scene";
-import { drawDropHint, drawFrames, drawInsertionLine, drawPageContent } from "./pdf/render";
+import { SELECTION_COLOR, drawDropHint, drawFrames, drawInsertionLine, drawPageContent, drawSelectionBox } from "./pdf/render";
 import { ImageStore, isImageFile } from "./pdf/images";
 import { buildPdf, renderPagePng, safeFileName, type ExportContext } from "./pdf/export";
 import {
@@ -83,7 +83,7 @@ import {
 } from "./icons";
 import type { CanvasElement, ElementType, Point, TextElement } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
-import { getCornerRadius, renderElement, renderElementSelection } from "./renderer";
+import { getCornerRadius, renderElement } from "./renderer";
 import {
   alignElements,
   flipElement,
@@ -213,6 +213,8 @@ type Clipboard =
 
 type Interaction =
   | { type: "elements-move"; ids: Set<string>; last: Point }
+  /** Scales selected drawings by dragging a handle of their box; `proportional` keeps the aspect ratio. */
+  | { type: "elements-resize"; handle: Handle; start: CanvasElement[]; proportional: boolean }
   | { type: "frame-drag"; frameId: string; last: Point; elementIds: Set<string> }
   | { type: "page-press"; pageId: string; start: Point; offset: Point; group: string[] }
   | { type: "page-resize"; pageId: string; handle: Handle; startScale: number; center: Point; half: { w: number; h: number } }
@@ -289,6 +291,14 @@ function collectAssets(
 }
 
 const NO_TRANSFORM: Affine = [NaN, NaN, NaN, NaN, NaN, NaN];
+
+/** The resize box around selected drawings: their common bounds plus a few screen pixels of breathing room. */
+function elementSelectionRect(selected: CanvasElement[], zoom: number): Rect | null {
+  if (selected.length === 0) return null;
+  const b = getCommonBounds(selected);
+  const pad = 4 / zoom;
+  return { x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2 };
+}
 
 /** Moves annotations along with their pages; ones whose page is gone are removed with it. */
 function followPages(elements: CanvasElement[], transforms: Map<string, Affine>) {
@@ -1027,19 +1037,33 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (el.id === textEdit?.element.id) return;
       const clip = el.pageId ? pageRects.get(el.pageId) : undefined;
       if (!clip) {
-        renderElement(ctx, el, selectedIds.has(el.id));
+        renderElement(ctx, el, false);
         return;
       }
-      // Annotations are clipped to their page (so cropping hides them too); the selection outline isn't.
+      // Annotations are clipped to their page, so cropping hides them too.
       ctx.save();
       ctx.beginPath();
       ctx.rect(clip.x, clip.y, clip.width, clip.height);
       ctx.clip();
       renderElement(ctx, el, false);
       ctx.restore();
-      if (selectedIds.has(el.id)) renderElementSelection(ctx, el);
     });
     if (currentElement) renderElement(ctx, currentElement, false);
+
+    const selectionRect = elementSelectionRect(selectedElements, zoom);
+    if (selectionRect && !textEdit) {
+      if (selectedElements.length > 1) {
+        ctx.save();
+        ctx.lineWidth = 1 / zoom;
+        ctx.strokeStyle = SELECTION_COLOR;
+        for (const el of selectedElements) {
+          const b = elementBounds(el);
+          ctx.strokeRect(b.x, b.y, b.width, b.height);
+        }
+        ctx.restore();
+      }
+      drawSelectionBox(ctx, selectionRect, zoom);
+    }
 
     if (dropTarget) drawInsertionLine(ctx, dropTarget.lineX, dropTarget.lineY, dropTarget.lineWidth, zoom);
 
@@ -1168,6 +1192,18 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         }
         return;
       }
+      const selectionRect = elementSelectionRect(selectedElements, zoom);
+      const elementHandle = selectionRect ? hitTestHandles(selectionRect, point, zoom) : null;
+      if (selectionRect && elementHandle) {
+        interactionRef.current = {
+          type: "elements-resize",
+          handle: elementHandle,
+          start: selectedElements,
+          // Text and mixed selections scale uniformly; plain shapes stretch freely unless Shift is held.
+          proportional: e.shiftKey || selectedElements.some((el) => el.type === "text"),
+        };
+        return;
+      }
       if (cropPageId) {
         setCropTemporary(false);
         setCropPageId(null);
@@ -1278,6 +1314,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (chrome?.kind === "crop-handle" || chrome?.kind === "page-handle") cursor = CURSOR_FOR_HANDLE[chrome.handle.id];
       else if (chrome?.kind === "crop-pan") cursor = "move";
       else if (hitTestFrameMenu(layouts, point, zoom)) cursor = "pointer";
+      else {
+        const selectionRect = elementSelectionRect(selectedElements, zoom);
+        const handle = selectionRect ? hitTestHandles(selectionRect, point, zoom) : null;
+        if (handle) cursor = CURSOR_FOR_HANDLE[handle.id];
+      }
     }
     if (cursor !== hoverCursor) setHoverCursor(cursor);
   };
@@ -1302,6 +1343,37 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           const dy = point.y - interaction.last.y;
           interaction.last = point;
           setElements((prev) => prev.map((el) => (interaction.ids.has(el.id) ? translateElement(el, dx, dy) : el)));
+          return;
+        }
+        case "elements-resize": {
+          const { handle } = interaction;
+          // Handles sit on the padded box; do the math on the drawings' real bounds so the fixed corner stays put.
+          const pad = 4 / zoom;
+          const r = getCommonBounds(interaction.start);
+          const minSize = 8 / zoom;
+          let left = r.x;
+          let top = r.y;
+          let right = r.x + r.width;
+          let bottom = r.y + r.height;
+          if (handle.hx === -1) left = Math.min(point.x + pad, right - minSize);
+          if (handle.hx === 1) right = Math.max(point.x - pad, left + minSize);
+          if (handle.vy === -1) top = Math.min(point.y + pad, bottom - minSize);
+          if (handle.vy === 1) bottom = Math.max(point.y - pad, top + minSize);
+          let sx = r.width > 1e-6 ? (right - left) / r.width : 1;
+          let sy = r.height > 1e-6 ? (bottom - top) / r.height : 1;
+          if (interaction.proportional || e.shiftKey) {
+            const s = handle.hx === 0 ? sy : handle.vy === 0 ? sx : Math.max(sx, sy);
+            sx = s;
+            sy = s;
+            // Grow away from the fixed edge/corner; edge handles grow evenly around the center.
+            const width = r.width * s;
+            const height = r.height * s;
+            left = handle.hx === -1 ? r.x + r.width - width : handle.hx === 1 ? r.x : r.x + (r.width - width) / 2;
+            top = handle.vy === -1 ? r.y + r.height - height : handle.vy === 1 ? r.y : r.y + (r.height - height) / 2;
+          }
+          const m: Affine = [sx, 0, 0, sy, left - r.x * sx, top - r.y * sy];
+          const scaled = new Map(interaction.start.map((el) => [el.id, transformElement(el, m)]));
+          setElements((prev) => prev.map((el) => scaled.get(el.id) ?? el));
           return;
         }
         case "frame-drag": {
@@ -1371,8 +1443,17 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       setSelectedIds(new Set([finished.id]));
     }
     const interaction = interactionRef.current;
-    if (interaction?.type === "elements-move" || (interaction?.type === "frame-drag" && interaction.elementIds.size > 0)) {
-      const ids = interaction.type === "elements-move" ? interaction.ids : interaction.elementIds;
+    if (
+      interaction?.type === "elements-move" ||
+      interaction?.type === "elements-resize" ||
+      (interaction?.type === "frame-drag" && interaction.elementIds.size > 0)
+    ) {
+      const ids =
+        interaction.type === "elements-move"
+          ? interaction.ids
+          : interaction.type === "elements-resize"
+            ? new Set(interaction.start.map((el) => el.id))
+            : interaction.elementIds;
       setElements((prev) => prev.map((el) => (ids.has(el.id) ? attachToPage(el) : el)));
     }
     if (interaction?.type === "page-press" && pageDrag) {
