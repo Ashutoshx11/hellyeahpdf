@@ -3,6 +3,7 @@ import type { ImageStore } from "./images";
 import {
   LABEL_HEIGHT_PX,
   cropWindowRect,
+  frameMenuHandle,
   isAdjusted,
   pageCrop,
   rectHandles,
@@ -183,7 +184,14 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
         ctx.font = `${20 * px}px ${labelFont}`;
         ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#e3e3e8";
         ctx.textBaseline = "bottom";
-        ctx.fillText(frame.name, box.x + 4 * px, box.y - 8 * px, Math.max(box.width - 8 * px, 40 * px));
+        ctx.fillText(frame.name, box.x + 4 * px, box.y - 8 * px, Math.max(box.width - 32 * px, 40 * px));
+      }
+      const handle = frameMenuHandle(box, zoom);
+      ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#8f8f9a";
+      for (const dy of [-5, 0, 5]) {
+        ctx.beginPath();
+        ctx.arc(handle.x, handle.y + dy * px, 1.6 * px, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.beginPath();
       ctx.roundRect(box.x, box.y, box.width, box.height, 14);

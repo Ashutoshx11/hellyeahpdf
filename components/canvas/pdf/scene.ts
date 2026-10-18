@@ -163,6 +163,20 @@ export function hitTestFrames(layouts: FrameLayout[], point: Point, zoom: number
   return null;
 }
 
+/** Center of a frame's ⋮ menu handle, at the right end of its label row. */
+export const frameMenuHandle = (box: Rect, zoom: number): Point => ({
+  x: box.x + box.width - 10 / zoom,
+  y: box.y - LABEL_HEIGHT_PX / 2 / zoom,
+});
+
+export function hitTestFrameMenu(layouts: FrameLayout[], point: Point, zoom: number): FrameLayout | null {
+  for (let i = layouts.length - 1; i >= 0; i--) {
+    const handle = frameMenuHandle(layouts[i].box, zoom);
+    if (Math.abs(point.x - handle.x) * zoom <= 12 && Math.abs(point.y - handle.y) * zoom <= 12) return layouts[i];
+  }
+  return null;
+}
+
 export function hitTestFrameLabel(layouts: FrameLayout[], point: Point, zoom: number): FrameLayout | null {
   const labelHeight = LABEL_HEIGHT_PX / zoom;
   for (let i = layouts.length - 1; i >= 0; i--) {

@@ -20,7 +20,9 @@ import {
   cropWindowRect,
   describePageSize,
   findInsertionTarget,
+  frameMenuHandle,
   hitTestFrameLabel,
+  hitTestFrameMenu,
   hitTestFrames,
   hitTestHandles,
   layoutFrame,
@@ -92,6 +94,7 @@ import {
   type StoredAsset,
 } from "./persistence";
 import ShortcutsDialog from "./ShortcutsDialog";
+import ContextMenu, { type MenuEntry } from "./ContextMenu";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
   type AlignKind,
@@ -399,6 +402,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: "page" | "frame" | "elements" | "canvas" } | null>(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -1018,6 +1022,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
     if (isLocked || e.button !== 0) return;
     const point = getCanvasPoint(e);
+    const menuFrame = activeTool === "selection" ? hitTestFrameMenu(layouts, point, zoom) : null;
+    if (menuFrame) {
+      const handle = frameMenuHandle(menuFrame.box, zoom);
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      setSelectedIds(new Set());
+      setDocSelection({ kind: "frame", frameId: menuFrame.frame.id });
+      setContextMenu({
+        x: (canvasRect?.left ?? 0) + (handle.x + scrollX) * zoom - 8,
+        y: (canvasRect?.top ?? 0) + (handle.y + scrollY) * zoom + 14,
+        kind: "frame",
+      });
+      return;
+    }
     setStartPoint(point);
     setIsDrawing(true);
     setMenuOpen(false);
@@ -1134,6 +1151,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       const chrome = hitPageChrome(point);
       if (chrome?.kind === "crop-handle" || chrome?.kind === "page-handle") cursor = CURSOR_FOR_HANDLE[chrome.handle.id];
       else if (chrome?.kind === "crop-pan") cursor = "move";
+      else if (hitTestFrameMenu(layouts, point, zoom)) cursor = "pointer";
     }
     if (cursor !== hoverCursor) setHoverCursor(cursor);
   };
@@ -1539,6 +1557,167 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     exportPdf: exportSelectionPdf,
     exportPng: exportSelectionPng,
     exportAll: () => exportFrames(frames),
+  };
+
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+
+  /** Right-click selects what's under the pointer (like Figma), then the menu acts on that selection. */
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (textEdit) commitTextEdit();
+    const point = getCanvasPoint(e);
+    const position = { x: e.clientX, y: e.clientY };
+    const element = getElementAtPosition(elements, point.x, point.y);
+    if (element) {
+      if (!selectedIds.has(element.id)) setSelectedIds(new Set([element.id]));
+      setDocSelection(null);
+      setContextMenu({ ...position, kind: "elements" });
+      return;
+    }
+    setSelectedIds(new Set());
+    const label = hitTestFrameLabel(layouts, point, zoom);
+    const hit: DocSelection = label ? { kind: "frame", frameId: label.frame.id } : hitTestFrames(layouts, point, zoom);
+    setDocSelection(hit);
+    setContextMenu({ ...position, kind: hit?.kind ?? "canvas" });
+  };
+
+  const copyToClipboard = () => {
+    if (copySelection()) void navigator.clipboard?.writeText(CLIPBOARD_MARKER).catch(() => {});
+  };
+
+  const movePageTo = (frameId: string | null) => {
+    if (!selectedPage) return;
+    const { page, frame, index } = selectedPage;
+    if (frameId) {
+      const target = frames.find((f) => f.id === frameId);
+      if (!target) return;
+      setFrames((prev) => movePage(prev, page.id, { frameId, index: target.pages.length }));
+      setDocSelection({ kind: "page", frameId, pageId: page.id });
+      toast.success(`Moved page to ${target.name}`);
+    } else {
+      setFrames((prev) => movePage(prev, page.id, { newFrameAt: nextFramePosition(layouts), name: `${frame.name} - page ${index + 1}` }));
+      setDocSelection({ kind: "page", frameId: "", pageId: page.id });
+    }
+  };
+
+  const mergeFrameInto = (sourceId: string, targetId: string) => {
+    const source = frames.find((f) => f.id === sourceId);
+    const target = frames.find((f) => f.id === targetId);
+    if (!source || !target) return;
+    setFrames((prev) =>
+      prev.filter((f) => f.id !== sourceId).map((f) => (f.id === targetId ? { ...f, pages: [...f.pages, ...source.pages] } : f))
+    );
+    setDocSelection({ kind: "frame", frameId: targetId });
+    toast.success(`Merged ${source.name} into ${target.name}`, { description: `${target.pages.length + source.pages.length} pages` });
+  };
+
+  const contextMenuItems = (kind: "page" | "frame" | "elements" | "canvas"): MenuEntry[] => {
+    if (kind === "page" && selectedPage) {
+      const others = frames.filter((f) => f.id !== selectedPage.frame.id);
+      return [
+        { label: "Rotate right", shortcut: "Shift+R", onSelect: () => rotateSelection(90) },
+        { label: "Rotate left", shortcut: "Shift+Alt+R", onSelect: () => rotateSelection(-90) },
+        { label: cropPageId === selectedPage.page.id ? "Finish crop" : "Crop", shortcut: "Enter", onSelect: toggleCrop },
+        ...(selectedPage.page.crop ? [{ label: "Reset crop", onSelect: docActions.resetCrop }] : []),
+        "separator",
+        { label: "Copy", shortcut: "Ctrl+C", onSelect: copyToClipboard },
+        { label: "Duplicate", shortcut: "Ctrl+D", onSelect: duplicateSelection },
+        { label: "Insert blank page after", onSelect: addBlankPage },
+        {
+          label: "Move to",
+          submenu: [
+            ...others.map((f) => ({ label: f.name, onSelect: () => movePageTo(f.id) })),
+            ...(others.length > 0 ? (["separator"] as const) : []),
+            { label: "New PDF", onSelect: () => movePageTo(null) },
+          ],
+        },
+        "separator",
+        { label: "Export page as PDF", onSelect: exportSelectionPdf },
+        { label: "Export page as PNG", onSelect: () => exportSelectionPng(2) },
+        "separator",
+        { label: "Delete page", shortcut: "Del", danger: true, onSelect: deleteSelection },
+      ];
+    }
+    if (kind === "frame" && selectedFrame) {
+      const frame = selectedFrame;
+      return [
+        { label: "Rename", shortcut: "F2", onSelect: () => setEditingFrameId(frame.id) },
+        { label: "Duplicate", shortcut: "Ctrl+D", onSelect: duplicateSelection },
+        {
+          label: "Merge into",
+          submenu: frames.filter((f) => f.id !== frame.id).map((f) => ({ label: f.name, onSelect: () => mergeFrameInto(frame.id, f.id) })),
+        },
+        { label: "Add blank page", onSelect: addBlankPage },
+        { label: "Rotate all pages", shortcut: "Shift+R", onSelect: () => rotateSelection(90) },
+        {
+          label: "Zoom to PDF",
+          shortcut: "Shift+2",
+          onSelect: () => {
+            const layout = layouts.find((l) => l.frame.id === frame.id);
+            if (layout) zoomToBounds(frameBoxWithLabel(layout, zoom));
+          },
+        },
+        "separator",
+        { label: "Copy", shortcut: "Ctrl+C", onSelect: copyToClipboard },
+        { label: "Export as PDF", shortcut: "Ctrl+Shift+E", onSelect: exportSelectionPdf },
+        { label: "Export pages as PNG", onSelect: () => exportSelectionPng(2) },
+        "separator",
+        { label: "Delete PDF", shortcut: "Del", danger: true, onSelect: deleteSelection },
+      ];
+    }
+    if (kind === "elements" && selectedElements.length > 0) {
+      const [only] = selectedElements;
+      const flip = (axis: "h" | "v") => {
+        const around = getCommonBounds(selectedElements);
+        updateSelected((el) => flipElement(el, axis, around));
+      };
+      return [
+        ...(selectedElements.length === 1 && only.type === "text" ? [{ label: "Edit text", shortcut: "Enter", onSelect: () => startTextEdit(only, false) }] : []),
+        { label: "Copy", shortcut: "Ctrl+C", onSelect: copyToClipboard },
+        {
+          label: "Cut",
+          shortcut: "Ctrl+X",
+          onSelect: () => {
+            copyToClipboard();
+            deleteSelection();
+          },
+        },
+        { label: "Duplicate", shortcut: "Ctrl+D", onSelect: duplicateSelection },
+        "separator",
+        { label: "Bring to front", shortcut: "Ctrl+Shift+]", onSelect: () => reorderElements("front") },
+        { label: "Bring forward", shortcut: "Ctrl+]", onSelect: () => reorderElements("forward") },
+        { label: "Send backward", shortcut: "Ctrl+[", onSelect: () => reorderElements("backward") },
+        { label: "Send to back", shortcut: "Ctrl+Shift+[", onSelect: () => reorderElements("back") },
+        "separator",
+        { label: "Flip horizontal", shortcut: "Shift+H", onSelect: () => flip("h") },
+        { label: "Flip vertical", shortcut: "Shift+V", onSelect: () => flip("v") },
+        "separator",
+        { label: "Delete", shortcut: "Del", danger: true, onSelect: deleteSelection },
+      ];
+    }
+    return [
+      {
+        label: "Paste",
+        shortcut: "Ctrl+V",
+        onSelect: () => {
+          if (clipboardRef.current) pasteClipboard();
+          else toast("Nothing copied yet", { description: "Ctrl+V also pastes files, images and text from other apps." });
+        },
+      },
+      { label: "Open files...", shortcut: "Ctrl+O", onSelect: openFilePicker },
+      { label: "Save to file...", shortcut: "Ctrl+S", onSelect: () => void saveProjectFile() },
+      "separator",
+      {
+        label: "Select all",
+        shortcut: "Ctrl+A",
+        onSelect: () => {
+          setDocSelection(null);
+          setSelectedIds(new Set(elements.map((el) => el.id)));
+        },
+      },
+      { label: "Zoom to fit", shortcut: "Shift+1", onSelect: zoomToFit },
+      { label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setShortcutsOpen(true) },
+    ];
   };
 
   // Keyboard and clipboard handlers read the latest render's state through this ref.
@@ -1991,8 +2170,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
           onDoubleClick={handleDoubleClick}
+          onContextMenu={handleContextMenu}
           onWheel={handleWheel}
         />
+
+        {contextMenu && (
+          <ContextMenu
+            key={`${contextMenu.x},${contextMenu.y},${contextMenu.kind}`}
+            x={contextMenu.x}
+            y={contextMenu.y}
+            items={() => contextMenuItems(contextMenu.kind)}
+            onClose={closeContextMenu}
+          />
+        )}
 
         {isEmpty && (
           <div className="welcome-hint" style={{ fontFamily: LABEL_FONT }}>
