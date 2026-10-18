@@ -52,8 +52,10 @@
   --shadow-island: 0 1px 5px rgba(0, 0, 0, 0.15);
 }
 
-/* Dark theme */
-.excalidraw-container {
+/* Dark theme (the light values above apply under data-theme="light") */
+.editor-root:not([data-theme="light"]),
+.editor-root:not([data-theme="light"]) .excalidraw-container,
+.excalidraw-container:not([data-theme="light"] *) {
   --color-surface-low: #232329;
   --color-surface-lowest: #1a1a1f;
   --color-surface-mid: #2a2a30;
@@ -565,6 +567,10 @@
   height: 100%;
   overflow: hidden;
   background-color: #121212;
+}
+
+.editor-root[data-theme="light"] {
+  background-color: #ffffff;
 }
 
 .editor-root > .excalidraw-container {
@@ -1293,4 +1299,27 @@ a.menu-item {
 .find-bar__btn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+[data-theme="light"] .find-bar {
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  color: #1b1b1f;
+}
+
+[data-theme="light"] .find-bar__icon,
+[data-theme="light"] .find-bar__status {
+  color: #6b6b75;
+}
+
+[data-theme="light"] .find-bar__input::placeholder {
+  color: #9a9aa3;
+}
+
+[data-theme="light"] .find-bar__btn {
+  color: #3a3a42;
+}
+
+[data-theme="light"] .find-bar__btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
 }

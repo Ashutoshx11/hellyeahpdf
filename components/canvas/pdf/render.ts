@@ -19,7 +19,15 @@ import {
 
 export const SELECTION_COLOR = "#0d99ff";
 
+/** Colors of the canvas chrome (frame labels, outlines, add-page pill) for each editor theme. */
+const CHROME = {
+  dark: { label: "#e3e3e8", handle: "#8f8f9a", frame: "rgba(255, 255, 255, 0.55)", pillFill: "rgba(255, 255, 255, 0.06)", pillStroke: "rgba(255, 255, 255, 0.22)", pillText: "#b4b4bd", pageShadow: "rgba(0, 0, 0, 0.35)" },
+  light: { label: "#1b1b1f", handle: "#6b6b75", frame: "rgba(0, 0, 0, 0.35)", pillFill: "rgba(0, 0, 0, 0.03)", pillStroke: "rgba(0, 0, 0, 0.25)", pillText: "#55555f", pageShadow: "rgba(0, 0, 0, 0.18)" },
+};
+type Chrome = (typeof CHROME)["dark"];
+
 interface DrawOptions {
+  theme?: "light" | "dark";
   engine: PdfEngine | null;
   images: ImageStore | null;
   zoom: number;
@@ -184,6 +192,7 @@ function drawCropOverlay(ctx: CanvasRenderingContext2D, full: Rect, window: Rect
 export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[], options: DrawOptions): RenderJob[] {
   const { engine, images, zoom, dpr, viewport, selection, labelFont, editingFrameId, draggingPageId, dropFrameId, hoverAddPageFrameId } =
     options;
+  const chrome = CHROME[options.theme ?? "dark"];
   const px = 1 / zoom;
   const screenScale = zoom * dpr;
   const near: Rect = {
@@ -209,12 +218,12 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
       ctx.save();
       if (editingFrameId !== frame.id) {
         ctx.font = `${20 * px}px ${labelFont}`;
-        ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#e3e3e8";
+        ctx.fillStyle = frameSelected ? SELECTION_COLOR : chrome.label;
         ctx.textBaseline = "bottom";
         ctx.fillText(frame.name, box.x + 4 * px, box.y - 8 * px, Math.max(box.width - 32 * px, 40 * px));
       }
       const handle = frameMenuHandle(box, zoom);
-      ctx.fillStyle = frameSelected ? SELECTION_COLOR : "#8f8f9a";
+      ctx.fillStyle = frameSelected ? SELECTION_COLOR : chrome.handle;
       for (const dy of [-5, 0, 5]) {
         ctx.beginPath();
         ctx.arc(handle.x, handle.y + dy * px, 1.6 * px, 0, Math.PI * 2);
@@ -227,13 +236,13 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
         ctx.fill();
       }
       ctx.lineWidth = (highlighted ? 2 : 1.25) * px;
-      ctx.strokeStyle = highlighted ? SELECTION_COLOR : "rgba(255, 255, 255, 0.55)";
+      ctx.strokeStyle = highlighted ? SELECTION_COLOR : chrome.frame;
       ctx.stroke();
       ctx.restore();
     }
 
     const pill = addPageButton(box, zoom);
-    if (intersects(pill, viewport)) drawAddPagePill(ctx, pill, px, hoverAddPageFrameId === frame.id);
+    if (intersects(pill, viewport)) drawAddPagePill(ctx, pill, px, hoverAddPageFrameId === frame.id, chrome);
 
     for (const pageLayout of layout.pages) {
       const { page, rect, uncropped } = pageLayout;
@@ -261,7 +270,7 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
       // Canvas shadows are specified in screen pixels; they ignore the current transform.
       ctx.save();
       if (page.id === draggingPageId) ctx.globalAlpha = 0.3;
-      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+      ctx.shadowColor = chrome.pageShadow;
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#ffffff";
@@ -300,17 +309,17 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
   return [...visibleThumbs.sort(byDistance), ...visibleSharp.sort(byDistance), ...nearbyThumbs.sort(byDistance)];
 }
 
-function drawAddPagePill(ctx: CanvasRenderingContext2D, rect: Rect, px: number, hover: boolean) {
+function drawAddPagePill(ctx: CanvasRenderingContext2D, rect: Rect, px: number, hover: boolean, chrome: Chrome) {
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(rect.x, rect.y, rect.width, rect.height, rect.height / 2);
-  ctx.fillStyle = hover ? SELECTION_COLOR : "rgba(255, 255, 255, 0.06)";
+  ctx.fillStyle = hover ? SELECTION_COLOR : chrome.pillFill;
   ctx.fill();
   ctx.lineWidth = 1 * px;
-  ctx.strokeStyle = hover ? SELECTION_COLOR : "rgba(255, 255, 255, 0.22)";
+  ctx.strokeStyle = hover ? SELECTION_COLOR : chrome.pillStroke;
   ctx.setLineDash(hover ? [] : [4 * px, 3 * px]);
   ctx.stroke();
-  ctx.fillStyle = hover ? "#ffffff" : "#b4b4bd";
+  ctx.fillStyle = hover ? "#ffffff" : chrome.pillText;
   ctx.font = `500 ${12 * px}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

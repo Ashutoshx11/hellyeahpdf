@@ -129,6 +129,8 @@ import ShortcutsDialog from "./ShortcutsDialog";
 import ContextMenu, { type MenuEntry } from "./ContextMenu";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
+  canvasBgPresets,
+  themedCanvasBg,
   type AlignKind,
   type DocActions,
   type DocumentInfo,
@@ -374,6 +376,15 @@ function styleFromElement(element: CanvasElement, current: ShapeStyle): ShapeSty
   };
 }
 
+const DARK_INK = "#1e1e1e";
+const themeInk = (theme: "light" | "dark") => (theme === "light" ? DARK_INK : DEFAULT_STYLE.strokeColor);
+
+/** Default ink drawn off the pages reads on either canvas: white on dark, near-black on light. */
+function themedInk(element: CanvasElement, theme: "light" | "dark"): CanvasElement {
+  const other = theme === "light" ? DEFAULT_STYLE.strokeColor : DARK_INK;
+  return element.strokeColor === other ? { ...element, strokeColor: themeInk(theme) } : element;
+}
+
 /** Re-measures a text element after its text or font changed; sticky notes keep a minimum paper size. */
 function fitText(element: TextElement): TextElement {
   const size = measureText(element.text, element.fontSize, element.fontFamily);
@@ -490,6 +501,14 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const [style, setStyle] = useState<ShapeStyle>(DEFAULT_STYLE);
   const [canvasBgColor, setCanvasBgColor] = useState(CANVAS_BG_COLORS[0]);
+  const shownBg = themedCanvasBg(canvasBgColor, theme);
+
+  // The default ink is white on the dark canvas and near-black on the light one; switch it with the theme.
+  const [inkTheme, setInkTheme] = useState<"light" | "dark">("dark");
+  if (inkTheme !== theme) {
+    setInkTheme(theme);
+    if (style.strokeColor === themeInk(inkTheme)) setStyle((s) => ({ ...s, strokeColor: themeInk(theme) }));
+  }
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1150,7 +1169,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     canvas.style.height = `${canvasSize.height}px`;
     ctx.scale(dpr, dpr);
 
-    ctx.fillStyle = canvasBgColor;
+    ctx.fillStyle = shownBg;
     ctx.fillRect(0, 0, canvasSize.width, canvasSize.height);
 
     ctx.save();
@@ -1170,6 +1189,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       draggingPageId: pageDrag && !pageDrag.copy ? pageDrag.pageId : null,
       dropFrameId: dropTarget?.frameId,
       hoverAddPageFrameId,
+      theme,
     });
     engineRef.current?.setWanted(wanted);
 
@@ -1200,7 +1220,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (el.id === textEdit?.element.id) return;
       const clip = el.pageId ? pageRects.get(el.pageId) : undefined;
       if (!clip) {
-        renderElement(ctx, el, false);
+        renderElement(ctx, el.type === "text" && el.note ? el : themedInk(el, theme), false);
         return;
       }
       // Annotations are clipped to their page, so cropping hides them too.
@@ -2899,9 +2919,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         toast("Nothing to export yet", { description: "Draw something on the canvas first." });
         return;
       }
-      void exportElementsAsImages(targets, settings, name, canvasBgColor);
+      const inked = targets.map((el) => (el.pageId || (el.type === "text" && el.note) ? el : themedInk(el, theme)));
+      void exportElementsAsImages(inked, settings, name, shownBg);
     },
-    [canvasBgColor]
+    [shownBg, theme]
   );
 
   const selectionInfo: SelectionInfo | null = useMemo(() => {
@@ -3186,10 +3207,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
               <div className="menu-section">
                 <label className="menu-section__label">Canvas background</label>
                 <div className="menu-color-picker">
-                  {CANVAS_BG_COLORS.map((color) => (
+                  {canvasBgPresets(theme).map((color) => (
                     <button
                       key={color}
-                      className={`color-swatch color-swatch--canvas ${canvasBgColor === color ? "color-swatch--selected" : ""}`}
+                      className={`color-swatch color-swatch--canvas ${shownBg === color ? "color-swatch--selected" : ""}`}
                       style={{ backgroundColor: color }}
                       onClick={() => setCanvasBgColor(color)}
                     />
@@ -3372,8 +3393,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
             if (width !== undefined) updateSelected((el) => ({ ...el, strokeWidth: width }));
           }}
           onShadow={(shadow) => updateSelected((el) => ({ ...el, shadow }))}
-          canvasBgColor={canvasBgColor}
+          canvasBgColor={shownBg}
           onCanvasBgChange={setCanvasBgColor}
+          theme={theme}
           onExport={(settings) =>
             selectedElements.length > 0
               ? exportImages(settings, selectedElements, selectionInfo?.label.toLowerCase() ?? "selection")
