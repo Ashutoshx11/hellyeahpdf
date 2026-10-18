@@ -11,10 +11,12 @@ import {
 } from "pdf-lib";
 import type { PdfEngine } from "@/lib/pdf-engine/client";
 import { editsKey, hasEdits, type PageEdits } from "@/lib/pdf-engine/protocol";
+import { renderElement } from "../renderer";
 import type { ImageStore } from "./images";
 import { drawPageContent } from "./render";
 import { TEMPLATE_DOT_COLOR, templateMarks } from "./templates";
 import { isAdjusted, pageCrop, pageDisplaySize, sourceToDisplay, type PdfPage, type Rect } from "./scene";
+import { VectorWriter, embedImageBytes, type Affine, type PageAnnotations } from "./vector";
 
 type Box = { x: number; y: number; width: number; height: number };
 type Point2 = [number, number];
@@ -26,8 +28,10 @@ const MAX_RASTER_SIDE = 6000;
 export interface ExportContext {
   engine: PdfEngine;
   images: ImageStore;
-  /** PNG of the annotations drawn over a page, sized to the page's display rect, or null if there are none. */
-  overlayFor?: (page: PdfPage) => Promise<Blob | null>;
+  /** Annotations drawn over a page, or null if there are none. */
+  annotationsFor?: (page: PdfPage) => PageAnnotations | null;
+  /** Bytes of an uploaded font by its CSS family, so text in that font is embedded as real text. */
+  fontBytes?: (family: string) => ArrayBuffer | undefined;
 }
 
 /**
@@ -67,12 +71,12 @@ function drawImageAt(page: PDFPage, image: PDFImage, origin: Point2, xAxisEnd: P
   );
 }
 
-/** Draws a display-sized overlay image over a page whose visible box is `box` and rotation is `rotation`. */
-function drawOverlay(page: PDFPage, image: PDFImage, box: Box, rotation: number) {
-  const swap = rotation % 180 !== 0;
-  const width = swap ? box.height : box.width;
-  const height = swap ? box.width : box.height;
-  drawImageAt(page, image, viewToUser(0, height, box, rotation), viewToUser(width, height, box, rotation), viewToUser(0, 0, box, rotation));
+/** Affine from a rotated page's display space (top-left origin) to user space, for visible box `box`. */
+function displayToUser(box: Box, rotation: number): Affine {
+  const [ox, oy] = viewToUser(0, 0, box, rotation);
+  const [xx, xy] = viewToUser(1, 0, box, rotation);
+  const [yx, yy] = viewToUser(0, 1, box, rotation);
+  return [xx - ox, xy - oy, yx - ox, yy - oy, ox, oy];
 }
 
 /** Rulings of a template page as PDF lines and dots, through the page's crop, rotation and scale. */
@@ -102,16 +106,6 @@ async function canvasToBytes(canvas: HTMLCanvasElement, type: "image/png" | "ima
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
   if (!blob) throw new Error("Couldn't encode page image");
   return new Uint8Array(await blob.arrayBuffer());
-}
-
-async function embedImageBytes(doc: PDFDocument, bytes: ArrayBuffer, mime: string, bitmap: ImageBitmap) {
-  if (mime === "image/png") return doc.embedPng(bytes);
-  if (mime === "image/jpeg" || mime === "image/jpg") return doc.embedJpg(bytes);
-  const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
-  return doc.embedPng(await canvasToBytes(canvas, "image/png"));
 }
 
 /** Paints a page with crop, rotation and adjustments baked in, at `pixelsPerPoint`. */
@@ -145,6 +139,7 @@ async function paintPage(page: PdfPage, ctx: ExportContext, pixelsPerPoint: numb
 export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Uint8Array> {
   const out = await PDFDocument.create();
   const sources = new Map<string, PDFDocument>();
+  const vector = new VectorWriter(out, { images: ctx.images, fontBytes: ctx.fontBytes });
 
   /** The source document, or for a page with object edits, a copy with those edits written into that page. */
   const loadSource = async (sourceId: string, pageIndex: number, edits?: PageEdits) => {
@@ -160,8 +155,7 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
   };
 
   for (const page of pages) {
-    const overlayBlob = ctx.overlayFor ? await ctx.overlayFor(page) : null;
-    const overlay = overlayBlob ? await out.embedPng(await overlayBlob.arrayBuffer()) : null;
+    const annotations = ctx.annotationsFor?.(page) ?? null;
 
     if (page.content.type === "pdf" && !isAdjusted(page)) {
       // Keep the page vector (text stays selectable, links keep working): crop via CropBox, rotate via /Rotate.
@@ -192,7 +186,7 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
       copied.setBleedBox(box.x, box.y, box.width, box.height);
       const rotation = normalizeAngle(baseRotation + page.rotation);
       copied.setRotation(degrees(rotation));
-      if (overlay) drawOverlay(copied, overlay, box, rotation);
+      if (annotations) await vector.draw(copied, annotations, displayToUser(box, rotation));
       continue;
     }
 
@@ -218,7 +212,7 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
     } else if (page.content.type === "blank" && page.content.template) {
       drawTemplateVector(target, page, size.height);
     }
-    if (overlay) target.drawImage(overlay, full);
+    if (annotations) await vector.draw(target, annotations, [1, 0, 0, -1, 0, size.height]);
   }
 
   return out.save();
@@ -229,11 +223,13 @@ export async function renderPagePng(page: PdfPage, ctx: ExportContext, pixelsPer
   const canvas = await paintPage(page, ctx, pixelsPerPoint);
   const g = canvas.getContext("2d");
   if (!g) throw new Error("Canvas unavailable");
-  const overlay = ctx.overlayFor ? await ctx.overlayFor(page) : null;
-  if (overlay) {
-    const bitmap = await createImageBitmap(overlay);
-    g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
+  const annotations = ctx.annotationsFor?.(page);
+  if (annotations) {
+    g.save();
+    g.scale(canvas.width / annotations.rect.width, canvas.height / annotations.rect.height);
+    g.translate(-annotations.rect.x, -annotations.rect.y);
+    annotations.elements.forEach((el) => renderElement(g, el, false));
+    g.restore();
   }
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Couldn't encode page image");

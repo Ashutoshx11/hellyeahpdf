@@ -7,6 +7,7 @@ import type {
   EllipseElement,
   FreedrawElement,
   LineElement,
+  Point,
   RectangleElement,
   StrokeStyle,
   Sloppiness,
@@ -45,7 +46,7 @@ function getRoughness(sloppiness: Sloppiness): number {
 }
 
 // Get stroke dash array based on stroke style
-function getStrokeLineDash(style: StrokeStyle, strokeWidth: number): number[] {
+export function getStrokeLineDash(style: StrokeStyle, strokeWidth: number): number[] {
   switch (style) {
     case "dashed":
       return [8, 8 + strokeWidth];
@@ -98,21 +99,7 @@ export function renderElement(
   }
 
   const rc = rough.canvas(ctx.canvas);
-  
-  const roughness = getRoughness(element.sloppiness);
-  const bowing = getBowing(element.sloppiness);
-  const strokeLineDash = getStrokeLineDash(element.strokeStyle, element.strokeWidth);
-  
-  const options = {
-    stroke: element.strokeColor,
-    strokeWidth: element.strokeWidth,
-    fill: element.fillColor !== "transparent" ? element.fillColor : undefined,
-    fillStyle: "solid" as const,
-    roughness,
-    bowing,
-    strokeLineDash,
-    seed: hashCode(element.id), // Consistent randomness per element
-  };
+  const options = roughOptions(element);
 
   switch (element.type) {
     case "rectangle":
@@ -154,10 +141,48 @@ export function renderElement(
   ctx.restore();
 }
 
+/** rough.js options for an element; the PDF exporter feeds the same options to rough's generator so shapes match. */
+export function roughOptions(element: CanvasElement): RenderOptions {
+  return {
+    stroke: element.strokeColor,
+    strokeWidth: element.strokeWidth,
+    fill: element.fillColor !== "transparent" ? element.fillColor : undefined,
+    fillStyle: "solid",
+    roughness: getRoughness(element.sloppiness),
+    bowing: getBowing(element.sloppiness),
+    strokeLineDash: getStrokeLineDash(element.strokeStyle, element.strokeWidth),
+    seed: hashCode(element.id),
+  };
+}
+
+/** The two barb end points of an arrow's head, in world coordinates, or null when it has none. */
+export function arrowheadBarbs(element: ArrowElement): { tip: Point; barbs: [Point, Point] } | null {
+  const { x, y, points, endArrowhead } = element;
+  if (endArrowhead !== "arrow" || points.length < 2) return null;
+  const last = points[points.length - 1];
+  const prev = points[points.length - 2];
+  const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+  const length = 15;
+  const spread = Math.PI / 6;
+  const tip = { x: x + last.x, y: y + last.y };
+  return {
+    tip,
+    barbs: [
+      { x: tip.x - length * Math.cos(angle - spread), y: tip.y - length * Math.sin(angle - spread) },
+      { x: tip.x - length * Math.cos(angle + spread), y: tip.y - length * Math.sin(angle + spread) },
+    ],
+  };
+}
+
 export function getCornerRadius(element: RectangleElement): number {
   if (element.edgeStyle !== "round") return 0;
   const max = Math.min(Math.abs(element.width), Math.abs(element.height)) / 2;
   return Math.min(element.cornerRadius ?? Math.min(Math.abs(element.width), Math.abs(element.height)) * 0.15, max);
+}
+
+/** SVG path of a rounded rectangle; rough.js has no rounded rectangle of its own. */
+export function roundedRectPath(x: number, y: number, w: number, h: number, r: number) {
+  return `M ${x + r} ${y} L ${x + w - r} ${y} Q ${x + w} ${y} ${x + w} ${y + r} L ${x + w} ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h} L ${x + r} ${y + h} Q ${x} ${y + h} ${x} ${y + h - r} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
 }
 
 // Simple hash function for consistent randomness
@@ -204,24 +229,7 @@ function renderRectangle(
 
   // For hand-drawn styles, use rough.js
   if (roundness > 0) {
-    // Rough.js doesn't support rounded rectangles directly, so we draw rounded corners manually
-    const r = roundness;
-    const w = width;
-    const h = height;
-    
-    // Draw the shape path for rough.js
-    const path = `M ${x + r} ${y} 
-      L ${x + w - r} ${y} 
-      Q ${x + w} ${y} ${x + w} ${y + r}
-      L ${x + w} ${y + h - r}
-      Q ${x + w} ${y + h} ${x + w - r} ${y + h}
-      L ${x + r} ${y + h}
-      Q ${x} ${y + h} ${x} ${y + h - r}
-      L ${x} ${y + r}
-      Q ${x} ${y} ${x + r} ${y}
-      Z`;
-    
-    rc.path(path, options);
+    rc.path(roundedRectPath(x, y, width, height, roundness), options);
   } else {
     rc.rectangle(x, y, width, height, options);
   }
@@ -300,7 +308,7 @@ function renderArrow(
   element: ArrowElement,
   options: RenderOptions
 ) {
-  const { x, y, points, endArrowhead } = element;
+  const { x, y, points } = element;
   if (points.length < 2) return;
 
   // Draw line part
@@ -329,26 +337,10 @@ function renderArrow(
     }
   }
 
-  // Draw arrowhead
-  if (endArrowhead === "arrow" && points.length >= 2) {
-    const lastPoint = points[points.length - 1];
-    const prevPoint = points[points.length - 2];
-    
-    const angle = Math.atan2(
-      lastPoint.y - prevPoint.y,
-      lastPoint.x - prevPoint.x
-    );
-    const arrowLength = 15;
-    const arrowAngle = Math.PI / 6;
-
-    const tipX = x + lastPoint.x;
-    const tipY = y + lastPoint.y;
-
-    const arrow1X = tipX - arrowLength * Math.cos(angle - arrowAngle);
-    const arrow1Y = tipY - arrowLength * Math.sin(angle - arrowAngle);
-    const arrow2X = tipX - arrowLength * Math.cos(angle + arrowAngle);
-    const arrow2Y = tipY - arrowLength * Math.sin(angle + arrowAngle);
-
+  const head = arrowheadBarbs(element);
+  if (head) {
+    const { x: tipX, y: tipY } = head.tip;
+    const [{ x: arrow1X, y: arrow1Y }, { x: arrow2X, y: arrow2Y }] = head.barbs;
     if (options.roughness === 0) {
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);

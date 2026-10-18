@@ -1870,28 +1870,20 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     return {
       engine,
       images,
-      overlayFor: async (page) => {
+      annotationsFor: (page) => {
         const pl = flatLayouts.flatMap((l) => l.pages).find((p) => p.page.id === page.id);
         if (!pl) return null;
         const { rect } = pl;
         const placed = pageWorldTransform(pl);
         const over = elements.flatMap((el) => {
+          if (el.isDeleted) return [];
           if (!el.pageId) return rectsIntersect(elementBounds(el), rect) ? [el] : [];
           if (el.pageId !== page.id || !el.anchor) return [];
           return [sameAffine(el.anchor, placed) ? el : transformElement(el, multiplyAffine(placed, invertAffine(el.anchor)))];
         });
-        if (over.length === 0) return null;
-        const k = Math.min(3, 4096 / Math.max(rect.width, rect.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(rect.width * k));
-        canvas.height = Math.max(1, Math.round(rect.height * k));
-        const g = canvas.getContext("2d");
-        if (!g) return null;
-        g.scale(k, k);
-        g.translate(-rect.x, -rect.y);
-        over.forEach((el) => renderElement(g, el, false));
-        return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        return over.length > 0 ? { elements: over, rect } : null;
       },
+      fontBytes: (family) => fontBytesRef.current.get(family),
     };
   };
 
