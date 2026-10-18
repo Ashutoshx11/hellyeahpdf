@@ -1,9 +1,10 @@
 import type { Point } from "../types";
+import type { PageTemplate } from "./templates";
 
 export type PageContent =
   | { type: "pdf"; sourceId: string; pageIndex: number }
   | { type: "image"; imageId: string }
-  | { type: "blank" };
+  | { type: "blank"; template?: PageTemplate };
 
 export type PageRotation = 0 | 90 | 180 | 270;
 
@@ -290,7 +291,31 @@ export function nextFramePosition(layouts: FrameLayout[]): Point {
   return { x: right + FRAME_GAP, y: top };
 }
 
-const PAGE_SIZES: { name: string; width: number; height: number }[] = [
+/** The "(+) Add page" pill under a frame, in canvas units; constant size on screen. */
+export function addPageButton(box: Rect, zoom: number): Rect {
+  const width = 96 / zoom;
+  const height = 26 / zoom;
+  return { x: box.x + (box.width - width) / 2, y: box.y + box.height + 10 / zoom, width, height };
+}
+
+export function hitTestAddPage(layouts: FrameLayout[], point: Point, zoom: number): FrameLayout | null {
+  return layouts.find((l) => rectContains(addPageButton(l.box, zoom), point)) ?? null;
+}
+
+/** Size a new page gets when added after `page`: the same on-screen size, upright. */
+export function nextPageSize(page: PdfPage | undefined) {
+  if (!page) return { width: 595, height: 842 };
+  const size = pageDisplaySize(page);
+  return { width: Math.round(size.width), height: Math.round(size.height) };
+}
+
+/** Scale that makes `page` fit inside `width`×`height` points, keeping its proportions. */
+export function fitScale(page: PdfPage, width: number, height: number) {
+  const unscaled = pageDisplaySize({ ...page, scale: 1 });
+  return Math.min(width / unscaled.width, height / unscaled.height);
+}
+
+export const PAGE_SIZES: { name: string; width: number; height: number }[] = [
   { name: "A3", width: 842, height: 1191 },
   { name: "A4", width: 595, height: 842 },
   { name: "A5", width: 420, height: 595 },

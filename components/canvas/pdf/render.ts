@@ -1,7 +1,9 @@
 import { MIN_RENDER_SCALE, pickRenderScale, type PdfEngine } from "@/lib/pdf-engine/client";
 import type { ImageStore } from "./images";
+import { drawTemplate } from "./templates";
 import {
   LABEL_HEIGHT_PX,
+  addPageButton,
   cropWindowRect,
   frameMenuHandle,
   isAdjusted,
@@ -29,6 +31,8 @@ interface DrawOptions {
   /** Page being dragged; drawn faded in place. */
   draggingPageId?: string | null;
   dropFrameId?: string | null;
+  /** Frame whose "(+) Add page" pill is under the pointer. */
+  hoverAddPageFrameId?: string | null;
 }
 
 export interface RenderJob {
@@ -86,6 +90,15 @@ export function drawPageContent(
   ctx.scale(page.scale, page.scale);
   ctx.fillStyle = page.content.type === "blank" || source ? "#ffffff" : "#ececec";
   ctx.fillRect(0, 0, width, height);
+  if (page.content.type === "blank" && page.content.template) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+    ctx.transform(...sourceToDisplay(page, crop));
+    drawTemplate(ctx, page.content.template, page.width, page.height);
+    ctx.restore();
+  }
   if (source) {
     ctx.save();
     ctx.beginPath();
@@ -167,7 +180,8 @@ function drawCropOverlay(ctx: CanvasRenderingContext2D, full: Rect, window: Rect
 
 /** Draws frames and their pages; returns the page renders the current view still needs, highest priority first. */
 export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[], options: DrawOptions): RenderJob[] {
-  const { engine, images, zoom, dpr, viewport, selection, labelFont, editingFrameId, draggingPageId, dropFrameId } = options;
+  const { engine, images, zoom, dpr, viewport, selection, labelFont, editingFrameId, draggingPageId, dropFrameId, hoverAddPageFrameId } =
+    options;
   const px = 1 / zoom;
   const screenScale = zoom * dpr;
   const near: Rect = {
@@ -215,6 +229,9 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
       ctx.stroke();
       ctx.restore();
     }
+
+    const pill = addPageButton(box, zoom);
+    if (intersects(pill, viewport)) drawAddPagePill(ctx, pill, px, hoverAddPageFrameId === frame.id);
 
     for (const pageLayout of layout.pages) {
       const { page, rect, uncropped } = pageLayout;
@@ -278,6 +295,24 @@ export function drawFrames(ctx: CanvasRenderingContext2D, layouts: FrameLayout[]
 
   const byDistance = (a: { d: number }, b: { d: number }) => a.d - b.d;
   return [...visibleThumbs.sort(byDistance), ...visibleSharp.sort(byDistance), ...nearbyThumbs.sort(byDistance)];
+}
+
+function drawAddPagePill(ctx: CanvasRenderingContext2D, rect: Rect, px: number, hover: boolean) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(rect.x, rect.y, rect.width, rect.height, rect.height / 2);
+  ctx.fillStyle = hover ? SELECTION_COLOR : "rgba(255, 255, 255, 0.06)";
+  ctx.fill();
+  ctx.lineWidth = 1 * px;
+  ctx.strokeStyle = hover ? SELECTION_COLOR : "rgba(255, 255, 255, 0.22)";
+  ctx.setLineDash(hover ? [] : [4 * px, 3 * px]);
+  ctx.stroke();
+  ctx.fillStyle = hover ? "#ffffff" : "#b4b4bd";
+  ctx.font = `500 ${12 * px}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("+  Add page", rect.x + rect.width / 2, rect.y + rect.height / 2 + 0.5 * px);
+  ctx.restore();
 }
 
 export function drawInsertionLine(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, zoom: number) {

@@ -6,11 +6,13 @@ import {
   drawObject,
   popGraphicsState,
   pushGraphicsState,
+  rgb,
   type PDFImage,
 } from "pdf-lib";
 import type { PdfEngine } from "@/lib/pdf-engine/client";
 import type { ImageStore } from "./images";
 import { drawPageContent } from "./render";
+import { TEMPLATE_DOT_COLOR, templateMarks } from "./templates";
 import { isAdjusted, pageCrop, pageDisplaySize, sourceToDisplay, type PdfPage, type Rect } from "./scene";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -70,6 +72,29 @@ function drawOverlay(page: PDFPage, image: PDFImage, box: Box, rotation: number)
   const width = swap ? box.height : box.width;
   const height = swap ? box.width : box.height;
   drawImageAt(page, image, viewToUser(0, height, box, rotation), viewToUser(width, height, box, rotation), viewToUser(0, 0, box, rotation));
+}
+
+/** Rulings of a template page as PDF lines and dots, through the page's crop, rotation and scale. */
+function drawTemplateVector(target: PDFPage, page: PdfPage, displayHeight: number) {
+  if (page.content.type !== "blank" || !page.content.template) return;
+  const [a, b, c, d, e, f] = sourceToDisplay(page);
+  const toPdf = (u: number, v: number) => ({
+    x: (a * u + c * v + e) * page.scale,
+    y: displayHeight - (b * u + d * v + f) * page.scale,
+  });
+  const marks = templateMarks(page.content.template, page.width, page.height);
+  for (const [x1, y1, x2, y2, color] of marks.lines) {
+    target.drawLine({ start: toPdf(x1, y1), end: toPdf(x2, y2), thickness: marks.lineWidth * page.scale, color: hexColor(color) });
+  }
+  const dot = hexColor(TEMPLATE_DOT_COLOR);
+  for (const [x, y] of marks.dots) {
+    target.drawCircle({ ...toPdf(x, y), size: marks.dotRadius * page.scale, color: dot });
+  }
+}
+
+function hexColor(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
 async function canvasToBytes(canvas: HTMLCanvasElement, type: "image/png" | "image/jpeg") {
@@ -187,6 +212,8 @@ export async function buildPdf(pages: PdfPage[], ctx: ExportContext): Promise<Ui
         };
         drawImageAt(target, image, toPdf(0, page.height), toPdf(page.width, page.height), toPdf(0, 0));
       }
+    } else if (page.content.type === "blank" && page.content.template) {
+      drawTemplateVector(target, page, size.height);
     }
     if (overlay) target.drawImage(overlay, full);
   }

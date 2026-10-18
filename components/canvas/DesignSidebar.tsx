@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { StrokeStyle } from "./types";
-import type { PageAdjustments } from "./pdf/scene";
+import { PAGE_SIZES, type PageAdjustments } from "./pdf/scene";
+import { PAGE_TEMPLATES, type PageTemplate } from "./pdf/templates";
 import "./design-sidebar.css";
 
 export const CANVAS_BG_COLORS = ["#121212", "#1e1e1e", "#2d2d2d", "#3d3d3d", "#ffffff"];
@@ -47,6 +48,7 @@ export type DocumentInfo =
       cropping: boolean;
       sizeLabel: string;
       contentType: "pdf" | "image" | "blank";
+      template: PageTemplate | null;
       adjust: PageAdjustments;
       /** Pages selected in total (Shift/Ctrl-click); per-page sections are hidden when more than one. */
       selectedCount: number;
@@ -56,9 +58,13 @@ export interface DocActions {
   renameFrame: (name: string) => void;
   framePosition: (pos: { x?: number; y?: number }) => void;
   rotate: (delta: 90 | -90) => void;
-  addBlankPage: () => void;
+  addBlankPage: (template?: PageTemplate) => void;
   newPdfFromSelection: () => void;
   setScale: (scale: number) => void;
+  /** Blank pages take this size; PDF and image pages scale to fit inside it. */
+  setPageSize: (width: number, height: number) => void;
+  matchPageSizes: (target: "widest" | { width: number; height: number }) => void;
+  setTemplate: (template: PageTemplate | null) => void;
   toggleCrop: () => void;
   resetCrop: () => void;
   adjust: (updates: Partial<PageAdjustments>) => void;
@@ -130,6 +136,8 @@ const Icons = {
   reset: svg(<><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9" /><path d="M2.5 2v3h3" /></>, 14),
   addPage: svg(<><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M8.25 7v5M5.75 9.5h5" /></>),
   eyeOff: svg(<><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><path d="M2 14L14 2" /></>),
+  portrait: svg(<rect x="4" y="2" width="8" height="12" rx="1" />),
+  landscape: svg(<rect x="2" y="4" width="12" height="8" rx="1" />),
 };
 
 function NumberField({
@@ -489,7 +497,7 @@ function FrameSections({ info, actions }: { info: Extract<DocumentInfo, { kind: 
           <NumberField label="Y" value={info.bounds.y} onCommit={(y) => actions.framePosition({ y })} />
         </div>
       </Section>
-      <Section title="Pages" action={<IconButton icon={Icons.addPage} title="Add blank page" onClick={actions.addBlankPage} />}>
+      <Section title="Pages" action={<IconButton icon={Icons.addPage} title="Add blank page" onClick={() => actions.addBlankPage()} />}>
         <SubLabel>Rotate all pages</SubLabel>
         <div className="fg-btn-group fg-btn-group--fit">
           <IconButton icon={Icons.rotateLeft} title="Rotate left" onClick={() => actions.rotate(-90)} />
@@ -503,6 +511,27 @@ function FrameSections({ info, actions }: { info: Extract<DocumentInfo, { kind: 
           <NumberField label="W" value={info.bounds.width} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
           <NumberField label="H" value={info.bounds.height} disabled title="Frames size themselves to their pages" onCommit={() => {}} />
         </div>
+        <SubLabel>Make all pages the same size</SubLabel>
+        <select
+          className="fg-select fg-select--full"
+          value=""
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === "widest") actions.matchPageSizes("widest");
+            const preset = PAGE_SIZES.find((s) => s.name === value);
+            if (preset) actions.matchPageSizes({ width: preset.width, height: preset.height });
+          }}
+        >
+          <option value="" disabled>
+            Choose…
+          </option>
+          <option value="widest">Match the widest page</option>
+          {PAGE_SIZES.map((s) => (
+            <option key={s.name} value={s.name}>
+              Fit to {s.name}
+            </option>
+          ))}
+        </select>
       </Section>
       <DocExportSection label="PDF" actions={actions} />
     </>
@@ -539,6 +568,10 @@ function SliderRow({ label, value, onChange }: { label: string; value: number; o
 function PageSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "page" }>; actions: DocActions }) {
   const adjusted = ADJUSTMENTS.some(({ key }) => info.adjust[key] !== 0);
   const kind = info.contentType === "image" ? "Image" : info.contentType === "blank" ? "Blank page" : "Page";
+  const landscape = info.width > info.height;
+  const short = Math.min(info.width, info.height);
+  const long = Math.max(info.width, info.height);
+  const currentPreset = PAGE_SIZES.find((s) => Math.abs(s.width - short) < 3 && Math.abs(s.height - long) < 3);
   if (info.selectedCount > 1) {
     return (
       <>
@@ -604,7 +637,57 @@ function PageSections({ info, actions }: { info: Extract<DocumentInfo, { kind: "
             <span>{info.sizeLabel}</span>
           </div>
         </div>
+        <SubLabel>{info.contentType === "blank" ? "Page size" : "Fit to paper"}</SubLabel>
+        <div className="fg-preset-row">
+          <select
+            className="fg-select"
+            value={currentPreset?.name ?? ""}
+            onChange={(e) => {
+              const preset = PAGE_SIZES.find((s) => s.name === e.target.value);
+              if (preset) actions.setPageSize(landscape ? preset.height : preset.width, landscape ? preset.width : preset.height);
+            }}
+          >
+            <option value="" disabled>
+              Custom
+            </option>
+            {PAGE_SIZES.map((s) => (
+              <option key={s.name} value={s.name}>
+                {s.name} · {s.width}×{s.height}
+              </option>
+            ))}
+          </select>
+          <div className="fg-btn-group">
+            <IconButton
+              icon={Icons.portrait}
+              title="Portrait"
+              active={!landscape}
+              onClick={() => landscape && actions.setPageSize(Math.min(info.width, info.height), Math.max(info.width, info.height))}
+            />
+            <IconButton
+              icon={Icons.landscape}
+              title="Landscape"
+              active={landscape}
+              onClick={() => !landscape && actions.setPageSize(Math.max(info.width, info.height), Math.min(info.width, info.height))}
+            />
+          </div>
+        </div>
       </Section>
+      {info.contentType === "blank" && (
+        <Section title="Template">
+          <div className="fg-template-row">
+            {[{ id: null, label: "Plain" }, ...PAGE_TEMPLATES].map((t) => (
+              <button
+                key={t.id ?? "plain"}
+                className={`fg-template ${info.template === t.id ? "is-active" : ""}`}
+                onClick={() => actions.setTemplate(t.id)}
+              >
+                <span className={`fg-template__swatch fg-template__swatch--${t.id ?? "plain"}`} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
       {info.contentType !== "blank" && (
         <Section
           title="Adjust"

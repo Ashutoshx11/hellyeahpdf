@@ -18,9 +18,12 @@ import {
   LABEL_HEIGHT_PX,
   NO_ADJUSTMENTS,
   cropWindowRect,
+  addPageButton,
   describePageSize,
   findInsertionTarget,
+  fitScale,
   frameMenuHandle,
+  hitTestAddPage,
   hitTestFrameLabel,
   hitTestFrameMenu,
   hitTestFrames,
@@ -28,6 +31,7 @@ import {
   layoutFrame,
   newPage,
   nextFramePosition,
+  nextPageSize,
   pageCrop,
   pageDisplaySize,
   pageWorldTransform,
@@ -45,6 +49,7 @@ import {
 } from "./pdf/scene";
 import { SELECTION_COLOR, drawDropHint, drawFrames, drawInsertionLine, drawPageContent, drawSelectionBox } from "./pdf/render";
 import { ImageStore, isImageFile } from "./pdf/images";
+import { PAGE_TEMPLATES, type PageTemplate } from "./pdf/templates";
 import { buildPdf, renderPagePng, safeFileName, type ExportContext } from "./pdf/export";
 import {
   clonePage,
@@ -212,6 +217,8 @@ type Clipboard =
   | { kind: "elements"; elements: CanvasElement[] }
   | { kind: "pages"; pages: PdfPage[]; name: string }
   | { kind: "frame"; frame: PdfFrame };
+
+type ContextMenuKind = "page" | "frame" | "elements" | "canvas" | "add-page";
 
 type Interaction =
   | { type: "elements-move"; ids: Set<string>; last: Point }
@@ -451,7 +458,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [signatureOpen, setSignatureOpen] = useState(false);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: "page" | "frame" | "elements" | "canvas" } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: ContextMenuKind } | null>(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -468,6 +475,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [fileDrag, setFileDrag] = useState<{ point: Point; count: number } | null>(null);
   const [editingFrameId, setEditingFrameId] = useState<string | null>(null);
   const [hoverCursor, setHoverCursor] = useState<string | null>(null);
+  const [hoverAddPageFrameId, setHoverAddPageFrameId] = useState<string | null>(null);
   /** Text being typed in place; for existing text the element is hidden on the canvas meanwhile. */
   const [textEdit, setTextEdit] = useState<{ element: TextElement; isNew: boolean } | null>(null);
   const [fonts, setFonts] = useState<FontOption[]>(() => builtinFonts(LABEL_FONT));
@@ -1034,6 +1042,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       editingFrameId,
       draggingPageId: pageDrag && !pageDrag.copy ? pageDrag.pageId : null,
       dropFrameId: dropTarget?.frameId,
+      hoverAddPageFrameId,
     });
     engineRef.current?.setWanted(wanted);
 
@@ -1160,6 +1169,19 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         x: (canvasRect?.left ?? 0) + (handle.x + scrollX) * zoom - 8,
         y: (canvasRect?.top ?? 0) + (handle.y + scrollY) * zoom + 14,
         kind: "frame",
+      });
+      return;
+    }
+    const addPageFrame = activeTool === "selection" ? hitTestAddPage(layouts, point, zoom) : null;
+    if (addPageFrame) {
+      const pill = addPageButton(addPageFrame.box, zoom);
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      setSelectedIds(new Set());
+      setDocSelection({ kind: "frame", frameId: addPageFrame.frame.id });
+      setContextMenu({
+        x: (canvasRect?.left ?? 0) + (pill.x + scrollX) * zoom,
+        y: (canvasRect?.top ?? 0) + (pill.y + pill.height + scrollY) * zoom + 4,
+        kind: "add-page",
       });
       return;
     }
@@ -1314,11 +1336,16 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
 
   const updateHoverCursor = (point: Point) => {
     let cursor: string | null = null;
+    let addPageId: string | null = null;
     if (activeTool === "selection" && !spacePressed) {
       const chrome = hitPageChrome(point);
+      const addPage = chrome ? null : hitTestAddPage(layouts, point, zoom);
       if (chrome?.kind === "crop-handle" || chrome?.kind === "page-handle") cursor = CURSOR_FOR_HANDLE[chrome.handle.id];
       else if (chrome?.kind === "crop-pan") cursor = "move";
-      else if (hitTestFrameMenu(layouts, point, zoom)) cursor = "pointer";
+      else if (addPage) {
+        cursor = "pointer";
+        addPageId = addPage.frame.id;
+      } else if (hitTestFrameMenu(layouts, point, zoom)) cursor = "pointer";
       else {
         const selectionRect = elementSelectionRect(selectedElements, zoom);
         const handle = selectionRect ? hitTestHandles(selectionRect, point, zoom) : null;
@@ -1326,6 +1353,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       }
     }
     if (cursor !== hoverCursor) setHoverCursor(cursor);
+    if (addPageId !== hoverAddPageFrameId) setHoverAddPageFrameId(addPageId);
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -1657,12 +1685,20 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     toast.success(`New PDF with ${result.pages.length} ${result.pages.length === 1 ? "page" : "pages"}`);
   };
 
-  const addBlankPage = () => {
+  /** Blank pages take the size outright; PDF and image pages scale to fit it, keeping their proportions. */
+  const resizePageTo = (page: PdfPage, width: number, height: number): PdfPage => {
+    if (page.content.type === "blank") {
+      const swap = page.rotation % 180 !== 0;
+      return { ...page, width: swap ? height : width, height: swap ? width : height, crop: undefined, scale: 1 };
+    }
+    return { ...page, scale: clamp(fitScale(page, width, height), MIN_PAGE_SCALE, MAX_PAGE_SCALE) };
+  };
+
+  const addBlankPage = (template?: PageTemplate) => {
     const frame = selectedFrame;
     if (!frame) return;
-    const reference = selectedPage?.page ?? frame.pages[frame.pages.length - 1];
-    const size = reference ? pageDisplaySize(reference) : { width: 595, height: 842 };
-    const page = newPage({ type: "blank" }, size.width, size.height, nanoid());
+    const size = nextPageSize(selectedPage?.page ?? frame.pages[frame.pages.length - 1]);
+    const page = newPage(template ? { type: "blank", template } : { type: "blank" }, size.width, size.height, nanoid());
     const index = selectedPage ? selectedPage.index + 1 : frame.pages.length;
     setFrames((prev) => insertPages(prev, frame.id, index, [page]));
     setDocSelection({ kind: "page", frameId: frame.id, pageId: page.id });
@@ -1811,11 +1847,36 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     framePosition: ({ x, y }) =>
       selectedFrame && setFrames((prev) => prev.map((f) => (f.id === selectedFrame.id ? { ...f, x: x ?? f.x, y: y ?? f.y } : f))),
     rotate: rotateSelection,
-    addBlankPage,
+    addBlankPage: (template) => addBlankPage(template),
     newPdfFromSelection,
     setScale: (scale) =>
       selectedPage &&
       setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, scale: clamp(scale, MIN_PAGE_SCALE, MAX_PAGE_SCALE) }))),
+    setPageSize: (width, height) => {
+      const ids = selectedPageIds(docSelection);
+      if (ids.length === 0) return;
+      setFrames((prev) => updatePages(prev, ids, (p) => resizePageTo(p, width, height)));
+    },
+    setTemplate: (template) => {
+      const ids = selectedPageIds(docSelection);
+      setFrames((prev) =>
+        updatePages(prev, ids, (p) =>
+          p.content.type === "blank" ? { ...p, content: template ? { type: "blank", template } : { type: "blank" } } : p
+        )
+      );
+    },
+    matchPageSizes: (target) => {
+      if (!selectedFrame) return;
+      const sizes = selectedFrame.pages.map((p) => pageDisplaySize(p));
+      const width = target === "widest" ? Math.max(...sizes.map((s) => s.width)) : target.width;
+      setFrames((prev) =>
+        updateFramePages(prev, selectedFrame.id, (p) =>
+          target === "widest"
+            ? { ...p, scale: clamp((p.scale * width) / pageDisplaySize(p).width, MIN_PAGE_SCALE, MAX_PAGE_SCALE) }
+            : resizePageTo(p, target.width, target.height)
+        )
+      );
+    },
     toggleCrop,
     resetCrop: () => selectedPage && setFrames((prev) => updatePage(prev, selectedPage.page.id, (p) => ({ ...p, crop: undefined }))),
     adjust: (updates) =>
@@ -1948,7 +2009,35 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     toast.success(`Merged ${source.name} into ${target.name}`, { description: `${target.pages.length + source.pages.length} pages` });
   };
 
-  const contextMenuItems = (kind: "page" | "frame" | "elements" | "canvas"): MenuEntry[] => {
+  const addPageEntries = (): MenuEntry[] => [
+    { label: "Blank page", onSelect: () => addBlankPage() },
+    ...PAGE_TEMPLATES.map((t) => ({ label: `${t.label} page`, onSelect: () => addBlankPage(t.id) })),
+  ];
+
+  const contextMenuItems = (kind: ContextMenuKind): MenuEntry[] => {
+    if (kind === "add-page" && selectedFrame) {
+      const last = selectedFrame.pages[selectedFrame.pages.length - 1];
+      const size = nextPageSize(last);
+      return [
+        { label: "Blank page", shortcut: `${size.width}×${size.height}`, onSelect: () => addBlankPage() },
+        ...addPageEntries().slice(1),
+        "separator",
+        ...(last
+          ? [
+              {
+                label: "Duplicate last page",
+                onSelect: () => {
+                  const copy = clonePage(last);
+                  setFrames((prev) => insertPages(prev, selectedFrame.id, selectedFrame.pages.length, [copy]));
+                  cloneAnnotations(new Map([[last.id, copy.id]]));
+                  setDocSelection({ kind: "page", frameId: selectedFrame.id, pageId: copy.id });
+                },
+              },
+            ]
+          : []),
+        { label: "Insert pages from file…", onSelect: () => openFilePicker() },
+      ];
+    }
     if (kind === "page" && selectedPage) {
       const others = multiPage ? frames : frames.filter((f) => f.id !== selectedPage.frame.id);
       const what = multiPage ? `${pageSelection.length} pages` : "page";
@@ -1964,7 +2053,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         "separator",
         { label: "Copy", shortcut: "Ctrl+C", onSelect: copyToClipboard },
         { label: "Duplicate", shortcut: "Ctrl+D", onSelect: duplicateSelection },
-        ...(multiPage ? [] : [{ label: "Insert blank page after", onSelect: addBlankPage }]),
+        ...(multiPage ? [] : [{ label: "Insert page after", submenu: addPageEntries() }]),
         { label: multiPage ? `New PDF from ${what}` : "New PDF from page", onSelect: newPdfFromSelection },
         {
           label: "Move to",
@@ -1990,7 +2079,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           label: "Merge into",
           submenu: frames.filter((f) => f.id !== frame.id).map((f) => ({ label: f.name, onSelect: () => mergeFrameInto(frame.id, f.id) })),
         },
-        { label: "Add blank page", onSelect: addBlankPage },
+        { label: "Add page", submenu: addPageEntries() },
         { label: "Rotate all pages", shortcut: "Shift+R", onSelect: () => rotateSelection(90) },
         {
           label: "Zoom to PDF",
@@ -2390,6 +2479,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       cropping: cropPageId === page.id,
       sizeLabel: describePageSize(size.width, size.height),
       contentType: page.content.type,
+      template: page.content.type === "blank" ? page.content.template ?? null : null,
       adjust: page.adjust ?? NO_ADJUSTMENTS,
       selectedCount: selectedPageIds(docSelection).length,
     };

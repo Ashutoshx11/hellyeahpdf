@@ -634,3 +634,60 @@
   border-radius: 50%;
   background: var(--fg-accent);
 }
+
+.fg-preset-row {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  gap: 8px;
+}
+
+.fg-template-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.fg-template {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.fg-template:hover {
+  background: var(--fg-input);
+}
+
+.fg-template.is-active {
+  border-color: #0d99ff;
+  color: var(--fg-text);
+}
+
+.fg-template__swatch {
+  width: 26px;
+  height: 34px;
+  border-radius: 2px;
+  background-color: #ffffff;
+}
+
+.fg-template__swatch--lined {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 4px, #9cc0e6 4px 5px);
+}
+
+.fg-template__swatch--grid {
+  background-image: linear-gradient(to right, #c9d2dd 1px, transparent 1px), linear-gradient(to bottom, #c9d2dd 1px, transparent 1px);
+  background-size: 5px 5px;
+}
+
+.fg-template__swatch--dots {
+  background-image: radial-gradient(circle, #9aa4b2 0.8px, transparent 1px);
+  background-size: 5px 5px;
+}
