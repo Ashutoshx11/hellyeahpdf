@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="940" viewBox="0 0 1200 940" role="img" aria-labelledby="title description">
+  <title id="title">Hell Yeah PDF: proposed shared browser document runtime</title>
+  <desc id="description">Proposed design, not implemented. Existing tool screens, invoice and POS models, and workflows call a shared session, revision, registry and scheduler layer on the main thread. Jobs execute through operations and engine adapters in a dedicated worker. Returned artifacts are versioned and separately consumed by previews and download or print requests. Original sources stay recoverable.</desc>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.8" fill="#d7d2c8" opacity="0.65"/>
+    </pattern>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M2 2 L10 6 L2 10" fill="none" stroke="#42464c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #252930; }
+      .eyebrow { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; font-size: 14px; letter-spacing: 2px; fill: #65665f; }
+      .heading { font-size: 32px; font-weight: 700; letter-spacing: -1px; }
+      .label { font-size: 23px; font-weight: 650; letter-spacing: -0.5px; }
+      .body { font-size: 18px; fill: #545b64; }
+      .note { font-family: 'Comic Sans MS', 'Comic Neue', cursive; font-size: 22px; font-style: italic; fill: #775b35; }
+      .box { stroke: #45494f; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .echo { fill: none; stroke: #45494f; stroke-width: 0.7; opacity: 0.24; stroke-linecap: round; }
+      .arrow { fill: none; stroke: #42464c; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1200" height="940" rx="20" fill="#faf9f5"/>
+  <rect x="1" y="1" width="1198" height="938" rx="19" fill="url(#dots)" stroke="#e4e0d6"/>
+  <text x="52" y="48" class="eyebrow">02 / THE DIRECTION</text>
+  <path d="M52 99 Q335 91 659 98" fill="none" stroke="#cad7e6" stroke-width="17" stroke-linecap="round" opacity="0.78"/>
+  <text x="52" y="104" class="heading">Keep the UI. Share the document work.</text>
+  <path d="M916 28 L1124 30 Q1140 30 1138 45 L1137 65 Q1137 78 1123 77 L914 76 Q902 76 903 63 L903 43 Q903 29 916 28Z" fill="#f4e9d8" stroke="#b9a181" stroke-width="1.2"/>
+  <text x="1020" y="59" text-anchor="middle" class="eyebrow" style="fill:#705638">PROPOSED · NOT BUILT</text>
+
+  <text x="64" y="157" class="eyebrow">MAIN THREAD / INTERFACE + STATE</text>
+  <path d="M76 186 Q213 183 339 187 Q353 187 352 202 L351 283 Q351 297 337 296 L76 295 Q62 295 64 281 L64 201 Q64 187 76 186Z" fill="#fffefa" class="box"/>
+  <path d="M74 190 Q212 186 341 191 M68 205 L67 281 Q67 291 81 292 L335 293" class="echo"/>
+  <text x="88" y="227" class="label">Existing tool screens</text>
+  <text x="88" y="258" class="body">Files · settings · interaction</text>
+  <text x="88" y="281" class="body">Same design language</text>
+
+  <path d="M453 186 Q594 183 717 187 Q732 187 730 202 L731 282 Q731 297 716 296 L453 295 Q439 295 441 281 L440 201 Q440 187 453 186Z" fill="#fffefa" class="box"/>
+  <path d="M452 190 Q591 186 719 191 M445 206 L444 280 Q444 291 458 292 L713 293" class="echo"/>
+  <text x="465" y="227" class="label">Invoice + POS models</text>
+  <text x="465" y="258" class="body">Typed data · calculations</text>
+  <text x="465" y="281" class="body">Finalized receipt snapshots</text>
+
+  <path d="M833 186 Q975 183 1124 187 Q1139 187 1137 202 L1138 282 Q1138 297 1123 296 L834 295 Q819 295 821 281 L820 201 Q820 187 833 186Z" fill="#fffefa" class="box"/>
+  <path d="M832 190 Q982 186 1126 191 M824 205 L824 281 Q824 291 839 292 L1120 293" class="echo"/>
+  <text x="844" y="227" class="label">Workflows + filing prep</text>
+  <text x="844" y="258" class="body">Compose registered operations</text>
+  <text x="844" y="281" class="body">No duplicate engine logic</text>
+
+  <path d="M208 307 Q206 328 208 351" class="arrow"/>
+  <path d="M587 307 Q585 328 587 351" class="arrow"/>
+  <path d="M979 307 Q977 328 979 351" class="arrow"/>
+
+  <path d="M78 366 Q595 362 1123 367 Q1138 367 1137 382 L1136 460 Q1137 475 1122 474 L78 473 Q63 473 64 458 L65 381 Q64 367 78 366Z" fill="#edf1f5" class="box"/>
+  <path d="M76 370 Q596 366 1125 371 M68 386 L68 458 Q68 469 83 470 L1119 470" class="echo"/>
+  <text x="600" y="408" text-anchor="middle" class="label">Session + revision → operation registry → job scheduler</text>
+  <text x="600" y="439" text-anchor="middle" class="body">Capture immutable inputs · validate options · track job IDs · preserve originals</text>
+  <text x="600" y="462" text-anchor="middle" class="body">The browser runtime owns this lifecycle. Screens request work; engines do not own the UI.</text>
+
+  <path d="M318 486 Q316 503 318 530" class="arrow"/>
+  <text x="336" y="514" class="body">run + source data</text>
+  <path d="M880 530 Q882 509 880 486" class="arrow"/>
+  <text x="900" y="514" class="body">progress + status</text>
+
+  <path d="M76 543 Q597 539 1124 544 Q1139 544 1137 559 L1138 659 Q1138 674 1122 673 L77 672 Q62 672 64 658 L64 557 Q64 544 76 543Z" fill="#f3eee5" stroke="#9c8b72" stroke-width="1.6" stroke-dasharray="8 7" stroke-linecap="round"/>
+  <text x="85" y="570" class="eyebrow" style="fill:#806c50">DEDICATED WORKER / HEAVY PROCESSING</text>
+
+  <path d="M96 586 L335 585 Q346 585 345 596 L346 646 Q346 656 335 656 L96 655 Q84 655 85 644 L85 597 Q85 587 96 586Z" fill="#fffefa" class="box"/>
+  <text x="215" y="613" text-anchor="middle" class="label">Operation</text>
+  <text x="215" y="641" text-anchor="middle" class="body">Merge · rotate · generate</text>
+  <path d="M359 620 Q397 617 432 620" class="arrow"/>
+
+  <path d="M457 586 L698 585 Q710 585 709 596 L710 645 Q710 656 698 656 L457 655 Q444 655 446 643 L445 598 Q445 587 457 586Z" fill="#fffefa" class="box"/>
+  <text x="578" y="613" text-anchor="middle" class="label">Engine adapter</text>
+  <text x="578" y="641" text-anchor="middle" class="body">Execute + clean up handles</text>
+  <path d="M723 620 Q760 618 798 620" class="arrow"/>
+
+  <path d="M824 586 L1104 585 Q1116 585 1115 597 L1116 645 Q1116 656 1103 656 L824 655 Q811 655 813 643 L812 598 Q812 587 824 586Z" fill="#fffefa" class="box"/>
+  <text x="964" y="613" text-anchor="middle" class="label">Approved engine</text>
+  <text x="964" y="641" text-anchor="middle" class="body">pdf-lib first; evaluate others</text>
+
+  <path d="M600 685 Q598 705 600 729" class="arrow"/>
+  <text x="624" y="711" class="body">output bytes return to the main thread</text>
+
+  <path d="M455 743 Q601 740 747 744 Q762 744 761 758 L762 831 Q762 846 748 845 L455 844 Q441 844 442 830 L441 758 Q441 744 455 743Z" fill="#edf1ed" class="box"/>
+  <path d="M454 747 Q600 743 750 748 M446 763 L445 829 Q445 840 459 841 L746 842" class="echo"/>
+  <text x="601" y="783" text-anchor="middle" class="label">Versioned artifacts</text>
+  <text x="601" y="813" text-anchor="middle" class="body">Session · revision · engine build</text>
+  <text x="601" y="836" text-anchor="middle" class="body">Separate consumer lifetimes</text>
+
+  <path d="M77 744 Q208 741 339 745 Q353 745 352 759 L352 831 Q352 846 338 845 L77 844 Q63 844 64 830 L65 759 Q64 745 77 744Z" fill="#fffefa" class="box"/>
+  <path d="M75 748 Q208 744 341 749 M69 763 L68 829 Q68 840 81 841 L335 842" class="echo"/>
+  <text x="208" y="784" text-anchor="middle" class="label">Preview</text>
+  <text x="208" y="814" text-anchor="middle" class="body">Current revision + lazy pages</text>
+  <text x="208" y="837" text-anchor="middle" class="body">Never replaced by stale work</text>
+  <path d="M428 794 Q397 791 366 794" class="arrow"/>
+
+  <path d="M833 744 Q976 740 1124 745 Q1139 745 1137 760 L1138 831 Q1138 846 1123 845 L834 844 Q819 844 821 830 L820 759 Q820 745 833 744Z" fill="#fffefa" class="box"/>
+  <path d="M832 748 Q977 744 1126 749 M824 763 L824 829 Q824 840 838 841 L1120 842" class="echo"/>
+  <text x="979" y="784" text-anchor="middle" class="label">Download / print</text>
+  <text x="979" y="814" text-anchor="middle" class="body">The explicitly requested revision</text>
+  <text x="979" y="837" text-anchor="middle" class="body">Edit again. Export again.</text>
+  <path d="M775 794 Q792 792 806 794" class="arrow"/>
+
+  <path d="M54 883 Q597 879 1145 883" fill="none" stroke="#d7d2c8" stroke-width="1.2"/>
+  <text x="56" y="916" class="body">One set of operations for single tools, business documents and workflows. Original sources stay recoverable.</text>
+</svg>
