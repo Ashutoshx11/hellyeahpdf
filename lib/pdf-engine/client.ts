@@ -1,4 +1,4 @@
-import type { PageSize, WorkerRequest, WorkerResponse } from "./protocol";
+import type { PageSize, PageText, WorkerRequest, WorkerResponse } from "./protocol";
 
 export interface OpenedSource {
   sourceId: string;
@@ -53,6 +53,7 @@ export class PdfEngine {
   private inflight = new Set<string>();
   private failed = new Set<string>();
   private listeners = new Set<() => void>();
+  private texts = new Map<string, Promise<PageText>>();
 
   constructor() {
     this.worker = new Worker(new URL("./pdf.worker.ts", import.meta.url), { type: "module" });
@@ -122,6 +123,21 @@ export class PdfEngine {
     const response = await this.call({ type: "render", sourceId, pageIndex, scale });
     if (response.type !== "rendered") throw new Error("Unexpected engine response");
     return response.bitmap;
+  }
+
+  /** A page's characters and their boxes; cached, since the text of a source never changes. */
+  getText(sourceId: string, pageIndex: number): Promise<PageText> {
+    const key = pageKey(sourceId, pageIndex);
+    let text = this.texts.get(key);
+    if (!text) {
+      text = this.call({ type: "text", sourceId, pageIndex }).then((response) => {
+        if (response.type !== "text") throw new Error("Unexpected engine response");
+        return { text: response.text, boxes: response.boxes };
+      });
+      text.catch(() => this.texts.delete(key));
+      this.texts.set(key, text);
+    }
+    return text;
   }
 
   hasBitmap(sourceId: string, pageIndex: number, scale: number) {

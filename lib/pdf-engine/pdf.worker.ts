@@ -105,6 +105,66 @@ async function render(pdfium: WrappedPdfiumModule, sourceId: string, pageIndex: 
   }
 }
 
+/** Sub-point precision for FPDF_PageToDevice, which only returns whole device pixels. */
+const DEVICE_PRECISION = 16;
+
+/** Maps PDF user-space points to the top-left-origin space pages are rendered in (handles /Rotate and box offsets). */
+function pageMapper(pdfium: WrappedPdfiumModule, page: number, doc: number, pageIndex: number) {
+  const sizePtr = pdfium.pdfium.wasmExports.malloc(8);
+  pdfium.FPDF_GetPageSizeByIndexF(doc, pageIndex, sizePtr);
+  const width = pdfium.pdfium.getValue(sizePtr, "float");
+  const height = pdfium.pdfium.getValue(sizePtr + 4, "float");
+  pdfium.pdfium.wasmExports.free(sizePtr);
+  const out = pdfium.pdfium.wasmExports.malloc(8);
+  const sizeX = Math.round(width * DEVICE_PRECISION);
+  const sizeY = Math.round(height * DEVICE_PRECISION);
+  return {
+    map(x: number, y: number): [number, number] {
+      pdfium.FPDF_PageToDevice(page, 0, 0, sizeX, sizeY, 0, x, y, out, out + 4);
+      return [pdfium.pdfium.getValue(out, "i32") / DEVICE_PRECISION, pdfium.pdfium.getValue(out + 4, "i32") / DEVICE_PRECISION];
+    },
+    free() {
+      pdfium.pdfium.wasmExports.free(out);
+    },
+  };
+}
+
+function pageText(pdfium: WrappedPdfiumModule, sourceId: string, pageIndex: number) {
+  const entry = documents.get(sourceId);
+  if (!entry) throw new Error("Document is not open");
+  const page = pdfium.FPDF_LoadPage(entry.doc, pageIndex);
+  if (!page) throw new Error(`Could not load page ${pageIndex + 1}`);
+  const textPage = pdfium.FPDFText_LoadPage(page);
+  const mapper = pageMapper(pdfium, page, entry.doc, pageIndex);
+  const rect = pdfium.pdfium.wasmExports.malloc(16);
+  try {
+    const count = textPage ? Math.max(0, pdfium.FPDFText_CountChars(textPage)) : 0;
+    const units: string[] = new Array(count);
+    const boxes = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const code = pdfium.FPDFText_GetUnicode(textPage, i);
+      units[i] = code > 0xffff ? "\ufffd" : String.fromCharCode(code);
+      if (!pdfium.FPDFText_GetLooseCharBox(textPage, i, rect)) continue;
+      const left = pdfium.pdfium.getValue(rect, "float");
+      const top = pdfium.pdfium.getValue(rect + 4, "float");
+      const right = pdfium.pdfium.getValue(rect + 8, "float");
+      const bottom = pdfium.pdfium.getValue(rect + 12, "float");
+      const [x1, y1] = mapper.map(left, top);
+      const [x2, y2] = mapper.map(right, bottom);
+      boxes[i * 4] = Math.min(x1, x2);
+      boxes[i * 4 + 1] = Math.min(y1, y2);
+      boxes[i * 4 + 2] = Math.abs(x2 - x1);
+      boxes[i * 4 + 3] = Math.abs(y2 - y1);
+    }
+    return { text: units.join(""), boxes };
+  } finally {
+    pdfium.pdfium.wasmExports.free(rect);
+    mapper.free();
+    if (textPage) pdfium.FPDFText_ClosePage(textPage);
+    pdfium.FPDF_ClosePage(page);
+  }
+}
+
 function close(pdfium: WrappedPdfiumModule, sourceId: string) {
   const entry = documents.get(sourceId);
   if (!entry) return;
@@ -124,6 +184,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case "render": {
         const bitmap = await render(pdfium, request.sourceId, request.pageIndex, request.scale);
         post({ type: "rendered", id: request.id, bitmap }, [bitmap]);
+        break;
+      }
+      case "text": {
+        const { text, boxes } = pageText(pdfium, request.sourceId, request.pageIndex);
+        post({ type: "text", id: request.id, text, boxes }, [boxes.buffer]);
         break;
       }
       case "close":

@@ -1223,3 +1223,74 @@ a.menu-item {
   opacity: 0.45;
   cursor: default;
 }
+
+.find-bar {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 360px;
+  max-width: calc(100% - 32px);
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border-radius: 10px;
+  background: #232329;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: #e3e3e8;
+}
+
+.find-bar__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #8f8f9a;
+}
+
+.find-bar__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: 500 13px Inter, system-ui, sans-serif;
+  outline: none;
+}
+
+.find-bar__input::placeholder {
+  color: #77777f;
+}
+
+.find-bar__status {
+  flex: none;
+  color: #8f8f9a;
+  font: 12px Inter, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.find-bar__btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #c9c9d1;
+  cursor: pointer;
+}
+
+.find-bar__btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.find-bar__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

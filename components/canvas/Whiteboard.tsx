@@ -50,6 +50,8 @@ import {
 import { SELECTION_COLOR, drawDropHint, drawFrames, drawInsertionLine, drawPageContent, drawSelectionBox } from "./pdf/render";
 import { ImageStore, isImageFile } from "./pdf/images";
 import { PAGE_TEMPLATES, type PageTemplate } from "./pdf/templates";
+import { findMatches, rangeRects, rangeText, type SearchHit } from "./pdf/search";
+import FindBar from "./FindBar";
 import { buildPdf, renderPagePng, safeFileName, type ExportContext } from "./pdf/export";
 import {
   clonePage,
@@ -92,6 +94,7 @@ import { getCornerRadius, renderElement, setImageResolver } from "./renderer";
 import SignatureDialog from "./SignatureDialog";
 import {
   alignElements,
+  applyAffine,
   flipElement,
   getCommonBounds,
   invertAffine,
@@ -301,6 +304,13 @@ function collectAssets(
 
 const NO_TRANSFORM: Affine = [NaN, NaN, NaN, NaN, NaN, NaN];
 
+/** Axis-aligned bounds of `rect` after `m` (exact for page transforms, which only turn in quarter steps). */
+function transformRect(m: Affine, rect: Rect): Rect {
+  const a = applyAffine(m, { x: rect.x, y: rect.y });
+  const b = applyAffine(m, { x: rect.x + rect.width, y: rect.y + rect.height });
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+}
+
 /** The resize box around selected drawings: their common bounds plus a few screen pixels of breathing room. */
 function elementSelectionRect(selected: CanvasElement[], zoom: number): Rect | null {
   if (selected.length === 0) return null;
@@ -458,6 +468,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [signatureOpen, setSignatureOpen] = useState(false);
+  /** Ctrl+F: `focus` bumps on every press so the field refocuses. */
+  const [find, setFind] = useState({ open: false, query: "", focus: 0 });
+  /** `reveal` asks the next render to scroll to the first hit (a new query just finished). */
+  const [findResult, setFindResult] = useState<{ query: string; hits: SearchHit[]; reveal: boolean } | null>(null);
+  const [findIndex, setFindIndex] = useState(0);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: ContextMenuKind } | null>(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -488,6 +503,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const interactionRef = useRef<Interaction | null>(null);
   const clipboardRef = useRef<Clipboard | null>(null);
+  const revealedQueryRef = useRef("");
   const historyRef = useRef({
     past: [] as Snapshot[],
     future: [] as Snapshot[],
@@ -751,6 +767,12 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const viewHeight = canvasSize?.height ?? 600;
   const viewport: Rect = { x: -scrollX, y: -scrollY, width: viewWidth / zoom, height: viewHeight / zoom };
 
+  const findQuery = find.query.trim();
+  const findCurrent = find.open && !!findQuery && findResult?.query === findQuery;
+  const findHits = findCurrent ? findResult.hits : [];
+  const findCount = !find.open || !findQuery ? 0 : findCurrent ? findHits.length : null;
+  const findActive = Math.min(findIndex, Math.max(0, findHits.length - 1));
+
   const zoomAround = useCallback(
     (nextZoom: number, anchor?: Point) => {
       const target = clampZoom(nextZoom);
@@ -790,6 +812,40 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
     zoomToBounds(bounds);
   }, [elements, layouts, zoom, viewWidth, viewHeight, zoomToBounds]);
+
+  // Ctrl+F searches the text of every PDF page on the canvas, in document order.
+  useEffect(() => {
+    const engine = engineRef.current;
+    const query = find.query.trim();
+    if (!find.open || !query || !engine) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const hits: SearchHit[] = [];
+      for (const frame of frames) {
+        for (const page of frame.pages) {
+          if (page.content.type !== "pdf") continue;
+          let text;
+          try {
+            text = await engine.getText(page.content.sourceId, page.content.pageIndex);
+          } catch {
+            continue;
+          }
+          if (cancelled) return;
+          for (const [start, end] of findMatches(text, query)) {
+            hits.push({ frameId: frame.id, pageId: page.id, rects: rangeRects(text, start, end), text: rangeText(text, start, end) });
+          }
+        }
+      }
+      if (cancelled) return;
+      const isNewQuery = revealedQueryRef.current !== query;
+      revealedQueryRef.current = query;
+      setFindResult({ query, hits, reveal: isNewQuery && hits.length > 0 });
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [find.open, find.query, frames]);
 
   // Restored or opened projects land framed in view.
   useEffect(() => {
@@ -1047,6 +1103,28 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     engineRef.current?.setWanted(wanted);
 
     const pageRects = new Map(layouts.flatMap((l) => l.pages.map((pl) => [pl.page.id, pl.rect] as const)));
+
+    if (findHits.length > 0) {
+      const pageLayouts = new Map(layouts.flatMap((l) => l.pages.map((pl) => [pl.page.id, pl] as const)));
+      ctx.save();
+      findHits.forEach((hit, i) => {
+        const pl = pageLayouts.get(hit.pageId);
+        if (!pl || !rectsIntersect(pl.rect, viewport)) return;
+        const m = pageWorldTransform(pl);
+        const active = i === findActive;
+        for (const r of hit.rects) {
+          const w = transformRect(m, r);
+          ctx.fillStyle = active ? "rgba(255, 140, 0, 0.5)" : "rgba(255, 213, 0, 0.38)";
+          ctx.fillRect(w.x, w.y, w.width, w.height);
+          if (active) {
+            ctx.lineWidth = 1.5 / zoom;
+            ctx.strokeStyle = "#ff8c00";
+            ctx.strokeRect(w.x, w.y, w.width, w.height);
+          }
+        }
+      });
+      ctx.restore();
+    }
     elements.forEach((el) => {
       if (el.id === textEdit?.element.id) return;
       const clip = el.pageId ? pageRects.get(el.pageId) : undefined;
@@ -1125,6 +1203,42 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     }
     return null;
   };
+
+  /** Scrolls a match into view; from far out, zooms to its page first. */
+  const revealHit = (hit: SearchHit) => {
+    const pl = pageLayoutById(hit.pageId);
+    if (!pl) return;
+    const m = pageWorldTransform(pl);
+    const rect = boundsOf(hit.rects.map((r) => transformRect(m, r))) ?? pl.rect;
+    if (zoom < 0.5) {
+      zoomToBounds(pl.rect);
+      return;
+    }
+    const margin = 60 / zoom;
+    const inView =
+      rect.x >= viewport.x + margin &&
+      rect.y >= viewport.y + margin &&
+      rect.x + rect.width <= viewport.x + viewport.width - margin &&
+      rect.y + rect.height <= viewport.y + viewport.height - margin;
+    if (inView) return;
+    setScrollX(viewport.width / 2 - (rect.x + rect.width / 2));
+    setScrollY(viewport.height / 2 - (rect.y + rect.height / 2));
+  };
+
+  if (findResult?.reveal) {
+    setFindResult({ ...findResult, reveal: false });
+    revealHit(findResult.hits[0]);
+  }
+
+  const stepFind = (delta: 1 | -1) => {
+    const n = findHits.length;
+    if (n === 0) return;
+    const next = (findActive + delta + n) % n;
+    setFindIndex(next);
+    revealHit(findHits[next]);
+  };
+
+  const openFind = () => setFind((f) => ({ ...f, open: true, focus: f.focus + 1 }));
 
   /** Hit-tests the page chrome the cursor can grab: crop handles, the crop window, or the selected page's handles. */
   const hitPageChrome = (point: Point) => {
@@ -2179,6 +2293,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     selectionBounds,
     openFilePicker,
     openImagePicker,
+    openFind,
     signatureOpen,
     saveProjectFile,
     editSelectedText: () => {
@@ -2276,6 +2391,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (mod && key === "o") {
         e.preventDefault();
         s.openFilePicker();
+        return;
+      }
+      if (mod && key === "f") {
+        e.preventDefault();
+        s.openFind();
         return;
       }
       if (mod && key === "s") {
@@ -2638,6 +2758,30 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           onContextMenu={handleContextMenu}
           onWheel={handleWheel}
         />
+
+        {find.open && (
+          <FindBar
+            query={find.query}
+            onQuery={(query) => {
+              setFind((f) => ({ ...f, query }));
+              setFindIndex(0);
+            }}
+            count={findCount}
+            index={findActive}
+            onStep={stepFind}
+            onClose={() => {
+              setFind((f) => ({ ...f, open: false }));
+              revealedQueryRef.current = "";
+            }}
+            focusSignal={find.focus}
+            onCopy={() => {
+              const hit = findHits[findActive];
+              if (!hit) return;
+              void navigator.clipboard.writeText(hit.text);
+              toast.success("Copied match");
+            }}
+          />
+        )}
 
         {contextMenu && (
           <ContextMenu
