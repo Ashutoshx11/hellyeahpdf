@@ -1,7 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import FontPicker from "./FontPicker";
+import type { FontOption } from "./fonts";
 import type { EdgeStyle, Sloppiness, StrokeStyle } from "./types";
+
+export type TextAlign = "left" | "center" | "right";
 
 export interface ShapeStyle {
   strokeColor: string;
@@ -11,13 +15,31 @@ export interface ShapeStyle {
   sloppiness: Sloppiness;
   edgeStyle: EdgeStyle;
   opacity: number;
+  fontFamily: string;
+  fontSize: number;
+  textAlign: TextAlign;
 }
 
 const STROKE_COLORS = ["#ffffff", "#ff8787", "#51cf66", "#339af0", "#fcc419", "#1e1e1e"];
 const BACKGROUND_COLORS = ["#2b4a3f", "#3d5a4f", "#4a5a40", "#3a4a5a", "#4a4a3a"];
+export const FONT_SIZES = [
+  { value: 16, label: "S", title: "Small" },
+  { value: 20, label: "M", title: "Medium" },
+  { value: 28, label: "L", title: "Large" },
+  { value: 36, label: "XL", title: "Extra large" },
+];
+
+/** Which property groups apply to what's being drawn or selected. */
+export interface PanelMode {
+  shape: boolean;
+  text: boolean;
+}
 
 interface ShapePropertiesPanelProps {
   style: ShapeStyle;
+  mode: PanelMode;
+  fonts: FontOption[];
+  onAddFont: (font: FontOption & { bytes?: ArrayBuffer }) => void;
   onChange: (updates: Partial<ShapeStyle>) => void;
 }
 
@@ -90,7 +112,83 @@ function OptionButtons<T extends string | number>({
   );
 }
 
-export default function ShapePropertiesPanel({ style, onChange }: ShapePropertiesPanelProps) {
+function TextSections({ style, fonts, onAddFont, onChange }: Omit<ShapePropertiesPanelProps, "mode">) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const quick = fonts.filter((f) => f.source === "builtin").slice(0, 3);
+  const current = fonts.find((f) => f.family === style.fontFamily);
+  const isQuick = quick.some((f) => f.family === style.fontFamily);
+
+  return (
+    <>
+      <div className="property-group property-group--relative">
+        <label className="property-label">Font family</label>
+        <div className="button-group">
+          {quick.map((font) => (
+            <button
+              key={font.family}
+              className={`property-btn property-btn--text ${style.fontFamily === font.family ? "property-btn--selected" : ""}`}
+              style={{ fontFamily: font.family }}
+              onClick={() => onChange({ fontFamily: font.family })}
+              title={font.label}
+            >
+              {font.label === "Code" ? "</>" : "Aa"}
+            </button>
+          ))}
+          <div className="button-group__divider" />
+          <button
+            className={`property-btn property-btn--text property-btn--wide ${!isQuick ? "property-btn--selected" : ""}`}
+            onClick={() => setPickerOpen((o) => !o)}
+            title="More fonts: Google Fonts and your own"
+          >
+            <span className="property-btn__font-name" style={{ fontFamily: style.fontFamily }}>
+              {!isQuick && current ? current.label : "More…"}
+            </span>
+          </button>
+        </div>
+        {pickerOpen && (
+          <FontPicker
+            value={style.fontFamily}
+            fonts={fonts}
+            onChange={(fontFamily) => onChange({ fontFamily })}
+            onAddFont={onAddFont}
+            onClose={() => setPickerOpen(false)}
+          />
+        )}
+      </div>
+
+      <div className="property-group">
+        <label className="property-label">Font size</label>
+        <div className="button-group">
+          {FONT_SIZES.map((size) => (
+            <button
+              key={size.value}
+              className={`property-btn property-btn--text ${style.fontSize === size.value ? "property-btn--selected" : ""}`}
+              onClick={() => onChange({ fontSize: size.value })}
+              title={size.title}
+            >
+              {size.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="property-group">
+        <label className="property-label">Text align</label>
+        <OptionButtons
+          value={style.textAlign}
+          onChange={(textAlign) => onChange({ textAlign })}
+          options={[
+            { value: "left", title: "Left", icon: <path d="M4 7h16M4 12h10M4 17h13" strokeWidth="1.8" /> },
+            { value: "center", title: "Center", icon: <path d="M4 7h16M7 12h10M5.5 17h13" strokeWidth="1.8" /> },
+            { value: "right", title: "Right", icon: <path d="M4 7h16M10 12h10M7 17h13" strokeWidth="1.8" /> },
+          ]}
+        />
+      </div>
+    </>
+  );
+}
+
+export default function ShapePropertiesPanel({ style, mode, fonts, onAddFont, onChange }: ShapePropertiesPanelProps) {
   return (
     <div className="properties-panel" onWheel={(e) => e.stopPropagation()}>
       <div className="Island properties-panel__content">
@@ -99,6 +197,10 @@ export default function ShapePropertiesPanel({ style, onChange }: ShapePropertie
           <ColorRow colors={STROKE_COLORS} value={style.strokeColor} onChange={(strokeColor) => onChange({ strokeColor })} />
         </div>
 
+        {mode.text && <TextSections style={style} fonts={fonts} onAddFont={onAddFont} onChange={onChange} />}
+
+        {mode.shape && (
+        <>
         <div className="property-group">
           <label className="property-label">Background</label>
           <ColorRow
@@ -159,6 +261,8 @@ export default function ShapePropertiesPanel({ style, onChange }: ShapePropertie
             ]}
           />
         </div>
+        </>
+        )}
 
         <div className="property-group">
           <label className="property-label">Opacity</label>

@@ -5,13 +5,15 @@ import type {
   ArrowElement,
   CanvasElement,
   EllipseElement,
+  FreedrawElement,
   LineElement,
-  Point,
   RectangleElement,
   StrokeStyle,
   Sloppiness,
+  TextElement,
 } from "./types";
 import { getBoundingBox } from "./elements";
+import { LINE_HEIGHT } from "./fonts";
 
 type RenderOptions = Options & {
   roughness: number;
@@ -346,11 +348,13 @@ function renderArrow(
 
 function renderFreedraw(
   ctx: CanvasRenderingContext2D,
-  element: CanvasElement & { points: Point[] }
+  element: FreedrawElement
 ) {
   const { x, y, points, strokeColor, strokeWidth, strokeStyle } = element;
   if (points.length < 2) return;
 
+  // Highlighter ink darkens what's under it instead of covering it, like a real marker on paper.
+  if (element.highlighter) ctx.globalCompositeOperation = "multiply";
   ctx.beginPath();
   ctx.strokeStyle = strokeColor;
   ctx.lineWidth = strokeWidth;
@@ -383,17 +387,19 @@ function renderFreedraw(
 
 function renderText(
   ctx: CanvasRenderingContext2D,
-  element: CanvasElement & { text: string; fontSize: number; fontFamily: string }
+  element: TextElement
 ) {
-  const { x, y, text, fontSize, fontFamily, strokeColor } = element;
-  
+  const { x, y, width, text, fontSize, fontFamily, strokeColor, textAlign } = element;
+
   ctx.font = `${fontSize}px ${fontFamily}`;
   ctx.fillStyle = strokeColor;
   ctx.textBaseline = "top";
-  
+  ctx.textAlign = textAlign;
+  const anchorX = textAlign === "center" ? x + width / 2 : textAlign === "right" ? x + width : x;
+
   const lines = text.split("\n");
   lines.forEach((line, index) => {
-    ctx.fillText(line, x, y + index * fontSize * 1.2);
+    ctx.fillText(line, anchorX, y + index * fontSize * LINE_HEIGHT);
   });
 }
 

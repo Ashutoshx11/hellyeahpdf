@@ -62,6 +62,8 @@ import {
   ArrowIcon,
   LineIcon,
   FreedrawIcon,
+  HighlighterIcon,
+  WhiteoutIcon,
   TextIcon,
   EraserIcon,
   LockIcon,
@@ -71,11 +73,12 @@ import {
   MenuIcon,
   SidebarIcon,
 } from "./icons";
-import type { CanvasElement, ElementType, Point } from "./types";
+import type { CanvasElement, ElementType, Point, TextElement } from "./types";
 import { createElement, getElementAtPosition, updateElement } from "./elements";
 import { getCornerRadius, renderElement } from "./renderer";
 import { alignElements, flipElement, getCommonBounds, normalizeElement, resizeElement, translateElement } from "./transforms";
 import ShapePropertiesPanel, { type ShapeStyle } from "./ShapePropertiesPanel";
+import { LINE_HEIGHT, builtinFonts, measureText, type FontOption } from "./fonts";
 import ShortcutsDialog from "./ShortcutsDialog";
 import DesignSidebar, {
   CANVAS_BG_COLORS,
@@ -99,6 +102,8 @@ type Tool =
   | "arrow"
   | "line"
   | "freedraw"
+  | "highlighter"
+  | "whiteout"
   | "text"
   | "eraser";
 
@@ -121,11 +126,16 @@ const TOOLS: {
   { type: "arrow", icon: ArrowIcon, shortcut: "A", fillable: true },
   { type: "line", icon: LineIcon, shortcut: "L", fillable: true },
   { type: "freedraw", icon: FreedrawIcon, shortcut: "P" },
+  { type: "highlighter", icon: HighlighterIcon, shortcut: "M" },
+  { type: "whiteout", icon: WhiteoutIcon, shortcut: "W" },
   { type: "text", icon: TextIcon, shortcut: "T" },
   { type: "eraser", icon: EraserIcon, shortcut: "E" },
 ];
 
-const DRAWING_TOOLS = new Set<Tool>(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text"]);
+const TOOL_LABELS: Partial<Record<Tool, string>> = { highlighter: "highlighter", whiteout: "whiteout (cover content)", freedraw: "pen" };
+
+const SHAPE_TOOLS = new Set<Tool>(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "highlighter"]);
+const HIGHLIGHT_COLOR = "#fcc419";
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 8;
@@ -146,6 +156,9 @@ const DEFAULT_STYLE: ShapeStyle = {
   sloppiness: "artist",
   edgeStyle: "round",
   opacity: 100,
+  fontFamily: LABEL_FONT,
+  fontSize: 20,
+  textAlign: "left",
 };
 
 const ELEMENT_LABELS: Record<ElementType, string> = {
@@ -166,6 +179,7 @@ type Clipboard =
   | { kind: "frame"; frame: PdfFrame };
 
 type Interaction =
+  | { type: "elements-move"; ids: Set<string>; last: Point }
   | { type: "frame-drag"; frameId: string; last: Point; elementIds: Set<string> }
   | { type: "page-press"; pageId: string; start: Point; offset: Point }
   | { type: "page-resize"; pageId: string; handle: Handle; startScale: number; center: Point; half: { w: number; h: number } }
@@ -217,7 +231,7 @@ function contentBounds(elements: CanvasElement[], layouts: FrameLayout[], zoom: 
 
 const toDegrees = (radians: number) => ((Math.round((radians * 180) / Math.PI) % 360) + 360) % 360;
 
-function styleFromElement(element: CanvasElement): ShapeStyle {
+function styleFromElement(element: CanvasElement, current: ShapeStyle): ShapeStyle {
   const width = element.strokeWidth === 1 || element.strokeWidth === 4 ? element.strokeWidth : 2;
   return {
     strokeColor: element.strokeColor,
@@ -227,7 +241,16 @@ function styleFromElement(element: CanvasElement): ShapeStyle {
     sloppiness: element.sloppiness,
     edgeStyle: element.type === "rectangle" ? element.edgeStyle : DEFAULT_STYLE.edgeStyle,
     opacity: Math.round(element.opacity * 100),
+    fontFamily: element.type === "text" ? element.fontFamily : current.fontFamily,
+    fontSize: element.type === "text" ? element.fontSize : current.fontSize,
+    textAlign: element.type === "text" ? element.textAlign : current.textAlign,
   };
+}
+
+/** Re-measures a text element after its text or font changed. */
+function fitText(element: TextElement): TextElement {
+  const size = measureText(element.text, element.fontSize, element.fontFamily);
+  return { ...element, width: size.width, height: size.height };
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -352,6 +375,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const [fileDrag, setFileDrag] = useState<{ point: Point; count: number } | null>(null);
   const [editingFrameId, setEditingFrameId] = useState<string | null>(null);
   const [hoverCursor, setHoverCursor] = useState<string | null>(null);
+  /** Text being typed in place; for existing text the element is hidden on the canvas meanwhile. */
+  const [textEdit, setTextEdit] = useState<{ element: TextElement; isNew: boolean } | null>(null);
+  const [fonts, setFonts] = useState<FontOption[]>(() => builtinFonts(LABEL_FONT));
+  const fontBytesRef = useRef(new Map<string, ArrayBuffer>());
   const [, setRenderTick] = useState(0);
 
   const engineRef = useRef<PdfEngine | null>(null);
@@ -461,21 +488,63 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   const handleStyleChange = useCallback(
     (updates: Partial<ShapeStyle>) => {
       setStyle((prev) => ({ ...prev, ...updates }));
-      const { backgroundColor, opacity, edgeStyle, ...rest } = updates;
+      const { backgroundColor, opacity, edgeStyle, fontFamily, fontSize, textAlign, ...rest } = updates;
       const shared: Partial<CanvasElement> = { ...rest };
       if (backgroundColor !== undefined) shared.fillColor = backgroundColor;
       if (opacity !== undefined) shared.opacity = opacity / 100;
+      const textUpdates: Partial<TextElement> = {};
+      if (fontFamily !== undefined) textUpdates.fontFamily = fontFamily;
+      if (fontSize !== undefined) textUpdates.fontSize = fontSize;
+      if (textAlign !== undefined) textUpdates.textAlign = textAlign;
+      const touchesText = Object.keys(textUpdates).length > 0;
 
+      setTextEdit((edit) => (edit ? { ...edit, element: fitText({ ...edit.element, ...shared, ...textUpdates } as TextElement) } : edit));
       updateSelected((element) => {
         const updated = { ...element, ...shared } as CanvasElement;
         if (updated.type === "rectangle" && edgeStyle !== undefined) {
           return { ...updated, edgeStyle, cornerRadius: undefined };
         }
+        if (updated.type === "text" && touchesText) return fitText({ ...updated, ...textUpdates });
         return updated;
       });
     },
     [updateSelected]
   );
+
+  const addFont = useCallback((font: FontOption & { bytes?: ArrayBuffer }) => {
+    if (font.bytes) fontBytesRef.current.set(font.family, font.bytes);
+    setFonts((prev) => (prev.some((f) => f.family === font.family) ? prev : [...prev, { family: font.family, label: font.label, source: font.source }]));
+  }, []);
+
+  const startTextEdit = (element: TextElement, isNew: boolean) => {
+    setSelectedIds(new Set());
+    setDocSelection(null);
+    setStyle((current) => styleFromElement(element, current));
+    setTextEdit({ element, isNew });
+  };
+
+  const commitTextEdit = () => {
+    if (!textEdit) return;
+    const { element, isNew } = textEdit;
+    setTextEdit(null);
+    const text = element.text.replace(/\s+$/, "");
+    if (!text.trim()) {
+      if (!isNew) setElements((prev) => prev.filter((el) => el.id !== element.id));
+      return;
+    }
+    const finished = fitText({ ...element, text });
+    setElements((prev) => (isNew ? [...prev, finished] : prev.map((el) => (el.id === finished.id ? finished : el))));
+    setSelectedIds(new Set([finished.id]));
+    if (!isLocked) setActiveTool("selection");
+  };
+
+  const newTextElement = (at: Point, text = ""): TextElement => {
+    const base = createElement("text", at.x, at.y, {
+      strokeColor: style.strokeColor,
+      opacity: style.opacity / 100,
+    }) as TextElement;
+    return fitText({ ...base, text, fontFamily: style.fontFamily, fontSize: style.fontSize, textAlign: style.textAlign });
+  };
 
   const viewWidth = canvasSize?.width ?? 800;
   const viewHeight = canvasSize?.height ?? 600;
@@ -709,7 +778,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     });
     engineRef.current?.setWanted(wanted);
 
-    elements.forEach((el) => renderElement(ctx, el, selectedIds.has(el.id)));
+    elements.forEach((el) => {
+      if (el.id !== textEdit?.element.id) renderElement(ctx, el, selectedIds.has(el.id));
+    });
     if (currentElement) renderElement(ctx, currentElement, false);
 
     if (dropTarget) drawInsertionLine(ctx, dropTarget.lineX, dropTarget.lineY, dropTarget.lineWidth, zoom);
@@ -770,6 +841,12 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (textEdit) {
+      // Clicking away finishes the text; keep focus where it is so the editor doesn't also blur-commit.
+      e.preventDefault();
+      commitTextEdit();
+      return;
+    }
     if (e.button === 1 || spacePressed || activeTool === "hand") {
       e.preventDefault();
       setIsPanning(true);
@@ -833,26 +910,33 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         return;
       }
       setDocSelection(null);
+      let ids = selectedIds;
       if (e.shiftKey) {
-        setSelectedIds((prev) => {
-          const next = new Set(prev);
-          if (next.has(element.id)) next.delete(element.id);
-          else next.add(element.id);
-          return next;
-        });
+        ids = new Set(selectedIds);
+        if (ids.has(element.id)) ids.delete(element.id);
+        else ids.add(element.id);
       } else if (!selectedIds.has(element.id)) {
-        setSelectedIds(new Set([element.id]));
+        ids = new Set([element.id]);
       }
-      setStyle(styleFromElement(element));
+      setSelectedIds(ids);
+      if (ids.size > 0) interactionRef.current = { type: "elements-move", ids, last: point };
+      setStyle((current) => styleFromElement(element, current));
     } else if (activeTool === "eraser") {
       const element = getElementAtPosition(elements, point.x, point.y);
       if (element) setElements((prev) => prev.filter((el) => el.id !== element.id));
+    } else if (activeTool === "text") {
+      setIsDrawing(false);
+      const hit = getElementAtPosition(elements, point.x, point.y);
+      if (hit?.type === "text") {
+        startTextEdit(hit, false);
+      } else {
+        const draft = newTextElement({ x: point.x, y: point.y - (style.fontSize * LINE_HEIGHT) / 2 });
+        startTextEdit({ ...draft, strokeColor: inkFor(point, draft.strokeColor) }, true);
+      }
     } else {
-      const toolType = activeTool === "diamond" ? "rectangle" : activeTool;
-      // White ink is the dark-canvas default but vanishes on paper.
-      const onPage = hitTestFrames(layouts, point, zoom)?.kind === "page";
-      const newElement = createElement(toolType as ElementType, point.x, point.y, {
-        strokeColor: onPage && style.strokeColor === DEFAULT_STYLE.strokeColor ? "#1e1e1e" : style.strokeColor,
+      const toolType = activeTool === "diamond" || activeTool === "whiteout" ? "rectangle" : activeTool === "highlighter" ? "freedraw" : activeTool;
+      let newElement = createElement(toolType as ElementType, point.x, point.y, {
+        strokeColor: inkFor(point, style.strokeColor),
         fillColor: style.backgroundColor,
         strokeWidth: style.strokeWidth,
         strokeStyle: style.strokeStyle,
@@ -860,9 +944,25 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         edgeStyle: style.edgeStyle,
         opacity: style.opacity / 100,
       });
+      if (activeTool === "highlighter" && newElement.type === "freedraw") {
+        newElement = {
+          ...newElement,
+          strokeColor: style.strokeColor === DEFAULT_STYLE.strokeColor || style.strokeColor === "#1e1e1e" ? HIGHLIGHT_COLOR : style.strokeColor,
+          strokeWidth: 16,
+          strokeStyle: "solid",
+          opacity: 0.55,
+          highlighter: true,
+        };
+      } else if (activeTool === "whiteout" && newElement.type === "rectangle") {
+        newElement = { ...newElement, fillColor: "#ffffff", strokeColor: "transparent", strokeStyle: "solid", edgeStyle: "sharp", sloppiness: "architect", opacity: 1 };
+      }
       setCurrentElement(newElement);
     }
   };
+
+  /** White ink is the dark-canvas default but vanishes on paper, so it turns dark over pages. */
+  const inkFor = (point: Point, color: string) =>
+    color === DEFAULT_STYLE.strokeColor && hitTestFrames(layouts, point, zoom)?.kind === "page" ? "#1e1e1e" : color;
 
   const updateHoverCursor = (point: Point) => {
     let cursor: string | null = null;
@@ -889,6 +989,13 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     const interaction = interactionRef.current;
     if (interaction) {
       switch (interaction.type) {
+        case "elements-move": {
+          const dx = point.x - interaction.last.x;
+          const dy = point.y - interaction.last.y;
+          interaction.last = point;
+          setElements((prev) => prev.map((el) => (interaction.ids.has(el.id) ? translateElement(el, dx, dy) : el)));
+          return;
+        }
         case "frame-drag": {
           const dx = point.x - interaction.last.x;
           const dy = point.y - interaction.last.y;
@@ -924,31 +1031,28 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       }
     }
 
-    if (activeTool === "selection" && selectedIds.size > 0) {
-      const dx = point.x - startPoint.x;
-      const dy = point.y - startPoint.y;
-      setElements((prev) => prev.map((el) => (selectedIds.has(el.id) ? updateElement(el, { x: el.x + dx, y: el.y + dy }) : el)));
-      setStartPoint(point);
-    } else if (activeTool === "eraser") {
+    if (activeTool === "eraser") {
       const element = getElementAtPosition(elements, point.x, point.y);
       if (element) setElements((prev) => prev.filter((el) => el.id !== element.id));
     } else if (currentElement) {
-      const width = point.x - currentElement.x;
-      const height = point.y - currentElement.y;
-      if (currentElement.type === "freedraw") {
-        const newPoints = [...currentElement.points, { x: point.x - currentElement.x, y: point.y - currentElement.y }];
-        setCurrentElement(updateElement(currentElement, { points: newPoints }));
-      } else if (currentElement.type === "line" || currentElement.type === "arrow") {
-        setCurrentElement(
-          updateElement(currentElement, {
+      // Functional updates: several pointer moves can arrive before React re-renders.
+      setCurrentElement((current) => {
+        if (!current) return current;
+        const width = point.x - current.x;
+        const height = point.y - current.y;
+        if (current.type === "freedraw") {
+          const points = current.points.length === 0 ? [{ x: 0, y: 0 }] : current.points;
+          return updateElement(current, { points: [...points, { x: width, y: height }] });
+        }
+        if (current.type === "line" || current.type === "arrow") {
+          return updateElement(current, {
             points: [{ x: 0, y: 0 }, { x: width, y: height }],
             width: Math.abs(width),
             height: Math.abs(height),
-          })
-        );
-      } else {
-        setCurrentElement(updateElement(currentElement, { width, height }));
-      }
+          });
+        }
+        return updateElement(current, { width, height });
+      });
     }
   };
 
@@ -986,8 +1090,18 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
   };
 
   const handleDoubleClick = (e: React.MouseEvent) => {
-    if (activeTool !== "selection") return;
+    if (activeTool !== "selection" || textEdit) return;
     const point = getCanvasPoint(e);
+    const element = getElementAtPosition(elements, point.x, point.y);
+    if (element?.type === "text") {
+      startTextEdit(element, false);
+      return;
+    }
+    if (!element && !hitTestFrames(layouts, point, zoom)) {
+      // Double-click on empty canvas starts text, like Excalidraw.
+      startTextEdit(newTextElement({ x: point.x, y: point.y - (style.fontSize * LINE_HEIGHT) / 2 }), true);
+      return;
+    }
     const label = hitTestFrameLabel(layouts, point, zoom);
     if (label) {
       setDocSelection({ kind: "frame", frameId: label.frame.id });
@@ -1289,6 +1403,20 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     zoomToBounds,
     selectionBounds,
     openFilePicker,
+    editSelectedText: () => {
+      const [only] = selectedElements;
+      if (selectedElements.length !== 1 || only.type !== "text") return false;
+      startTextEdit(only, false);
+      return true;
+    },
+    pasteText: (text: string) => {
+      const center = { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 };
+      const element = newTextElement(center, text);
+      const placed = { ...element, x: center.x - element.width / 2, y: center.y - element.height / 2 };
+      setElements((prev) => [...prev, { ...placed, strokeColor: inkFor(center, placed.strokeColor) }]);
+      setSelectedIds(new Set([placed.id]));
+      setDocSelection(null);
+    },
     handleFlip: (axis: "h" | "v") => {
       if (selectedElements.length === 0) return;
       const around = getCommonBounds(selectedElements);
@@ -1339,6 +1467,10 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
         return;
       }
       if (e.key === "Enter") {
+        if (s.editSelectedText()) {
+          e.preventDefault();
+          return;
+        }
         if (s.cropPageId) {
           setCropPageId(null);
         } else if (e.shiftKey && s.docSelection?.kind === "page") {
@@ -1484,6 +1616,9 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
       if (text === CLIPBOARD_MARKER || (!text && clipboardRef.current)) {
         e.preventDefault();
         s.pasteClipboard();
+      } else if (text.trim()) {
+        e.preventDefault();
+        s.pasteText(text.replace(/\r\n/g, "\n"));
       }
     };
 
@@ -1643,7 +1778,11 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
     if (editingFrameId && name) setFrames((prev) => prev.map((f) => (f.id === editingFrameId && f.name !== name ? { ...f, name } : f)));
     setEditingFrameId(null);
   };
-  const showShapePanel = selectedElements.length > 0 || DRAWING_TOOLS.has(activeTool);
+  const panelMode = {
+    text: activeTool === "text" || textEdit !== null || selectedElements.some((el) => el.type === "text"),
+    shape: SHAPE_TOOLS.has(activeTool) || selectedElements.some((el) => el.type !== "text"),
+  };
+  const showShapePanel = panelMode.text || panelMode.shape;
   const canvasTool = spacePressed || isPanning ? "hand" : activeTool;
   const isEmpty = frames.length === 0 && elements.length === 0 && !fileDrag;
   const showCropBar = cropPageId !== null && !cropTemporary && !isDrawing;
@@ -1825,7 +1964,41 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
           )}
         </div>
 
-        {showShapePanel && <ShapePropertiesPanel style={style} onChange={handleStyleChange} />}
+        {showShapePanel && (
+          <ShapePropertiesPanel style={style} mode={panelMode} fonts={fonts} onAddFont={addFont} onChange={handleStyleChange} />
+        )}
+
+        {textEdit && (
+          <textarea
+            className="text-editor"
+            autoFocus
+            spellCheck={false}
+            value={textEdit.element.text}
+            style={{
+              left: (textEdit.element.x + scrollX) * zoom,
+              top: (textEdit.element.y + scrollY) * zoom,
+              width: Math.max(textEdit.element.width, textEdit.element.fontSize) * zoom + 8,
+              height: textEdit.element.height * zoom + 4,
+              font: `${textEdit.element.fontSize * zoom}px ${textEdit.element.fontFamily}`,
+              lineHeight: LINE_HEIGHT,
+              color: textEdit.element.strokeColor,
+              opacity: textEdit.element.opacity,
+              textAlign: textEdit.element.textAlign,
+            }}
+            onChange={(e) => {
+              const text = e.target.value;
+              setTextEdit((edit) => (edit ? { ...edit, element: fitText({ ...edit.element, text }) } : edit));
+            }}
+            onBlur={commitTextEdit}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+                e.preventDefault();
+                commitTextEdit();
+              }
+            }}
+          />
+        )}
 
         <div className="App-toolbar-container">
           <div className="Island">
@@ -1845,7 +2018,7 @@ export default function Whiteboard({ roomId, theme = "dark" }: WhiteboardProps) 
                   key={tool.type}
                   className={`ToolIcon ${activeTool === tool.type ? "ToolIcon--selected" : ""} ${tool.fillable ? "fillable" : ""}`}
                   onClick={() => setActiveTool(tool.type)}
-                  title={`${tool.type} (${tool.shortcut})`}
+                  title={`${TOOL_LABELS[tool.type] ?? tool.type} (${tool.shortcut})`}
                 >
                   <div className="ToolIcon__icon">
                     <tool.icon size={22} />

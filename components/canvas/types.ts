@@ -59,6 +59,7 @@ export interface FreedrawElement extends BaseElement {
   type: "freedraw";
   points: Point[];
   pressures: number[];
+  highlighter?: boolean;
 }
 
 export interface TextElement extends BaseElement {

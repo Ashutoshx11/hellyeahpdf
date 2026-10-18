@@ -101,6 +101,21 @@ export const EraserIcon = createIcon(
   </>
 );
 
+export const HighlighterIcon = createIcon(
+  <>
+    <path d="M9 19h-4v-4l9.4 -9.4a1.5 1.5 0 0 1 2.1 0l1.9 1.9a1.5 1.5 0 0 1 0 2.1z" />
+    <path d="M12.5 7.5l4 4" />
+    <path d="M14 21h7" />
+  </>
+);
+
+export const WhiteoutIcon = createIcon(
+  <>
+    <rect x="4" y="6" width="16" height="12" rx="1.5" />
+    <path d="M8 10h8M8 14h5" strokeDasharray="1.5 2" />
+  </>
+);
+
 // Image icon
 export const ImageIcon = createIcon(
   <>
