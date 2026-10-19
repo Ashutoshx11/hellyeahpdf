@@ -1,0 +1,112 @@
+# Merge PDFs: first worker milestone
+
+Implemented locally on 19 October 2026. This is the first slice of the [target architecture](hell-yeah-pdf-target-architecture.md), not the complete shared runtime.
+
+**Subsequent preview update:** Merge now also shows real source/result pages and bounded thumbnails. See the [PDF preview milestone](pdf-preview-milestone.md). The original worker-milestone scope and verification below remain recorded separately.
+
+## What changed, in plain English
+
+The Merge PDFs page still lets you select files, arrange them and download one PDF. Reading and merging those PDFs now happens in a dedicated browser worker rather than opening engine objects in the React screen.
+
+The page retains original files and lightweight inspection metadata. Every request identifies its job, session and input revision. Reordering, adding or removing a file clears the previous result, so Download again cannot silently represent a different list order.
+
+Cancel terminates the job's worker and preserves the selected originals. Cancelling inspection leaves unread files selected with a Retry reading PDFs action. An invalid PDF stays visibly attached to its own row; removing it does not discard valid inputs.
+
+The file list is locked during inspection/merge. Cancel and navigation remain available. Leaving the screen disposes its worker; late results cannot update the unmounted screen. There is no invisible background job or persistence of selected sources across navigation/reload.
+
+## Where the implementation lives
+
+| File | Responsibility |
+| --- | --- |
+| [merge-pdfs-page.tsx](../features/merge-pdfs/components/merge-pdfs-page.tsx) | Existing-style file list, upload/order controls and visible job status. |
+| [use-merge-pdfs.ts](../features/merge-pdfs/hooks/use-merge-pdfs.ts) | Original File references, route lifecycle, job orchestration, actions and download effects. |
+| [contracts.ts](../lib/document-runtime/contracts.ts) | Message shapes, identities, errors, limits and runtime validation. |
+| [merge-session.ts](../features/merge-pdfs/model/merge-session.ts) | Pure state transitions, locking, input revisions and output invalidation. |
+| [worker-client.ts](../lib/document-runtime/jobs/worker-client.ts) | One active job, matching messages, timeout, hard cancellation and worker disposal. |
+| [pdf-transform.worker.ts](../workers/pdf-transform.worker.ts) | Browser-only worker entry; no React or DOM processing. |
+| [execute-pdf-job.ts](../lib/document-runtime/operations/execute-pdf-job.ts) | Dispatch inspection/merge and report stage progress. |
+| [pdf-lib-adapter.ts](../lib/document-runtime/engines/pdf-lib-adapter.ts) | Read sources, inspect pages, merge and reopen the output for a page-count check. |
+| [download.ts](../lib/document-runtime/exports/download.ts) | Browser file delivery and delayed object-URL cleanup. |
+| [runtime tests](../tests/document-runtime) | Real PDF operation and worker-client verification with Node's built-in runner. |
+| [feature tests](../tests/features/merge-pdfs) | Pure merge-session state, revision and invalidation verification. |
+| [architecture tests](../tests/architecture) | Resolved imports, feature/layer boundaries and local dependency cycles. |
+
+The route dispatcher selects the new Merge screen only. Other page tools and GST/invoice/POS processing remain on their existing paths. The legacy merge helper is retained during this transition but is not used by the new screen.
+
+The [project structure guide](project-structure.md) documents the subsequent organization pass. It separates this feature's UI/controller/model from shared worker execution without changing the public route or export behavior.
+
+Each request currently uses a fresh dedicated worker. This keeps handle ownership and cancellation simple, at the cost of reinitializing the library. Original files are reopened for merge after inspection; a persistent engine/document cache is deliberately not part of this slice.
+
+## Try it locally
+
+```bash
+npm ci
+npm run dev
+```
+
+Open [Merge PDFs on localhost:3000](http://localhost:3000/tools/merge-pdfs).
+
+Create harmless sample inputs with:
+
+```bash
+npm run test:fixtures
+```
+
+The command prints a newly created temporary directory containing:
+
+- `01-alpha.pdf`: two clearly labeled pages.
+- `02-beta.pdf`: one clearly labeled page with a different width.
+- `03-rotated.pdf`: a rotated page for geometry inspection.
+- `04-invalid.pdf`: deliberately malformed data for error recovery.
+
+These files contain synthetic content only. They are not placed in the public site or committed as binary fixtures.
+
+## Your manual test checklist
+
+1. Select alpha and beta. Wait for local inspection. Confirm the list reports two files and three pages.
+2. Click Merge & download. Open the PDF: ALPHA 1, ALPHA 2, BETA 1 should appear in that order.
+3. Move beta above alpha. The old Download again action must disappear. Merge again: BETA 1, ALPHA 1, ALPHA 2 should be the new order.
+4. Use Download again without editing the list. It should deliver the same current result.
+5. Add the malformed input. Confirm an actionable error is attached to that row and merging is disabled. Remove that row; the original good files should remain usable.
+6. With sufficiently large inputs, cancel inspection. Sources should remain selected, with Retry reading PDFs available. Retry without selecting the files again.
+7. Cancel a merge. Confirm no cancelled output becomes the current result, files remain selected and another merge can run. Tiny inputs can finish too quickly to click Cancel; that is normal.
+8. While work is active, confirm add/remove/reorder controls are locked. Navigate away and return: there should be no late result or permanently busy state. Returning starts a new empty merge context.
+9. Test light/dark mode and a narrow viewport. Reordering controls should remain accessible on mobile.
+10. Try the existing Rotate PDF page too; its separate processing path should still work.
+
+The shared theme toggle also received a hydration fix: a saved light preference previously changed the first client icon/label relative to server HTML. The initial render now matches before resolving the theme, and the toggle uses Phosphor icons.
+
+## Automated verification
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+The test command is verified with Node.js 22.23.1 and uses native TypeScript stripping plus the built-in test runner in single-process mode. It requires a Node version supporting those flags; it installs no extra test framework. Single-process mode also makes individual test results explicit in the execution environment used here.
+
+The focused suite covers:
+
+- Local import resolution, feature/shared-layer boundaries and dependency cycles after the organization pass.
+- Actual merged text operators, page order, geometry and rotation after reopening output.
+- Repeated merges with a changed order and duplicate display names.
+- Partial inspection errors and input/count/size/protocol validation.
+- Output invalidation when inputs/order change and source preservation on cancellation.
+- Job/session/revision matching, wrong-source results, worker failure, timeout, startup/postMessage failure, disposal and retry.
+
+The original local browser verification exercises actual built workers/downloaded PDFs, order changes, repeat downloads, malformed-input recovery, controlled-startup cancellation/retry, inspection retry, light/mobile rendering and the legacy rotate path. Its controlled-startup cancellation case is not a large-file performance benchmark. A committed Playwright preview/download suite was subsequently added with the preview milestone; no CI pipeline has been added.
+
+An additional production-browser check cancelled a genuinely active merge after receiving worker progress on a synthetic 3,000-page PDF, then removed that source and successfully merged smaller inputs. This checks in-flight recovery, not a maximum-size or low-memory-device performance guarantee.
+
+## Limits and deliberate omissions
+
+- Up to 30 PDFs; 250 MB per file and 500 MB combined. These are input guards, not a guarantee that a low-memory device can process the maximum safely.
+- One inspection or merge job at a time, with a three-minute timeout. Retry may need a smaller selection on a slow device.
+- Protected files are not unlocked; no password UI or password storage was added.
+- Output is reopened and its page count checked. This does not certify visual fidelity, bookmarks, forms, signatures or every PDF structure. Those are not guaranteed to be preserved.
+- The original worker slice did not add a renderer; the subsequent preview milestone adds PDF.js separately. Image-aware compression, OCR, a general workflow executor, global runtime provider and persistent project archive remain unimplemented.
+- No document uploads, new external processing service or production deployment is part of these local changes.
+
+Next, test representative real-world documents and devices, including the new preview path, before extending the runtime to more operations.

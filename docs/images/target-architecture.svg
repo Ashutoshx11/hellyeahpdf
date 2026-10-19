@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="940" viewBox="0 0 1200 940" role="img" aria-labelledby="title description">
   <title id="title">Hell Yeah PDF: proposed shared browser document runtime</title>
-  <desc id="description">Proposed design, not implemented. Existing tool screens, invoice and POS models, and workflows call a shared session, revision, registry and scheduler layer on the main thread. Jobs execute through operations and engine adapters in a dedicated worker. Returned artifacts are versioned and separately consumed by previews and download or print requests. Original sources stay recoverable.</desc>
+  <desc id="description">Target design, partly started with Merge worker jobs, result ownership and a PDF.js preview adapter. The full design connects tools, business models and workflows to shared sessions, operations, scheduling, engine workers and versioned artifacts. A general registry, scheduling and cross-tool integration remain planned.</desc>
   <defs>
     <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="0.8" fill="#d7d2c8" opacity="0.65"/>
@@ -27,7 +27,7 @@
   <path d="M52 99 Q335 91 659 98" fill="none" stroke="#cad7e6" stroke-width="17" stroke-linecap="round" opacity="0.78"/>
   <text x="52" y="104" class="heading">Keep the UI. Share the document work.</text>
   <path d="M916 28 L1124 30 Q1140 30 1138 45 L1137 65 Q1137 78 1123 77 L914 76 Q902 76 903 63 L903 43 Q903 29 916 28Z" fill="#f4e9d8" stroke="#b9a181" stroke-width="1.2"/>
-  <text x="1020" y="59" text-anchor="middle" class="eyebrow" style="fill:#705638">PROPOSED · NOT BUILT</text>
+  <text x="1020" y="59" text-anchor="middle" class="eyebrow" style="fill:#705638">TARGET · PARTLY BUILT</text>
 
   <text x="64" y="157" class="eyebrow">MAIN THREAD / INTERFACE + STATE</text>
   <path d="M76 186 Q213 183 339 187 Q353 187 352 202 L351 283 Q351 297 337 296 L76 295 Q62 295 64 281 L64 201 Q64 187 76 186Z" fill="#fffefa" class="box"/>

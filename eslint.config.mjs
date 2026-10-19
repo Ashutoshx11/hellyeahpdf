@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "musicblocks/**",
     "musicblocks-pr-8638/**",
+    "public/pdfjs/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

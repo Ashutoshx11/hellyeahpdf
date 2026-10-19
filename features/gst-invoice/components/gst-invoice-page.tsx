@@ -20,7 +20,7 @@ import {
 } from "react-icons/pi"
 import { toast } from "sonner"
 
-import PixelSoftPillButton from "@/components/pixel-perfect/soft-pill-button"
+import PixelSoftPillButton from "@/components/ui/pixel-soft-pill-button"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import {
   GST_STATES,
@@ -41,7 +41,7 @@ import {
   type GstLineItem,
   type GstOtherCharges,
   type GstSeller,
-} from "@/lib/gst-invoice"
+} from "../model/gst-invoice"
 
 const DRAFT_KEY = "hell-yeah-pdf-gst-invoice-draft"
 const TEMPLATE_KEY = "hell-yeah-pdf-gst-invoice-template"

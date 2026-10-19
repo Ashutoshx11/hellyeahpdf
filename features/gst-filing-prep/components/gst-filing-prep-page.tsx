@@ -33,7 +33,7 @@ import {
   type GstPrepMode,
   type GstPrepOptions,
   type GstPrepOutput,
-} from "@/lib/gst-filing-tools"
+} from "../lib/gst-filing-tools"
 
 const modeOptions: Array<{ value: GstPrepMode; label: string; helper: string; icon: typeof PiFilePdf }> = [
   { value: "single", label: "Single filing", helper: "Merge, select pages and fit one filing set to portal limits.", icon: PiFilePdf },
@@ -168,7 +168,7 @@ export function GstFilingPrepPage() {
     setOutputs([])
     setError(null)
     try {
-      const { processGstFiling } = await import("@/lib/gst-filing-tools")
+      const { processGstFiling } = await import("../lib/gst-filing-tools")
       const prepared = await processGstFiling(mode, files, options, mappings, setProgress)
       setOutputs(prepared)
       const allReady = prepared.every((output) => output.withinLimit) && prepared.length <= portal.fileLimit

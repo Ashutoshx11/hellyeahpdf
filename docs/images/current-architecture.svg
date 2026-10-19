@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="790" viewBox="0 0 1200 790" role="img" aria-labelledby="title description">
   <title id="title">Hell Yeah PDF: the current application architecture</title>
-  <desc id="description">Next.js routes and their catalog select a tool inside the shared workspace shell. Browser tool code handles PDF page operations, invoice and POS generation, or scan and filing preparation. Each feature currently owns its processing and PDF or ZIP output lifecycle. A shared worker runtime is not implemented yet.</desc>
+  <desc id="description">Next.js routes select tool screens inside the workspace shell. Merge inspects and combines files in a dedicated worker and uses a separate PDF.js preview adapter with bounded thumbnails. Other tools retain feature-specific processing. The broader cross-tool runtime remains a target.</desc>
   <defs>
     <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="0.8" fill="#d7d2c8" opacity="0.65"/>
@@ -44,13 +44,13 @@
   <path d="M451 178 Q593 175 728 179 M445 191 L445 268 Q445 279 458 280 L723 280" class="echo"/>
   <text x="466" y="214" class="label">WorkspaceShell</text>
   <text x="466" y="242" class="body">Sidebar · theme · navigation</text>
-  <text x="466" y="266" class="code">components/workspace-shell</text>
+  <text x="466" y="266" class="code">components/workspace/</text>
 
   <path d="M833 175 Q976 171 1117 176 Q1131 176 1130 190 L1129 270 Q1130 284 1116 284 L833 282 Q820 283 821 268 L820 190 Q820 176 833 175Z" fill="#fffefa" class="box"/>
   <path d="M831 178 Q972 175 1120 180 M824 192 L825 268 Q825 278 838 279 L1112 281" class="echo"/>
   <text x="846" y="214" class="label">Selected tool screen</text>
   <text x="846" y="242" class="body">Inputs · options · live state</text>
-  <text x="846" y="266" class="code">components/*-page.tsx</text>
+  <text x="846" y="266" class="code">features/*/components/</text>
 
   <path d="M371 230 Q402 227 428 230" class="arrow"/>
   <path d="M752 230 Q781 232 807 230" class="arrow"/>
@@ -66,15 +66,15 @@
   <path d="M88 446 Q182 442 276 447" fill="none" stroke="#e8cda3" stroke-width="13" stroke-linecap="round" opacity="0.65"/>
   <text x="88" y="450" class="label">PDF page tools</text>
   <text x="88" y="481" class="body">Merge · split · rotate · ZIP</text>
-  <text x="88" y="508" class="code">lib/pdf-page-tools.ts</text>
-  <text x="88" y="533" class="body">pdf-lib + JSZip</text>
+  <text x="88" y="508" class="code">Merge + page-management features</text>
+  <text x="88" y="533" class="body">Merge worker + PDF.js preview</text>
 
   <path d="M455 399 Q600 398 748 401 Q763 401 761 416 L763 540 Q761 555 747 554 L455 553 Q441 554 442 540 L441 414 Q441 400 455 399Z" fill="#fffefa" class="box"/>
   <path d="M454 403 Q599 400 749 405 M446 419 L445 538 Q444 550 459 550 L745 551" class="echo"/>
   <path d="M467 446 Q566 441 663 446" fill="none" stroke="#cbd7e6" stroke-width="13" stroke-linecap="round" opacity="0.72"/>
   <text x="466" y="450" class="label">Invoice + POS</text>
   <text x="466" y="481" class="body">Typed data + tax calculations</text>
-  <text x="466" y="508" class="code">lib/gst-invoice.ts</text>
+  <text x="466" y="508" class="code">Feature models + writers</text>
   <text x="466" y="533" class="body">Feature-owned PDF writers</text>
 
   <path d="M833 400 Q979 397 1124 401 Q1139 401 1137 416 L1138 540 Q1138 555 1123 554 L834 553 Q819 554 821 540 L820 414 Q820 400 833 400Z" fill="#fffefa" class="box"/>
@@ -94,5 +94,5 @@
   <text x="600" y="680" text-anchor="middle" class="body">An output outcome, not a shared runtime yet.</text>
 
   <path d="M54 726 Q596 722 1145 726" fill="none" stroke="#d7d2c8" stroke-width="1.2"/>
-  <text x="56" y="758" class="body">Today, each feature owns its processing lifecycle. A shared worker runtime is the next architectural step.</text>
+  <text x="56" y="758" class="body">Merge has worker jobs + bounded PDF previews. Other tools retain feature-specific processing.</text>
 </svg>

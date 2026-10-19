@@ -1,6 +1,6 @@
 "use client"
 
-import { SignatureCardGraphic } from "@/components/signature-card-graphic"
+import { SignatureCardGraphic } from "./signature-card-graphic"
 import type { IconType } from "react-icons"
 
 type ToolGraphicProps = {

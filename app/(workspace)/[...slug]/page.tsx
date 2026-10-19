@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 
-import { WorkspacePage } from "@/components/workspace-page"
-import { getWorkspaceRoute, workspaceRoutes } from "@/lib/workspace-routes"
+import { WorkspacePage } from "../_components/workspace-page"
+import { getWorkspaceRoute, workspaceRoutes } from "@/lib/navigation/workspace-routes"
 
 export function generateStaticParams() {
   return workspaceRoutes.map((route) => ({ slug: route.path.split("/").filter(Boolean) }))

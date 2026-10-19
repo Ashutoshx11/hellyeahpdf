@@ -25,8 +25,8 @@ import {
   Upload,
 } from "lucide-react"
 
-import type { PageToolInput, PageToolOptions, PageToolOutput, PageToolSlug } from "@/lib/pdf-page-tools"
-import type { WorkspaceRoute } from "@/lib/workspace-routes"
+import type { PageToolInput, PageToolOptions, PageToolOutput, PageToolSlug } from "../lib/pdf-page-tools"
+import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
 const toolConfigs: Record<PageToolSlug, {
   icon: typeof FileText
@@ -167,7 +167,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     setLastOutput(null)
 
     try {
-      const { processPageTool } = await import("@/lib/pdf-page-tools")
+      const { processPageTool } = await import("../lib/pdf-page-tools")
       const output = await processPageTool(tool, files, options, setProgress)
       setProgress(100)
       setLastOutput(output)

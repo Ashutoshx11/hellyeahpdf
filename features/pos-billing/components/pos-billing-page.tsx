@@ -29,7 +29,7 @@ import {
 } from "react-icons/pi"
 import { toast } from "sonner"
 
-import PixelSoftPillButton from "@/components/pixel-perfect/soft-pill-button"
+import PixelSoftPillButton from "@/components/ui/pixel-soft-pill-button"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import {
   DEFAULT_POS_PRODUCTS,
@@ -45,7 +45,7 @@ import {
   type PosReceipt,
   type PosShop,
   type PosTotals,
-} from "@/lib/pos-billing"
+} from "../model/pos-billing"
 
 const DRAFT_KEY = "hell-yeah-pdf-pos-draft"
 const PRODUCTS_KEY = "hell-yeah-pdf-pos-products"

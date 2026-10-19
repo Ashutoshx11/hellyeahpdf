@@ -12,6 +12,11 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
+
+# Generated from the pinned pdfjs-dist dependency by predev/prebuild.
+/public/pdfjs/
 
 # next.js
 /.next/

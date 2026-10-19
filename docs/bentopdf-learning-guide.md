@@ -4,7 +4,13 @@ A practical guide to the architecture, the code worth studying, and the engineer
 
 Written on 17 October 2026. BentoPDF source reviewed: version **2.8.8**, commit **`167b7e8f90adcd7db37bc98b3ed1ece80ae72872`**. Hell Yeah PDF comparison: commit **`c171dba`**. Recheck those snapshots when either project changes.
 
+**Project update, 19 October 2026:** our first worker-backed merge slice and focused tests have since been implemented. See the [merge milestone guide](merge-worker-milestone.md). The current-state comparison later in this study refers to the pinned pre-migration baseline above.
+
+**Organization update:** tool screens and domain helpers now live under `features/`, while shared UI and worker execution remain separate. Repository links below follow the moved files; historical behavior descriptions still refer to the pinned snapshot. Use the [current structure guide](project-structure.md) for the implemented tree.
+
 ## How to use this document
+
+For a friendly introduction to our own app and its architecture terms, start with [Understanding Hell Yeah PDF, together](understanding-hell-yeah-pdf.md). Then return here for the reference-source study and engine details.
 
 If you are learning the subject, start with sections 1–4, trace the merge example in section 5, then work through the exercises in section 17. You do not need to understand the editing engine on your first pass.
 
@@ -211,7 +217,7 @@ An operation shared with GST filing prep could return the same merged bytes. The
 
 ## 6. What compression actually means
 
-Our current `compressPdf` function rewrites a document with object streams. That can reduce structural overhead, but it does not implement image resampling. Read [our current implementation](../lib/pdf-page-tools.ts) alongside BentoPDF's compression helper. [B10]
+Our current `compressPdf` function rewrites a document with object streams. That can reduce structural overhead, but it does not implement image resampling. Read [our current implementation](../features/page-management/lib/pdf-page-tools.ts) alongside BentoPDF's compression helper. [B10]
 
 | Approach | What changes | Main benefit | Main tradeoff |
 | --- | --- | --- | --- |
@@ -373,7 +379,7 @@ This table describes the checked-in source at `c171dba`, not the text on dashboa
 | GST filing prep | Merge/select, numbering, page-group splitting, manual annexure labels. | Reuse processing, improve compression, evaluate reviewed index extraction. |
 | Edit/conversion/security/AI/collaboration category routes | Generic workspace fallback in the current route dispatcher. | Treat these as capability gaps, not completed tools. |
 
-Source entry points: [route dispatcher](../components/workspace-page.tsx), [page operations](../lib/pdf-page-tools.ts), [workflow builder](../components/workflow-builder-page.tsx), [scan](../components/scan-document-page.tsx), [GST filing operations](../lib/gst-filing-tools.ts), [invoice](../components/gst-invoice-page.tsx), and [POS](../components/pos-billing-page.tsx).
+Source entry points: [route dispatcher](../app/(workspace)/_components/workspace-page.tsx), [page operations](../features/page-management/lib/pdf-page-tools.ts), [workflow builder](../features/workflows/components/workflow-builder-page.tsx), [scan](../features/scan/components/scan-document-page.tsx), [GST filing operations](../features/gst-filing-prep/lib/gst-filing-tools.ts), [invoice](../features/gst-invoice/components/gst-invoice-page.tsx), and [POS](../features/pos-billing/components/pos-billing-page.tsx).
 
 The architecture work should make those existing working tools more consistent while giving us a reliable way to implement the remaining categories.
 
@@ -401,7 +407,8 @@ For the detailed project-specific design, read [Hell Yeah PDF: proposed browser 
 The central design is to preserve our current UI and introduce a shared browser runtime. Uploaded PDFs, generated invoices/receipts and captured images keep explicit source/editing models while sharing jobs, rendering, output artifacts and export handling.
 
 ```text
-components/                       Existing React tool screens
+features/                         Feature-owned React screens, controllers and models
+components/                       Shared workspace/theme/UI components
 lib/document-runtime/
   contracts.ts                    Input/output, options, errors and events
   operations/                     Engine-independent operation definitions

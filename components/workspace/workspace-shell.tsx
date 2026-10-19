@@ -4,11 +4,11 @@ import * as React from "react"
 import Link from "next/link"
 import { PiMagnifyingGlass as Search, PiPlus as Plus, PiSidebarSimple as PanelLeft } from "react-icons/pi"
 
-import { AppSidebar } from "@/components/app-sidebar"
-import { BackgroundGradient } from "@/components/background-gradient"
-import { CornerDecorator } from "@/components/corner-decorator"
-import { ThemeToggle } from "@/components/theme-toggle"
-import { WorkspaceSettings } from "@/components/workspace-settings"
+import { AppSidebar } from "@/components/workspace/app-sidebar"
+import { BackgroundGradient } from "@/components/graphics/background-gradient"
+import { CornerDecorator } from "@/components/graphics/corner-decorator"
+import { ThemeToggle } from "@/components/theme/theme-toggle"
+import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 const SIDEBAR_MIN = 220

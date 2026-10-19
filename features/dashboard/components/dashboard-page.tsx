@@ -3,9 +3,9 @@
 import * as React from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
-import { PdfScenicBackground } from "@/components/pdf-scenic-background"
+import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
-import { ToolCardGraphic } from "@/components/tool-card-graphics"
+import { ToolCardGraphic } from "./graphics/tool-card-graphics"
 import type { IconType } from "react-icons"
 import {
   PiArrowClockwise,

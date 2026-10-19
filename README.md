@@ -9,9 +9,17 @@ A browser-first workspace for everyday PDF tasks, scanning, invoices and point-o
 
 **Build useful tools. Keep document work local. Make the exported file correct.**
 
-This project is under active development. Several tools have real implementations; other dashboard links are still placeholders. The shared worker-based document runtime described below is our proposed direction, not an already shipped subsystem.
+This project is under active development. Several tools have real implementations; other dashboard links are still placeholders. Merge PDFs now has worker-based inspection/merging, cancellation/retry, revision-aware results and real PDF.js page previews. The broader cross-tool runtime below remains a proposed direction.
 
 [Get started](#get-started) · [What works today](#what-works-today) · [Current architecture](#current-architecture) · [Architecture direction](#architecture-direction) · [Contribute](#contributing) · [Detailed blueprint](docs/hell-yeah-pdf-target-architecture.md)
+
+New to the architecture? Start with [Understanding Hell Yeah PDF, together](docs/understanding-hell-yeah-pdf.md): a friendly, example-led explanation of the app, the technical terms, the proposed approach and how to help build it.
+
+Want to try the first implementation? See [the merge milestone and testing guide](docs/merge-worker-milestone.md), including how to generate harmless sample PDFs.
+
+The next slice adds [PDF previews and bounded thumbnails](docs/pdf-preview-milestone.md). The preview opens the same merged Blob that is downloaded, not a separate reconstruction.
+
+Want to change the code? Use the [current folder and ownership map](docs/project-structure.md), [contributor checklist](CONTRIBUTING.md) and [documentation index](docs/README.md). Tool code is grouped under `features/`; shared UI and the worker runtime have separate homes.
 
 ## Why this project exists
 
@@ -31,12 +39,12 @@ Local processing does **not** mean the site makes zero network requests or is al
 
 ## What works today
 
-This is an implementation inventory, not a certification that every input format or edge case has been tested. The source of truth for active screens is [the route dispatcher](components/workspace-page.tsx).
+This is an implementation inventory, not a certification that every input format or edge case has been tested. The source of truth for active screens is [the route dispatcher](app/(workspace)/_components/workspace-page.tsx).
 
 | Area | Current implementation | Important boundary |
 | --- | --- | --- |
 | Workspace | Dashboard, tool discovery, searchable/resizable sidebar, light/dark themes and settings. | Some listed destinations still use the generic fallback screen. |
-| Page management | Merge, split, alternate/mix, pages per sheet, flip/mirror, organize, rotate, crop/resize and PDF-to-ZIP. | Built with pdf-lib/JSZip; advanced document structures need explicit preservation testing. |
+| Page management | Merge, split, alternate/mix, pages per sheet, flip/mirror, organize, rotate, crop/resize and PDF-to-ZIP. Merge has worker jobs, cancellation, stale-result protection, real original/result previews, page navigation and bounded thumbnails. | The new viewer is currently integrated into Merge only. Other page tools remain on their existing path. Advanced document structures need explicit preservation testing. |
 | Compression | Structural PDF rewriting with object streams. | Not an image-resampling or quality-aware compression engine. Some files may not shrink. |
 | Scan | Image selection/camera capture input, page ordering/rotation, color adjustments and PDF export. | Not a shipped OCR engine; camera capture behavior depends on browser/device support. |
 | GST invoice | Guided editor, editable live preview, calculations, local drafts/templates and PDF export. | Structured invoice editing is not arbitrary text editing inside an uploaded PDF. |
@@ -51,7 +59,7 @@ If an interface description promises more than the implementation does, correcti
 
 ### Requirements
 
-- Node.js **20.9 or newer**, matching the installed Next.js package's minimum. The current development workspace uses Node.js 22.
+- Node.js **22.13+ on the 22.x line, or 24+**, matching the pinned PDF.js package's supported engines. The current development workspace uses Node.js 22.23.1.
 - npm and Git.
 - A modern browser for file APIs, canvas and local storage. Some capabilities vary by device/browser.
 
@@ -78,13 +86,21 @@ git switch -c improve/describe-your-change
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the Next.js development server. |
+| `npm run dev` | Copy pinned PDF.js assets locally, then start the development server. |
 | `npm run typecheck` | Check TypeScript without emitting JavaScript. |
 | `npm run lint` | Run ESLint with the repository's configuration. |
-| `npm run build` | Create the production build; currently uses `next build --webpack`. |
+| `npm test` | Run architecture-boundary, merge operation, state and worker-client tests with Node's built-in test runner. |
+| `npm run test:architecture` | Check local imports, layer/feature boundaries and dependency cycles. |
+| `npm run test:fixtures` | Generate synthetic PDFs and a deliberately malformed input in a new temporary directory. |
+| `npm run test:browser` | Run Playwright preview/download checks against a running server. See the preview guide for browser setup. |
+| `npm run assets:pdfjs` | Copy the installed PDF.js worker, fonts, maps and decoders into ignored public assets; no network download. |
+| `npm run build` | Prepare PDF.js assets and create the production Webpack build. |
 | `npm start` | Serve an existing production build. |
+| `npm run check` | Run tests, TypeScript and ESLint together. |
 
 Use the committed `package-lock.json` with `npm ci` for a reproducible install. Do not change dependencies or regenerate the lockfile incidentally in a UI/docs PR.
+
+The focused unit test command uses Node's native TypeScript-stripping and test-isolation flags; it is verified with Node.js 22.23.1. Browser tests use Playwright and need Chromium installed separately.
 
 > Framework note: read [AGENTS.md](AGENTS.md) and the relevant installed guides in `node_modules/next/dist/docs/` before changing Next.js code. This repository explicitly warns that its framework version can differ from familiar examples. Avoid pasting Vite or older Next.js integration code unchanged.
 
@@ -97,12 +113,13 @@ Use the committed `package-lock.json` with `npm ci` for a reproducible install. 
 | UI primitives | shadcn/ui-style local components and Radix primitives. |
 | New product icons | Phosphor through `react-icons/pi`; some older code still uses Lucide. |
 | PDF creation/page operations | `pdf-lib`. |
+| Actual PDF page previews | Pinned `pdfjs-dist` behind a lazy renderer adapter; worker/assets served from this application. |
 | ZIP output | `jszip`. |
 | Themes and feedback | `next-themes` and Sonner. |
 | Local data | Browser file objects, component state and feature-specific LocalStorage records. |
 | Analytics | Vercel Analytics in the root layout. |
 
-Exact dependency versions live in [package.json](package.json) and [package-lock.json](package-lock.json). PDF.js previews, OCR/native editing engines, a shared job scheduler and an IndexedDB project store are **proposals**, not installed infrastructure described by this table.
+Exact dependency versions live in [package.json](package.json) and [package-lock.json](package-lock.json). PDF.js previews are implemented for Merge. OCR/native editing engines, a general shared job scheduler and an IndexedDB project store remain **proposals**.
 
 ## Current architecture
 
@@ -111,68 +128,77 @@ Exact dependency versions live in [package.json](package.json) and [package-lock
 ### Follow one request
 
 1. [app/page.tsx](app/page.tsx) redirects `/` to `/dashboard`.
-2. [The catch-all workspace route](<app/(workspace)/[...slug]/page.tsx>) resolves known paths from [workspace-routes.ts](lib/workspace-routes.ts). `generateStaticParams` lists the known routes; `dynamicParams = false` excludes unknown ones.
-3. [The workspace layout](<app/(workspace)/layout.tsx>) supplies [WorkspaceShell](components/workspace-shell.tsx): shared navigation, theme surface and layout.
-4. [WorkspacePage](components/workspace-page.tsx) dispatches to an implemented tool screen or the generic fallback. Adding a catalog entry alone does not implement a tool.
-5. The selected Client Component owns its inputs, progress, errors and preview. It calls feature helpers or PDF-writing functions, then hands the result to browser download/print code.
+2. [The catch-all workspace route](<app/(workspace)/[...slug]/page.tsx>) resolves known paths from [workspace-routes.ts](lib/navigation/workspace-routes.ts). `generateStaticParams` lists the known routes; `dynamicParams = false` excludes unknown ones.
+3. [The workspace layout](<app/(workspace)/layout.tsx>) supplies [WorkspaceShell](components/workspace/workspace-shell.tsx): shared navigation, theme surface and layout.
+4. [WorkspacePage](app/(workspace)/_components/workspace-page.tsx) dispatches to an implemented tool screen or the generic fallback. Adding a catalog entry alone does not implement a tool.
+5. The selected feature owns its inputs, progress, errors and preview. Its screen/controller calls feature helpers or PDF-writing functions, then hands the result to browser download/print code.
 
-There is no shared worker/job runtime in this path today. Heavy processing can still occupy the main thread. The aim of the architecture work is to improve that boundary, not to claim it is already solved.
+Merge has a route-owned controller/model under `features/merge-pdfs/` and worker/job path under `lib/document-runtime/`. It inspects PDFs and merges them off the main thread, terminates on cancellation/navigation, and invalidates output when source order changes. Shared preview components call a separate PDF.js adapter: document parsing runs in its worker and canvas painting remains on the page. Other tools retain their existing paths. A global runtime provider, general operation registry and workflow executor are not implemented yet.
 
 ### Three existing processing paths
 
-**Uploaded PDFs:** [page-management-tool-page.tsx](components/page-management-tool-page.tsx) calls `processPageTool` in [pdf-page-tools.ts](lib/pdf-page-tools.ts). Current input objects include original files, bytes, page counts and live `PDFDocument` instances. GST filing prep has its own helpers in [gst-filing-tools.ts](lib/gst-filing-tools.ts).
+**Uploaded PDFs:** [the merge screen](features/merge-pdfs/components/merge-pdfs-page.tsx) renders file controls and status; [its controller](features/merge-pdfs/hooks/use-merge-pdfs.ts) keeps original files/metadata and sends inspection/merge jobs through a worker client. The other page tools use [page-management-tool-page.tsx](features/page-management/components/page-management-tool-page.tsx) and `processPageTool` in [pdf-page-tools.ts](features/page-management/lib/pdf-page-tools.ts); their inputs still include bytes and live `PDFDocument` instances. GST filing prep retains its own helpers in [gst-filing-tools.ts](features/gst-filing-prep/lib/gst-filing-tools.ts).
 
-**Generated documents:** invoice types/calculations live in [gst-invoice.ts](lib/gst-invoice.ts), and POS types/calculations in [pos-billing.ts](lib/pos-billing.ts). Their screens still contain PDF writers. Preview editing changes business data; it is not a native PDF-content editor. Completed POS sales capture receipt snapshots that must remain stable after later catalog changes.
+**Generated documents:** invoice types/calculations live in [gst-invoice.ts](features/gst-invoice/model/gst-invoice.ts), and POS types/calculations in [pos-billing.ts](features/pos-billing/model/pos-billing.ts). Their screens still contain PDF writers. Preview editing changes business data; it is not a native PDF-content editor. Completed POS sales capture receipt snapshots that must remain stable after later catalog changes.
 
-**Scans:** [scan-document-page.tsx](components/scan-document-page.tsx) owns image inputs, canvas preparation and PDF generation. Browser/device interaction stays distinct from engine-independent document processing.
+**Scans:** [scan-document-page.tsx](features/scan/components/scan-document-page.tsx) owns image inputs, canvas preparation and PDF generation. Browser/device interaction stays distinct from engine-independent document processing.
 
 ## Repository map
 
 ```text
-app/
-  layout.tsx                      Theme provider, toasts, metadata, analytics
-  page.tsx                        Redirect to dashboard
-  globals.css                     Shared design tokens and global styles
+app/                               Next.js routing, providers and global styles
   (workspace)/
-    layout.tsx                    Workspace shell boundary
-    [...slug]/page.tsx             Known-route lookup and screen dispatch
+    layout.tsx                     Workspace shell boundary
+    [...slug]/page.tsx              Known-route lookup
+    _components/workspace-page.tsx Tool/fallback screen composition
 
-components/
-  app-sidebar.tsx                 Navigation groups and search
-  workspace-shell.tsx             Shared workspace and sidebar behavior
-  workspace-page.tsx              Implemented tool/fallback dispatch
-  dashboard-page.tsx              Tool discovery and category presentation
-  page-management-tool-page.tsx   PDF page-tool interface
-  scan-document-page.tsx          Image/camera-to-PDF interface
-  workflow-builder-page.tsx       Locally saved scan recipes
-  gst-invoice-page.tsx            Invoice editor, preview and current writer
-  pos-billing-page.tsx            Sale/payment/receipt flow and current writer
-  gst-filing-prep-page.tsx         Filing preparation and result review
-  tool-card-graphics.tsx          Dashboard document illustrations
-  ui/                            Shared interface primitives
-  pixel-perfect/                 Existing button treatment used by some tools
+features/                          Tool-specific ownership
+  dashboard/                       Discovery screen and document illustrations
+  merge-pdfs/
+    components/                    Upload/order/status UI
+    hooks/                         Job lifecycle and download orchestration
+    model/                         Pure merge-session state
+  page-management/                 Existing page-tool UI and legacy operations
+  gst-invoice/                     Invoice editor, preview and domain model
+  pos-billing/                     Sale/payment/receipt UI and domain model
+  gst-filing-prep/                  Filing setup, preparation and results
+  scan/                            Image/camera-to-PDF experience
+  workflows/                       Locally saved scan recipes
+
+components/                        Shared interface, not feature screens
+  document-preview/                PDF viewer, bounded page rail and source thumbnails
+  workspace/                       Sidebar, shell and settings
+  theme/                           Provider and theme toggle
+  graphics/                        Shared background/corner decoration
+  navigation/                      Retained navigation template components
+  ui/                              Shared primitives and existing button treatments
+hooks/                             Shared viewport hook
 
 lib/
-  workspace-routes.ts             Route metadata, not capability certification
-  pdf-page-tools.ts               Current page transformation implementations
-  gst-invoice.ts                 Invoice domain model and calculations
-  pos-billing.ts                 POS domain model and calculations
-  gst-filing-tools.ts             Filing preparation helpers and presets
-  utils.ts                       Small shared utilities
+  navigation/workspace-routes.ts   Route metadata, not capability certification
+  utils.ts                         Small shared utilities
+  document-runtime/                Typed jobs, worker client, operations,
+                                   pdf-lib/PDF.js adapters, bounded preview work
+                                   and artifact download helper
+workers/                           Merge/inspection worker entry point
 
-public/                          Brand assets, illustrations and static files
-docs/
-  bentopdf-learning-guide.md      Source-based reference study and exercises
-  hell-yeah-pdf-target-architecture.md
-                                 Detailed proposed architecture/migration
-  images/                        Editable SVG diagrams for this README
+tests/
+  architecture/                    Import/layer/feature boundaries and cycles
+  document-runtime/                Actual PDF operations and worker lifecycle
+  features/merge-pdfs/              Pure state/revision regression tests
+  browser/                         Playwright preview/download regression tests
+scripts/create-merge-fixtures.mjs   Synthetic test-file generator
+scripts/sync-pdfjs-assets.mjs       Version-matched local renderer assets
+public/                            Stable brand assets and static files
+docs/                              Current structure, implementation guides,
+                                   learning material, plans and editable diagrams
 ```
 
-The two architecture documents contain proposed folders that are intentionally absent from this current-state tree.
+See the [full structure and ownership guide](docs/project-structure.md) for import rules, exact source entry points and how to add a tool. The architecture documents describe a broader destination. Only the merge slice of that runtime exists today; the rest of the proposed folders/capabilities must not be treated as implemented.
 
 ## Architecture direction
 
-**Proposed—not implemented:** put a shared browser document runtime underneath the existing screens. Preserve the current routes, visual language and domain behavior.
+**Target architecture, partly started:** put a shared browser document runtime underneath the existing screens. The merge proof exists; the full cross-tool design is not implemented. Preserve current routes, visual language and domain behavior.
 
 ![Hand-drawn-style diagram of the proposed architecture: existing screens and workflows use revisioned sessions and an operation registry, jobs execute through adapters in a worker, and versioned artifacts feed preview and export independently.](docs/images/target-architecture.svg)
 
@@ -214,7 +240,8 @@ lib/document-runtime/            Proposed; add modules as needed
   storage/                       Explicit local persistence and migrations
   assets/                        Approved engine versions, paths and availability
 workers/                         Browser-only execution entry points
-lib/business-documents/          Extracted invoice and receipt PDF writers
+features/gst-invoice/lib/        Proposed feature-owned invoice writer extraction
+features/pos-billing/lib/        Proposed feature-owned receipt writer extraction
 ```
 
 ### Non-negotiable behavior
@@ -227,13 +254,15 @@ lib/business-documents/          Extracted invoice and receipt PDF writers
 6. **Load only what is needed.** Keep engine imports out of route metadata and optional large assets out of unrelated tools.
 7. **Name limitations.** Structural optimization is not image-aware compression; rendering is not editing; browser-local does not automatically mean offline-ready.
 
-Start with one existing merge operation in a worker, prove cancellation/retry/output correctness, and migrate incrementally. Do not build every folder or introduce every engine up front.
+The first merge operation now runs in a worker with cancellation/retry and output checks. Validate this slice against representative files before migrating further. Do not build every folder or introduce every engine up front.
 
 For the exact job protocol, data ownership, preview/export sequence diagrams, storage policies, per-file migration and rollback plan, read the [23-section architecture blueprint](docs/hell-yeah-pdf-target-architecture.md).
 
 ## Contributing
 
 Contributions can improve a working feature, make an incomplete capability honest, or build the next tested piece of infrastructure. You do not need to understand every PDF engine to help.
+
+Use [CONTRIBUTING.md](CONTRIBUTING.md) for the short workflow and [project structure](docs/project-structure.md) to find the right owner before editing.
 
 ### Choose a useful starting point
 
@@ -243,11 +272,11 @@ These are contribution areas, not a claim that matching issues already exist. Ch
 | --- | --- | --- |
 | First contribution | Improve setup instructions, accessible labels or misleading feature descriptions. | This README, route dispatcher and the relevant screen. |
 | Interface/accessibility | Keyboard focus, dark/light contrast, native input readability and reachable actions on short screens. | `app/globals.css`, shared controls, invoice/POS screens. |
-| PDF correctness | Reproducible page-order, crop, rotation, naming and repeated-export cases. | `lib/pdf-page-tools.ts`, current page-tool UI. |
+| PDF correctness | Reproducible page-order, crop, rotation, naming and repeated-export cases. | `features/page-management/lib/pdf-page-tools.ts`, current page-tool UI. |
 | Business documents | Long item tables, wrapping, preview/export agreement and finalized receipt stability. | Invoice/POS domain helpers and their current writers. |
-| Infrastructure | One merge operation behind typed worker jobs, with cancel/retry and stale-result protection. | Blueprint sections 7–10 and 23. |
+| Infrastructure | Extend the merge/preview slices with measured resource handling and the next operation boundary. | Merge and preview milestone guides; blueprint sections 7–10 and 23. |
 | Filing preparation | Reviewable labels, oversize-page reporting, duplicate output names and documented preset verification. | Filing prep component and helpers. |
-| Testing | Establish a focused fixture/test setup and outcome-based browser checks. | Verification guidance below; no test runner is configured yet. |
+| Testing | Expand the focused Node and Playwright suites with representative synthetic cases. | `tests/document-runtime/`, `tests/browser/` and the fixture generator. |
 | Documentation/engine research | Small experiments documenting fidelity, memory, assets and license requirements. | The BentoPDF learning guide and its hands-on exercises. |
 
 ### Development workflow
@@ -268,9 +297,9 @@ Before adding a dashboard card, make the behavior real:
 
 1. Check whether an existing helper or proposed operation already covers the capability.
 2. Define inputs, options, outputs, limitations and failure behavior.
-3. Add/adjust pure domain or processing helpers under `lib/`; keep validation and calculations out of presentation-only code.
+3. Add/adjust domain helpers in the owning feature's `model/` and feature-specific processing in its `lib/`. Put genuinely shared PDF execution in `lib/document-runtime/`; keep validation and calculations out of presentation-only code.
 4. Add the screen or extend an existing one. New interactive components need the appropriate client boundary, but browser APIs still must not execute during server rendering.
-5. Register the route in [workspace-routes.ts](lib/workspace-routes.ts) **and** implement dispatch in [workspace-page.tsx](components/workspace-page.tsx). Page-management tools also need their slug/options/execution mapping updated deliberately.
+5. Register the route in [workspace-routes.ts](lib/navigation/workspace-routes.ts) **and** implement dispatch in [workspace-page.tsx](app/(workspace)/_components/workspace-page.tsx). Page-management tools also need their slug/options/execution mapping updated deliberately.
 6. Update the sidebar/dashboard discovery where appropriate. These lists are currently separate; keep names, routes and status consistent.
 7. Handle empty input, malformed/protected files, stale output, repeated runs, errors and resource cleanup.
 8. Check both themes, keyboard interaction and small viewports; document export limitations.
@@ -296,12 +325,13 @@ Run the existing checks from the repository root:
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
 These are available commands, not a statement that every baseline check is currently passing. If a check fails, distinguish existing failures from regressions and include the exact outcome in your PR.
 
-The current checkout has **no configured `npm test` script or committed CI workflow**. Type checking and a production build do not replace document-output tests. Adding a small, agreed test harness is welcome; don't document an imaginary passing suite.
+`npm test` checks import boundaries/cycles, real merge contents/order/geometry, input validation, revisions, cancellation/retry, worker failures and preview resource/selection rules. `npm run test:browser` exercises actual page rendering, downloads, long-document navigation, failure recovery and mobile themes. There is still no committed CI workflow. Type checking and a production build do not replace browser/download checks. See the [merge](docs/merge-worker-milestone.md) and [preview](docs/pdf-preview-milestone.md) guides for scope and setup.
 
 ### Manual acceptance checks
 
@@ -354,8 +384,8 @@ This is a proposed sequence, not a release schedule:
 
 | Stage | Focus | Done when |
 | --- | --- | --- |
-| 1. Runtime proof | One merge operation, typed jobs, recoverable sources and artifact download. | Correct outputs, cancel/retry, repeated runs and production worker paths are verified. |
-| 2. Preview foundation | Evaluated PDF renderer, revision-aware pages and bounded thumbnails. | All pages are reachable and stale rendering cannot overwrite a new input. |
+| 1. Runtime proof — first slice implemented | Worker inspection/merge, typed jobs, recoverable sources and artifact download. | Focused tests and browser checks cover the small-fixture path; broader file/device validation remains necessary. |
+| 2. Preview foundation — first slice implemented in Merge | Lazy PDF.js renderer, original/result viewing and bounded thumbnails. | Extend representative file/device coverage before integrating other tools. |
 | 3. Shared primitives | Migrate supported page operations and compose filing prep from them. | Existing semantics and oversize warnings remain correct. |
 | 4. Business exports | Extract writers and unify snapshot-aware download/print. | Preview values, repeated export and finalized receipt history stay consistent. |
 | 5. Specialist capabilities | Evaluate compression, native editing, OCR or conversion individually. | Fidelity, memory, browser support, assets and license terms are understood. |
@@ -365,6 +395,10 @@ Before proposing a big dependency or architecture change, explain the user outco
 
 ## Further reading
 
+- [Current project structure](docs/project-structure.md): real folders, ownership, import rules and where to put a change.
+- [Contributing](CONTRIBUTING.md) and [documentation index](docs/README.md): the quick workflow and a reading path for different questions.
+- [Merge milestone and testing guide](docs/merge-worker-milestone.md): what was implemented, the file map, verification scope and a hands-on test checklist.
+- [Understanding Hell Yeah PDF, together](docs/understanding-hell-yeah-pdf.md): the beginner-friendly walkthrough, from PDFs and state to workers, previews, exports, storage and practical contribution exercises.
 - [Our target architecture](docs/hell-yeah-pdf-target-architecture.md): 23 sections covering ownership, folders, workers, preview/export sequences, feature integration, storage, tests and migration.
 - [Learning from BentoPDF](docs/bentopdf-learning-guide.md): a pinned-source study, engineering lessons, licensing questions and ten hands-on exercises. Reference material—not code already integrated into this project.
 - [AGENTS.md](AGENTS.md): repository-specific framework instructions.
