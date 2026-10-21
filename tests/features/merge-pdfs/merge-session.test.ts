@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { PdfJobRequest, PdfJobResult } from "../../../lib/document-runtime/contracts.ts"
+import type { PdfJobRequest, PdfJobResult, PdfOperation } from "../../../lib/document-runtime/contracts.ts"
 import { createMergeState, mergeSessionReducer, type MergeState } from "../../../features/merge-pdfs/model/merge-session.ts"
 
 function readyState() {
   return mergeSessionReducer(createMergeState(), { type: "add", sources: ["A", "B"].map((id) => ({ id, file: new File([id], "same.pdf"), pageCount: 1 })) })
 }
 
-function request(state: MergeState, operation: PdfJobRequest["operation"] = "pdf.merge"): PdfJobRequest {
+function request(state: MergeState, operation: Exclude<PdfOperation, "pdf.rotate"> = "pdf.merge"): PdfJobRequest {
   return { version: 1, jobId: "job-1", sessionId: "session-1", revision: state.revision, operation, sources: state.sources }
 }
 

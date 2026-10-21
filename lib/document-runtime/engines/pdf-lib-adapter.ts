@@ -1,6 +1,6 @@
-import { EncryptedPDFError, PDFDocument } from "pdf-lib"
+import { EncryptedPDFError, PDFDocument, degrees } from "pdf-lib"
 
-import { DocumentJobError, type PdfArtifact, type PdfSource } from "../contracts.ts"
+import { DocumentJobError, type PdfArtifact, type PdfSource, type RotationAngle } from "../contracts.ts"
 
 async function openSource(source: PdfSource) {
   try {
@@ -13,6 +13,10 @@ async function openSource(source: PdfSource) {
     }
     throw new DocumentJobError("INVALID_PDF", `“${source.file.name}” could not be opened as a PDF. Choose a valid, unlocked copy.`)
   }
+}
+
+function baseName(fileName: string) {
+  return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
 }
 
 export async function inspectPdf(source: PdfSource) {
@@ -48,5 +52,36 @@ export async function mergePdfSources(
     fileName: "merged.pdf",
     pageCount: expectedPages,
     sourceIds: sources.map((source) => source.id),
+  }
+}
+
+export async function rotatePdfSource(
+  source: PdfSource,
+  angle: RotationAngle,
+  onProgress: (stage: "rotating" | "saving" | "validating", completed?: number, total?: number) => void,
+): Promise<PdfArtifact> {
+  const document = await openSource(source)
+  const pages = document.getPages()
+  const expectedAngles = pages.map((page) => (page.getRotation().angle + angle) % 360)
+  onProgress("rotating", 0, pages.length)
+  pages.forEach((page, index) => {
+    page.setRotation(degrees(expectedAngles[index]))
+    onProgress("rotating", index + 1, pages.length)
+  })
+  onProgress("saving")
+  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: true })
+  onProgress("validating")
+  try {
+    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+    if (reopened.getPageCount() !== pages.length) throw new Error("Unexpected page count")
+    if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new Error("Unexpected rotation")
+  } catch {
+    throw new DocumentJobError("INVALID_OUTPUT", "The rotated PDF could not be verified. Your original file is unchanged; please try again.")
+  }
+  return {
+    blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+    fileName: `${baseName(source.file.name)}-rotated.pdf`,
+    pageCount: pages.length,
+    sourceIds: [source.id],
   }
 }

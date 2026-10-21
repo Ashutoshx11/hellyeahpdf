@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { documentError, validatePdfSources, type PdfJobRequest } from "@/lib/document-runtime/contracts"
+import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperation } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 
@@ -32,7 +32,7 @@ export function useMergePdfs() {
     return next
   }, [])
 
-  function requestFor(operation: PdfJobRequest["operation"], sources: MergeSource[]): PdfJobRequest {
+  function requestFor(operation: Exclude<PdfOperation, "pdf.rotate">, sources: MergeSource[]): PdfJobRequest {
     if (!sessionIdRef.current) sessionIdRef.current = crypto.randomUUID()
     return {
       version: 1, operation, jobId: crypto.randomUUID(), sessionId: sessionIdRef.current,
