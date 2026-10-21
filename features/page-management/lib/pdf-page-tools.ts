@@ -1,5 +1,5 @@
 import type JSZipType from "jszip"
-import { degrees, PDFDocument } from "pdf-lib"
+import { PDFDocument } from "pdf-lib"
 
 export type PageToolSlug =
   | "merge-pdfs"
@@ -9,7 +9,6 @@ export type PageToolSlug =
   | "pages-per-sheet"
   | "flip-mirror"
   | "organize-pages"
-  | "rotate-pdf"
   | "crop-resize"
   | "pdf-to-zip"
 
@@ -20,7 +19,6 @@ export type PageToolOptions = {
   pagesPerSheet: 2 | 4
   flipDirection: "horizontal" | "vertical"
   pageOrder: string
-  rotation: 90 | 180 | 270
   pageSize: "original" | "a4" | "letter"
   cropMargin: number
   zipMode: "originals" | "pages"
@@ -258,22 +256,6 @@ async function organizePages(input: PageToolInput, options: PageToolOptions): Pr
   }
 }
 
-async function rotatePdf(input: PageToolInput, options: PageToolOptions): Promise<PageToolOutput> {
-  const source = loadPdf(input)
-  const output = await PDFDocument.create()
-  const pages = await output.copyPages(source, source.getPageIndices())
-  pages.forEach((page) => {
-    const angle = (page.getRotation().angle + options.rotation) % 360
-    page.setRotation(degrees(angle))
-    output.addPage(page)
-  })
-  return {
-    blob: pdfBlob(await savePdf(output)),
-    fileName: `${baseName(input.file.name)}-rotated.pdf`,
-    detail: `${pages.length} pages rotated ${options.rotation}°`,
-  }
-}
-
 async function cropResize(input: PageToolInput, options: PageToolOptions, onProgress: (progress: number) => void): Promise<PageToolOutput> {
   const source = loadPdf(input)
   const output = await PDFDocument.create()
@@ -364,7 +346,6 @@ export async function processPageTool(
     case "pages-per-sheet": return pagesPerSheet(files[0], options, onProgress)
     case "flip-mirror": return flipMirror(files[0], options, onProgress)
     case "organize-pages": return organizePages(files[0], options)
-    case "rotate-pdf": return rotatePdf(files[0], options)
     case "crop-resize": return cropResize(files[0], options, onProgress)
     case "pdf-to-zip": return pdfToZip(files, options, onProgress)
   }

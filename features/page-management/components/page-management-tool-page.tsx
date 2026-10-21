@@ -18,7 +18,6 @@ import {
   LockKeyhole,
   Minimize2,
   Plus,
-  RotateCw,
   Scissors,
   ShieldCheck,
   Trash2,
@@ -43,7 +42,6 @@ const toolConfigs: Record<PageToolSlug, {
   "pages-per-sheet": { icon: Grid2X2, eyebrow: "Create compact sheets", helper: "Place two or four original pages onto each A4 output sheet.", action: "Create sheets", minimumFiles: 1, maximumFiles: 1 },
   "flip-mirror": { icon: FlipHorizontal2, eyebrow: "Mirror every page", helper: "Flip the complete PDF horizontally or vertically while preserving vectors.", action: "Flip & download", minimumFiles: 1, maximumFiles: 1 },
   "organize-pages": { icon: LayoutGrid, eyebrow: "Rebuild the page order", helper: "Reorder, remove, or duplicate pages with one precise page sequence.", action: "Organize & download", minimumFiles: 1, maximumFiles: 1 },
-  "rotate-pdf": { icon: RotateCw, eyebrow: "Correct orientation", helper: "Rotate every page clockwise while preserving document quality.", action: "Rotate & download", minimumFiles: 1, maximumFiles: 1 },
   "crop-resize": { icon: Crop, eyebrow: "Refine page bounds", helper: "Trim equal margins and optionally fit pages to A4 or US Letter.", action: "Crop & download", minimumFiles: 1, maximumFiles: 1 },
   "pdf-to-zip": { icon: Archive, eyebrow: "Package for delivery", helper: "Bundle original PDFs or extract every page as its own PDF inside a ZIP.", action: "Create ZIP", minimumFiles: 1, maximumFiles: 30 },
 }
@@ -55,7 +53,6 @@ const defaultOptions: PageToolOptions = {
   pagesPerSheet: 2,
   flipDirection: "horizontal",
   pageOrder: "",
-  rotation: 90,
   pageSize: "original",
   cropMargin: 0,
   zipMode: "originals",
@@ -336,7 +333,6 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   if (tool === "pages-per-sheet") return <SegmentedControl label="Layout" value={String(options.pagesPerSheet)} options={[{ value: "2", label: "2 per sheet" }, { value: "4", label: "4 per sheet" }]} onChange={(value) => onChange({ pagesPerSheet: Number(value) as 2 | 4 })} />
   if (tool === "flip-mirror") return <SegmentedControl label="Flip direction" value={options.flipDirection} options={[{ value: "horizontal", label: "Horizontal" }, { value: "vertical", label: "Vertical" }]} onChange={(value) => onChange({ flipDirection: value as PageToolOptions["flipDirection"] })} />
   if (tool === "organize-pages") return <TextSetting label="New page order" value={options.pageOrder} placeholder={pageCount ? `1-${pageCount}` : "3, 1-2, 2"} onChange={(pageOrder) => onChange({ pageOrder })} hint="Use a page twice to duplicate it; omit it to remove it." />
-  if (tool === "rotate-pdf") return <SegmentedControl label="Clockwise rotation" value={String(options.rotation)} options={[{ value: "90", label: "90°" }, { value: "180", label: "180°" }, { value: "270", label: "270°" }]} onChange={(value) => onChange({ rotation: Number(value) as 90 | 180 | 270 })} />
 
   if (tool === "crop-resize") return (
     <div className="space-y-4">

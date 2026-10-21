@@ -6,6 +6,7 @@ import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-pa
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
 import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
+import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
 import { ScanDocumentPage } from "@/features/scan/components/scan-document-page"
 import { WorkflowBuilderPage } from "@/features/workflows/components/workflow-builder-page"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -23,7 +24,6 @@ const pageManagementPaths = new Set([
   "/tools/pages-per-sheet",
   "/tools/flip-mirror",
   "/tools/organize-pages",
-  "/tools/rotate-pdf",
   "/tools/crop-resize",
   "/tools/pdf-to-zip",
 ])
@@ -36,6 +36,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
+  if (route.path === "/tools/rotate-pdf") return <RotatePdfPage route={route} />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   return (
