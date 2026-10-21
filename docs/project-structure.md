@@ -25,9 +25,14 @@ features/                              Tool-specific code, grouped by ownership
     hooks/use-merge-pdfs.ts           Route lifecycle, commands and downloads
     model/merge-session.ts           Pure revision/job/result state transitions
     model/merge-preview.ts           Current original/result preview selection
+  rotate-pdf/
+    components/rotate-pdf-page.tsx    One-file picker, angle control and status
+    hooks/use-rotate-pdf.ts           Route lifecycle, commands and downloads
+    model/rotate-session.ts          Pure revision/job/result state transitions
+    model/rotate-preview.ts          Current original/result preview selection
   page-management/
     components/                       Existing page-tool interface
-    lib/pdf-page-tools.ts             Existing non-migrated PDF operations
+    lib/pdf-page-tools.ts             Existing non-migrated PDF operations (not Merge or Rotate)
   gst-invoice/
     components/                       Guided editor, preview and current writer
     model/gst-invoice.ts              Invoice data and calculation authority
@@ -57,7 +62,7 @@ lib/
   document-runtime/
     contracts.ts                      Typed worker messages, errors and limits
     jobs/worker-client.ts             Worker transport, timeout and cancellation
-    operations/execute-pdf-job.ts      Validated inspect/merge dispatch
+    operations/execute-pdf-job.ts      Validated inspect/merge/rotate dispatch
     engines/pdf-lib-adapter.ts         Engine calls and output validation
     engines/pdfjs-renderer.ts          Lazy PDF.js loading, rendering and cleanup
     preview/                          Preview interface, queues and allocation rules
@@ -69,6 +74,7 @@ tests/
   architecture/                       Import resolution, boundaries and cycles
   document-runtime/                   Real PDF operations and worker-client tests
   features/merge-pdfs/                 Pure merge-session regression tests
+  features/rotate-pdf/                 Pure rotate-session and preview tests
   browser/                            Real canvas/download Playwright checks
 
 scripts/create-merge-fixtures.mjs       Synthetic sample PDFs in a temporary folder

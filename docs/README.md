@@ -10,12 +10,13 @@ Start with the question you have. These guides serve different purposes; you do 
 | How does the app work, in plain language? | [Understanding Hell Yeah PDF, together](understanding-hell-yeah-pdf.md) |
 | What is implemented in the first worker-backed tool, and how do I test it? | [Merge worker milestone](merge-worker-milestone.md) |
 | How do actual PDF previews, thumbnails and renderer cleanup work? | [PDF preview milestone](pdf-preview-milestone.md) |
+| How did Rotate move onto the worker, and what does it preserve? | [Rotate milestone](rotate-worker-milestone.md) |
 | Where are we heading architecturally? | [Target architecture blueprint](hell-yeah-pdf-target-architecture.md) |
 | What can we learn from BentoPDF? | [BentoPDF source study](bentopdf-learning-guide.md) |
 
 ## Current code versus plans
 
-[Project structure](project-structure.md) describes the folders that exist now. The [merge](merge-worker-milestone.md) and [preview](pdf-preview-milestone.md) guides describe implemented runtime slices and their limits.
+[Project structure](project-structure.md) describes the folders that exist now. The [merge](merge-worker-milestone.md), [preview](pdf-preview-milestone.md) and [rotate](rotate-worker-milestone.md) guides describe implemented runtime slices and their limits.
 
 The longer learning guides include dated source snapshots and proposed architecture. Historical behavior descriptions refer to each guide's stated baseline. The PDF.js preview now exists for Merge; a proposed general scheduler, operation registry or persistent project store is not implemented just because it appears in a diagram.
 

@@ -44,7 +44,7 @@ This is an implementation inventory, not a certification that every input format
 | Area | Current implementation | Important boundary |
 | --- | --- | --- |
 | Workspace | Dashboard, tool discovery, searchable/resizable sidebar, light/dark themes and settings. | Some listed destinations still use the generic fallback screen. |
-| Page management | Merge, split, alternate/mix, pages per sheet, flip/mirror, organize, rotate, crop/resize and PDF-to-ZIP. Merge has worker jobs, cancellation, stale-result protection, real original/result previews, page navigation and bounded thumbnails. | The new viewer is currently integrated into Merge only. Other page tools remain on their existing path. Advanced document structures need explicit preservation testing. |
+| Page management | Merge, split, alternate/mix, pages per sheet, flip/mirror, organize, rotate, crop/resize and PDF-to-ZIP. Merge and Rotate have worker jobs, cancellation, stale-result protection, real original/result previews, page navigation and bounded thumbnails. | The viewer is integrated into Merge and Rotate only. Other page tools remain on their existing path. Advanced document structures need explicit preservation testing. |
 | Compression | Structural PDF rewriting with object streams. | Not an image-resampling or quality-aware compression engine. Some files may not shrink. |
 | Scan | Image selection/camera capture input, page ordering/rotation, color adjustments and PDF export. | Not a shipped OCR engine; camera capture behavior depends on browser/device support. |
 | GST invoice | Guided editor, editable live preview, calculations, local drafts/templates and PDF export. | Structured invoice editing is not arbitrary text editing inside an uploaded PDF. |
@@ -386,7 +386,7 @@ This is a proposed sequence, not a release schedule:
 | --- | --- | --- |
 | 1. Runtime proof — first slice implemented | Worker inspection/merge, typed jobs, recoverable sources and artifact download. | Focused tests and browser checks cover the small-fixture path; broader file/device validation remains necessary. |
 | 2. Preview foundation — first slice implemented in Merge | Lazy PDF.js renderer, original/result viewing and bounded thumbnails. | Extend representative file/device coverage before integrating other tools. |
-| 3. Shared primitives | Migrate supported page operations and compose filing prep from them. | Existing semantics and oversize warnings remain correct. |
+| 3. Shared primitives — Rotate migrated | Migrate supported page operations and compose filing prep from them. | Existing semantics and oversize warnings remain correct. |
 | 4. Business exports | Extract writers and unify snapshot-aware download/print. | Preview values, repeated export and finalized receipt history stay consistent. |
 | 5. Specialist capabilities | Evaluate compression, native editing, OCR or conversion individually. | Fidelity, memory, browser support, assets and license terms are understood. |
 | 6. Durable workflows/offline | Versioned recipes/projects and intentional engine caching. | Migration, partial failure, cache upgrades and offline readiness are tested. |
@@ -398,6 +398,7 @@ Before proposing a big dependency or architecture change, explain the user outco
 - [Current project structure](docs/project-structure.md): real folders, ownership, import rules and where to put a change.
 - [Contributing](CONTRIBUTING.md) and [documentation index](docs/README.md): the quick workflow and a reading path for different questions.
 - [Merge milestone and testing guide](docs/merge-worker-milestone.md): what was implemented, the file map, verification scope and a hands-on test checklist.
+- [Rotate milestone](docs/rotate-worker-milestone.md): the second worker-backed tool, its preservation change and its limits.
 - [Understanding Hell Yeah PDF, together](docs/understanding-hell-yeah-pdf.md): the beginner-friendly walkthrough, from PDFs and state to workers, previews, exports, storage and practical contribution exercises.
 - [Our target architecture](docs/hell-yeah-pdf-target-architecture.md): 23 sections covering ownership, folders, workers, preview/export sequences, feature integration, storage, tests and migration.
 - [Learning from BentoPDF](docs/bentopdf-learning-guide.md): a pinned-source study, engineering lessons, licensing questions and ten hands-on exercises. Reference material—not code already integrated into this project.
