@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 import { DocumentJobError, type FilingArtifact, type FilingLabel, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
+import { browserImageCodec, recompressImages, type CompressionStats, type ImageCodec } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 type FilingRequest = Extract<PdfJobRequest, { operation: "pdf.prepare-filing" }>
@@ -132,30 +133,50 @@ async function splitToLimit(document: PDFDocument, request: FilingRequest, baseN
   }))
 }
 
-export async function prepareFiling(request: FilingRequest, report: Report): Promise<{ artifacts: FilingArtifact[]; labelledPages: number }> {
+type FilingResult = { artifacts: FilingArtifact[]; labelledPages: number; compression: CompressionStats }
+
+/**
+ * Composes the shared steps in the order the architecture plan sets out:
+ * select/merge → label → number → compress images (optional) → split to the byte cap.
+ */
+export async function prepareFiling(request: FilingRequest, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<FilingResult> {
   const { sources } = request
+  const level = request.compression ?? "lossless"
+  if (level !== "lossless" && !codec) {
+    throw new DocumentJobError("WORKER_UNAVAILABLE", "This browser can’t compress images here. Turn image compression off, or try an up-to-date browser.")
+  }
+  const compression: CompressionStats = { images: 0, recompressed: 0 }
+  const shrink = async (document: PDFDocument) => {
+    if (level === "lossless") return
+    const stats = await recompressImages(document, level, codec!)
+    compression.images += stats.images
+    compression.recompressed += stats.recompressed
+  }
 
   if (request.mode === "batch") {
     const artifacts: FilingArtifact[] = []
     for (let index = 0; index < sources.length; index += 1) {
       const document = await openSource(sources[index])
       if (request.addPageNumbers) await addPageNumbers(document)
+      await shrink(document)
       artifacts.push(...await splitToLimit(document, request, outputBaseName(sources[index].file.name), [sources[index]], () => {}))
       report("transforming", index + 1, sources.length)
     }
-    return { artifacts, labelledPages: 0 }
+    return { artifacts, labelledPages: 0, compression }
   }
 
   const combined = await combine(sources, report)
   if (request.mode === "single") {
     const document = await selectPages(combined, parsePageSelection(request.pageRange, combined.getPageCount()))
     if (request.addPageNumbers) await addPageNumbers(document)
+    await shrink(document)
     const baseName = sources.length > 1 ? "gst-filing-set" : outputBaseName(sources[0].file.name)
-    return { artifacts: await splitToLimit(document, request, baseName, sources, report), labelledPages: 0 }
+    return { artifacts: await splitToLimit(document, request, baseName, sources, report), labelledPages: 0, compression }
   }
 
   report("transforming")
   const labelledPages = await addLabels(combined, request.labels, request.labelPosition)
   if (request.addPageNumbers) await addPageNumbers(combined)
-  return { artifacts: await splitToLimit(combined, request, "gst-annexures", sources, report), labelledPages }
+  await shrink(combined)
+  return { artifacts: await splitToLimit(combined, request, "gst-annexures", sources, report), labelledPages, compression }
 }

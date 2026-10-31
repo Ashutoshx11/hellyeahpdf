@@ -1,4 +1,4 @@
-import type { FilingArtifact, PdfOperationOptions, PdfSource } from "../../../lib/document-runtime/contracts.ts"
+import type { CompressionLevel, FilingArtifact, PdfOperationOptions, PdfSource } from "../../../lib/document-runtime/contracts.ts"
 
 export type GstPrepMode = "single" | "batch" | "annexure"
 export type GstPortalPreset = "scn" | "apl"
@@ -17,6 +17,7 @@ export type GstPrepOptions = {
   splitOversized: boolean
   addPageNumbers: boolean
   labelPosition: "top-left" | "top-right"
+  compression: CompressionLevel
 }
 
 export type GstPrepOutput = {
@@ -45,6 +46,7 @@ export function filingOperation(mode: GstPrepMode, options: GstPrepOptions, mapp
     addPageNumbers: options.addPageNumbers,
     labelPosition: options.labelPosition,
     labels: mode === "annexure" ? mappings.map(({ label, pages }) => ({ label, pages })) : [],
+    compression: options.compression,
   }
 }
 

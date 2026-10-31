@@ -54,6 +54,8 @@ export type PdfOperationOptions =
     addPageNumbers: boolean
     labelPosition: "top-left" | "top-right"
     labels: FilingLabel[]
+    /** Shrinks images before splitting to the byte cap; omitted means lossless (no image changes). */
+    compression?: CompressionLevel
   }
 export type PdfOperation = PdfOperationOptions["operation"]
 type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
@@ -93,7 +95,7 @@ export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
   | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images"; artifact: PdfArtifact }
   | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images">; artifact: DocumentArtifact }
-  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number }
+  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -188,7 +190,8 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if ((value.mode !== "single" && value.mode !== "batch" && value.mode !== "annexure") || !isPageList(value.pageRange)
         || !Number.isSafeInteger(value.maxBytes) || Number(value.maxBytes) <= 0
         || typeof value.splitOversized !== "boolean" || typeof value.addPageNumbers !== "boolean"
-        || (value.labelPosition !== "top-left" && value.labelPosition !== "top-right")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
+        || (value.labelPosition !== "top-left" && value.labelPosition !== "top-right")
+        || (value.compression !== undefined && value.compression !== "lossless" && value.compression !== "balanced" && value.compression !== "strong")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
       if (!Array.isArray(value.labels) || value.labels.length > 100 || !value.labels.every((item: unknown) => isRecord(item)
         && typeof item.label === "string" && item.label.length <= 80 && isPageList(item.pages))) invalidRequest("Keep annexure labels under 80 characters, with up to 100 labels.")
       break

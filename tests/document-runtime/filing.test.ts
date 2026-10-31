@@ -1,8 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { PDFDocument } from "pdf-lib"
+import { randomBytes } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import { deflateSync } from "node:zlib"
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest, type PdfSource } from "../../lib/document-runtime/contracts.ts"
+import { prepareFiling } from "../../lib/document-runtime/engines/pdf-lib-filing.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { pageOperators, pdfFixture } from "./fixtures.ts"
 
@@ -113,4 +117,50 @@ test("filing results must carry PDFs with a limit verdict", () => {
   assert.equal(isPdfJobEvent({ ...identity, artifacts: [] }), false)
   assert.equal(isPdfJobEvent({ ...identity, artifacts: [{ ...part, withinLimit: undefined }] }), false)
   assert.equal(isPdfJobEvent({ ...identity, artifacts: [{ ...part, blob: new Blob(["zip"], { type: "application/zip" }), fileCount: 1 }] }), false)
+})
+
+async function photoPdf(name: string, pages: number) {
+  const document = await PDFDocument.create()
+  for (let index = 0; index < pages; index += 1) {
+    // Random pixels don't compress, so each page really is ~120 KB, like a scan.
+    const dict = document.context.obj({ Type: "XObject", Subtype: "Image", Width: 200, Height: 200, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "FlateDecode" })
+    const ref = document.context.register(PDFRawStream.of(dict, deflateSync(randomBytes(200 * 200 * 3))))
+    const page = document.addPage([300, 300])
+    page.node.setXObject(PDFName.of("Im0"), ref)
+    page.pushOperators()
+  }
+  return new File([new Uint8Array(await document.save())], name, { type: "application/pdf" })
+}
+
+test("image compression runs before the size split, so fewer parts are needed", async () => {
+  const file = await photoPdf("scan.pdf", 2)
+  const jpeg = new Uint8Array(await readFile(new URL("../fixtures/images/photo.jpg", import.meta.url)))
+  const codec = {
+    async decodeJpeg() { throw new Error("not used") },
+    async encodeJpeg() { return jpeg },
+  }
+  const base = request([{ id: "A", file }], { maxBytes: 150 * 1024 }) as Parameters<typeof prepareFiling>[0]
+
+  const lossless = await prepareFiling(base, () => {}, null)
+  assert.equal(lossless.artifacts.length, 2)
+  assert.deepEqual(lossless.compression, { images: 0, recompressed: 0 })
+
+  const balanced = await prepareFiling({ ...base, compression: "balanced" }, () => {}, codec)
+  assert.equal(balanced.artifacts.length, 1)
+  assert.equal(balanced.artifacts[0].withinLimit, true)
+  assert.equal(balanced.artifacts[0].pageCount, 2)
+  assert.deepEqual(balanced.compression, { images: 2, recompressed: 2 })
+
+  const batch = await prepareFiling({ ...base, mode: "batch", compression: "strong" }, () => {}, codec)
+  assert.deepEqual(batch.compression, { images: 2, recompressed: 2 })
+  assert.equal(batch.artifacts.length, 1)
+})
+
+test("filing compression is validated and reports browsers that can't re-encode", async () => {
+  const file = await pdfFixture("a.pdf", ["A"])
+  assert.throws(() => validatePdfJobRequest(request([{ id: "A", file }], { compression: "max" })), /filing options/)
+  await assert.rejects(executePdfJob(request([{ id: "A", file }], { compression: "balanced" }), () => {}),
+    (error: unknown) => error instanceof DocumentJobError && error.code === "WORKER_UNAVAILABLE")
+  const lossless = await executePdfJob(request([{ id: "A", file }], { compression: "lossless" }), () => {})
+  assert.ok(lossless.operation === "pdf.prepare-filing" && lossless.artifacts.length === 1)
 })

@@ -541,7 +541,7 @@ Extract image preparation/PDF assembly where appropriate. A worker implementatio
 
 ### GST filing prep
 
-Done: filing prep now runs as one `pdf.prepare-filing` worker job in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts), reusing the shared open/verify helpers; the ZIP download reuses `pdf.zip`. Portal presets stay in [gst-filing.ts](../features/gst-filing-prep/model/gst-filing.ts). [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
+Done: filing prep now runs as one `pdf.prepare-filing` worker job in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts), reusing the shared open/verify helpers; the ZIP download reuses `pdf.zip`. Portal presets stay in [gst-filing.ts](../features/gst-filing-prep/model/gst-filing.ts). Optional image compression (Off / Balanced / Strong, default Off) now runs after labels and numbering and before the byte-cap split, using the same engine as Compress PDF, so step 4 below is implemented. [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
 
 The target sequence is:
 

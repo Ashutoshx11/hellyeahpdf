@@ -46,3 +46,42 @@ test("batch output downloads as one ZIP and a bad range is reported", async ({ p
   expect(output.name).toBe("gst-filing-ready.zip")
   expect(Object.keys((await JSZip.loadAsync(output.bytes)).files)).toEqual(["first-prepared.pdf", "first-prepared-2.pdf"])
 })
+
+test("image compression lets a large scanned filing fit in fewer portal parts", async ({ page }) => {
+  await page.goto("/tools/gst-filing-prep")
+  // Two pages with large, grainy photos (made by the browser) push the PDF past the 5 MB preset.
+  const jpegBase64 = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(3000, 2200)
+    const context = canvas.getContext("2d")!
+    const pixels = context.createImageData(3000, 2200)
+    for (let index = 0; index < pixels.data.length; index += 4) {
+      const value = 120 + Math.random() * 120
+      pixels.data[index] = value; pixels.data[index + 1] = value * 0.9; pixels.data[index + 2] = value * 0.8; pixels.data[index + 3] = 255
+    }
+    context.putImageData(pixels, 0, 0)
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 })).arrayBuffer())
+    let binary = ""
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
+    return btoa(binary)
+  })
+  const pdf = await PDFDocument.create()
+  for (let index = 0; index < 2; index++) {
+    const image = await pdf.embedJpg(Buffer.from(jpegBase64, "base64"))
+    pdf.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 })
+  }
+  const buffer = Buffer.from(await pdf.save())
+  expect(buffer.length).toBeGreaterThan(5 * 1024 * 1024)
+  await page.locator('input[type="file"]').setInputFiles({ name: "notice.pdf", mimeType: "application/pdf", buffer })
+  await expect(page.getByText("1 source ready")).toBeVisible()
+
+  await page.getByRole("button", { name: "Prepare filing set" }).click()
+  await expect(page.getByText("notice-part-2.pdf")).toBeVisible()
+  await expect(page.getByText("2 files", { exact: true })).toBeVisible()
+
+  await page.getByRole("group", { name: "Image compression" }).getByRole("button", { name: "Balanced" }).click()
+  await page.getByRole("button", { name: "Prepare filing set" }).click()
+  await expect(page.getByText("notice-prepared.pdf")).toBeVisible()
+  const output = await download(page, page.getByRole("button", { name: "Download PDF" }))
+  expect(output.bytes.length).toBeLessThan(5 * 1024 * 1024)
+  expect((await PDFDocument.load(output.bytes)).getPageCount()).toBe(2)
+})

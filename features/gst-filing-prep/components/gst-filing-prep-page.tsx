@@ -51,6 +51,8 @@ const initialOptions: GstPrepOptions = {
   splitOversized: true,
   addPageNumbers: false,
   labelPosition: "top-right",
+  // Off by default so prepared files stay byte-identical to the sources unless the user opts in.
+  compression: "lossless",
 }
 
 function formatBytes(bytes: number) {
@@ -276,6 +278,9 @@ export function GstFilingPrepPage() {
                   <div className="divide-y divide-border/70">
                     {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
+                  {outputs.some((output) => !output.withinLimit) && options.compression !== "strong" ? (
+                    <p className="mt-3 flex gap-2 text-[10px] leading-4 text-amber-700 dark:text-amber-300"><PiWarningCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Still over the limit? Set image compression to {options.compression === "lossless" ? "Balanced" : "Strong"} and prepare again; scanned pages usually shrink a lot.</p>
+                  ) : null}
                 </section>
               ) : null}
             </div>
@@ -289,6 +294,8 @@ export function GstFilingPrepPage() {
               {mode === "single" ? <SingleOptions options={options} onChange={updateOptions} totalPages={totalPages} /> : null}
               {mode === "batch" ? <BatchOptions options={options} onChange={updateOptions} /> : null}
               {mode === "annexure" ? <AnnexureOptions options={options} onChange={updateOptions} mappings={mappings} onMappings={(next) => { setMappings(next); setOutputs([]); setError(null) }} totalPages={totalPages} /> : null}
+
+              <CompressionOption value={options.compression} onChange={(compression) => updateOptions({ compression })} />
 
               <div className="mt-6 border-t border-border/70 pt-5">
                 <p className="text-[10px] font-medium text-foreground">Portal check</p>
@@ -316,6 +323,27 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
 
 function ReadinessRow({ good, label }: { good: boolean; label: string }) {
   return <div className="flex items-center gap-2 text-[10px] text-muted-foreground">{good ? <PiCheckCircle className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-300" /> : <PiInfo className="size-3.5 shrink-0 text-amber-700 dark:text-amber-300" />}<span>{label}</span></div>
+}
+
+function CompressionOption({ value, onChange }: { value: GstPrepOptions["compression"]; onChange: (value: GstPrepOptions["compression"]) => void }) {
+  const notes = {
+    lossless: "Pages stay exactly as they are.",
+    balanced: "Scans and photos become JPEG (quality 75, ≤ 2500 px). Text stays sharp.",
+    strong: "Smallest files (quality 50, ≤ 1500 px). Check that small print is still readable.",
+  }
+  return (
+    <div className="py-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-foreground">Image compression</p>
+        <div className="flex rounded-lg border border-border/80 p-0.5 dark:border-white/10" role="group" aria-label="Image compression">
+          {(["lossless", "balanced", "strong"] as const).map((level) => (
+            <button type="button" key={level} aria-pressed={value === level} onClick={() => onChange(level)} className={`h-7 rounded-md px-2.5 text-[9px] font-medium transition-[background-color,color] duration-75 ${value === level ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`}>{level === "lossless" ? "Off" : level === "balanced" ? "Balanced" : "Strong"}</button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">{notes[value]}</p>
+    </div>
+  )
 }
 
 function SingleOptions({ options, onChange, totalPages }: { options: GstPrepOptions; onChange: (patch: Partial<GstPrepOptions>) => void; totalPages: number }) {
