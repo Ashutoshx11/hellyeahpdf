@@ -16,7 +16,7 @@ import type { PdfRecipe } from "./pdf-recipe.ts"
 export type NodeKind =
   | "input-pdf" | "input-images"
   | "merge" | "rotate" | "organize" | "flip" | "crop" | "pages-per-sheet" | "split"
-  | "delete-pages" | "reverse"
+  | "delete-pages" | "reverse" | "booklet" | "blank-pages" | "split-halves"
   | "watermark" | "page-numbers" | "flatten" | "remove-annotations"
   | "compress" | "repair" | "protect" | "remove-metadata"
   | "output"
@@ -52,7 +52,22 @@ export const NODE_SPECS: Record<NodeKind, NodeSpec> = {
   organize: { label: "Choose pages", description: "Reorder, drop or repeat pages.", category: "Organize", accepts: true, emits: true, defaults: { order: "1" }, operation: op((options) => ({ operation: "pdf.organize", order: options.order }) as PdfOperationOptions) },
   flip: { label: "Flip / mirror", description: "Mirrors every page.", category: "Organize", accepts: true, emits: true, defaults: { direction: "horizontal" }, operation: op((options) => ({ operation: "pdf.flip", direction: options.direction }) as PdfOperationOptions) },
   crop: { label: "Crop & resize", description: "Trims margins or fits a paper size.", category: "Organize", accepts: true, emits: true, defaults: { marginMm: 0, pageSize: "a4" }, operation: op((options) => ({ operation: "pdf.crop", marginMm: options.marginMm, pageSize: options.pageSize }) as PdfOperationOptions) },
-  "pages-per-sheet": { label: "Pages per sheet", description: "Puts 2 or 4 pages on each A4 sheet.", category: "Organize", accepts: true, emits: true, defaults: { perSheet: 2 }, operation: op((options) => ({ operation: "pdf.pages-per-sheet", perSheet: options.perSheet }) as PdfOperationOptions) },
+  "pages-per-sheet": {
+    label: "Pages per sheet", description: "Puts 2 to 16 pages on each sheet.", category: "Organize", accepts: true, emits: true, defaults: { perSheet: 2, sheet: "a4" },
+    operation: op((options) => ({ operation: "pdf.pages-per-sheet", perSheet: options.perSheet, sheet: options.sheet ?? "a4" }) as PdfOperationOptions),
+  },
+  booklet: {
+    label: "Make a booklet", description: "Booklet order, two pages a side, to print double-sided and fold.", category: "Organize", accepts: true, emits: true, defaults: { sheet: "a4", binding: "left" },
+    operation: op((options) => ({ operation: "pdf.booklet", sheet: options.sheet, binding: options.binding }) as PdfOperationOptions),
+  },
+  "blank-pages": {
+    label: "Add blank pages", description: "Inserts blank pages at the start, the end or every few pages.", category: "Organize", accepts: true, emits: true, defaults: { where: "end", every: 2 },
+    operation: op((options) => ({ operation: "pdf.insert-blank", where: options.where, pages: "", every: Math.max(1, Math.floor(Number(options.every)) || 1), count: 1 }) as PdfOperationOptions),
+  },
+  "split-halves": {
+    label: "Split pages in half", description: "Cuts every page into two, such as scanned spreads.", category: "Organize", accepts: true, emits: true, defaults: { cut: "vertical" },
+    operation: op((options) => ({ operation: "pdf.split-halves", cut: options.cut }) as PdfOperationOptions),
+  },
   split: { label: "Split", description: "Separates pages into individual PDFs.", category: "Organize", accepts: true, emits: true, defaults: { mode: "every", ranges: "" }, operation: op((options) => ({ operation: "pdf.split", mode: options.mode, ranges: options.ranges }) as PdfOperationOptions) },
   "delete-pages": { label: "Delete pages", description: "Removes the pages you list.", category: "Organize", accepts: true, emits: true, defaults: { pages: "1" }, operation: op((options) => ({ operation: "pdf.delete-pages", pages: options.pages }) as PdfOperationOptions) },
   reverse: { label: "Reverse pages", description: "Puts the last page first.", category: "Organize", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.reverse" }) },

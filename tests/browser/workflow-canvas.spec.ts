@@ -119,7 +119,7 @@ test("workflows save, load, export and import; old list recipes still appear", a
     { schemaVersion: 1, id: "old", name: "Old list recipe", mode: "each", savedAt: "2026-10-01", steps: [{ operation: "pdf.rotate", rotation: 90 }] },
   ])))
   await page.getByLabel("Workflow name").fill("My canvas")
-  await page.getByRole("button", { name: "Add Split" }).click()
+  await page.getByRole("button", { name: "Add Split", exact: true }).click()
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Saved “My canvas” on this device. Passwords are never saved.")).toBeVisible()
 

@@ -1,10 +1,13 @@
-import type { CompressionLevel, DocumentArtifact, PdfOperationOptions, PdfSource, StampPosition, TextStamp } from "../../../lib/document-runtime/contracts.ts"
+import type { CompressionLevel, DocumentArtifact, PagesPerSheet, PdfOperationOptions, PdfSource, SheetSize, StampPosition, TextStamp } from "../../../lib/document-runtime/contracts.ts"
 
 export type PageToolSlug =
   | "compress-pdf"
   | "split-pdf"
   | "alternate-mix"
   | "pages-per-sheet"
+  | "booklet"
+  | "add-blank-pages"
+  | "split-pages-in-half"
   | "flip-mirror"
   | "organize-pages"
   | "crop-resize"
@@ -29,7 +32,15 @@ export type PageToolOptions = {
   splitMode: "every" | "custom"
   pageRange: string
   reverseSecond: boolean
-  pagesPerSheet: 2 | 4
+  pagesPerSheet: PagesPerSheet
+  sheetSize: SheetSize
+  sheetBorder: boolean
+  bookletBinding: "left" | "right"
+  blankWhere: "start" | "end" | "after" | "every"
+  blankAfter: string
+  blankEvery: number
+  blankCount: number
+  halvesCut: "vertical" | "horizontal"
   flipDirection: "horizontal" | "vertical"
   pageOrder: string
   pageSize: "original" | "a4" | "letter"
@@ -97,7 +108,13 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
     case "compress-pdf": return { operation: "pdf.optimize", level: options.compression }
     case "split-pdf": return { operation: "pdf.split", mode: options.splitMode === "every" ? "every" : "ranges", ranges: options.pageRange }
     case "alternate-mix": return { operation: "pdf.alternate", reverseSecond: options.reverseSecond }
-    case "pages-per-sheet": return { operation: "pdf.pages-per-sheet", perSheet: options.pagesPerSheet }
+    case "pages-per-sheet": return { operation: "pdf.pages-per-sheet", perSheet: options.pagesPerSheet, sheet: options.sheetSize, border: options.sheetBorder }
+    case "booklet": return { operation: "pdf.booklet", sheet: options.sheetSize, binding: options.bookletBinding }
+    case "add-blank-pages": return {
+      operation: "pdf.insert-blank", where: options.blankWhere, pages: options.blankAfter,
+      every: Math.max(1, Math.floor(options.blankEvery) || 1), count: Math.min(50, Math.max(1, Math.floor(options.blankCount) || 1)),
+    }
+    case "split-pages-in-half": return { operation: "pdf.split-halves", cut: options.halvesCut }
     case "flip-mirror": return { operation: "pdf.flip", direction: options.flipDirection }
     case "organize-pages": return { operation: "pdf.organize", order: options.pageOrder }
     case "crop-resize": return { operation: "pdf.crop", marginMm: Math.max(0, options.cropMargin || 0), pageSize: options.pageSize }
@@ -145,7 +162,10 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     }
     case "split-pdf": return `${plural(pages, "page")} extracted`
     case "alternate-mix": return `${pages} pages interleaved`
-    case "pages-per-sheet": return `${pages} output sheets created`
+    case "pages-per-sheet": return `${plural(pages, "sheet")} created`
+    case "booklet": return `${plural(pages / 2, "sheet")} to print on both sides (${plural(pages, "side")})`
+    case "add-blank-pages": return `${plural(pages - (files[0]?.pageCount ?? pages), "blank page")} added · ${plural(pages, "page")} in all`
+    case "split-pages-in-half": return `${plural(pages / 2, "page")} cut into ${pages}`
     case "flip-mirror": return `${pages} pages flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
     case "organize-pages": return `${pages} pages arranged`
     case "crop-resize": return `${pages} pages cropped and resized`

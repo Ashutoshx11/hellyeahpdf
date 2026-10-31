@@ -71,7 +71,10 @@ function summary(node: WorkflowNode, files: File[]) {
     case "organize": return `Pages ${o.order || "—"}`
     case "flip": return o.direction === "vertical" ? "Vertical" : "Horizontal"
     case "crop": return `${o.marginMm} mm · ${o.pageSize === "original" ? "keep size" : String(o.pageSize).toUpperCase()}`
-    case "pages-per-sheet": return `${o.perSheet} per sheet`
+    case "pages-per-sheet": return `${o.perSheet} per sheet · ${o.sheet === "letter" ? "Letter" : "A4"}`
+    case "booklet": return `${o.sheet === "letter" ? "Letter" : "A4"} · ${o.binding === "right" ? "right" : "left"} binding`
+    case "blank-pages": return o.where === "every" ? `After every ${o.every || "—"} pages` : o.where === "start" ? "One at the start" : "One at the end"
+    case "split-halves": return o.cut === "horizontal" ? "Top and bottom" : "Left and right"
     case "split": return o.mode === "every" ? "Every page" : `Ranges ${o.ranges || "—"}`
     case "compress": return String(o.level).replace(/^./, (letter) => letter.toUpperCase())
     case "protect": return o.password ? "Password set" : "Needs a password"
@@ -607,7 +610,10 @@ function NodeSettings({ node, files, disabled, reading, status, problem, output,
       {node.kind === "organize" && text("Page order", "order", "3, 1-2")}
       {node.kind === "flip" && seg("Direction", "direction", [["horizontal", "Horizontal"], ["vertical", "Vertical"]])}
       {node.kind === "crop" && <>{text("Trim each edge (mm)", "marginMm", "0", "number")}{seg("Page size", "pageSize", [["original", "Keep"], ["a4", "A4"], ["letter", "Letter"]])}</>}
-      {node.kind === "pages-per-sheet" && seg("Per sheet", "perSheet", [[2, "2"], [4, "4"]])}
+      {node.kind === "pages-per-sheet" && <>{seg("Per sheet", "perSheet", [[2, "2"], [4, "4"], [6, "6"], [9, "9"], [16, "16"]])}{seg("Paper", "sheet", [["a4", "A4"], ["letter", "Letter"]])}</>}
+      {node.kind === "booklet" && <>{seg("Paper", "sheet", [["a4", "A4"], ["letter", "Letter"]])}{seg("Binding", "binding", [["left", "Left"], ["right", "Right"]])}</>}
+      {node.kind === "blank-pages" && <>{seg("Where", "where", [["start", "Start"], ["end", "End"], ["every", "Every few"]])}{o.where === "every" && text("Every how many pages", "every", "2", "number")}</>}
+      {node.kind === "split-halves" && seg("Cut", "cut", [["vertical", "Left | right"], ["horizontal", "Top / bottom"]])}
       {node.kind === "split" && <>{seg("Split", "mode", [["every", "Every page"], ["ranges", "Ranges"]])}{o.mode === "ranges" && text("Ranges", "ranges", "1-3, 4-6")}</>}
       {node.kind === "delete-pages" && text("Pages to remove", "pages", "2, 4-6")}
       {node.kind === "watermark" && <>{text("Text", "text", "CONFIDENTIAL")}{seg("Layout", "layout", [["center", "Centred"], ["tile", "Tiled"]])}{seg("Strength", "opacity", [[0.1, "Faint"], [0.2, "Light"], [0.4, "Strong"]])}</>}
