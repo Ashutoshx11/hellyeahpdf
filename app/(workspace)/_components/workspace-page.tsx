@@ -19,6 +19,7 @@ import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
 import { RecentFilesPage, StarredPage } from "@/features/library/components/library-pages"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
+import { RemoveBlankPagesPage } from "@/features/remove-blank-pages/components/remove-blank-pages-page"
 import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
 import { ScanDocumentPage } from "@/features/scan/components/scan-document-page"
 import { WorkflowBuilderPage } from "@/features/workflows/components/workflow-builder-page"
@@ -32,6 +33,8 @@ const pageManagementPaths = new Set([
   "/tools/booklet",
   "/tools/add-blank-pages",
   "/tools/split-pages-in-half",
+  "/tools/grayscale-pdf",
+  "/tools/invert-colors",
   "/tools/flip-mirror",
   "/tools/organize-pages",
   "/tools/crop-resize",
@@ -59,6 +62,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
+  if (route.path === "/tools/remove-blank-pages") return <RemoveBlankPagesPage route={route} />
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
   if (route.path === "/tools/rotate-pdf") return <RotatePdfPage route={route} />
   if (route.path === "/tools/images-to-pdf") return <ImagesToPdfPage route={route} />

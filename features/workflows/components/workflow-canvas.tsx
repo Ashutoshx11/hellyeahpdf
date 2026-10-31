@@ -83,6 +83,8 @@ function summary(node: WorkflowNode, files: File[]) {
     case "watermark": return `“${o.text || "—"}”${o.layout === "tile" ? " · tiled" : ""}`
     case "page-numbers": return String(o.format || "—").replace("{n}", "1").replace("{total}", "N")
     case "flatten": return "Forms and comments"
+    case "grayscale": return "Shades of grey"
+    case "invert": return "Light and dark swapped"
     case "remove-annotations": return o.keepLinks ? "Keeps links" : "Removes links too"
     case "repair": return "Rebuild the file"
     case "remove-metadata": return "Title, author, dates"

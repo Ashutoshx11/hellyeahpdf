@@ -7,6 +7,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   BookOpenText,
+  Contrast,
+  SunMoon,
   Columns2,
   FilePlus2,
   Check,
@@ -61,6 +63,8 @@ const toolConfigs: Record<PageToolSlug, {
   "booklet": { icon: BookOpenText, eyebrow: "Print, fold and staple", helper: "Put the pages in booklet order, two to each side of a landscape sheet. Print double-sided, flipping on the short edge, then fold the stack in half.", action: "Make booklet", minimumFiles: 1, maximumFiles: 1 },
   "add-blank-pages": { icon: FilePlus2, eyebrow: "Make room", helper: "Insert blank pages for notes, or to start each section on a right-hand page. Each blank matches the size of the page before it.", action: "Add blank pages", minimumFiles: 1, maximumFiles: 1 },
   "split-pages-in-half": { icon: Columns2, eyebrow: "Separate two-page spreads", helper: "Cut every page down the middle into two pages, such as a book scanned two pages at a time. Text and drawings stay sharp.", action: "Split & download", minimumFiles: 1, maximumFiles: 1 },
+  "grayscale-pdf": { icon: Contrast, eyebrow: "Print in black and white", helper: "Turn every colour into its shade of grey. Text stays sharp and selectable, and nothing becomes a picture.", action: "Convert to greyscale", minimumFiles: 1, maximumFiles: 1 },
+  "invert-colors": { icon: SunMoon, eyebrow: "Easier on the eyes", helper: "Swap light and dark: black text on white paper becomes white text on black. Text stays selectable.", action: "Invert & download", minimumFiles: 1, maximumFiles: 1 },
   "flip-mirror": { icon: FlipHorizontal2, eyebrow: "Mirror every page", helper: "Flip the complete PDF horizontally or vertically while preserving vectors.", action: "Flip & download", minimumFiles: 1, maximumFiles: 1 },
   "organize-pages": { icon: LayoutGrid, eyebrow: "Rebuild the page order", helper: "Reorder, remove, or duplicate pages with one precise page sequence.", action: "Organize & download", minimumFiles: 1, maximumFiles: 1 },
   "crop-resize": { icon: Crop, eyebrow: "Refine page bounds", helper: "Trim equal margins and optionally fit pages to A4 or US Letter.", action: "Crop & download", minimumFiles: 1, maximumFiles: 1 },
@@ -449,6 +453,9 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
         <NumberSetting label="Blank pages each time" value={options.blankCount} suffix="" min={1} max={50} onChange={(blankCount) => onChange({ blankCount })} />
       </div>
     </div>
+  )
+  if (tool === "grayscale-pdf" || tool === "invert-colors") return (
+    <SettingNote>The change is made the way the page is shown and printed, so the file stays about the same size and the original colours remain inside it. Comments and form fields keep their colours; flatten the PDF first to include them.</SettingNote>
   )
   if (tool === "split-pages-in-half") return (
     <div className="space-y-4">
