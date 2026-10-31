@@ -9,9 +9,10 @@
     "assets:pdfjs": "node scripts/sync-pdfjs-assets.mjs",
     "assets:qpdf": "node scripts/sync-qpdf-assets.mjs",
     "assets:embedpdf": "node scripts/sync-embedpdf-assets.mjs",
-    "predev": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf",
+    "assets:libreoffice": "node scripts/sync-libreoffice-assets.mjs",
+    "predev": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf && npm run assets:libreoffice",
     "dev": "next dev",
-    "prebuild": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf",
+    "prebuild": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf && npm run assets:libreoffice",
     "build": "next build --webpack",
     "postbuild": "node scripts/build-service-worker.mjs",
     "start": "next start",
@@ -27,6 +28,7 @@
     "@embedpdf/fonts-latin": "1.0.0",
     "@embedpdf/pdfium": "2.15.1",
     "@embedpdf/snippet": "2.15.1",
+    "@matbee/libreoffice-converter": "2.7.2",
     "@neslinesli93/qpdf-wasm": "0.3.0",
     "@radix-ui/react-avatar": "1.2.6",
     "@radix-ui/react-collapsible": "1.1.20",
@@ -63,5 +65,8 @@
     "eslint-config-next": "^16.4.3",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "zod": "4.6.7"
   }
 }

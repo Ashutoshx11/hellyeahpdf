@@ -6,6 +6,7 @@ import { EditPdfPage } from "@/features/edit-pdf/components/edit-pdf-page"
 import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
 import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-page"
 import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
+import { OfficeToPdfPage } from "@/features/office-to-pdf/components/office-to-pdf-page"
 import { PdfToWordPage } from "@/features/pdf-to-word/components/pdf-to-word-page"
 import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
 import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
@@ -45,6 +46,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/edit-pdf") return <EditPdfPage route={route} />
   if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
   if (route.path === "/tools/pdf-to-word") return <PdfToWordPage route={route} />
+  if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   const tools = hubTools(route)

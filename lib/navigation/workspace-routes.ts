@@ -28,6 +28,7 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/edit-annotate", title: "Edit & Annotate", section: "Tools", description: "Edit PDF content, add notes, highlight text, and collect feedback." },
   { path: "/tools/edit-pdf", title: "Edit PDF", section: "Edit & Annotate", description: "Annotate, highlight, comment, sign, fill forms and redact PDFs, all on this device." },
   { path: "/tools/create-convert-pdf", title: "Create & Convert to PDF", section: "Tools", description: "Build PDFs from documents, images, spreadsheets, and presentations." },
+  { path: "/tools/office-to-pdf", title: "Office to PDF", section: "Create & Convert to PDF", description: "Turn Word, Excel, PowerPoint and OpenDocument files into PDFs, on this device." },
   { path: "/tools/images-to-pdf", title: "Images to PDF", section: "Create & Convert to PDF", description: "Turn photos and images into one PDF, one page per image, in the order you choose." },
   { path: "/tools/convert-other", title: "Convert to Other Formats", section: "Tools", description: "Export PDF content into editable, shareable file formats." },
   { path: "/tools/extract-images", title: "Export PDF Images", section: "Convert to Other Formats", description: "Save the photos and graphics embedded in a PDF as image files." },

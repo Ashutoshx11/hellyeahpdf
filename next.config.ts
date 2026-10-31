@@ -17,6 +17,34 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
+  // LibreOffice's threaded WebAssembly needs SharedArrayBuffer, which needs cross-origin isolation.
+  // Scoped to the converter page and its engine files so pop-ups and other pages are unaffected.
+  headers: async () => [
+    {
+      source: "/tools/office-to-pdf",
+      headers: [
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+      ],
+    },
+    {
+      // Workers started by the isolated converter page (our PDF worker, pdf.js) must carry COEP too.
+      // On ordinary scripts and pages this header has no effect.
+      source: "/_next/static/:path*",
+      headers: [{ key: "Cross-Origin-Embedder-Policy", value: "require-corp" }],
+    },
+    {
+      source: "/pdfjs/:path*",
+      headers: [{ key: "Cross-Origin-Embedder-Policy", value: "require-corp" }],
+    },
+    {
+      source: "/libreoffice/:path*",
+      headers: [
+        { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+        { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+      ],
+    },
+  ],
   experimental: {
     useTypeScriptCli: false,
   },

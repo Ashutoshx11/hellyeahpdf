@@ -102,7 +102,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
 
   // Convert → PDF
   { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText, planned: true },
+  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/office-to-pdf", icon: PiFileText },
 
   // Convert → Other
   { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
