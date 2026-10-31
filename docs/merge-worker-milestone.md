@@ -72,7 +72,7 @@ These files contain synthetic content only. They are not placed in the public si
 7. Cancel a merge. Confirm no cancelled output becomes the current result, files remain selected and another merge can run. Tiny inputs can finish too quickly to click Cancel; that is normal.
 8. While work is active, confirm add/remove/reorder controls are locked. Navigate away and return: there should be no late result or permanently busy state. Returning starts a new empty merge context.
 9. Test light/dark mode and a narrow viewport. Reordering controls should remain accessible on mobile.
-10. Try the existing Rotate PDF page too; its separate processing path should still work.
+10. Try Rotate PDF too: it now uses the same worker (`pdf.rotate`) and should download `<name>-rotated.pdf`.
 
 The shared theme toggle also received a hydration fix: a saved light preference previously changed the first client icon/label relative to server HTML. The initial render now matches before resolving the theme, and the toggle uses Phosphor icons.
 
@@ -109,4 +109,4 @@ An additional production-browser check cancelled a genuinely active merge after 
 - The original worker slice did not add a renderer; the subsequent preview milestone adds PDF.js separately. Image-aware compression, OCR, a general workflow executor, global runtime provider and persistent project archive remain unimplemented.
 - No document uploads, new external processing service or production deployment is part of these local changes.
 
-Next, test representative real-world documents and devices, including the new preview path, before extending the runtime to more operations.
+Rotate PDF is the first page tool moved onto this worker. The other page tools (split, organize, flip, crop, pages per sheet, ZIP, optimize) still run pdf-lib on the main thread and move over one at a time.

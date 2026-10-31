@@ -26,6 +26,8 @@ import {
 } from "lucide-react"
 
 import type { PageToolInput, PageToolOptions, PageToolOutput, PageToolSlug } from "../lib/pdf-page-tools"
+import { documentError, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
 const toolConfigs: Record<PageToolSlug, {
@@ -66,6 +68,25 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(bytes > 10 * 1024 * 1024 ? 0 : 1)} MB`
 }
 
+function workerProgress(event: PdfProgress) {
+  if (event.stage === "saving") return 88
+  if (event.stage === "validating") return 95
+  return event.total ? 8 + Math.round(((event.completed ?? 0) / event.total) * 72) : 8
+}
+
+/** Tools listed here run in the shared PDF worker; the rest still use the in-page pdf-lib path. */
+async function runInWorker(client: PdfWorkerClient, tool: PageToolSlug, input: PageToolInput, options: PageToolOptions, onProgress: (progress: number) => void): Promise<PageToolOutput | null> {
+  if (tool !== "rotate-pdf") return null
+  const request = {
+    version: 1 as const, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0,
+    operation: "pdf.rotate" as const, rotation: options.rotation, sources: [{ id: crypto.randomUUID(), file: input.file }],
+  }
+  const result = await client.run(request, (event) => onProgress(workerProgress(event)))
+  if (result.operation !== "pdf.rotate") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+  const { blob, fileName, pageCount } = result.artifact
+  return { blob, fileName, detail: `${pageCount} page${pageCount === 1 ? "" : "s"} rotated ${options.rotation}°` }
+}
+
 function downloadOutput(output: PageToolOutput) {
   const url = URL.createObjectURL(output.blob)
   const anchor = document.createElement("a")
@@ -88,6 +109,9 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const [error, setError] = React.useState<string | null>(null)
   const [lastOutput, setLastOutput] = React.useState<PageToolOutput | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const clientRef = React.useRef<PdfWorkerClient | null>(null)
+
+  React.useEffect(() => () => clientRef.current?.dispose(), [])
 
   if (!config) return null
 
@@ -167,14 +191,18 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     setLastOutput(null)
 
     try {
-      const { processPageTool } = await import("../lib/pdf-page-tools")
-      const output = await processPageTool(tool, files, options, setProgress)
+      if (!clientRef.current) clientRef.current = new PdfWorkerClient()
+      let output = await runInWorker(clientRef.current, tool, files[0], options, setProgress)
+      if (!output) {
+        const { processPageTool } = await import("../lib/pdf-page-tools")
+        output = await processPageTool(tool, files, options, setProgress)
+      }
       setProgress(100)
       setLastOutput(output)
       setMessage(output.detail)
       downloadOutput(output)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The PDF could not be processed. Please try another file.")
+      setError(caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message)
       setProgress(0)
     } finally {
       setIsProcessing(false)
