@@ -10,10 +10,11 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { PageText } from "@/lib/document-runtime/preview/contracts"
 import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
+import { OCR_LANGUAGES, ocrPageText, recognizePdf, type OcrLanguage } from "@/lib/document-runtime/ocr/recognize"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { blocksOf, bodyFontSize, plainText } from "../model/text-layout"
+import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
 
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
@@ -28,18 +29,23 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
   const [error, setError] = React.useState<string | null>(null)
   const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; paragraphs: number } | null>(`${memory}:output`, null)
   const [isDragging, setIsDragging] = React.useState(false)
+  // Set when a PDF turns out to be a scan, so OCR can be offered instead of a dead end.
+  const [scanned, setScanned] = React.useState(false)
+  const [ocrLanguages, setOcrLanguages] = useToolMemory<OcrLanguage[]>(`${memory}:ocr-languages`, ["eng"])
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
   const cancelledRef = React.useRef(false)
+  const abortRef = React.useRef<AbortController | null>(null)
   const { ask, dialog } = usePasswordPrompt()
 
-  React.useEffect(() => () => { clientRef.current?.dispose(); cancelledRef.current = true }, [])
+  React.useEffect(() => () => { clientRef.current?.dispose(); cancelledRef.current = true; abortRef.current?.abort() }, [])
 
   async function addFile(list: FileList | File[]) {
     const file = Array.from(list).at(-1)
     if (!file || busy) return
     setError(null)
     setOutput(null)
+    setScanned(false)
     const incoming = [{ id: crypto.randomUUID(), file }]
     try { validatePdfSources(incoming) } catch (caught) { return setError(documentError(caught).message) }
     setBusy("reading")
@@ -55,13 +61,19 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
     }
   }
 
-  async function convert() {
-    if (!source || busy) return
-    setError(null)
-    setOutput(null)
-    setBusy("converting")
-    cancelledRef.current = false
-    const task = openPdfPreview(source.file)
+  /** Reads each page's text; with `withOcr`, scanned pages are read by Tesseract instead. */
+  async function readPages(file: File, withOcr: boolean): Promise<PageText[]> {
+    if (withOcr) {
+      const abort = new AbortController()
+      abortRef.current = abort
+      const dpi = 200
+      const { pages } = await recognizePdf(file, {
+        languages: ocrLanguages, dpi, signal: abort.signal,
+        onProgress: (step) => setProgress({ done: Math.max(0, step.page - 1) + (step.stage === "reading" ? step.fraction : 0), total: step.pages || 1 }),
+      })
+      return pages.map((page) => ocrPageText(page, dpi))
+    }
+    const task = openPdfPreview(file)
     try {
       const document = await task.ready
       setProgress({ done: 0, total: document.pageCount })
@@ -71,8 +83,26 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
         pages.push(await document.pageText(number))
         setProgress({ done: number, total: document.pageCount })
       }
+      return pages
+    } finally {
+      task.dispose()
+    }
+  }
+
+  async function convert(withOcr = false) {
+    if (!source || busy) return
+    setError(null)
+    setOutput(null)
+    setBusy("converting")
+    cancelledRef.current = false
+    try {
+      const pages = await readPages(source.file, withOcr)
       const characters = pages.reduce((sum, page) => sum + page.items.reduce((count, item) => count + item.text.trim().length, 0), 0)
-      if (characters < 20) throw new Error("This PDF has no selectable text (it looks scanned), so there's nothing to convert. Text recognition (OCR) isn't available yet.")
+      if (characters < 20) {
+        if (withOcr) throw new Error("No text could be recognised in this PDF. Try the other language, or check that the scan is clear.")
+        setScanned(true)
+        throw new Error("This PDF has no selectable text (it looks scanned). Read it with OCR below; each page takes a few seconds.")
+      }
       const body = bodyFontSize(pages)
       const blocks = pages.map((page) => blocksOf(page, body))
       let blob: Blob
@@ -86,9 +116,9 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
       setOutput(result)
       downloadPdfArtifact(result.blob, result.fileName)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "This PDF could not be converted.")
+      setError(cancelledRef.current || abortRef.current?.signal.aborted ? "Cancelled. Nothing was downloaded." : caught instanceof Error ? caught.message : "This PDF could not be converted.")
     } finally {
-      task.dispose()
+      abortRef.current = null
       setBusy(null)
     }
   }
@@ -119,7 +149,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
               </span>
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setOutput(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
+              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setOutput(null); setScanned(false) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
             </div>
           ) : (
             <button
@@ -160,13 +190,26 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
             </div>
           )}
           {busy === "converting" ? (
-            <button type="button" onClick={() => { cancelledRef.current = true }} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-accent"><Square className="size-3.5" aria-hidden="true" /> Cancel</button>
+            <button type="button" onClick={() => { cancelledRef.current = true; abortRef.current?.abort() }} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-accent"><Square className="size-3.5" aria-hidden="true" /> Cancel</button>
           ) : (
             <button type="button" onClick={() => void convert()} disabled={!source || Boolean(busy)} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
               <Download className="size-4" aria-hidden="true" /> {format === "txt" ? "Save as text" : "Convert to Word"}
             </button>
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
+          {scanned && !busy && (
+            <div className="mt-3 space-y-2 rounded-xl border border-border bg-background/30 p-3">
+              <p className="text-[11px] font-medium">Read the scan with OCR</p>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="OCR language">
+                {OCR_LANGUAGES.map((option) => {
+                  const key = option.value.join("+")
+                  return <button key={key} type="button" aria-pressed={ocrLanguages.join("+") === key} onClick={() => setOcrLanguages(option.value)} className={`min-h-8 rounded-lg border px-2 text-[10px] font-medium ${ocrLanguages.join("+") === key ? "border-primary/40 bg-primary/10" : "border-border text-muted-foreground"}`}>{option.label}</button>
+                })}
+              </div>
+              <button type="button" onClick={() => void convert(true)} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:opacity-90">Read with OCR</button>
+              <p className="text-[10px] leading-4 text-muted-foreground">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</p>
+            </div>
+          )}
           {output && !error && (
             <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
               <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {output.paragraphs} paragraph{output.paragraphs === 1 ? "" : "s"} written to {output.fileName}</p>

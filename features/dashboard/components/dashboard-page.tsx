@@ -27,6 +27,7 @@ import {
   PiHash,
   PiInfo,
   PiTextAa,
+  PiTextT,
   PiRows,
   PiStackSimple,
   PiStamp,
@@ -100,6 +101,7 @@ const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[
 const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }[] = [
   // Scan & Workflow
   { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
+  { name: "OCR PDF", description: "Make scanned PDFs searchable and copy their text.", category: "Scan & Workflow", href: "/tools/ocr-pdf", icon: PiTextT },
   { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
 
   // Page Management

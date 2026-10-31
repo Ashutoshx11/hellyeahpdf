@@ -1,6 +1,6 @@
 import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx"
 
-import type { Block } from "./text-layout.ts"
+import type { Block } from "../../../lib/document-runtime/text/layout.ts"
 
 /** A Word document with one section; each PDF page after the first starts on a new page. */
 export async function writeDocx(pages: Block[][], title: string) {

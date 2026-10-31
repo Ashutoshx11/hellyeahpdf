@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     "public/qpdf/**",
     "public/embedpdf/**",
     "public/libreoffice/**",
+    "public/tesseract/**",
     "public/sw.js",
     "test-results/**",
     "playwright-report/**",

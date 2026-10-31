@@ -1,4 +1,6 @@
-import type { PageText, PageTextItem } from "../../../lib/document-runtime/preview/contracts.ts"
+// Turns positioned text runs (from pdf.js or OCR) into paragraphs and headings, for PDF to Word, PDF to Text and OCR.
+
+import type { PageText, PageTextItem } from "../preview/contracts.ts"
 
 export type Block = { kind: "heading" | "paragraph"; level?: 1 | 2; text: string; fontSize: number; align: "left" | "center" }
 type Line = { text: string; y: number; x: number; right: number; fontSize: number }
