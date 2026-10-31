@@ -34,4 +34,4 @@ Tests check, among other things:
 
 ## Assets
 
-`scripts/sync-font-assets.mjs` copies the fonts and the two `.wasm` files to `/fonts/noto-devanagari/<version>/` and `/harfbuzz/<version>/`, so nothing is fetched from elsewhere. They are loaded only when text needs them: about 1.1 MB of WebAssembly and 217 KB per font weight, cached by the browser.
+`scripts/sync-font-assets.mjs` copies the fonts (with the full OFL text) and the two `.wasm` files to `/fonts/noto-devanagari/<version>/` and `/harfbuzz/<version>/`, so nothing is fetched from elsewhere. They are loaded only when text needs them: about 1.1 MB of WebAssembly and 217 KB per font weight, cached by the browser.

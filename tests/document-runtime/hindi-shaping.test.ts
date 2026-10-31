@@ -137,3 +137,21 @@ test("hard cases copy back exactly as typed: nukta, reph, conjuncts, marks, Deva
   const read = items.join("")
   for (const sample of samples) assert.ok(read.includes(sample), `“${sample}” read back as part of “${read}”`)
 })
+
+test("text starting in Latin still has its Hindi shaped: each script is shaped on its own", async () => {
+  const { scriptRuns } = await import("../../lib/document-runtime/shaping/harfbuzz.ts")
+  const runs = (text: string) => scriptRuns(text).map(({ start, end }) => text.slice(start, end))
+  assert.deepEqual(runs("Total: किताब 12, Page 3"), ["Total: ", "किताब 12, ", "Page 3"])
+  assert.deepEqual(runs("  १२ पृष्ठ"), ["  १२ पृष्ठ"])
+  assert.deepEqual(runs("₹ 500"), ["₹ 500"])
+
+  const harfbuzz = await HarfBuzz.load(await nodeFonts.harfbuzz())
+  const font = harfbuzz.openFont(await nodeFonts.devanagari(false))
+  const alone = font.shape("किताब क्षत्रिय").map((glyph) => glyph.id)
+  const mixed = font.shape("Total: किताब क्षत्रिय")
+  // The Hindi glyphs are the same as when the Hindi stands alone (ि before क, conjuncts formed)…
+  assert.deepEqual(mixed.slice(-alone.length).map((glyph) => glyph.id), alone)
+  // …and clusters still point into the whole text.
+  assert.equal(mixed.at(-alone.length)!.cluster, "Total: ".length)
+  font.close()
+})

@@ -13,6 +13,33 @@ export type ShapedGlyph = { id: number; cluster: number; advance: number; dx: nu
 
 type Exports = Record<string, CallableFunction> & { memory: WebAssembly.Memory }
 
+const DEVANAGARI = /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/
+const LETTER = /[\p{L}\p{M}]/u
+
+/**
+ * Splits text into runs of one script, since HarfBuzz shapes a buffer as the script of its first letter:
+ * "Total: किताब" in one buffer would shape the Hindi as Latin. Spaces, digits and punctuation join the run
+ * they are in (or, at the start, the run that follows).
+ */
+export function scriptRuns(text: string) {
+  const runs: Array<{ start: number; end: number }> = []
+  let script: "devanagari" | "other" | null = null
+  let start = 0
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]
+    const kind = DEVANAGARI.test(character) ? "devanagari" : LETTER.test(character) ? "other" : null
+    if (!kind) continue
+    if (script && kind !== script) {
+      // Spaces and punctuation between the two scripts stay with the run before them.
+      runs.push({ start, end: index })
+      start = index
+    }
+    script = kind
+  }
+  runs.push({ start, end: text.length })
+  return runs.filter((run) => run.end > run.start)
+}
+
 function bytesOf(exports: Exports) {
   return new Uint8Array(exports.memory.buffer)
 }
@@ -75,6 +102,29 @@ export class HarfBuzz {
     const face = exports.hb_face_create(blob, 0)
     const handle = exports.hb_font_create(face)
     const upem = exports.hb_face_get_upem(face) as number
+
+    /** Shapes text of one script; HarfBuzz works out the script and direction from it. */
+    function shapeRun(text: string): ShapedGlyph[] {
+      const buffer = exports.hb_buffer_create()
+      const units = new Uint16Array(text.length)
+      for (let index = 0; index < text.length; index += 1) units[index] = text.charCodeAt(index)
+      const pointer = copyIn(exports, new Uint8Array(units.buffer))
+      // UTF-16, so clusters are indexes into the JavaScript string.
+      exports.hb_buffer_add_utf16(buffer, pointer, text.length, 0, text.length)
+      exports.free(pointer)
+      exports.hb_buffer_guess_segment_properties(buffer)
+      exports.hb_shape(handle, buffer, 0, 0)
+      const count = exports.hb_buffer_get_length(buffer) as number
+      // hb_glyph_info_t and hb_glyph_position_t are both five 32-bit fields.
+      const infos = new Uint32Array(exports.memory.buffer, exports.hb_buffer_get_glyph_infos(buffer, 0) as number, count * 5).slice()
+      const positions = new Int32Array(exports.memory.buffer, exports.hb_buffer_get_glyph_positions(buffer, 0) as number, count * 5).slice()
+      exports.hb_buffer_destroy(buffer)
+      return Array.from({ length: count }, (_, index) => ({
+        id: infos[index * 5], cluster: infos[index * 5 + 2],
+        advance: positions[index * 5], dx: positions[index * 5 + 2], dy: positions[index * 5 + 3],
+      }))
+    }
+
     return {
       upem,
       /** The glyph's own advance width, in font units. */
@@ -87,26 +137,9 @@ export class HarfBuzz {
         exports.free(pointer)
         return { ascender, descender }
       },
-      shape: (text: string): ShapedGlyph[] => {
-        const buffer = exports.hb_buffer_create()
-        const units = new Uint16Array(text.length)
-        for (let index = 0; index < text.length; index += 1) units[index] = text.charCodeAt(index)
-        const pointer = copyIn(exports, new Uint8Array(units.buffer))
-        // UTF-16, so clusters are indexes into the JavaScript string.
-        exports.hb_buffer_add_utf16(buffer, pointer, text.length, 0, text.length)
-        exports.free(pointer)
-        exports.hb_buffer_guess_segment_properties(buffer)
-        exports.hb_shape(handle, buffer, 0, 0)
-        const count = exports.hb_buffer_get_length(buffer) as number
-        // hb_glyph_info_t and hb_glyph_position_t are both five 32-bit fields.
-        const infos = new Uint32Array(exports.memory.buffer, exports.hb_buffer_get_glyph_infos(buffer, 0) as number, count * 5).slice()
-        const positions = new Int32Array(exports.memory.buffer, exports.hb_buffer_get_glyph_positions(buffer, 0) as number, count * 5).slice()
-        exports.hb_buffer_destroy(buffer)
-        return Array.from({ length: count }, (_, index) => ({
-          id: infos[index * 5], cluster: infos[index * 5 + 2],
-          advance: positions[index * 5], dx: positions[index * 5 + 2], dy: positions[index * 5 + 3],
-        }))
-      },
+      /** Shapes the text a script run at a time; clusters stay indexes into the whole text. */
+      shape: (text: string): ShapedGlyph[] => scriptRuns(text).flatMap(({ start, end }) =>
+        shapeRun(text.slice(start, end)).map((glyph) => ({ ...glyph, cluster: glyph.cluster + start }))),
       close: () => {
         exports.hb_font_destroy(handle)
         exports.hb_face_destroy(face)

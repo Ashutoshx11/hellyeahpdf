@@ -26,11 +26,20 @@ const notoDestination = join(projectDirectory, "public", "fonts", "noto-devanaga
 await mkdir(notoDestination, { recursive: true })
 await cp(join(notoDirectory, "400Regular", "NotoSansDevanagari_400Regular.ttf"), join(notoDestination, "NotoSansDevanagari-Regular.ttf"))
 await cp(join(notoDirectory, "700Bold", "NotoSansDevanagari_700Bold.ttf"), join(notoDestination, "NotoSansDevanagari-Bold.ttf"))
-await writeFile(join(notoDestination, "NOTICE.txt"), [
-  "Noto Sans Devanagari, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)",
-  "Licensed under the SIL Open Font License, Version 1.1 — https://openfontlicense.org",
-  `Taken from the @expo-google-fonts/noto-sans-devanagari ${notoVersion} package.`,
+// The OFL asks for its full text to travel with the fonts. The licence body is the same for every OFL font,
+// so it is taken from an installed Fontsource package, under Noto's own copyright line.
+const ofl = await readFile(join(dirname(require.resolve("@fontsource/caveat/package.json")), "LICENSE"), "utf8")
+const oflBody = ofl.slice(ofl.indexOf("-----------------------------------------------------------\nSIL OPEN FONT LICENSE"))
+if (!oflBody.includes("SIL OPEN FONT LICENSE Version 1.1")) throw new Error("Couldn't find the SIL Open Font License text")
+await writeFile(join(notoDestination, "LICENSE.txt"), [
+  "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)",
   "",
+  "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+  "This license is copied below, and is also available with a FAQ at: https://openfontlicense.org",
+  `(Noto Sans Devanagari, from the @expo-google-fonts/noto-sans-devanagari ${notoVersion} package.)`,
+  "",
+  "",
+  oflBody,
 ].join("\n"))
 console.log(`Noto Sans Devanagari ${notoVersion} ready at /fonts/noto-devanagari/${notoVersion}/`)
 
