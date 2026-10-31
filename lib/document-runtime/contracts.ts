@@ -44,6 +44,8 @@ export type PdfOperationOptions =
   | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
+  /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
+  | { operation: "pdf.unlock"; password: string }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
   | {
     operation: "pdf.prepare-filing"
@@ -71,6 +73,8 @@ export type PdfArtifact = {
   sourceIds: string[]
   /** Set by compression: how many images were found and how many were re-encoded smaller. */
   compression?: { images: number; recompressed: number }
+  /** Set by unlock: false when the PDF wasn't encrypted, so the original bytes came back unchanged. */
+  wasLocked?: boolean
 }
 
 export type ZipArtifact = {
@@ -93,8 +97,8 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -139,9 +143,9 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock",
 ])
-const singleSourceOperations = new Set<string>(["pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -181,6 +185,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.optimize":
       if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
+      break
+    case "pdf.unlock":
+      if (typeof value.password !== "string" || value.password.length > 1024) invalidRequest("Enter the PDF’s password.")
       break
     case "pdf.from-images":
       if ((value.pageSize !== "image" && value.pageSize !== "a4" && value.pageSize !== "letter")

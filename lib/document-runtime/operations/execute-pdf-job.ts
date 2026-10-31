@@ -3,6 +3,7 @@ import { inspectPdf, mergePdfSources, rotatePdfSource } from "../engines/pdf-lib
 import { prepareFiling } from "../engines/pdf-lib-filing.ts"
 import { imagesToPdf } from "../engines/pdf-lib-images.ts"
 import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
+import { unlockPdf } from "../engines/qpdf-unlock.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -31,6 +32,9 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   if (request.operation === "pdf.merge") {
     const artifact = await mergePdfSources(request.sources, onProgress)
     return { ...identity, kind: "complete", operation: "pdf.merge", artifact }
+  }
+  if (request.operation === "pdf.unlock") {
+    return { ...identity, kind: "complete", operation: "pdf.unlock", artifact: await unlockPdf(request.sources[0], request.password) }
   }
   if (request.operation === "pdf.from-images") {
     return { ...identity, kind: "complete", operation: "pdf.from-images", artifact: await imagesToPdf(request, onProgress) }

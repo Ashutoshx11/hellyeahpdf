@@ -8,14 +8,28 @@ export function outputBaseName(fileName: string) {
   return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
 }
 
+const encryptKey = new TextEncoder().encode("/Encrypt")
+
+/**
+ * True when the file declares encryption. pdf-lib often fails on encrypted object streams before it can
+ * say "encrypted", but the /Encrypt key itself is never encrypted (same check BentoPDF uses).
+ */
+export function declaresEncryption(bytes: Uint8Array) {
+  for (let index = bytes.indexOf(encryptKey[0]); index !== -1; index = bytes.indexOf(encryptKey[0], index + 1)) {
+    if (encryptKey.every((byte, offset) => bytes[index + offset] === byte)) return true
+  }
+  return false
+}
+
 export async function openSource(source: PdfSource) {
+  const bytes = new Uint8Array(await source.file.arrayBuffer())
   try {
-    const document = await PDFDocument.load(await source.file.arrayBuffer(), { updateMetadata: false })
+    const document = await PDFDocument.load(bytes, { updateMetadata: false })
     if (!document.getPageCount()) throw new Error("Empty document")
     return document
   } catch (error) {
-    if (error instanceof EncryptedPDFError) {
-      throw new DocumentJobError("PASSWORD_PROTECTED", `“${source.file.name}” is password-protected. Choose an unlocked copy; passwords are not supported here yet.`)
+    if (error instanceof EncryptedPDFError || declaresEncryption(bytes)) {
+      throw new DocumentJobError("PASSWORD_PROTECTED", `“${source.file.name}” is locked. Unlock it first; you’ll be asked for its password if it has one.`)
     }
     throw new DocumentJobError("INVALID_PDF", `“${source.file.name}” could not be opened as a PDF. Choose a valid, unlocked copy.`)
   }

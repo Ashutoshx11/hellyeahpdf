@@ -6,7 +6,7 @@ import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
-type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" }>
+type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" }>
 
 const a4: [number, number] = [595.28, 841.89]
 const letter: [number, number] = [612, 792]
