@@ -84,3 +84,22 @@ test("PDF to Word offers OCR for a scan and writes the recognised text", async (
   expect(words).toContain("meeting")
   expect(words).toContain("budget")
 })
+
+test("Cancel while the OCR engine loads stops at once", async ({ page, context }) => {
+  test.setTimeout(120_000)
+  const downloads: string[] = []
+  page.on("download", (file) => downloads.push(file.suggestedFilename()))
+  await context.route("**/tesseract/7.0.0/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 20_000))
+    await route.continue().catch(() => undefined)
+  })
+  await page.goto("/tools/ocr-pdf")
+  await page.getByLabel("Choose a scanned PDF").setInputFiles(await scannedPdf(page, ["Quarterly invoice summary"]))
+  await expect(page.getByText("1 page")).toBeVisible()
+  await page.getByRole("button", { name: "Make searchable" }).click()
+  await expect(page.getByText("Loading the OCR engine")).toBeVisible()
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByText("Cancelled. Nothing was downloaded.")).toBeVisible({ timeout: 3_000 })
+  expect(downloads).toEqual([])
+  await context.unroute("**/tesseract/7.0.0/**")
+})
