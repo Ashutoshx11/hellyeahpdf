@@ -15,6 +15,8 @@ export function officeExtension(fileName: string): OfficeExtension | null {
 
 export type EngineProgress = { loaded: number; total: number }
 type Converter = {
+  /** Rejects with ConversionTimeout if the engine's worker crashes, so the watchdog restarts it at once. */
+  crashed?: Promise<never>
   initialize(): Promise<void>
   destroy?(): Promise<void>
   convert(input: Uint8Array, options: { outputFormat: "pdf"; inputFormat?: string }, filename?: string): Promise<{ data: Uint8Array; mimeType: string }>
@@ -57,6 +59,7 @@ export function loadOfficeConverter(onProgress: (progress: EngineProgress) => vo
       verbose: false,
     }) as unknown as Converter
     await converter.initialize()
+    converter.crashed = watchForCrash(converter)
     return converter
   })()
   // A failed load (offline, blocked) can be retried later.
@@ -65,6 +68,23 @@ export function loadOfficeConverter(onProgress: (progress: EngineProgress) => vo
 }
 
 export class ConversionTimeout extends Error {}
+
+/**
+ * LibreOffice's worker can crash (WebAssembly traps such as "table index is out of bounds") and then never
+ * answer. The crash is handled here, so it isn't reported as an error on the page, and it counts as a hang:
+ * the watchdog restarts the engine straight away instead of waiting out its deadline.
+ */
+function watchForCrash(converter: Converter) {
+  const worker = (converter as unknown as { worker?: Worker | null }).worker
+  const crashed = new Promise<never>((_, reject) => {
+    worker?.addEventListener("error", (event) => {
+      event.preventDefault()
+      reject(new ConversionTimeout(`LibreOffice crashed: ${event.message || "unknown error"}`))
+    })
+  })
+  crashed.catch(() => undefined)
+  return crashed
+}
 
 /** Converting is allowed 60 s plus 15 s per MB (at most 10 minutes); a normal document takes a few seconds. */
 export function conversionTimeoutMs(bytes: number) {
@@ -96,9 +116,9 @@ async function abandon(converter: Converter) {
 }
 
 /**
- * Converts one document. LibreOffice in WebAssembly occasionally hangs after loading a document (seen on
- * slow machines); when that happens the engine is restarted, from the browser's cache, and the file is
- * tried once more before it is reported as failed.
+ * Converts one document. LibreOffice in WebAssembly occasionally hangs or crashes after loading a document
+ * (seen on slow machines); when that happens the engine is restarted, from the browser's cache, and the
+ * file is tried once more before it is reported as failed.
  */
 export async function convertOfficeFileSafely(file: File, onEngine: (progress: EngineProgress) => void = () => {}) {
   // Only the conversion is timed. Downloading and starting the engine shows its own progress and can take
@@ -124,6 +144,7 @@ export async function convertOfficeFileSafely(file: File, onEngine: (progress: E
 export async function convertOfficeFile(converter: Converter, file: File) {
   const extension = officeExtension(file.name)
   if (!extension) throw new Error(`“${file.name}” isn’t a supported document type.`)
-  const result = await converter.convert(new Uint8Array(await file.arrayBuffer()), { outputFormat: "pdf", inputFormat: extension }, file.name)
+  const conversion = converter.convert(new Uint8Array(await file.arrayBuffer()), { outputFormat: "pdf", inputFormat: extension }, file.name)
+  const result = await (converter.crashed ? Promise.race([conversion, converter.crashed]) : conversion)
   return new Blob([new Uint8Array(result.data)], { type: "application/pdf" })
 }

@@ -10,9 +10,21 @@ async function pdf(name: string, pages: number, width = 200) {
 
 const node = (page: Page, kind: string) => page.locator(`.react-flow__node:has([data-node-kind="${kind}"])`)
 
+/** Where a handle is once the canvas has stopped moving (it animates when it fits the view to new nodes). */
+async function settledBox(handle: Locator) {
+  let last = await handle.boundingBox()
+  for (let tries = 0; tries < 40; tries += 1) {
+    await handle.page().waitForTimeout(50)
+    const box = await handle.boundingBox()
+    if (box && last && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5) return box
+    last = box
+  }
+  return last
+}
+
 async function connect(page: Page, from: Locator, to: Locator) {
-  const source = await from.locator(".react-flow__handle.source").boundingBox()
-  const target = await to.locator(".react-flow__handle.target").boundingBox()
+  const source = await settledBox(from.locator(".react-flow__handle.source"))
+  const target = await settledBox(to.locator(".react-flow__handle.target"))
   await page.mouse.move(source!.x + source!.width / 2, source!.y + source!.height / 2)
   await page.mouse.down()
   await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 12 })

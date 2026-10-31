@@ -6,6 +6,27 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   PiArrowClockwise as RotateCw,
+  PiCircleHalf,
+  PiDrop,
+  PiEraser,
+  PiFileDoc,
+  PiFileText,
+  PiFileTxt,
+  PiGitDiff,
+  PiHash,
+  PiImage,
+  PiImageSquare,
+  PiImages,
+  PiLock,
+  PiLockOpen,
+  PiPencilSimpleLine,
+  PiRows,
+  PiSignature,
+  PiStackSimple,
+  PiStamp,
+  PiSwap,
+  PiTag,
+  PiTextAa,
   PiArrowsDownUp as ArrowsDownUp,
   PiExport as ExportIcon,
   PiFileMinus as FileMinus,
@@ -47,55 +68,86 @@ import {
   PiUsersThree as Users,
 } from "react-icons/pi"
 
-import { hubToolCount, isPlannedPath } from "@/lib/navigation/workspace-routes"
+import { getWorkspaceRoute, hubTools, isPlannedPath } from "@/lib/navigation/workspace-routes"
 
 const navigation = [
   { title: "Recent files", href: "/recent-files", icon: Clock3 },
   { title: "Starred", href: "/starred", icon: Star },
 ]
 
-const toolCategories = [
-  { title: "Edit & Annotate", href: "/tools/edit-annotate", icon: PenLine },
-  { title: "Create & Convert → PDF", href: "/tools/create-convert-pdf", icon: FilePlus2 },
-  { title: "Convert → Other", href: "/tools/convert-other", icon: ArrowLeftRight },
-  { title: "Security & Privacy", href: "/tools/security-privacy", icon: ShieldCheck },
-  { title: "AI Tools", href: "/tools/ai-tools", icon: Sparkles },
-  { title: "Business", href: "/tools/business", icon: BriefcaseBusiness },
-  { title: "Collaborate & Share", href: "/tools/collaborate-share", icon: Users },
+type Icon = typeof Files
+type ToolGroup = { id: string; title: string; hub: string; icon: Icon }
+
+/**
+ * The tool categories, each opening into its tools like Business does. A category's tools are the working
+ * routes listed under its hub, in the same order as the hub page, so new tools appear here by themselves.
+ */
+const toolGroups: ToolGroup[] = [
+  { id: "scan-workflow", title: "Scan & Workflow", hub: "/tools/scan-workflow", icon: ScanLine },
+  { id: "page-management", title: "Page Management", hub: "/tools/page-management", icon: Files },
+  { id: "edit-annotate", title: "Edit & Annotate", hub: "/tools/edit-annotate", icon: PenLine },
+  { id: "create-convert-pdf", title: "Create & Convert → PDF", hub: "/tools/create-convert-pdf", icon: FilePlus2 },
+  { id: "convert-other", title: "Convert → Other", hub: "/tools/convert-other", icon: ArrowLeftRight },
+  { id: "security-privacy", title: "Security & Privacy", hub: "/tools/security-privacy", icon: ShieldCheck },
+  { id: "ai-tools", title: "AI Tools", hub: "/tools/ai-tools", icon: Sparkles },
+  { id: "business", title: "Business", hub: "/tools/business", icon: BriefcaseBusiness },
+  { id: "collaborate-share", title: "Collaborate & Share", hub: "/tools/collaborate-share", icon: Users },
 ]
 
-const scanWorkflowItems = [
-  { title: "Scan Document", href: "/tools/scan-document", icon: Camera },
-  { title: "OCR PDF", href: "/tools/ocr-pdf", icon: TextRecognition },
-  { title: "Workflow Builder", href: "/tools/workflow-builder", icon: Workflow },
-]
+const toolIcons: Record<string, Icon> = {
+  "/tools/scan-document": Camera,
+  "/tools/ocr-pdf": TextRecognition,
+  "/tools/workflow-builder": Workflow,
+  "/tools/merge-pdfs": CopyPlus,
+  "/tools/compress-pdf": Minimize2,
+  "/tools/split-pdf": Scissors,
+  "/tools/alternate-mix": Layers3,
+  "/tools/pages-per-sheet": Grid2X2,
+  "/tools/booklet": BookOpenText,
+  "/tools/add-blank-pages": FilePlus2,
+  "/tools/remove-blank-pages": FileDashed,
+  "/tools/split-pages-in-half": SplitHalves,
+  "/tools/flip-mirror": FlipHorizontal2,
+  "/tools/organize-pages": LayoutGrid,
+  "/tools/rotate-pdf": RotateCw,
+  "/tools/crop-resize": Crop,
+  "/tools/pdf-to-zip": Archive,
+  "/tools/delete-pages": FileMinus,
+  "/tools/extract-pages": ExportIcon,
+  "/tools/reverse-pages": ArrowsDownUp,
+  "/tools/repair-pdf": Wrench,
+  "/tools/edit-pdf": PiPencilSimpleLine,
+  "/tools/add-watermark": PiDrop,
+  "/tools/page-numbers": PiHash,
+  "/tools/header-footer": PiRows,
+  "/tools/bates-numbering": PiStamp,
+  "/tools/sign-pdf": PiSignature,
+  "/tools/compare-pdfs": PiGitDiff,
+  "/tools/grayscale-pdf": PiCircleHalf,
+  "/tools/invert-colors": PiSwap,
+  "/tools/flatten-pdf": PiStackSimple,
+  "/tools/remove-annotations": PiEraser,
+  "/tools/text-to-pdf": PiTextAa,
+  "/tools/office-to-pdf": PiFileDoc,
+  "/tools/images-to-pdf": PiImage,
+  "/tools/extract-images": PiImageSquare,
+  "/tools/pdf-to-text": PiFileTxt,
+  "/tools/pdf-to-word": PiFileDoc,
+  "/tools/pdf-to-images": PiImages,
+  "/tools/protect-pdf": PiLock,
+  "/tools/edit-metadata": PiTag,
+  "/tools/unlock-pdf": PiLockOpen,
+  "/tools/gst-invoice": PiReceipt,
+  "/tools/pos-billing": PiCalculator,
+  "/tools/gst-filing-prep": PiClipboardText,
+}
 
-const businessItems = [
-  { title: "GST Invoice", href: "/tools/gst-invoice", icon: PiReceipt },
-  { title: "POS Billing", href: "/tools/pos-billing", icon: PiCalculator },
-  { title: "GST Filing Prep", href: "/tools/gst-filing-prep", icon: PiClipboardText },
-]
+function groupTools(group: ToolGroup) {
+  const hub = getWorkspaceRoute(group.hub)
+  return hub ? hubTools(hub).map((route) => ({ title: route.title, href: route.path, icon: toolIcons[route.path] ?? PiFileText })) : []
+}
 
-const pageManagementItems = [
-  { title: "Merge PDFs", href: "/tools/merge-pdfs", icon: CopyPlus },
-  { title: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2 },
-  { title: "Split PDF", href: "/tools/split-pdf", icon: Scissors },
-  { title: "Alternate & Mix", href: "/tools/alternate-mix", icon: Layers3 },
-  { title: "Pages Per Sheet", href: "/tools/pages-per-sheet", icon: Grid2X2 },
-  { title: "Make a Booklet", href: "/tools/booklet", icon: BookOpenText },
-  { title: "Add Blank Pages", href: "/tools/add-blank-pages", icon: FilePlus2 },
-  { title: "Remove Blank Pages", href: "/tools/remove-blank-pages", icon: FileDashed },
-  { title: "Split Pages in Half", href: "/tools/split-pages-in-half", icon: SplitHalves },
-  { title: "Flip / Mirror", href: "/tools/flip-mirror", icon: FlipHorizontal2 },
-  { title: "Organize Pages", href: "/tools/organize-pages", icon: LayoutGrid },
-  { title: "Rotate PDF", href: "/tools/rotate-pdf", icon: RotateCw },
-  { title: "Crop & Resize", href: "/tools/crop-resize", icon: Crop },
-  { title: "PDF to ZIP", href: "/tools/pdf-to-zip", icon: Archive },
-  { title: "Delete Pages", href: "/tools/delete-pages", icon: FileMinus },
-  { title: "Extract Pages", href: "/tools/extract-pages", icon: ExportIcon },
-  { title: "Reverse Pages", href: "/tools/reverse-pages", icon: ArrowsDownUp },
-  { title: "Repair PDF", href: "/tools/repair-pdf", icon: Wrench },
-]
+const groupItems = new Map(toolGroups.map((group) => [group.id, groupTools(group)]))
 
 const resources = [
   { title: "Technical Blog", href: "/technical-blog", icon: BookOpen },
@@ -111,13 +163,9 @@ const sectionHeaderClassName =
 const childLinkClassName =
   "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
 
-type SidebarGroup = "scan-workflow" | "page-management" | "business"
-
-function getRouteGroup(pathname: string): SidebarGroup | null {
-  if (scanWorkflowItems.some((item) => item.href === pathname) || pathname === "/tools/scan-workflow") return "scan-workflow"
-  if (pageManagementItems.some((item) => item.href === pathname) || pathname === "/tools/page-management") return "page-management"
-  if (businessItems.some((item) => item.href === pathname) || pathname === "/tools/business") return "business"
-  return null
+/** The category the page belongs to, so it starts open. */
+function getRouteGroup(pathname: string) {
+  return toolGroups.find((group) => group.hub === pathname || groupItems.get(group.id)!.some((item) => item.href === pathname))?.id ?? null
 }
 
 function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChildren<{ id: string; expanded: boolean }>) {
@@ -149,7 +197,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
   const pathname = usePathname()
   const routeGroup = getRouteGroup(pathname)
   const [query, setQuery] = React.useState("")
-  const [groupState, setGroupState] = React.useState<{ pathname: string; openGroup: SidebarGroup | null }>(() => ({
+  const [groupState, setGroupState] = React.useState<{ pathname: string; openGroup: string | null }>(() => ({
     pathname,
     openGroup: routeGroup ?? "scan-workflow",
   }))
@@ -169,24 +217,20 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
   }, [onRequestOpen])
 
   const normalizedQuery = query.trim().toLowerCase()
-  const scanWorkflowMatches = !normalizedQuery ||
-    "scan workflow scan document workflow builder".includes(normalizedQuery)
-  const pageManagementMatches = !normalizedQuery ||
-    `page management ${pageManagementItems.map((item) => item.title).join(" ")}`.toLowerCase().includes(normalizedQuery)
-  const businessMatches = !normalizedQuery ||
-    `business ${businessItems.map((item) => item.title).join(" ")}`.toLowerCase().includes(normalizedQuery)
-  const filteredCategories = toolCategories.filter((category) =>
-    category.title.toLowerCase().includes(normalizedQuery) ||
-    (category.href === "/tools/business" && businessMatches)
-  )
   const openGroup = groupState.pathname === pathname
     ? groupState.openGroup
     : routeGroup ?? groupState.openGroup
-  const scanWorkflowExpanded = openGroup === "scan-workflow" || Boolean(normalizedQuery && scanWorkflowMatches)
-  const pageManagementExpanded = openGroup === "page-management" || Boolean(normalizedQuery && pageManagementMatches)
-  const businessExpanded = openGroup === "business" || Boolean(normalizedQuery && businessMatches)
+  // While searching, every category with a match opens and shows only its matching tools; a match on the
+  // category's name shows all of them.
+  const visibleGroups = toolGroups.flatMap((group) => {
+    const items = groupItems.get(group.id)!
+    const titleMatches = group.title.toLowerCase().includes(normalizedQuery)
+    const matching = !normalizedQuery || titleMatches ? items : items.filter((item) => item.title.toLowerCase().includes(normalizedQuery))
+    if (normalizedQuery && !titleMatches && matching.length === 0) return []
+    return [{ ...group, items: matching, planned: isPlannedPath(group.hub), expanded: openGroup === group.id || Boolean(normalizedQuery) }]
+  })
 
-  function toggleGroup(group: SidebarGroup) {
+  function toggleGroup(group: string) {
     setGroupState({ pathname, openGroup: openGroup === group ? null : group })
   }
 
@@ -279,135 +323,55 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
 
               <div className="mt-4 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]">Tools</div>
               <ul className="flex w-full min-w-0 flex-col gap-1">
-                {scanWorkflowMatches && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup("scan-workflow")}
-                      aria-expanded={scanWorkflowExpanded}
-                      aria-controls="scan-workflow-tools"
-                      className={`${sectionHeaderClassName} ${scanWorkflowExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
-                    >
+                {visibleGroups.map((group) => group.planned ? (
+                  <li key={group.id}>
+                    <Link href={group.hub} onClick={handleNavigate} data-active={pathname === group.hub} aria-current={pathname === group.hub ? "page" : undefined} className={sectionHeaderClassName}>
                       <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
-                        <ScanLine className="size-4" aria-hidden="true" />
+                        <group.icon className="size-4" aria-hidden="true" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-left">Scan &amp; Workflow</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{scanWorkflowItems.length}</span>
-                      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
-                        <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${scanWorkflowExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
-                      </span>
-                    </button>
-                    <CollapsibleSidebarItems id="scan-workflow-tools" expanded={scanWorkflowExpanded}>
-                      {scanWorkflowItems
-                        .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "scan workflow".includes(normalizedQuery))
-                        .map((item) => (
-                          <li key={item.href}>
-                            <Link
-                              href={item.href}
-                              onClick={handleNavigate}
-                              tabIndex={scanWorkflowExpanded ? undefined : -1}
-                              data-active={pathname === item.href}
-                              aria-current={pathname === item.href ? "page" : undefined}
-                              className={childLinkClassName}
-                            >
-                              <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{item.title}</span>
-                            </Link>
-                          </li>
-                        ))}
-                    </CollapsibleSidebarItems>
-                  </li>
-                )}
-                {pageManagementMatches && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup("page-management")}
-                      aria-expanded={pageManagementExpanded}
-                      aria-controls="page-management-tools"
-                      className={`${sectionHeaderClassName} ${pageManagementExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
-                    >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
-                        <Files className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-left">Page Management</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{hubToolCount("/tools/page-management")}</span>
-                      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
-                        <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${pageManagementExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
-                      </span>
-                    </button>
-                    <CollapsibleSidebarItems id="page-management-tools" expanded={pageManagementExpanded}>
-                      {pageManagementItems
-                        .filter((item) => !normalizedQuery || item.title.toLowerCase().includes(normalizedQuery) || "page management".includes(normalizedQuery))
-                        .map((item) => (
-                          <li key={item.href}>
-                            <Link
-                              href={item.href}
-                              onClick={handleNavigate}
-                              tabIndex={pageManagementExpanded ? undefined : -1}
-                              data-active={pathname === item.href}
-                              aria-current={pathname === item.href ? "page" : undefined}
-                              className={childLinkClassName}
-                            >
-                              <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{item.title}</span>
-                            </Link>
-                          </li>
-                        ))}
-                    </CollapsibleSidebarItems>
-                  </li>
-                )}
-                {filteredCategories.map((item) => item.href === "/tools/business" ? (
-                  <li key={item.href}>
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup("business")}
-                      aria-expanded={businessExpanded}
-                      aria-controls="business-tools"
-                      className={`${sectionHeaderClassName} ${businessExpanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
-                    >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
-                        <item.icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{businessItems.length}</span>
-                      <ChevronDown className={`size-3.5 shrink-0 transition-transform duration-300 ease-out motion-reduce:transition-none ${businessExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
-                    </button>
-                    <CollapsibleSidebarItems id="business-tools" expanded={businessExpanded}>
-                      {businessItems
-                        .filter((businessItem) => !normalizedQuery || businessItem.title.toLowerCase().includes(normalizedQuery) || "business".includes(normalizedQuery))
-                        .map((businessItem) => (
-                          <li key={businessItem.href}>
-                            <Link
-                              href={businessItem.href}
-                              onClick={handleNavigate}
-                              tabIndex={businessExpanded ? undefined : -1}
-                              data-active={pathname === businessItem.href}
-                              aria-current={pathname === businessItem.href ? "page" : undefined}
-                              className={childLinkClassName}
-                            >
-                              <businessItem.icon className="size-3.5 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{businessItem.title}</span>
-                            </Link>
-                          </li>
-                        ))}
-                    </CollapsibleSidebarItems>
+                      <span className="min-w-0 flex-1 truncate">{group.title}</span>
+                      <span className="text-[10px] text-muted-foreground/80">Soon</span>
+                    </Link>
                   </li>
                 ) : (
-                  <li key={item.href}>
-                    <Link href={item.href} onClick={handleNavigate} data-active={pathname === item.href} aria-current={pathname === item.href ? "page" : undefined} className={sectionHeaderClassName}>
+                  <li key={group.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.id)}
+                      aria-expanded={group.expanded}
+                      aria-controls={`${group.id}-tools`}
+                      className={`${sectionHeaderClassName} ${group.expanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
+                    >
                       <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
-                        <item.icon className="size-4" aria-hidden="true" />
+                        <group.icon className="size-4" aria-hidden="true" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      {isPlannedPath(item.href)
-                        ? <span className="text-[10px] text-muted-foreground/80">Soon</span>
-                        : <span className="text-[10px] tabular-nums text-muted-foreground/80">{hubToolCount(item.href)}</span>}
-                    </Link>
+                      <span className="min-w-0 flex-1 truncate text-left">{group.title}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{groupItems.get(group.id)!.length}</span>
+                      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
+                        <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${group.expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                      </span>
+                    </button>
+                    <CollapsibleSidebarItems id={`${group.id}-tools`} expanded={group.expanded}>
+                      {group.items.map((item) => (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={handleNavigate}
+                            tabIndex={group.expanded ? undefined : -1}
+                            data-active={pathname === item.href}
+                            aria-current={pathname === item.href ? "page" : undefined}
+                            className={childLinkClassName}
+                          >
+                            <item.icon className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{item.title}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </CollapsibleSidebarItems>
                   </li>
                 ))}
               </ul>
-              {filteredCategories.length === 0 && !scanWorkflowMatches && !pageManagementMatches && <p className="px-2 py-3 text-xs text-muted-foreground">No matching tools.</p>}
+              {visibleGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">No matching tools.</p>}
 
               <div className="mt-4 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]">Resources</div>
               <ul className="flex w-full min-w-0 flex-col gap-1">
