@@ -5,7 +5,17 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Check,
+  Droplets,
+  Eraser,
+  FileMinus2,
+  FileOutput,
+  Hash,
+  Layers2,
+  PanelTop,
+  Stamp,
+  Wrench,
   Crop,
   Download,
   ImageDown,
@@ -24,7 +34,7 @@ import {
   Upload,
 } from "lucide-react"
 
-import { outputDetail, toolOperation, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
+import { EDGE_POSITIONS, batesPreview, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
 import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -50,6 +60,16 @@ const toolConfigs: Record<PageToolSlug, {
   "crop-resize": { icon: Crop, eyebrow: "Refine page bounds", helper: "Trim equal margins and optionally fit pages to A4 or US Letter.", action: "Crop & download", minimumFiles: 1, maximumFiles: 1 },
   "pdf-to-zip": { icon: Archive, eyebrow: "Package for delivery", helper: "Bundle original PDFs or extract every page as its own PDF inside a ZIP.", action: "Create ZIP", minimumFiles: 1, maximumFiles: 30 },
   "extract-images": { icon: ImageDown, eyebrow: "Save embedded pictures", helper: "Save the photos and graphics inside a PDF as image files, without re-compressing them.", action: "Save pictures", minimumFiles: 1, maximumFiles: 1 },
+  "add-watermark": { icon: Droplets, eyebrow: "Mark every page", helper: "Write text such as DRAFT or CONFIDENTIAL across your pages, once or tiled.", action: "Add watermark", minimumFiles: 1, maximumFiles: 1 },
+  "page-numbers": { icon: Hash, eyebrow: "Number the pages", helper: "Add page numbers in the corner or edge you choose, starting from any number.", action: "Add page numbers", minimumFiles: 1, maximumFiles: 1 },
+  "header-footer": { icon: PanelTop, eyebrow: "Add running text", helper: "Put text in any of six header and footer slots, with page numbers, dates and the file name.", action: "Add header & footer", minimumFiles: 1, maximumFiles: 1 },
+  "bates-numbering": { icon: Stamp, eyebrow: "Number for legal review", helper: "Stamp each page with a unique, zero-padded Bates number and an optional prefix.", action: "Add Bates numbers", minimumFiles: 1, maximumFiles: 1 },
+  "delete-pages": { icon: FileMinus2, eyebrow: "Remove what you don’t need", helper: "Delete the pages you list; links and form fields on the other pages stay.", action: "Delete pages", minimumFiles: 1, maximumFiles: 1 },
+  "extract-pages": { icon: FileOutput, eyebrow: "Keep only some pages", helper: "Save the pages you list as a new PDF, in the order you list them.", action: "Extract pages", minimumFiles: 1, maximumFiles: 1 },
+  "reverse-pages": { icon: ArrowUpDown, eyebrow: "Flip the page order", helper: "Put the last page first, for example after scanning a stack face up.", action: "Reverse & download", minimumFiles: 1, maximumFiles: 1 },
+  "flatten-pdf": { icon: Layers2, eyebrow: "Lock in what’s shown", helper: "Turn filled form fields, comments and stamps into ordinary page content that can’t be changed.", action: "Flatten & download", minimumFiles: 1, maximumFiles: 1 },
+  "remove-annotations": { icon: Eraser, eyebrow: "Clean up markup", helper: "Remove comments, highlights, drawings and stamps. Form fields are kept.", action: "Remove annotations", minimumFiles: 1, maximumFiles: 1 },
+  "repair-pdf": { icon: Wrench, eyebrow: "Recover a damaged file", helper: "Rebuild a PDF that won’t open properly or shows errors, and save a clean copy.", action: "Repair & download", minimumFiles: 1, maximumFiles: 1 },
 }
 
 const defaultOptions: PageToolOptions = {
@@ -64,7 +84,31 @@ const defaultOptions: PageToolOptions = {
   zipMode: "originals",
   minimumImageSize: 32,
   compression: "balanced",
+  stampPages: "all",
+  textColor: "#000000",
+  fontSize: 11,
+  startNumber: 1,
+  watermarkText: "CONFIDENTIAL",
+  watermarkLayout: "center",
+  watermarkSize: 56,
+  watermarkOpacity: 0.2,
+  watermarkAngle: 45,
+  numberFormat: "page-n-of-total",
+  numberPosition: "bottom-center",
+  headerFooter: { "top-left": "", "top-center": "", "top-right": "", "bottom-left": "{file}", "bottom-center": "", "bottom-right": "Page {n} of {total}" },
+  batesPrefix: "",
+  batesDigits: 6,
+  batesPosition: "bottom-right",
+  removePages: "",
+  extractPages: "",
+  keepLinks: true,
 }
+
+const positionLabels: Record<EdgePosition, string> = {
+  "top-left": "Top left", "top-center": "Top centre", "top-right": "Top right",
+  "bottom-left": "Bottom left", "bottom-center": "Bottom centre", "bottom-right": "Bottom right",
+}
+const positionOptions = EDGE_POSITIONS.map((value) => ({ value, label: positionLabels[value] }))
 
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -93,7 +137,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const tool = route.path.split("/").at(-1) as PageToolSlug
   const config = toolConfigs[tool]
   const [files, setFiles] = useToolMemory<SelectedPdf[]>(`${route.path}:files`, [])
-  const [options, setOptions] = useToolMemory<PageToolOptions>(`${route.path}:options`, defaultOptions)
+  const [options, setOptions] = useToolMemory<PageToolOptions>(`${route.path}:options`, defaultOptions, { revive: (kept) => ({ ...defaultOptions, ...kept }) })
   const [isReading, setIsReading] = React.useState(false)
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [isDragging, setIsDragging] = React.useState(false)
@@ -381,7 +425,88 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
       <SettingNote>JPEG pictures are saved exactly as stored. Other pictures become lossless PNGs. Pictures in formats that can’t be saved exactly (such as CMYK) are counted, not converted.</SettingNote>
     </div>
   )
+  if (tool === "add-watermark") return (
+    <div className="space-y-4">
+      <TextSetting label="Watermark text" value={options.watermarkText} placeholder="CONFIDENTIAL" onChange={(watermarkText) => onChange({ watermarkText })} hint="Use {page}, {total}, {date} or {file} to fill in details." />
+      <SegmentedControl label="Layout" value={options.watermarkLayout} options={[{ value: "center", label: "Once, centred" }, { value: "tile", label: "Tiled" }]} onChange={(value) => onChange({ watermarkLayout: value as PageToolOptions["watermarkLayout"] })} />
+      <SegmentedControl label="Angle" value={String(options.watermarkAngle)} options={[{ value: "0", label: "Level" }, { value: "45", label: "45°" }, { value: "90", label: "Upright" }]} onChange={(value) => onChange({ watermarkAngle: Number(value) })} />
+      <SegmentedControl label="Strength" value={String(options.watermarkOpacity)} options={[{ value: "0.1", label: "Faint" }, { value: "0.2", label: "Light" }, { value: "0.4", label: "Strong" }]} onChange={(value) => onChange({ watermarkOpacity: Number(value) })} />
+      <div className="grid grid-cols-2 gap-3">
+        <NumberSetting label="Size" value={options.watermarkSize} suffix="pt" min={8} max={200} onChange={(watermarkSize) => onChange({ watermarkSize })} />
+        <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
+      </div>
+      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} />
+    </div>
+  )
+  if (tool === "page-numbers") return (
+    <div className="space-y-4">
+      <SelectSetting label="Format" value={options.numberFormat} options={[{ value: "n", label: "1, 2, 3" }, { value: "n-of-total", label: "1 / 12" }, { value: "page-n", label: "Page 1" }, { value: "page-n-of-total", label: "Page 1 of 12" }]} onChange={(value) => onChange({ numberFormat: value as PageToolOptions["numberFormat"] })} />
+      <SelectSetting label="Position" value={options.numberPosition} options={positionOptions} onChange={(value) => onChange({ numberPosition: value as EdgePosition })} />
+      <div className="grid grid-cols-3 gap-3">
+        <NumberSetting label="Start at" value={options.startNumber} suffix="" min={0} max={99999} onChange={(startNumber) => onChange({ startNumber })} />
+        <NumberSetting label="Size" value={options.fontSize} suffix="pt" min={6} max={48} onChange={(fontSize) => onChange({ fontSize })} />
+        <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
+      </div>
+      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} hint="Numbering counts only these pages, so a cover can stay unnumbered." />
+    </div>
+  )
+  if (tool === "header-footer") return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {EDGE_POSITIONS.map((position) => (
+          <label key={position} className="block min-w-0">
+            <span className="text-[10px] font-medium tracking-[0.04em] text-muted-foreground">{positionLabels[position]}</span>
+            <input value={options.headerFooter[position]} onChange={(event) => onChange({ headerFooter: { ...options.headerFooter, [position]: event.target.value } })} className="mt-1 h-9 w-full rounded-lg border border-border bg-background/30 px-2 text-[11px] text-foreground outline-none focus:border-primary" />
+          </label>
+        ))}
+      </div>
+      <SettingNote>Fill in any slot. {"{n}"} is the page number, {"{total}"} the page count, {"{date}"} today’s date and {"{file}"} the file name.</SettingNote>
+      <div className="grid grid-cols-3 gap-3">
+        <NumberSetting label="Start at" value={options.startNumber} suffix="" min={0} max={99999} onChange={(startNumber) => onChange({ startNumber })} />
+        <NumberSetting label="Size" value={options.fontSize} suffix="pt" min={6} max={48} onChange={(fontSize) => onChange({ fontSize })} />
+        <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
+      </div>
+      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} />
+    </div>
+  )
+  if (tool === "bates-numbering") return (
+    <div className="space-y-4">
+      <TextSetting label="Prefix" value={options.batesPrefix} placeholder="ACME-" onChange={(batesPrefix) => onChange({ batesPrefix })} hint="Written before every number, for example a case or client code." />
+      <div className="grid grid-cols-2 gap-3">
+        <NumberSetting label="Start at" value={options.startNumber} suffix="" min={0} max={999999999} onChange={(startNumber) => onChange({ startNumber })} />
+        <SelectSetting label="Digits" value={String(options.batesDigits)} options={[3, 4, 5, 6, 7, 8].map((digits) => ({ value: String(digits), label: `${digits} digits` }))} onChange={(value) => onChange({ batesDigits: Number(value) })} />
+      </div>
+      <SelectSetting label="Position" value={options.batesPosition} options={positionOptions} onChange={(value) => onChange({ batesPosition: value as EdgePosition })} />
+      <div className="grid grid-cols-2 gap-3">
+        <NumberSetting label="Size" value={options.fontSize} suffix="pt" min={6} max={48} onChange={(fontSize) => onChange({ fontSize })} />
+        <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
+      </div>
+      <SettingNote>The first page will read <span className="font-mono text-foreground">{batesPreview(options)}</span>.</SettingNote>
+    </div>
+  )
+  if (tool === "delete-pages") return <TextSetting label="Pages to delete" value={options.removePages} placeholder={pageCount ? `2, 4-${Math.max(4, pageCount)}` : "2, 4-6"} onChange={(removePages) => onChange({ removePages })} hint={pageCount ? `This PDF has ${pageCount} pages. At least one has to stay.` : "Separate pages and ranges with commas."} />
+  if (tool === "extract-pages") return <TextSetting label="Pages to keep" value={options.extractPages} placeholder={pageCount ? `1-${Math.min(3, pageCount)}` : "1-3, 7"} onChange={(extractPages) => onChange({ extractPages })} hint="They’re saved in the order you list them." />
+  if (tool === "remove-annotations") return <ToggleSetting label="Keep links" description="Clickable links stay working. Turn off to remove them too." checked={options.keepLinks} onChange={(keepLinks) => onChange({ keepLinks })} />
+  if (tool === "flatten-pdf") return <SettingNote>Filled form fields, comments, highlights and stamps become part of the page. Links keep working; hidden items are left as they are.</SettingNote>
+  if (tool === "repair-pdf") return <SettingNote>qpdf rewrites the file first; if its index is broken, the pages are found by scanning the file and saved into a fresh PDF. Encrypted files need unlocking first.</SettingNote>
+  if (tool === "reverse-pages") return <SettingNote>Every page is kept; only the order changes.</SettingNote>
   return null
+}
+
+function PagesSetting({ options, pageCount, hint, onChange }: { options: PageToolOptions; pageCount: number; hint?: string; onChange: (patch: Partial<PageToolOptions>) => void }) {
+  return <TextSetting label="Pages" value={options.stampPages} placeholder="all" onChange={(stampPages) => onChange({ stampPages })} hint={hint ?? "“all”, or pages such as 2-5, 8."} />
+}
+
+function ColorSetting({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="block">
+      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <span className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-border bg-background/30 px-2 focus-within:border-primary">
+        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
+        <span className="font-mono text-[10px] text-muted-foreground">{value}</span>
+      </span>
+    </label>
+  )
 }
 
 function SettingNote({ children }: { children: React.ReactNode }) {
@@ -420,12 +545,12 @@ function SelectSetting({ label, value, options, onChange }: { label: string; val
   )
 }
 
-function NumberSetting({ label, value, suffix, onChange }: { label: string; value: number; suffix: string; onChange: (value: number) => void }) {
+function NumberSetting({ label, value, suffix, min = 0, max = 50, onChange }: { label: string; value: number; suffix: string; min?: number; max?: number; onChange: (value: number) => void }) {
   return (
     <label className="block">
       <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
       <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
-        <input type="number" min={0} max={50} step={1} value={value} onChange={(event) => onChange(Math.max(0, Math.min(50, Number(event.target.value))))} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
+        <input type="number" min={min} max={max} step={1} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value))))} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
         <span className="text-[10px] text-muted-foreground">{suffix}</span>
       </span>
     </label>

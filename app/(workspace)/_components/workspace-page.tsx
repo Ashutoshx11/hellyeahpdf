@@ -31,6 +31,16 @@ const pageManagementPaths = new Set([
   "/tools/crop-resize",
   "/tools/pdf-to-zip",
   "/tools/extract-images",
+  "/tools/add-watermark",
+  "/tools/page-numbers",
+  "/tools/header-footer",
+  "/tools/bates-numbering",
+  "/tools/delete-pages",
+  "/tools/extract-pages",
+  "/tools/reverse-pages",
+  "/tools/flatten-pdf",
+  "/tools/remove-annotations",
+  "/tools/repair-pdf",
 ])
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
@@ -50,7 +60,8 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/protect-pdf") return <ProtectPdfPage route={route} />
   if (route.path === "/tools/edit-pdf") return <EditPdfPage route={route} />
   if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
-  if (route.path === "/tools/pdf-to-word") return <PdfToWordPage route={route} />
+  if (route.path === "/tools/pdf-to-word") return <PdfToWordPage key={route.path} route={route} />
+  if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />

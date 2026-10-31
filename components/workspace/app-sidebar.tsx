@@ -6,6 +6,10 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   PiArrowClockwise as RotateCw,
+  PiArrowsDownUp as ArrowsDownUp,
+  PiExport as ExportIcon,
+  PiFileMinus as FileMinus,
+  PiWrench as Wrench,
   PiArrowsIn as Minimize2,
   PiArrowsLeftRight as ArrowLeftRight,
   PiBookOpen as BookOpen,
@@ -78,6 +82,10 @@ const pageManagementItems = [
   { title: "Rotate PDF", href: "/tools/rotate-pdf", icon: RotateCw },
   { title: "Crop & Resize", href: "/tools/crop-resize", icon: Crop },
   { title: "PDF to ZIP", href: "/tools/pdf-to-zip", icon: Archive },
+  { title: "Delete Pages", href: "/tools/delete-pages", icon: FileMinus },
+  { title: "Extract Pages", href: "/tools/extract-pages", icon: ExportIcon },
+  { title: "Reverse Pages", href: "/tools/reverse-pages", icon: ArrowsDownUp },
+  { title: "Repair PDF", href: "/tools/repair-pdf", icon: Wrench },
 ]
 
 const resources = [
@@ -314,7 +322,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                         <Files className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Page Management</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">10</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{hubToolCount("/tools/page-management")}</span>
                       <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
                         <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${pageManagementExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                       </span>

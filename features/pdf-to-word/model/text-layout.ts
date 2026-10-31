@@ -71,3 +71,8 @@ export function blocksOf(page: PageText, bodySize?: number): Block[] {
 export function bodyFontSize(pages: PageText[]) {
   return median(pages.flatMap((page) => linesOf(page.items).map((line) => line.fontSize)))
 }
+
+/** Plain text: paragraphs separated by a blank line, pages by a form feed so printers and editors can split them. */
+export function plainText(pages: Block[][]) {
+  return pages.map((blocks) => blocks.map((block) => block.text).join("\n\n")).join("\n\n\f") + "\n"
+}

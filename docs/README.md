@@ -12,6 +12,7 @@ Start with the question you have. These guides serve different purposes; you do 
 | How do actual PDF previews, thumbnails and renderer cleanup work? | [PDF preview milestone](pdf-preview-milestone.md) |
 | How does the PDF editor work, and how is redaction made safe? | [Edit & Annotate](edit-pdf-milestone.md) |
 | How do Office to PDF, PDF to Word, image export, Recent files and the content pages work? | [Conversions and workspace](conversions-and-workspace.md) |
+| How do watermarks, page numbers, Bates, flatten, repair and PDF to Text work? | [Stamping, page edits and clean-up](page-stamping-and-cleanup.md) |
 | How did Rotate move onto the worker, and what does it preserve? | [Rotate milestone](rotate-worker-milestone.md) |
 | Where are we heading architecturally? | [Target architecture blueprint](hell-yeah-pdf-target-architecture.md) |
 | What can we learn from BentoPDF? | [BentoPDF source study](bentopdf-learning-guide.md) |
