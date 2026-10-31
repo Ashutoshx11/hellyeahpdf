@@ -19,6 +19,8 @@
 /public/pdfjs/
 # Generated from the pinned qpdf-wasm dependency by predev/prebuild.
 /public/qpdf/
+# Generated from the pinned EmbedPDF packages by predev/prebuild.
+/public/embedpdf/
 # Generated for each build by scripts/build-service-worker.mjs.
 /public/sw.js
 
