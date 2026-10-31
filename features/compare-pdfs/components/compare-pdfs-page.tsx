@@ -32,7 +32,11 @@ function entries(result: CompareResult): Entry[] {
     return { key: `w${index}`, page, kind, text: describeChange(change) }
   })
   const visual = result.visual.map((page): Entry => ({ key: `v${page}`, page, kind: "visual", text: "Pictures, drawings or layout look different" }))
-  return [...words, ...visual].sort((first, second) => first.page - second.page)
+  const extra = [
+    ...result.onlyIn.original.map((page): Entry => ({ key: `o${page}`, page, kind: "removed", text: "Page only in the original" })),
+    ...result.onlyIn.revised.map((page): Entry => ({ key: `r${page}`, page, kind: "added", text: "Page only in the revision" })),
+  ]
+  return [...words, ...visual, ...extra].sort((first, second) => first.page - second.page)
 }
 
 /** Highlight boxes for one side, by page, in the page's shown coordinates. */
@@ -94,6 +98,8 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
     original: highlights(result?.changes ?? [], "original"),
     revised: highlights(result?.changes ?? [], "revised"),
   }), [result])
+  // Removals need a word in the revision to hang their note on; a revision with no text has none.
+  const exportMarks = React.useMemo(() => changeMarks(result?.changes ?? []), [result])
   const originalPreview = usePreview(result ? original?.file : undefined)
   const revisedPreview = usePreview(result ? revised?.file : undefined)
 
@@ -117,11 +123,11 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
   }
 
   async function downloadMarked() {
-    if (!revised || !result?.changes?.length || exporting) return
+    if (!revised || !exportMarks.length || exporting) return
     setExporting(true)
     setError(null)
     try {
-      const response = await client("export").run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, operation: "pdf.mark-changes", marks: changeMarks(result.changes), sources: [{ id: revised.id, file: revised.file }] })
+      const response = await client("export").run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, operation: "pdf.mark-changes", marks: exportMarks, sources: [{ id: revised.id, file: revised.file }] })
       if (!("artifact" in response)) throw new Error("The marked-up copy could not be made.")
       downloadPdfArtifact(response.artifact.blob, response.artifact.fileName)
     } catch (caught) {
@@ -143,7 +149,11 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
   }
 
   const pairCount = result ? Math.max(result.original.pages.length, result.revised.pages.length) : 0
-  const counts = { changed: list.filter((entry) => entry.kind !== "visual").length, visual: result?.visual.length ?? 0 }
+  const counts = {
+    changed: result?.changes?.length ?? 0,
+    visual: result?.visual.length ?? 0,
+    pages: result ? result.onlyIn.original.length + result.onlyIn.revised.length : 0,
+  }
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[1500px] flex-col px-5 py-8 sm:px-7">
@@ -182,8 +192,12 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
             <div className="space-y-3 border-t border-border pt-4">
               <p className="text-sm font-medium" role="status">
                 {result.changes === null ? "These files are too different to compare word by word."
-                  : counts.changed + counts.visual === 0 ? "No differences found."
-                  : [counts.changed && `${counts.changed} ${counts.changed === 1 ? "change" : "changes"} to the text`, counts.visual && `${counts.visual} ${counts.visual === 1 ? "page looks" : "pages look"} different`].filter(Boolean).join(" · ")}
+                  : counts.changed + counts.visual + counts.pages === 0 ? "No differences found."
+                  : [
+                    counts.changed && `${counts.changed} ${counts.changed === 1 ? "change" : "changes"} to the text`,
+                    counts.visual && `${counts.visual} ${counts.visual === 1 ? "page looks" : "pages look"} different`,
+                    counts.pages && `${counts.pages} ${counts.pages === 1 ? "page" : "pages"} in only one file`,
+                  ].filter(Boolean).join(" · ")}
               </p>
               {!result.original.words && !result.revised.words && <p className="text-[11px] leading-4 text-muted-foreground">Neither file has selectable text, so only how the pages look was compared. Run OCR PDF on scans first to compare their words.</p>}
               {list.length > 0 && (
@@ -199,7 +213,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
                 </ol>
               )}
               <div className="grid gap-2">
-                <button type="button" onClick={() => void downloadMarked()} disabled={!result.changes?.length || exporting} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+                <button type="button" onClick={() => void downloadMarked()} disabled={!exportMarks.length || exporting} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
                   {exporting ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />} Download marked-up copy
                 </button>
                 <button type="button" onClick={downloadReport} disabled={!list.length} className="h-9 rounded-xl border border-border text-xs font-medium hover:bg-accent disabled:opacity-35">Download list of changes (.txt)</button>

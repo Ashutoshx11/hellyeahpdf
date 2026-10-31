@@ -63,3 +63,21 @@ test("identical files have no differences", async ({ page }) => {
   await expect(page.getByText("No differences found.")).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole("button", { name: "Download marked-up copy" })).toBeDisabled()
 })
+
+test("an added blank page is reported; removals with no text left to note them on can't be exported", async ({ page }) => {
+  const withBlank = await PDFDocument.load((await contract("longer.pdf", false)).buffer)
+  withBlank.addPage([400, 500])
+  await page.goto("/tools/compare-pdfs")
+  await page.getByLabel("Choose the original PDF").setInputFiles(await contract("a.pdf", false))
+  await page.getByLabel("Choose the revised PDF").setInputFiles({ name: "longer.pdf", mimeType: "application/pdf", buffer: Buffer.from(await withBlank.save()) })
+  await expect(page.getByText("1 page in only one file")).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole("list", { name: "Differences" })).toContainText("Page 3 Page only in the revision")
+
+  // A revision with no text at all: every word is a removal, with nothing to hang a note on.
+  const empty = await PDFDocument.create()
+  empty.addPage([400, 500])
+  empty.addPage([400, 500])
+  await page.getByLabel("Choose the revised PDF").setInputFiles({ name: "empty.pdf", mimeType: "application/pdf", buffer: Buffer.from(await empty.save()) })
+  await expect(page.getByText(/changes? to the text/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole("button", { name: "Download marked-up copy" })).toBeDisabled()
+})

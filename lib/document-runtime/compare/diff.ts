@@ -14,7 +14,7 @@ export type Edit = { kind: "equal" | "removed" | "added"; from: number; to: numb
  * The edit script turning `a` into `b`, as runs over `a` (equal, removed) or `b` (added). Returns null
  * when the documents differ in more than `limit` words, where a word-level comparison stops helping.
  */
-export function diffSequences(a: string[], b: string[], limit = 6_000): Edit[] | null {
+export function diffSequences(a: string[], b: string[], limit = 3_000): Edit[] | null {
   let start = 0
   while (start < a.length && start < b.length && a[start] === b[start]) start += 1
   let endA = a.length
@@ -25,20 +25,21 @@ export function diffSequences(a: string[], b: string[], limit = 6_000): Edit[] |
   const m = endB - start
   const max = n + m
   const offset = max + 1
-  let v = new Int32Array(2 * max + 3)
-  const trace: Int32Array[] = []
+  // v[k] is the furthest x reached on diagonal k. It is updated in place: at each depth only diagonals of
+  // one parity are written, and they read only the other parity. The trace keeps just the diagonals each
+  // depth could reach (−depth−1 … depth+1), so its memory grows with the differences, not the documents.
+  const v = new Int32Array(2 * max + 3)
+  const trace: Array<{ low: number; values: Int32Array }> = []
   let found = n === 0 && m === 0
   for (let depth = 0; depth <= Math.min(max, limit) && !found; depth += 1) {
-    trace.push(v.slice())
-    const next = v.slice()
+    trace.push({ low: -depth - 1, values: v.slice(offset - depth - 1, offset + depth + 2) })
     for (let k = -depth; k <= depth; k += 2) {
       let x = k === -depth || (k !== depth && v[offset + k - 1] < v[offset + k + 1]) ? v[offset + k + 1] : v[offset + k - 1] + 1
       let y = x - k
       while (x < n && y < m && a[start + x] === b[start + y]) { x += 1; y += 1 }
-      next[offset + k] = x
+      v[offset + k] = x
       if (x >= n && y >= m) { found = true; break }
     }
-    v = next
   }
   if (!found) return null
 
@@ -47,11 +48,12 @@ export function diffSequences(a: string[], b: string[], limit = 6_000): Edit[] |
   let x = n
   let y = m
   for (let depth = trace.length - 1; depth >= 0 && (x > 0 || y > 0); depth -= 1) {
-    const previous = trace[depth]
+    const { low, values } = trace[depth]
+    const at = (diagonal: number) => values[diagonal - low]
     const k = x - y
-    const down = k === -depth || (k !== depth && previous[offset + k - 1] < previous[offset + k + 1])
+    const down = k === -depth || (k !== depth && at(k - 1) < at(k + 1))
     const previousK = down ? k + 1 : k - 1
-    const previousX = depth === 0 ? 0 : previous[offset + previousK]
+    const previousX = depth === 0 ? 0 : at(previousK)
     const previousY = depth === 0 ? 0 : previousX - previousK
     while (x > previousX && y > previousY) { x -= 1; y -= 1; steps.push(["equal", start + x]) }
     if (depth > 0) {
