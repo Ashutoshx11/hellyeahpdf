@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createRequire } from "node:module"
 import { dirname } from "node:path"
-import { PDFDocument, degrees } from "pdf-lib"
+import { PDFDict, PDFDocument, PDFName, degrees } from "pdf-lib"
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
 
 import { isPdfJobEvent, validatePdfJobRequest, type PdfOperationOptions, type PdfSource } from "../../lib/document-runtime/contracts.ts"
@@ -159,4 +159,19 @@ test("layout requests with bad options are rejected before any work", async () =
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.insert-blank", where: "after", pages: " ", every: 1, count: 1 })), /pages to add blanks after/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.insert-blank", where: "end", pages: "", every: 1, count: 99 })), /between 1 and 50/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.split-halves", cut: "diagonal" })), /where to cut/)
+})
+
+test("fonts and images that pages share are copied into the output once, not once per page", async () => {
+  const fontCount = async (blob: Blob) => {
+    const document = await PDFDocument.load(await blob.arrayBuffer())
+    return document.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFDict && object.get(PDFName.of("Type")) === PDFName.of("Font")).length
+  }
+  // Every fixture page uses the same Helvetica font object.
+  const source = { id: "A", file: await pdfFixture("shared.pdf", eight) }
+  assert.equal(await fontCount((await run(source, { operation: "pdf.pages-per-sheet", perSheet: 2 })).blob), 1)
+  assert.equal(await fontCount((await run(source, { operation: "pdf.booklet", sheet: "a4", binding: "left" })).blob), 1)
+  assert.equal(await fontCount((await run(source, { operation: "pdf.split-halves", cut: "vertical" })).blob), 1)
+  const mixed = await executePdfJob(request([source, { id: "B", file: await pdfFixture("other.pdf", eight) }], { operation: "pdf.alternate", reverseSecond: false }), () => {})
+  assert.ok("artifact" in mixed)
+  assert.equal(await fontCount(mixed.artifact.blob), 2)
 })

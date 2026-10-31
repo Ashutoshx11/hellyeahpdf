@@ -117,10 +117,13 @@ async function alternate(sources: PdfSource[], reverseSecond: boolean, report: R
   if (reverseSecond) secondIndices.reverse()
 
   const output = await PDFDocument.create()
-  const maxPages = Math.max(firstIndices.length, secondIndices.length)
+  // One copy call per document, so fonts and images shared by its pages are copied once.
+  const firstPages = await output.copyPages(first, firstIndices)
+  const secondPages = await output.copyPages(second, secondIndices)
+  const maxPages = Math.max(firstPages.length, secondPages.length)
   for (let index = 0; index < maxPages; index += 1) {
-    if (firstIndices[index] !== undefined) output.addPage((await output.copyPages(first, [firstIndices[index]]))[0])
-    if (secondIndices[index] !== undefined) output.addPage((await output.copyPages(second, [secondIndices[index]]))[0])
+    if (firstPages[index]) output.addPage(firstPages[index])
+    if (secondPages[index]) output.addPage(secondPages[index])
     report("transforming", index + 1, maxPages)
   }
   const pages = output.getPageCount()
@@ -132,12 +135,17 @@ type Cell = { x: number; y: number; width: number; height: number }
 
 const sheetSizes: Record<SheetSize, [number, number]> = { a4, letter }
 
-/** Embeds a page the way it is displayed: only what is inside its crop box, turned by its /Rotate. */
-async function embedShown(output: PDFDocument, page: PDFPage): Promise<Shown> {
-  const box = page.getCropBox()
-  const embedded = await output.embedPage(page, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height })
-  const { width, height } = displayedPage(page)
-  return { embedded, width, height, turn: ((page.getRotation().angle % 360) + 360) % 360 }
+/**
+ * Embeds pages the way they are displayed: only what is inside each crop box, turned by its /Rotate.
+ * One call for all pages, so fonts and images they share are copied into the output once.
+ */
+async function embedShown(output: PDFDocument, pages: PDFPage[]): Promise<Shown[]> {
+  const boxes = pages.map((page) => page.getCropBox()).map((box) => ({ left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height }))
+  const embedded = await output.embedPages(pages, boxes)
+  return pages.map((page, index) => {
+    const { width, height } = displayedPage(page)
+    return { embedded: embedded[index], width, height, turn: ((page.getRotation().angle % 360) + 360) % 360 }
+  })
 }
 
 /** Draws a page scaled to fit and centred in the cell, the right way up. */
@@ -184,11 +192,12 @@ async function pagesPerSheet(source: PdfSource, perSheet: PagesPerSheet, sheetSi
   const output = await PDFDocument.create()
   const pages = document.getPages()
   const layout = sheetLayout(perSheet, sheetSizes[sheetSize], displayedPage(pages[0]))
+  const shown = await embedShown(output, pages)
 
   for (let start = 0; start < pages.length; start += perSheet) {
     const sheet = output.addPage(layout.sheet)
-    const batch = pages.slice(start, start + perSheet)
-    for (const [index, page] of batch.entries()) drawFitted(sheet, await embedShown(output, page), layout.cells[index], border)
+    const batch = shown.slice(start, start + perSheet)
+    batch.forEach((page, index) => drawFitted(sheet, page, layout.cells[index], border))
     report("transforming", start + batch.length, pages.length)
   }
 
@@ -217,12 +226,13 @@ async function booklet(source: PdfSource, sheetSize: SheetSize, binding: "left" 
   const half = long / 2
   const margin = 18
   const sides = bookletOrder(pages.length, binding)
+  const shown = await embedShown(output, pages)
 
   for (const [index, side] of sides.entries()) {
     const sheet = output.addPage([long, short])
     for (const [slot, pageIndex] of side.entries()) {
       if (pageIndex >= pages.length) continue
-      drawFitted(sheet, await embedShown(output, pages[pageIndex]), { x: slot * half + margin, y: margin, width: half - margin * 2, height: short - margin * 2 })
+      drawFitted(sheet, shown[pageIndex], { x: slot * half + margin, y: margin, width: half - margin * 2, height: short - margin * 2 })
     }
     report("transforming", index + 1, sides.length)
   }
@@ -261,13 +271,15 @@ async function splitHalves(source: PdfSource, cut: "vertical" | "horizontal", re
   const output = await PDFDocument.create()
   const total = document.getPageCount()
 
+  // One copy call for every page, so resources the pages share are copied once.
+  const copies = await output.copyPages(document, document.getPageIndices().flatMap((index) => [index, index]))
+
   for (let index = 0; index < total; index += 1) {
     const { width, height, toPage } = displayedPage(document.getPage(index))
     const halves: Cell[] = cut === "vertical"
       ? [{ x: 0, y: 0, width: width / 2, height }, { x: width / 2, y: 0, width: width / 2, height }]
       : [{ x: 0, y: height / 2, width, height: height / 2 }, { x: 0, y: 0, width, height: height / 2 }]
-    const copies = await output.copyPages(document, [index, index])
-    copies.forEach((page, copy) => {
+    copies.slice(index * 2, index * 2 + 2).forEach((page, copy) => {
       const half = halves[copy]
       const [first, second] = [toPage(half.x, half.y), toPage(half.x + half.width, half.y + half.height)]
       const [x, y] = [Math.min(first.x, second.x), Math.min(first.y, second.y)]
