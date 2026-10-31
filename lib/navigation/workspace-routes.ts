@@ -40,6 +40,7 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/page-numbers", title: "Page Numbers", section: "Edit & Annotate", description: "Number your pages in the position and style you choose." },
   { path: "/tools/header-footer", title: "Header & Footer", section: "Edit & Annotate", description: "Add running text, page numbers, dates and file names to every page." },
   { path: "/tools/bates-numbering", title: "Bates Numbering", section: "Edit & Annotate", description: "Stamp pages with unique, zero-padded numbers for legal review." },
+  { path: "/tools/compare-pdfs", title: "Compare PDFs", section: "Edit & Annotate", description: "See what changed between two versions of a document: words, pictures and layout." },
   { path: "/tools/grayscale-pdf", title: "Grayscale PDF", section: "Edit & Annotate", description: "Turn colour pages black and white for printing, with the text kept." },
   { path: "/tools/invert-colors", title: "Invert Colours", section: "Edit & Annotate", description: "Swap light and dark, such as white text on black for reading at night." },
   { path: "/tools/flatten-pdf", title: "Flatten PDF", section: "Edit & Annotate", description: "Make filled forms and annotations a permanent part of the page." },
