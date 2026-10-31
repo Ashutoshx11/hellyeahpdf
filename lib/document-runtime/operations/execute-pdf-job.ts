@@ -10,6 +10,7 @@ import { flattenPdf, removeAnnotations, stampText } from "../engines/pdf-lib-ann
 import { readMetadata, textToPdf, writeMetadata } from "../engines/pdf-lib-text.ts"
 import { addTextLayer } from "../engines/pdf-lib-ocr.ts"
 import { recolorPdf } from "../engines/pdf-lib-color.ts"
+import { markChanges } from "../engines/pdf-lib-markup.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -76,6 +77,9 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   }
   if (request.operation === "pdf.remove-annotations") {
     return { ...identity, kind: "complete", operation: "pdf.remove-annotations", artifact: await removeAnnotations(request.sources[0], request.keepLinks, onProgress) }
+  }
+  if (request.operation === "pdf.mark-changes") {
+    return { ...identity, kind: "complete", operation: "pdf.mark-changes", artifact: await markChanges(request.sources[0], request.marks, onProgress) }
   }
   if (request.operation === "pdf.recolor") {
     return { ...identity, kind: "complete", operation: "pdf.recolor", artifact: await recolorPdf(request.sources[0], request.mode, onProgress) }

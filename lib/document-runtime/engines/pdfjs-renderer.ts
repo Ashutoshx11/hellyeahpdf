@@ -1,7 +1,8 @@
 import pdfjsPackage from "pdfjs-dist/package.json"
 import type { PDFDocumentLoadingTask, PDFWorker, RenderTask } from "pdfjs-dist"
 
-import type { PageText, PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
+import { runWords } from "../compare/words.ts"
+import type { PageText, PageWords, PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
 import { canvasSize } from "../preview/preview-math.ts"
 import { PreviewTaskQueue, previewCancelled, withPreviewAbort } from "../preview/task-queue.ts"
 
@@ -122,7 +123,28 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
           page.cleanup()
         }
       }
-      return { pageCount: document.numPages, renderPage, pageText }
+      async function pageWords(pageNumber: number): Promise<PageWords> {
+        if (disposed) throw previewCancelled()
+        const page = await Promise.race([document.getPage(pageNumber), failure])
+        try {
+          const viewport = page.getViewport({ scale: 1 })
+          const content = await Promise.race([page.getTextContent(), failure])
+          const toShown = (x: number, y: number) => viewport.convertToViewportPoint(x, y) as [number, number]
+          // Measuring in the run's font family (sans-serif, serif or monospace, as pdf.js reports it) places
+          // words far better than counting characters.
+          const measurer = new OffscreenCanvas(1, 1).getContext("2d")
+          const words = content.items.flatMap((item) => {
+            if (!("str" in item)) return []
+            if (!measurer) return runWords(item, pageNumber, toShown)
+            measurer.font = `100px ${content.styles[item.fontName]?.fontFamily ?? "sans-serif"}`
+            return runWords(item, pageNumber, toShown, (text) => measurer.measureText(text).width)
+          })
+          return { width: viewport.width, height: viewport.height, words }
+        } finally {
+          page.cleanup()
+        }
+      }
+      return { pageCount: document.numPages, renderPage, pageText, pageWords }
     } catch (error) {
       dispose()
       throw error
