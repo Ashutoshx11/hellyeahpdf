@@ -1,12 +1,37 @@
 import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
+import { dirname, join } from "node:path"
 import { test } from "node:test"
-import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfJobRequest, type PdfOperationOptions, type TextStamp } from "../../lib/document-runtime/contracts.ts"
-import { fillStampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { DEJAVU_VERSION, fillStampText, stampText, type FontLoader } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
 import { repairPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { nodeQpdf } from "./qpdf-node.ts"
+import fontkit from "@pdf-lib/fontkit"
+
+const require = createRequire(import.meta.url)
+const dejavuDirectory = dirname(require.resolve("dejavu-fonts-ttf/package.json"))
+const nodeFonts: FontLoader = async (bold) => new Uint8Array(await readFile(join(dejavuDirectory, "ttf", bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf")))
+
+/** Glyphs in the embedded font file that actually have an outline (a broken subset loses them). */
+function drawableGlyphs(document: PDFDocument) {
+  const fonts = document.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict)
+  for (const ref of fonts.values()) {
+    const font = document.context.lookup(ref, PDFDict)
+    const descendants = font.lookup(PDFName.of("DescendantFonts"))
+    if (!(descendants instanceof PDFArray)) continue
+    const descriptor = descendants.lookup(0, PDFDict).lookup(PDFName.of("FontDescriptor"), PDFDict)
+    const file = descriptor.lookup(PDFName.of("FontFile2"))
+    if (!(file instanceof PDFRawStream)) continue
+    const embedded = fontkit.create(Buffer.from(decodePDFRawStream(file).decode()))
+    // fontkit's typings leave out Path.commands, which every glyph path has.
+    return Array.from({ length: embedded.numGlyphs }, (_, id) => embedded.getGlyph(id)).filter((glyph) => (glyph.path as unknown as { commands: unknown[] }).commands.length > 0).length
+  }
+  return 0
+}
 
 async function pdf(pages: number, build?: (document: PDFDocument) => void | Promise<void>) {
   const document = await PDFDocument.create()
@@ -65,15 +90,43 @@ test("Bates numbers are zero-padded and a header lands on the visible top of a r
   assert.ok(y > 300, `expected the stamp towards the visible right, got y=${y}`)
 })
 
-test("a centred watermark is rotated about the page centre; unsupported characters get a clear error", async () => {
+test("a centred watermark is rotated about the page centre", async () => {
   const { document } = await run(await pdf(1), { operation: "pdf.stamp-text", stamps: [stamp({ text: "DRAFT", position: "center", fontSize: 60, rotation: 45, opacity: 0.2 })], pages: "all", startNumber: 1 })
   const [{ matrix }] = shownText(document.getPage(0))
   assert.ok(Math.abs(matrix[0] - Math.SQRT1_2) < 1e-3 && Math.abs(matrix[1] - Math.SQRT1_2) < 1e-3)
   // The text starts down-left of the centre so that its middle sits on it.
   assert.ok(matrix[4] < 200 && matrix[5] < 300 && Math.hypot(200 - matrix[4], 300 - matrix[5]) < 120)
 
-  await assert.rejects(run(await pdf(1), { operation: "pdf.stamp-text", stamps: [stamp({ text: "₹ 500" })], pages: "all", startNumber: 1 }),
-    (error: unknown) => error instanceof DocumentJobError && error.code === "INVALID_REQUEST" && /built-in PDF fonts/.test(error.message))
+})
+
+test("₹ and Cyrillic are drawn with an embedded subset of DejaVu Sans; Indic scripts get a clear error", async () => {
+  const report = () => {}
+  const source = { id: "A", file: await pdf(1) }
+  const plain = await stampText(source, [stamp({ text: "Page 1" })], "all", 1, report, nodeFonts)
+  const rupee = await stampText(source, [stamp({ text: "₹ 1,250 · Жизнь", bold: true })], "all", 1, report, nodeFonts)
+  const fonts = async (blob: Blob) => {
+    const document = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()))
+    const resources = document.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict)
+    return { document, names: resources.values().map((ref) => String(document.context.lookup(ref, PDFDict).lookup(PDFName.of("BaseFont")))) }
+  }
+  assert.deepEqual((await fonts(plain.blob)).names, ["/Helvetica"])
+  const embedded = await fonts(rupee.blob)
+  assert.equal(embedded.names.length, 1)
+  assert.match(embedded.names[0], /DejaVuSans-Bold/)
+  // Every distinct visible character must have an outline in the subset: "₹1,250·Жизнь" has 11.
+  assert.ok(drawableGlyphs(embedded.document) >= 11, `only ${drawableGlyphs(embedded.document)} glyphs have outlines`)
+  // Only the glyphs used are embedded, so the file stays small.
+  assert.ok(rupee.blob.size < 40_000, `subset too large: ${rupee.blob.size}`)
+
+  await assert.rejects(stampText(source, [stamp({ text: "नमस्ते" })], "all", 1, report, nodeFonts),
+    (error: unknown) => error instanceof DocumentJobError && /Hindi and other Indian scripts can’t be drawn correctly yet/.test(error.message))
+  await assert.rejects(stampText(source, [stamp({ text: "合同" })], "all", 1, report, nodeFonts),
+    (error: unknown) => error instanceof DocumentJobError && /“合” can’t be drawn yet/.test(error.message))
+})
+
+test("the pinned DejaVu version matches the installed package", async () => {
+  const installed = JSON.parse(await readFile(join(dejavuDirectory, "package.json"), "utf8")).version
+  assert.equal(DEJAVU_VERSION, installed)
 })
 
 test("delete, extract and reverse pages keep exactly the pages asked for", async () => {
@@ -106,7 +159,7 @@ test("remove annotations keeps links and form fields when asked", async () => {
   })
   const kept = (await run(file, { operation: "pdf.remove-annotations", keepLinks: true })).document.getPage(0).node.lookup(PDFName.of("Annots"), PDFArray)
   assert.equal(kept.size(), 1)
-  assert.equal(kept.lookup(0, (await import("pdf-lib")).PDFDict).lookup(PDFName.of("Subtype")), PDFName.of("Link"))
+  assert.equal(kept.lookup(0, PDFDict).lookup(PDFName.of("Subtype")), PDFName.of("Link"))
   const none = (await run(file, { operation: "pdf.remove-annotations", keepLinks: false })).document.getPage(0).node.lookup(PDFName.of("Annots"))
   assert.equal(none, undefined)
 })

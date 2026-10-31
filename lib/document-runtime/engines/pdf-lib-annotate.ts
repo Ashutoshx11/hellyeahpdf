@@ -4,11 +4,28 @@ import {
   type PDFDocument, type PDFFont, type PDFPage,
 } from "pdf-lib"
 
+// fontkit's prebuilt subsetter uses a Babel generator that expects a global regeneratorRuntime.
+import "regenerator-runtime/runtime.js"
+import fontkit from "@pdf-lib/fontkit"
+
 import { DocumentJobError, type PdfArtifact, type PdfProgress, type PdfSource, type StampFont, type StampPosition, type TextStamp } from "../contracts.ts"
 import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { parsePageGroups } from "./pdf-lib-page-tools.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
+
+// Must match the pinned dejavu-fonts-ttf version that scripts/sync-font-assets.mjs copies to /public.
+// DejaVu, not Noto: @pdf-lib/fontkit's subsetter drops glyphs from the Noto Sans build we tried, and
+// DejaVu subsets cleanly while covering ₹, Cyrillic, Greek and extended Latin.
+export const DEJAVU_VERSION = "2.37.3"
+/** DejaVu Sans bytes, regular or bold. */
+export type FontLoader = (bold: boolean) => Promise<Uint8Array>
+
+export const browserFonts: FontLoader = async (bold) => {
+  const response = await fetch(new URL(`/fonts/dejavu/${DEJAVU_VERSION}/DejaVuSans${bold ? "-Bold" : ""}.ttf`, self.location.origin))
+  if (!response.ok) throw new DocumentJobError("WORKER_UNAVAILABLE", "The font for this text could not load. Check your connection to this site and try again.")
+  return new Uint8Array(await response.arrayBuffer())
+}
 
 function artifact(bytes: Uint8Array, fileName: string, pageCount: number, source: PdfSource): PdfArtifact {
   return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), fileName, pageCount, sourceIds: [source.id] }
@@ -77,25 +94,62 @@ function placements(page: PDFPage, position: StampPosition, width: number, heigh
   })
 }
 
+/** The width, or null when the font can't encode the text (the standard fonts only cover Latin text). */
 function measure(font: PDFFont, text: string, size: number) {
   try {
     return font.widthOfTextAtSize(text, size)
   } catch {
-    throw new DocumentJobError("INVALID_REQUEST", `“${text}” uses characters the built-in PDF fonts can’t show (such as ₹ or non-Latin scripts). Use Latin letters, numbers and common symbols.`)
+    return null
+  }
+}
+
+/**
+ * Chooses a font per piece of text. The standard fonts add nothing to the file; when they can't show the
+ * text, DejaVu Sans is embedded with only the glyphs used. Missing glyphs would draw as empty boxes, so
+ * coverage is checked first and unsupported scripts get a clear error. Indic scripts are refused even
+ * where glyphs exist: they need shaping (reordering vowel signs, half forms) that pdf-lib can't do.
+ */
+export function fontPicker(document: PDFDocument, loadFont: FontLoader) {
+  const fonts = new Map<string, Promise<PDFFont>>()
+  const covers = new Map<boolean, Promise<(codePoint: number) => boolean>>()
+  const embed = (key: string, load: () => Promise<PDFFont>) => {
+    if (!fonts.has(key)) fonts.set(key, load())
+    return fonts.get(key)!
+  }
+  const unicodeBytes = new Map<boolean, Promise<Uint8Array>>()
+  const bytesFor = (bold: boolean) => {
+    if (!unicodeBytes.has(bold)) unicodeBytes.set(bold, loadFont(bold))
+    return unicodeBytes.get(bold)!
+  }
+  /** With `unicode`, DejaVu is used even where a standard font would do, so a document can stay in one typeface. */
+  return async (stamp: Pick<TextStamp, "font" | "bold" | "fontSize">, text: string, unicode = false) => {
+    const standardName = fontNames[stamp.font][stamp.bold ? 1 : 0]
+    const standard = await embed(standardName, () => document.embedFont(standardName))
+    const width = unicode ? null : measure(standard, text, stamp.fontSize)
+    if (width !== null) return { font: standard, width }
+    if (!covers.has(stamp.bold)) covers.set(stamp.bold, bytesFor(stamp.bold).then((bytes) => {
+      const parsed = fontkit.create(bytes)
+      return (codePoint: number) => parsed.hasGlyphForCodePoint(codePoint)
+    }))
+    const hasGlyph = await covers.get(stamp.bold)!
+    const indic = [...text].find((character) => /[\u0900-\u0DFF]/.test(character))
+    if (indic) throw new DocumentJobError("INVALID_REQUEST", "Hindi and other Indian scripts can’t be drawn correctly yet: their letters need joining and reordering that this PDF writer doesn’t do. Latin, Greek, Cyrillic and ₹ work.")
+    const missing = [...text].find((character) => character.trim() && !hasGlyph(character.codePointAt(0)!))
+    if (missing) throw new DocumentJobError("INVALID_REQUEST", `“${missing}” can’t be drawn yet. Latin, Greek, Cyrillic and ₹ are supported.`)
+    const dejavu = await embed(stamp.bold ? "dejavu-bold" : "dejavu", async () => {
+      document.registerFontkit(fontkit)
+      return document.embedFont(await bytesFor(stamp.bold), { subset: true })
+    })
+    return { font: dejavu, width: measure(dejavu, text, stamp.fontSize) ?? 0 }
   }
 }
 
 /** Watermarks, page numbers, headers and footers, and Bates numbers: text drawn onto chosen pages. */
-export async function stampText(source: PdfSource, stamps: TextStamp[], pages: string, startNumber: number, report: Report): Promise<PdfArtifact> {
+export async function stampText(source: PdfSource, stamps: TextStamp[], pages: string, startNumber: number, report: Report, loadFont: FontLoader = browserFonts): Promise<PdfArtifact> {
   const document = await openSource(source)
   const total = document.getPageCount()
   const chosen = pages.trim().toLowerCase() === "all" || !pages.trim() ? [...Array(total).keys()] : [...new Set(parsePageGroups(pages, total).flat())].sort((a, b) => a - b)
-  const fonts = new Map<string, PDFFont>()
-  const fontFor = async (stamp: TextStamp) => {
-    const name = fontNames[stamp.font][stamp.bold ? 1 : 0]
-    if (!fonts.has(name)) fonts.set(name, await document.embedFont(name))
-    return fonts.get(name)!
-  }
+  const fontFor = fontPicker(document, loadFont)
   const date = new Date().toLocaleDateString("en-CA")
   const file = outputBaseName(source.file.name)
   const allPages = document.getPages()
@@ -105,8 +159,7 @@ export async function stampText(source: PdfSource, stamps: TextStamp[], pages: s
     for (const stamp of stamps) {
       const text = fillStampText(stamp.text, { n: startNumber + index, page: pageIndex + 1, total, date, file })
       if (!text.trim()) continue
-      const font = await fontFor(stamp)
-      const width = measure(font, text, stamp.fontSize)
+      const { font, width } = await fontFor(stamp, text)
       for (const at of placements(page, stamp.position, width, stamp.fontSize, stamp.rotation)) {
         page.drawText(text, { x: at.x, y: at.y, size: stamp.fontSize, font, color: hexColor(stamp.color), opacity: stamp.opacity, rotate: degrees(at.angle) })
       }

@@ -43,6 +43,8 @@ export const CREDITS: Array<{ name: string; use: string; license: string; href: 
   { name: "EmbedPDF and PDFium", use: "Edit & Annotate", license: "MIT (PDFium: BSD-3-Clause/Apache-2.0)", href: "https://github.com/embedpdf/embed-pdf-viewer" },
   { name: "LibreOffice (libreoffice-converter)", use: "Office to PDF", license: "MPL-2.0", href: "https://www.libreoffice.org/" },
   { name: "Noto Sans", use: "Editor text font", license: "SIL Open Font License 1.1", href: "https://fonts.google.com/noto" },
+  { name: "DejaVu Sans", use: "₹, Greek and Cyrillic in stamps and Text to PDF", license: "Bitstream Vera licence (free use and redistribution)", href: "https://dejavu-fonts.github.io" },
+  { name: "fontkit (pdf-lib fork)", use: "Embedding fonts", license: "MIT", href: "https://github.com/Hopding/fontkit" },
   { name: "docx", use: "PDF to Word", license: "MIT", href: "https://github.com/dolanmiu/docx" },
   { name: "React Flow", use: "Workflow Builder canvas", license: "MIT", href: "https://github.com/xyflow/xyflow" },
   { name: "JSZip", use: "ZIP downloads", license: "MIT or GPL-3.0 (used under MIT)", href: "https://github.com/Stuk/jszip" },
