@@ -561,6 +561,8 @@ Automatic annexure-index extraction is not the current manual labeling implement
 
 ### Workflows and placeholder routes
 
+Done (first version): the builder now has a **PDF recipe** tab. A recipe is a versioned, sequential list of steps (rotate, organize, flip, crop, pages per sheet, optimize, split-as-last-step) stored without any files. At run time PDFs are bound to it in one of two modes: *combined* (merge first, then each step) or *each* (every PDF runs the steps separately; a failure in one does not stop the others). Every step is the same worker job the single-tool pages use; [pdf-recipe.ts](../features/workflows/model/pdf-recipe.ts) validates the whole recipe against the worker contract before reading any PDF, reports waiting/running/completed/failed/cancelled/skipped per step, and saves recipes without rewriting stored entries it doesn't understand. Compared with BentoPDF's node-graph runner, this is deliberately a list (no DAG), runs in the worker, and continues past per-file failures. The original scan recipes keep their own tab and storage key.
+
 The current [workflow builder](../features/workflows/components/workflow-builder-page.tsx) stores scan recipes and navigates to the scanner. It is not yet a general PDF operation executor.
 
 The route dispatcher also sends several categories to generic fallback pages. A shared runtime makes future implementation easier, but an entry in a catalog must not mark an unimplemented feature as working. Describe capabilities honestly until their operations and outcome tests exist.
