@@ -92,7 +92,7 @@ test("a cancelled inspection can be retried and then reads the page count", () =
   state = rotateSessionReducer(rotateSessionReducer(state, { type: "start", request: job }), { type: "cancel", job })
   assert.equal(state.source?.pageCount, null)
   const retry = request(state, "pdf.inspect", "retry")
-  state = rotateSessionReducer(rotateSessionReducer(state, { type: "start", request: retry }), { type: "complete", event: { ...retry, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 2 }] } })
+  state = rotateSessionReducer(rotateSessionReducer(state, { type: "start", request: retry }), { type: "complete", event: { ...retry, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 2, signatures: 0 }] } })
   assert.equal(state.source?.pageCount, 2)
   assert.equal(state.error, null)
   assert.equal(state.notice, "PDF read locally. Choose an angle, then rotate.")

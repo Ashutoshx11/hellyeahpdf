@@ -26,7 +26,7 @@ for (const fixture of fixtures) {
     const { file, pages } = fixture
     const inspected = await executePdfJob({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.inspect", sources: [{ id: "A", file }] }, () => {})
     assert.ok(inspected.operation === "pdf.inspect")
-    assert.deepEqual(inspected.inspections[0], { id: "A", status: "ready", pageCount: pages })
+    assert.deepEqual(inspected.inspections[0], { id: "A", status: "ready", pageCount: pages, signatures: 0 })
     const original = await load(file)
     const angles = original.getPages().map((page) => page.getRotation().angle)
 

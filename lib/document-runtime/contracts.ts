@@ -116,7 +116,7 @@ export type PdfOperation = PdfOperationOptions["operation"]
 type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
 export type PdfJobRequest = PdfJobBase & PdfOperationOptions
 export type PdfInspection =
-  | { id: string; status: "ready"; pageCount: number }
+  | { id: string; status: "ready"; pageCount: number; signatures: number }
   | { id: string; status: "error"; error: DocumentError }
 
 export type PdfArtifact = {
@@ -433,7 +433,7 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
   if (value.operation === "pdf.inspect") {
     return Array.isArray(value.inspections) && value.inspections.every((item: unknown) => isRecord(item)
       && typeof item.id === "string" && (item.status === "ready"
-        ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
+        ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0 && Number.isSafeInteger(item.signatures) && Number(item.signatures) >= 0
         : item.status === "error" && isDocumentError(item.error)))
   }
   if (value.operation === "pdf.read-metadata") {

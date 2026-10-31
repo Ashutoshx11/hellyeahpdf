@@ -48,7 +48,7 @@ test("inspection returns partial success without discarding originals", async ()
   const bad = { id: "bad", file: new File(["not a PDF"], "bad.pdf", { type: "application/pdf" }) }
   const result = await executePdfJob(request([good, bad], "pdf.inspect"), () => {})
   if (result.operation !== "pdf.inspect") throw new Error("Wrong result")
-  assert.deepEqual(result.inspections[0], { id: "good", status: "ready", pageCount: 1 })
+  assert.deepEqual(result.inspections[0], { id: "good", status: "ready", pageCount: 1, signatures: 0 })
   assert.equal(result.inspections[1].status, "error")
   if (result.inspections[1].status === "error") assert.equal(result.inspections[1].error.code, "INVALID_PDF")
   assert.equal(await bad.file.text(), "not a PDF")
