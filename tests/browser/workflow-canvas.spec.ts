@@ -85,7 +85,7 @@ test("problems are shown on the nodes before anything runs", async ({ page }) =>
   await expect(node(page, "protect")).toContainText("Needs a password")
 })
 
-test("the open workflow keeps its files and results across tools, and its graph across a reload", async ({ page }) => {
+test("the open workflow keeps its graph, files and results across tools and reloads", async ({ page }) => {
   await page.getByLabel("Workflow name").fill("Monthly pack")
   await node(page, "compress").click()
   await page.getByRole("button", { name: "Strong", exact: true }).click()
@@ -103,11 +103,15 @@ test("the open workflow keeps its files and results across tools, and its graph 
   await expect(page.getByRole("listitem").filter({ hasText: "b.pdf" })).toBeVisible()
   await expect(page.locator('[data-node-status="completed"]')).toHaveCount(4)
 
-  // A reload brings the graph back; files are chosen again, never stored.
+  // A reload brings back the graph (a draft in localStorage) and its files (kept in IndexedDB).
   await page.reload()
   await expect(page.getByLabel("Workflow name")).toHaveValue("Monthly pack")
-  await expect(node(page, "compress")).toContainText("Strong")
-  await expect(node(page, "input-pdf")).toContainText("No files yet")
+  await expect(node(page, "input-pdf")).toContainText("2 files")
+  // The last results come back too, so the setting is checked in the panel rather than on the card.
+  await node(page, "compress").click()
+  await expect(page.getByRole("button", { name: "Strong", exact: true })).toHaveAttribute("aria-pressed", "true")
+  const [again] = await downloads(page, 1, () => page.getByRole("button", { name: "Run", exact: true }).click())
+  expect((await PDFDocument.load(again.bytes)).getPageCount()).toBe(3)
 })
 
 test("workflows save, load, export and import; old list recipes still appear", async ({ page }) => {

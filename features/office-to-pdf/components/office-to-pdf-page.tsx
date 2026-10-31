@@ -25,7 +25,7 @@ const noSubscription = () => () => {}
 
 export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
   // A conversion interrupted by leaving the page is waiting again on return.
-  const [items, setItems] = useToolMemory<Item[]>("office-to-pdf:items", [], (list) => list.map((item) => item.status === "converting" ? { ...item, status: "waiting" } : item))
+  const [items, setItems] = useToolMemory<Item[]>("office-to-pdf:items", [], { keep: (list) => list.map((item) => item.status === "converting" ? { ...item, status: "waiting" } : item) })
   const [running, setRunning] = React.useState(false)
   const [engine, setEngine] = React.useState<{ loaded: number; total: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)

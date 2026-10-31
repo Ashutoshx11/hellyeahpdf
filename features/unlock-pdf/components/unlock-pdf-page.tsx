@@ -34,7 +34,7 @@ const statusText: Record<Status, string> = {
 
 export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
   // A file interrupted by leaving the page is waiting again on return.
-  const [items, setItems] = useToolMemory<Item[]>("unlock-pdf:items", [], (list) => list.map((item) => item.status === "working" ? { ...item, status: "waiting" } : item))
+  const [items, setItems] = useToolMemory<Item[]>("unlock-pdf:items", [], { keep: (list) => list.map((item) => item.status === "working" ? { ...item, status: "waiting" } : item) })
   const [error, setError] = React.useState<string | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
   const [running, setRunning] = React.useState(false)
