@@ -60,6 +60,8 @@ export type PdfOperationOptions =
   | { operation: "pdf.booklet"; sheet: SheetSize; binding: "left" | "right" }
   /** Blank pages the size of their neighbour: at the start, the end, after the listed pages, or after every N pages. */
   | { operation: "pdf.insert-blank"; where: "start" | "end" | "after" | "every"; pages: string; every: number; count: number }
+  /** Greyscale or inverted as displayed and printed, with the text kept; see pdf-lib-color.ts. */
+  | { operation: "pdf.recolor"; mode: "grayscale" | "invert" }
   /** Cuts each page in two along the middle of the page as shown: "vertical" gives left and right halves. */
   | { operation: "pdf.split-halves"; cut: "vertical" | "horizontal" }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
@@ -189,9 +191,9 @@ const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
-  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves",
+  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.recolor",
 ])
-const singleSourceOperations = new Set<string>(["pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.recolor", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -231,6 +233,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if (value.where === "after" && !String(value.pages).trim()) invalidRequest("Enter the pages to add blanks after, such as 1, 4.")
       if (!Number.isSafeInteger(value.every) || Number(value.every) < 1 || Number(value.every) > 10_000) invalidRequest("Enter how often to add a blank page.")
       if (!Number.isSafeInteger(value.count) || Number(value.count) < 1 || Number(value.count) > 50) invalidRequest("Add between 1 and 50 blank pages at a time.")
+      break
+    case "pdf.recolor":
+      if (value.mode !== "grayscale" && value.mode !== "invert") invalidRequest("Choose greyscale or invert.")
       break
     case "pdf.split-halves":
       if (value.cut !== "vertical" && value.cut !== "horizontal") invalidRequest("Choose where to cut the pages.")

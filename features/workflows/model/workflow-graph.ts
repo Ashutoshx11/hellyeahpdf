@@ -17,7 +17,7 @@ export type NodeKind =
   | "input-pdf" | "input-images"
   | "merge" | "rotate" | "organize" | "flip" | "crop" | "pages-per-sheet" | "split"
   | "delete-pages" | "reverse" | "booklet" | "blank-pages" | "split-halves"
-  | "watermark" | "page-numbers" | "flatten" | "remove-annotations"
+  | "watermark" | "page-numbers" | "flatten" | "remove-annotations" | "grayscale" | "invert"
   | "compress" | "repair" | "protect" | "remove-metadata"
   | "output"
 export type NodeCategory = "Input" | "Organize" | "Edit" | "Optimize" | "Secure" | "Output"
@@ -88,6 +88,8 @@ export const NODE_SPECS: Record<NodeKind, NodeSpec> = {
       stamps: [{ text: String(options.format ?? ""), position: options.position, fontSize: 11, color: "#000000", opacity: 1, rotation: 0, font: "sans", bold: false }],
     }) as PdfOperationOptions),
   },
+  grayscale: { label: "Grayscale", description: "Turns colours into shades of grey, text kept.", category: "Edit", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.recolor", mode: "grayscale" }) },
+  invert: { label: "Invert colours", description: "Swaps light and dark, text kept.", category: "Edit", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.recolor", mode: "invert" }) },
   flatten: { label: "Flatten", description: "Makes filled forms and comments permanent.", category: "Edit", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.flatten" }) },
   "remove-annotations": { label: "Remove annotations", description: "Strips comments, highlights and drawings.", category: "Edit", accepts: true, emits: true, defaults: { keepLinks: true }, operation: op((options) => ({ operation: "pdf.remove-annotations", keepLinks: Boolean(options.keepLinks) }) as PdfOperationOptions) },
   compress: { label: "Compress", description: "Shrinks photos and scans.", category: "Optimize", accepts: true, emits: true, defaults: { level: "balanced" }, operation: op((options) => ({ operation: "pdf.optimize", level: options.level }) as PdfOperationOptions) },

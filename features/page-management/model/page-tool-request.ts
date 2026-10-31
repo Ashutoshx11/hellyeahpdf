@@ -8,6 +8,8 @@ export type PageToolSlug =
   | "booklet"
   | "add-blank-pages"
   | "split-pages-in-half"
+  | "grayscale-pdf"
+  | "invert-colors"
   | "flip-mirror"
   | "organize-pages"
   | "crop-resize"
@@ -115,6 +117,8 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
       every: Math.max(1, Math.floor(options.blankEvery) || 1), count: Math.min(50, Math.max(1, Math.floor(options.blankCount) || 1)),
     }
     case "split-pages-in-half": return { operation: "pdf.split-halves", cut: options.halvesCut }
+    case "grayscale-pdf": return { operation: "pdf.recolor", mode: "grayscale" }
+    case "invert-colors": return { operation: "pdf.recolor", mode: "invert" }
     case "flip-mirror": return { operation: "pdf.flip", direction: options.flipDirection }
     case "organize-pages": return { operation: "pdf.organize", order: options.pageOrder }
     case "crop-resize": return { operation: "pdf.crop", marginMm: Math.max(0, options.cropMargin || 0), pageSize: options.pageSize }
@@ -166,6 +170,8 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     case "booklet": return `${plural(pages / 2, "sheet")} to print on both sides (${plural(pages, "side")})`
     case "add-blank-pages": return `${plural(pages - (files[0]?.pageCount ?? pages), "blank page")} added · ${plural(pages, "page")} in all`
     case "split-pages-in-half": return `${plural(pages / 2, "page")} cut into ${pages}`
+    case "grayscale-pdf": return `${plural(pages, "page")} in greyscale`
+    case "invert-colors": return `${plural(pages, "page")} inverted`
     case "flip-mirror": return `${pages} pages flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
     case "organize-pages": return `${pages} pages arranged`
     case "crop-resize": return `${pages} pages cropped and resized`

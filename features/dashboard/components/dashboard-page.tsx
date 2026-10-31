@@ -13,6 +13,9 @@ import {
   PiArrowsDownUp,
   PiArrowsInSimple,
   PiBookOpenText,
+  PiCircleHalf,
+  PiFileDashed,
+  PiSwap,
   PiFilePlus,
   PiSquareSplitHorizontal,
   PiSquaresFour,
@@ -119,6 +122,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Pages Per Sheet", description: "Print 2, 4, 6, 9 or 16 pages on each sheet.", category: "Page Management", href: "/tools/pages-per-sheet", icon: PiSquaresFour },
   { name: "Make a Booklet", description: "Print double-sided, fold and staple into a booklet.", category: "Page Management", href: "/tools/booklet", icon: PiBookOpenText },
   { name: "Add Blank Pages", description: "Insert blank pages wherever you need them.", category: "Page Management", href: "/tools/add-blank-pages", icon: PiFilePlus },
+  { name: "Remove Blank Pages", description: "Find empty pages and remove them in one go.", category: "Page Management", href: "/tools/remove-blank-pages", icon: PiFileDashed },
   { name: "Split Pages in Half", description: "Cut scanned two-page spreads into single pages.", category: "Page Management", href: "/tools/split-pages-in-half", icon: PiSquareSplitHorizontal },
   { name: "Repair PDF", description: "Recover a damaged PDF that won’t open properly.", category: "Page Management", href: "/tools/repair-pdf", icon: PiWrench },
 
@@ -130,6 +134,8 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Page Numbers", description: "Number pages in the corner and style you choose.", category: "Edit & Annotate", href: "/tools/page-numbers", icon: PiHash },
   { name: "Header & Footer", description: "Add running text, dates and page numbers.", category: "Edit & Annotate", href: "/tools/header-footer", icon: PiRows },
   { name: "Bates Numbering", description: "Unique, zero-padded page numbers for legal review.", category: "Edit & Annotate", href: "/tools/bates-numbering", icon: PiStamp },
+  { name: "Grayscale PDF", description: "Black and white for printing, text kept.", category: "Edit & Annotate", href: "/tools/grayscale-pdf", icon: PiCircleHalf },
+  { name: "Invert Colours", description: "White text on black, for reading at night.", category: "Edit & Annotate", href: "/tools/invert-colors", icon: PiSwap },
   { name: "Flatten PDF", description: "Make filled forms and comments permanent.", category: "Edit & Annotate", href: "/tools/flatten-pdf", icon: PiStackSimple },
   { name: "Remove Annotations", description: "Strip comments, highlights and drawings.", category: "Edit & Annotate", href: "/tools/remove-annotations", icon: PiEraser },
 

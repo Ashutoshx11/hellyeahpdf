@@ -187,3 +187,15 @@ test("layout steps chain: split spreads in half, pad with a blank, then make a b
   assert.deepEqual(document.getPages().map((page) => [page.getWidth(), page.getHeight()]), Array(4).fill([792, 612]))
   assert.deepEqual(graphProblems(graph([["in", "input-pdf", 0, 0], ["sheet", "pages-per-sheet", 250, 0, { perSheet: 9 }], ["out", "output", 500, 0]], [["in", "sheet"], ["sheet", "out"]])), [])
 })
+
+test("grayscale and invert steps recolour every page through the worker", async () => {
+  const source = await pdfFixture("flyer.pdf", ["ONE", "TWO"])
+  const [output] = await runWorkflow(graph(
+    [["in", "input-pdf", 0, 0], ["grey", "grayscale", 250, 0], ["swap", "invert", 500, 0], ["out", "output", 750, 0]],
+    [["in", "grey"], ["grey", "swap"], ["swap", "out"]],
+  ), { in: [source] }, run, () => {})
+  const document = await PDFDocument.load(new Uint8Array(await output.files[0].arrayBuffer()))
+  assert.deepEqual(await labels(output.files[0], ["ONE", "TWO"]), ["ONE", "TWO"])
+  // Each step adds its own blend layer on top.
+  assert.ok(document.getPages().every((page) => (pageOperators(page).match(/\/Recolor-\d+ gs/g) ?? []).length === 2))
+})
