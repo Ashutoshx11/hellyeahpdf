@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "@playwright/test"
-import { PDFDict, PDFDocument, PDFName, StandardFonts } from "pdf-lib"
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream } from "pdf-lib"
 
 async function contract(pages: number) {
   const pdf = await PDFDocument.create()
@@ -88,4 +88,42 @@ test("a drawn signature is trimmed to its ink and can be placed", async ({ page 
   const canvas = (await page.locator('canvas[aria-label="Page 1"]').boundingBox())!
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
   await expect(page.getByText("1 signature on 1 page")).toBeVisible()
+})
+
+test("copied to a page of another shape, a signature keeps its size and isn't stretched; placed signatures are never dropped", async ({ page }) => {
+  const pdf = await PDFDocument.create()
+  pdf.addPage([600, 800])
+  pdf.addPage([800, 600])
+  await page.goto("/tools/sign-pdf")
+  await page.getByLabel("Choose a PDF to sign").setInputFiles({ name: "mixed.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
+  await page.getByLabel("Your name").fill("A")
+  await page.getByRole("button", { name: "Use this signature" }).click()
+  await expect(page.locator('[data-page-ready="true"]')).toBeVisible()
+  const canvas = (await page.locator('canvas[aria-label="Page 1"]').boundingBox())!
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
+  await page.getByRole("button", { name: "Copy to every page" }).click()
+  await expect(page.getByText("2 signatures on 2 pages")).toBeVisible()
+
+  // Six more signatures: the list stays at six by dropping an unused one, and the placed one stays.
+  for (let index = 0; index < 6; index++) {
+    await page.getByLabel("Your name").fill(`Name ${index}`)
+    await page.getByRole("button", { name: "Use this signature" }).click()
+    await expect(page.getByRole("button", { name: `Signature ${Math.min(index + 2, 6)}`, exact: true })).toBeVisible()
+  }
+  await expect(page.getByRole("button", { name: /^Signature \d$/ })).toHaveCount(6)
+  await expect(page.getByText("2 signatures on 2 pages")).toBeVisible()
+
+  const pending = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Sign & download" }).click()
+  const signed = await PDFDocument.load(await readFile((await (await pending).path())!))
+  // The size it's drawn at (the scale just before the picture is painted) is the same in points on both pages.
+  const drawn = signed.getPages().map((sheet) => {
+    const contents = sheet.node.Contents() as PDFArray
+    const last = sheet.doc.context.lookup(contents.asArray().at(-1)!) as PDFRawStream
+    const text = Buffer.from(decodePDFRawStream(last).decode()).toString("latin1")
+    const scale = [...text.slice(0, text.indexOf(" Do")).matchAll(/([-\d.]+) 0 0 ([-\d.]+) 0 0 cm/g)].at(-1)!
+    return [Math.round(Number(scale[1])), Math.round(Number(scale[2]))]
+  })
+  expect(drawn[1]).toEqual(drawn[0])
+  expect(picturesPerPage(signed)).toEqual([1, 1])
 })

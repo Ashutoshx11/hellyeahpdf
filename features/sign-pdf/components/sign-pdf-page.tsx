@@ -94,7 +94,14 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 
   function addSignature(picture: SignaturePicture) {
     const signature = { ...picture, id: crypto.randomUUID() }
-    setSignatures((list) => [signature, ...list].slice(0, 6))
+    // Keep up to six, dropping the oldest ones that aren't on the document; placed ones always stay.
+    setSignatures((list) => {
+      const kept = [signature, ...list]
+      for (let index = kept.length - 1; kept.length > 6 && index > 0; index -= 1) {
+        if (!placements.some((placement) => placement.signatureId === kept[index].id)) kept.splice(index, 1)
+      }
+      return kept
+    })
     setSelected(signature.id)
   }
 
@@ -108,12 +115,25 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
     setActive(placement.id)
   }
 
-  function copyToEveryPage(placement: Placement) {
+  /**
+   * Copies a signature to every other page at the same size in points and the same distance from the
+   * page's left and bottom edges, so it isn't stretched on pages of another size or orientation.
+   */
+  async function copyToEveryPage(placement: Placement) {
+    if (!preview) return
+    const sizes = await Promise.all(Array.from({ length: pageCount }, (_, index) => preview.pageSize(index + 1)))
+    const from = sizes[placement.pageIndex]
+    const [left, top, width, height] = placement.box
+    const [points, tall, fromLeft, fromBottom] = [width * from.width, height * from.height, left * from.width, (1 - top - height) * from.height]
     changePlacements((list) => [
       ...list,
-      ...Array.from({ length: pageCount }, (_, index) => index)
-        .filter((index) => index !== placement.pageIndex && !list.some((item) => item.pageIndex === index && item.signatureId === placement.signatureId))
-        .map((index) => ({ ...placement, id: crypto.randomUUID(), pageIndex: index })),
+      ...sizes.flatMap((size, index) => {
+        if (index === placement.pageIndex || list.some((item) => item.pageIndex === index && item.signatureId === placement.signatureId)) return []
+        const scale = Math.min(1, size.width / points, size.height / tall)
+        const [w, h] = [(points * scale) / size.width, (tall * scale) / size.height]
+        const box: Placement["box"] = [clamp(fromLeft / size.width, 0, 1 - w), clamp(1 - fromBottom / size.height - h, 0, 1 - h), w, h]
+        return [{ ...placement, id: crypto.randomUUID(), pageIndex: index, box }]
+      }),
     ])
   }
 
@@ -182,7 +202,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
                 onSelect={setActive}
                 onMove={(id, box) => changePlacements((list) => list.map((item) => item.id === id ? { ...item, box } : item))}
                 onRemove={(id) => { changePlacements((list) => list.filter((item) => item.id !== id)); setActive(null) }}
-                onCopy={(id) => { const placement = placements.find((item) => item.id === id); if (placement) copyToEveryPage(placement) }}
+                onCopy={(id) => { const placement = placements.find((item) => item.id === id); if (placement) void copyToEveryPage(placement) }}
               />
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
                 {current ? "Click the page to put your signature there. Drag it to move it, or its corner to resize it." : "Create a signature on the right, then click the page to place it."}
