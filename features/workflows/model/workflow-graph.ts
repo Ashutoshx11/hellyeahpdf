@@ -78,9 +78,9 @@ export function createNode(kind: NodeKind, position: { x: number; y: number }, i
 export function starterGraph(): WorkflowGraph {
   const nodes = [
     createNode("input-pdf", { x: 0, y: 80 }, "input"),
-    createNode("merge", { x: 280, y: 80 }, "merge"),
-    createNode("compress", { x: 560, y: 80 }, "compress"),
-    createNode("output", { x: 840, y: 80 }, "output"),
+    createNode("merge", { x: 250, y: 80 }, "merge"),
+    createNode("compress", { x: 500, y: 80 }, "compress"),
+    createNode("output", { x: 750, y: 80 }, "output"),
   ]
   const edges = [["input", "merge"], ["merge", "compress"], ["compress", "output"]].map(([source, target]) => ({ id: `${source}-${target}`, source, target }))
   return { schemaVersion: 2, id: crypto.randomUUID(), name: "New workflow", nodes, edges, savedAt: new Date(0).toISOString() }
