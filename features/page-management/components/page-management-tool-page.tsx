@@ -180,7 +180,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     try {
       if (!clientRef.current) clientRef.current = new PdfWorkerClient()
       const result = await clientRef.current.run(jobRequest(toolOperation(tool, options), files), (event) => setProgress(workerProgress(event)))
-      if (result.operation === "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      if (!("artifact" in result)) throw new Error("The PDF worker returned an unexpected result. Please retry.")
       const output: PageToolOutput = { blob: result.artifact.blob, fileName: result.artifact.fileName, detail: outputDetail(tool, options, result.artifact, files) }
       setProgress(100)
       setLastOutput(output)

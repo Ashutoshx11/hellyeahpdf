@@ -16,7 +16,7 @@ async function run(sources: PdfSource[], options: PdfOperationOptions) {
   const result = await executePdfJob(request(sources, options), (event) => events.push(event))
   assert.ok(isPdfJobEvent(result), "result must satisfy the worker contract")
   assert.ok(events.every(isPdfJobEvent), "progress must satisfy the worker contract")
-  if (result.operation === "pdf.inspect") throw new Error("Wrong result")
+  if (!("artifact" in result)) throw new Error("Wrong result")
   return result.artifact
 }
 

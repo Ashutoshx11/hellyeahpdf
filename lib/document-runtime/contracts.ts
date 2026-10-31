@@ -23,6 +23,7 @@ export class DocumentJobError extends Error {
 export type PdfSource = { id: string; file: File }
 export type JobIdentity = { jobId: string; sessionId: string; revision: number }
 export type PdfRotation = 90 | 180 | 270
+export type FilingLabel = { label: string; pages: string }
 export type PdfOperationOptions =
   | { operation: "pdf.inspect" }
   | { operation: "pdf.merge" }
@@ -35,6 +36,16 @@ export type PdfOperationOptions =
   | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
+  | {
+    operation: "pdf.prepare-filing"
+    mode: "single" | "batch" | "annexure"
+    pageRange: string
+    maxBytes: number
+    splitOversized: boolean
+    addPageNumbers: boolean
+    labelPosition: "top-left" | "top-right"
+    labels: FilingLabel[]
+  }
 export type PdfOperation = PdfOperationOptions["operation"]
 type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
 export type PdfJobRequest = PdfJobBase & PdfOperationOptions
@@ -58,6 +69,9 @@ export type ZipArtifact = {
 
 export type DocumentArtifact = PdfArtifact | ZipArtifact
 
+/** One upload-ready part; `withinLimit` compares its actual bytes with the requested cap. */
+export type FilingArtifact = PdfArtifact & { withinLimit: boolean }
+
 export type PdfProgress = JobIdentity & {
   kind: "progress"
   stage: "reading" | "merging" | "transforming" | "saving" | "validating" | "packaging"
@@ -67,7 +81,8 @@ export type PdfProgress = JobIdentity & {
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
   | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -111,7 +126,7 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing",
 ])
 const singleSourceOperations = new Set<string>(["pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
@@ -150,6 +165,14 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.zip":
       if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
+      break
+    case "pdf.prepare-filing":
+      if ((value.mode !== "single" && value.mode !== "batch" && value.mode !== "annexure") || !isPageList(value.pageRange)
+        || !Number.isSafeInteger(value.maxBytes) || Number(value.maxBytes) <= 0
+        || typeof value.splitOversized !== "boolean" || typeof value.addPageNumbers !== "boolean"
+        || (value.labelPosition !== "top-left" && value.labelPosition !== "top-right")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
+      if (!Array.isArray(value.labels) || value.labels.length > 100 || !value.labels.every((item: unknown) => isRecord(item)
+        && typeof item.label === "string" && item.label.length <= 80 && isPageList(item.pages))) invalidRequest("Keep annexure labels under 80 characters, with up to 100 labels.")
       break
   }
   if (singleSourceOperations.has(String(value.operation)) && Array.isArray(value.sources) && value.sources.length > 1) {
@@ -192,14 +215,19 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
         ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
         : item.status === "error" && isDocumentError(item.error)))
   }
-  if (!operations.has(String(value.operation)) || !isRecord(value.artifact)) return false
-  const artifact = value.artifact
-  if (!(artifact.blob instanceof Blob) || artifact.blob.size === 0 || typeof artifact.fileName !== "string"
-    || !Array.isArray(artifact.sourceIds) || !artifact.sourceIds.every((id: unknown) => typeof id === "string")) return false
-  if (artifact.blob.type === "application/pdf") return Number.isSafeInteger(artifact.pageCount) && Number(artifact.pageCount) > 0
+  if (value.operation === "pdf.prepare-filing") {
+    return Array.isArray(value.artifacts) && value.artifacts.length > 0 && Number.isSafeInteger(value.labelledPages) && Number(value.labelledPages) >= 0
+      && value.artifacts.every((item: unknown) => isArtifact(item, false) && typeof item.withinLimit === "boolean")
+  }
   // Only split and ZIP packaging may return several files.
-  return (value.operation === "pdf.split" || value.operation === "pdf.zip") && artifact.blob.type === "application/zip"
-    && Number.isSafeInteger(artifact.fileCount) && Number(artifact.fileCount) > 0
+  return operations.has(String(value.operation)) && isArtifact(value.artifact, value.operation === "pdf.split" || value.operation === "pdf.zip")
+}
+
+function isArtifact(value: unknown, allowZip: boolean): value is Record<string, unknown> {
+  if (!isRecord(value) || !(value.blob instanceof Blob) || value.blob.size === 0 || typeof value.fileName !== "string"
+    || !Array.isArray(value.sourceIds) || !value.sourceIds.every((id: unknown) => typeof id === "string")) return false
+  if (value.blob.type === "application/pdf") return Number.isSafeInteger(value.pageCount) && Number(value.pageCount) > 0
+  return allowZip && value.blob.type === "application/zip" && Number.isSafeInteger(value.fileCount) && Number(value.fileCount) > 0
 }
 
 export function documentError(error: unknown): DocumentError {
