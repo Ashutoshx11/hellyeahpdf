@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { OfflineSetting } from "@/components/workspace/offline-support"
 
 const BORING_MODE_KEY = "hell-yeah-pdf-boring-mode"
 
@@ -53,7 +54,7 @@ export function WorkspaceSettings() {
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" sideOffset={8} className="w-[194px] rounded-xl border-border bg-popover/96 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl">
+      <DropdownMenuContent align="end" sideOffset={8} className="w-[232px] rounded-xl border-border bg-popover/96 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl">
         <div className="flex h-9 items-center justify-between gap-3 px-1.5">
           <span className="text-[13px] font-medium">Theme</span>
           <div className="flex items-center rounded-full border border-border bg-background/70 p-0.5" role="radiogroup" aria-label="Color theme">
@@ -98,6 +99,7 @@ export function WorkspaceSettings() {
             <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${boringMode ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
           </span>
         </button>
+        <OfflineSetting />
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -12,6 +12,7 @@
     "dev": "next dev",
     "prebuild": "npm run assets:pdfjs && npm run assets:qpdf",
     "build": "next build --webpack",
+    "postbuild": "node scripts/build-service-worker.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --experimental-test-isolation=none --test tests/architecture/*.test.ts tests/document-runtime/*.test.ts tests/features/*/*.test.ts",
