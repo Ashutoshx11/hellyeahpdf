@@ -1,6 +1,12 @@
-import { EncryptedPDFError, PDFDocument } from "pdf-lib"
+import { EncryptedPDFError, PDFDocument, degrees } from "pdf-lib"
 
-import { DocumentJobError, type PdfArtifact, type PdfSource } from "../contracts.ts"
+import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
+
+type OutputStage = "merging" | "transforming" | "saving" | "validating"
+
+function outputBaseName(fileName: string) {
+  return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
+}
 
 async function openSource(source: PdfSource) {
   try {
@@ -20,9 +26,22 @@ export async function inspectPdf(source: PdfSource) {
   return document.getPageCount()
 }
 
+async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void) {
+  onProgress("saving")
+  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
+  onProgress("validating")
+  try {
+    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+    if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
+  } catch {
+    throw new DocumentJobError("INVALID_OUTPUT", failure)
+  }
+  return bytes
+}
+
 export async function mergePdfSources(
   sources: PdfSource[],
-  onProgress: (stage: "merging" | "saving" | "validating", completed?: number, total?: number) => void,
+  onProgress: (stage: OutputStage, completed?: number, total?: number) => void,
 ): Promise<PdfArtifact> {
   const output = await PDFDocument.create()
   let expectedPages = 0
@@ -34,19 +53,33 @@ export async function mergePdfSources(
     expectedPages += source.getPageCount()
     onProgress("merging", index + 1, sources.length)
   }
-  onProgress("saving")
-  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
-  onProgress("validating")
-  try {
-    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
-    if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
-  } catch {
-    throw new DocumentJobError("INVALID_OUTPUT", "The merged PDF could not be verified. Your source files are unchanged; please try again.")
-  }
+  const bytes = await saveVerified(output, expectedPages, "The merged PDF could not be verified. Your source files are unchanged; please try again.", onProgress)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
     fileName: "merged.pdf",
     pageCount: expectedPages,
     sourceIds: sources.map((source) => source.id),
+  }
+}
+
+export async function rotatePdfSource(
+  source: PdfSource,
+  rotation: PdfRotation,
+  onProgress: (stage: OutputStage, completed?: number, total?: number) => void,
+): Promise<PdfArtifact> {
+  const document = await openSource(source)
+  const pages = document.getPages()
+  onProgress("transforming", 0, pages.length)
+  pages.forEach((page, index) => {
+    // Add to the existing rotation so already-rotated scans turn by the requested amount.
+    page.setRotation(degrees((page.getRotation().angle + rotation) % 360))
+    onProgress("transforming", index + 1, pages.length)
+  })
+  const bytes = await saveVerified(document, pages.length, "The rotated PDF could not be verified. Your original file is unchanged; please try again.", onProgress)
+  return {
+    blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+    fileName: `${outputBaseName(source.file.name)}-rotated.pdf`,
+    pageCount: pages.length,
+    sourceIds: [source.id],
   }
 }

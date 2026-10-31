@@ -61,6 +61,7 @@ export function mergeSessionReducer(state: MergeState, action: MergeAction): Mer
           notice: `${action.event.artifact.pageCount} pages merged in the displayed order.`,
         }
       }
+      if (action.event.operation !== "pdf.inspect") return state
       const results = new Map(action.event.inspections.map((item) => [item.id, item]))
       const sources = state.sources.map((source) => {
         const result = results.get(source.id)

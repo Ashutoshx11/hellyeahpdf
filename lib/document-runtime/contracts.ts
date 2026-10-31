@@ -22,8 +22,13 @@ export class DocumentJobError extends Error {
 
 export type PdfSource = { id: string; file: File }
 export type JobIdentity = { jobId: string; sessionId: string; revision: number }
-export type PdfOperation = "pdf.inspect" | "pdf.merge"
-export type PdfJobRequest = JobIdentity & { version: 1; operation: PdfOperation; sources: PdfSource[] }
+export type PdfOperation = "pdf.inspect" | "pdf.merge" | "pdf.rotate"
+export type PdfRotation = 90 | 180 | 270
+type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
+export type PdfJobRequest = PdfJobBase & (
+  | { operation: "pdf.inspect" | "pdf.merge" }
+  | { operation: "pdf.rotate"; rotation: PdfRotation }
+)
 export type PdfInspection =
   | { id: string; status: "ready"; pageCount: number }
   | { id: string; status: "error"; error: DocumentError }
@@ -37,13 +42,13 @@ export type PdfArtifact = {
 
 export type PdfProgress = JobIdentity & {
   kind: "progress"
-  stage: "reading" | "merging" | "saving" | "validating"
+  stage: "reading" | "merging" | "transforming" | "saving" | "validating"
   completed?: number
   total?: number
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate"; artifact: PdfArtifact }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -85,10 +90,18 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
   if (total > PDF_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
 }
 
+const operations = new Set<string>(["pdf.inspect", "pdf.merge", "pdf.rotate"])
+
 export function validatePdfJobRequest(value: unknown): PdfJobRequest {
   if (!hasJobIdentity(value) || !isRecord(value) || value.version !== 1
-    || (value.operation !== "pdf.inspect" && value.operation !== "pdf.merge") || !Array.isArray(value.sources)) {
+    || !operations.has(String(value.operation)) || !Array.isArray(value.sources)) {
     throw new DocumentJobError("INVALID_REQUEST", "This document request is not supported. Reload the tool and try again.")
+  }
+  if (value.operation === "pdf.rotate") {
+    if (value.rotation !== 90 && value.rotation !== 180 && value.rotation !== 270) {
+      throw new DocumentJobError("INVALID_REQUEST", "Choose a rotation of 90°, 180° or 270°.")
+    }
+    if (value.sources.length > 1) throw new DocumentJobError("INVALID_REQUEST", "Rotate one PDF at a time.")
   }
   validatePdfSources(value.sources, value.operation === "pdf.merge" ? 2 : 1)
   return value as PdfJobRequest
@@ -107,7 +120,7 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
   if (!hasJobIdentity(value) || !isRecord(value)) return false
   if (value.kind === "error") return isDocumentError(value.error)
   if (value.kind === "progress") {
-    if (!["reading", "merging", "saving", "validating"].includes(String(value.stage))) return false
+    if (!["reading", "merging", "transforming", "saving", "validating"].includes(String(value.stage))) return false
     if (value.completed === undefined && value.total === undefined) return true
     return Number.isSafeInteger(value.completed) && Number.isSafeInteger(value.total)
       && Number(value.completed) >= 0 && Number(value.total) > 0 && Number(value.completed) <= Number(value.total)
@@ -119,7 +132,7 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
         ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
         : item.status === "error" && isDocumentError(item.error)))
   }
-  if (value.operation === "pdf.merge" && isRecord(value.artifact)) {
+  if ((value.operation === "pdf.merge" || value.operation === "pdf.rotate") && isRecord(value.artifact)) {
     const artifact = value.artifact
     return artifact.blob instanceof Blob && artifact.blob.size > 0 && artifact.blob.type === "application/pdf"
       && typeof artifact.fileName === "string" && Number.isSafeInteger(artifact.pageCount) && Number(artifact.pageCount) > 0

@@ -8,7 +8,7 @@ function readyState() {
   return mergeSessionReducer(createMergeState(), { type: "add", sources: ["A", "B"].map((id) => ({ id, file: new File([id], "same.pdf"), pageCount: 1 })) })
 }
 
-function request(state: MergeState, operation: PdfJobRequest["operation"] = "pdf.merge"): PdfJobRequest {
+function request(state: MergeState, operation: "pdf.inspect" | "pdf.merge" = "pdf.merge"): PdfJobRequest {
   return { version: 1, jobId: "job-1", sessionId: "session-1", revision: state.revision, operation, sources: state.sources }
 }
 

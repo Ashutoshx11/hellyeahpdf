@@ -32,7 +32,7 @@ export function useMergePdfs() {
     return next
   }, [])
 
-  function requestFor(operation: PdfJobRequest["operation"], sources: MergeSource[]): PdfJobRequest {
+  function requestFor(operation: "pdf.inspect" | "pdf.merge", sources: MergeSource[]): PdfJobRequest {
     if (!sessionIdRef.current) sessionIdRef.current = crypto.randomUUID()
     return {
       version: 1, operation, jobId: crypto.randomUUID(), sessionId: sessionIdRef.current,

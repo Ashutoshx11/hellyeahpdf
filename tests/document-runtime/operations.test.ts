@@ -6,7 +6,7 @@ import { DocumentJobError, PDF_LIMITS, isPdfJobEvent, validatePdfJobRequest, val
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { pageOperators, pdfFixture } from "./fixtures.ts"
 
-function request(sources: PdfJobRequest["sources"], operation: PdfJobRequest["operation"] = "pdf.merge"): PdfJobRequest {
+function request(sources: PdfJobRequest["sources"], operation: "pdf.inspect" | "pdf.merge" = "pdf.merge"): PdfJobRequest {
   return { version: 1, jobId: "job-1", sessionId: "session-1", revision: 1, operation, sources }
 }
 
@@ -88,4 +88,35 @@ test("reject unknown protocol versions and malformed progress/results", () => {
   const identity = { jobId: "J", sessionId: "S", revision: 1 }
   assert.equal(isPdfJobEvent({ ...identity, kind: "progress", stage: "reading", completed: 3, total: 2 }), false)
   assert.equal(isPdfJobEvent({ ...identity, kind: "complete", operation: "pdf.merge", artifact: { blob: new Blob([]) } }), false)
+})
+
+function rotateRequest(sources: PdfJobRequest["sources"], rotation: unknown = 90) {
+  return { version: 1, jobId: "job-1", sessionId: "session-1", revision: 1, operation: "pdf.rotate", rotation, sources }
+}
+
+test("rotate adds to existing page rotation and keeps content, order and size", async () => {
+  const sources = [{ id: "A", file: await pdfFixture("scan.pdf", ["ONE", "TWO"], 240, 90) }]
+  const events: PdfProgress[] = []
+  const result = await executePdfJob(rotateRequest(sources, 270), (event) => { if (event.kind === "progress") events.push(event) })
+  if (result.operation !== "pdf.rotate") throw new Error("Wrong result")
+  assert.equal(result.artifact.fileName, "scan-rotated.pdf")
+  assert.equal(result.artifact.pageCount, 2)
+  assert.deepEqual(result.artifact.sourceIds, ["A"])
+  const output = await PDFDocument.load(await result.artifact.blob.arrayBuffer())
+  assert.deepEqual(output.getPages().map((page) => page.getRotation().angle), [0, 0])
+  assert.deepEqual(output.getPages().map((page) => page.getWidth()), [240, 250])
+  for (const [index, label] of ["ONE", "TWO"].entries()) {
+    assert.ok(pageOperators(output.getPage(index)).includes(Buffer.from(label).toString("hex").toUpperCase()))
+  }
+  assert.ok(events.some((event) => event.stage === "transforming"))
+  assert.equal(events.at(-1)?.stage, "validating")
+  assert.ok(events.every(isPdfJobEvent))
+})
+
+test("rotate rejects unsupported angles, multiple files and broken input", async () => {
+  const file = await pdfFixture("a.pdf", ["A"])
+  assert.throws(() => validatePdfJobRequest(rotateRequest([{ id: "A", file }], 45)), /90°, 180° or 270°/)
+  assert.throws(() => validatePdfJobRequest(rotateRequest([{ id: "A", file }, { id: "B", file }])), /one PDF/)
+  const broken = { id: "bad", file: new File(["nope"], "broken.pdf", { type: "application/pdf" }) }
+  await assert.rejects(executePdfJob(rotateRequest([broken]), () => {}), (error: unknown) => error instanceof DocumentJobError && error.code === "INVALID_PDF")
 })
