@@ -157,3 +157,20 @@ test("images input and protect run for real", async () => {
   assert.ok(declaresEncryption(bytes))
   await assert.rejects(PDFDocument.load(bytes))
 })
+
+test("edit steps chain: delete a page, watermark, number, reverse and strip metadata", async () => {
+  const source = await pdfFixture("pack.pdf", ["ONE", "TWO", "THREE"])
+  const [output] = await runWorkflow(graph(
+    [["in", "input-pdf", 0, 0], ["drop", "delete-pages", 250, 0, { pages: "2" }], ["mark", "watermark", 500, 0, { text: "DRAFT" }],
+      ["number", "page-numbers", 750, 0, { format: "{n} / {total}" }], ["flip", "reverse", 1000, 0], ["clean", "remove-metadata", 1250, 0], ["out", "output", 1500, 0]],
+    [["in", "drop"], ["drop", "mark"], ["mark", "number"], ["number", "flip"], ["flip", "clean"], ["clean", "out"]],
+  ), { in: [source] }, run, () => {})
+  const [file] = output.files
+  assert.deepEqual(await labels(file, ["ONE", "THREE"]), ["THREE", "ONE"])
+  const document = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), { updateMetadata: false })
+  assert.ok(document.getPages().every((page) => pageOperators(page).includes(hex("DRAFT"))))
+  assert.ok(pageOperators(document.getPage(0)).includes(hex("2 / 2")))
+  assert.equal(document.getProducer(), undefined)
+  assert.deepEqual(graphProblems(graph([["in", "input-pdf", 0, 0], ["mark", "watermark", 250, 0, { text: "" }], ["out", "output", 500, 0]], [["in", "mark"], ["mark", "out"]]))
+    .map((problem) => problem.message), ["Watermark: Enter some text to add."])
+})

@@ -16,9 +16,11 @@ import type { PdfRecipe } from "./pdf-recipe.ts"
 export type NodeKind =
   | "input-pdf" | "input-images"
   | "merge" | "rotate" | "organize" | "flip" | "crop" | "pages-per-sheet" | "split"
-  | "compress" | "protect"
+  | "delete-pages" | "reverse"
+  | "watermark" | "page-numbers" | "flatten" | "remove-annotations"
+  | "compress" | "repair" | "protect" | "remove-metadata"
   | "output"
-export type NodeCategory = "Input" | "Organize" | "Optimize" | "Secure" | "Output"
+export type NodeCategory = "Input" | "Organize" | "Edit" | "Optimize" | "Secure" | "Output"
 export type NodeOptions = Record<string, unknown>
 
 type NodeSpec = {
@@ -52,7 +54,33 @@ export const NODE_SPECS: Record<NodeKind, NodeSpec> = {
   crop: { label: "Crop & resize", description: "Trims margins or fits a paper size.", category: "Organize", accepts: true, emits: true, defaults: { marginMm: 0, pageSize: "a4" }, operation: op((options) => ({ operation: "pdf.crop", marginMm: options.marginMm, pageSize: options.pageSize }) as PdfOperationOptions) },
   "pages-per-sheet": { label: "Pages per sheet", description: "Puts 2 or 4 pages on each A4 sheet.", category: "Organize", accepts: true, emits: true, defaults: { perSheet: 2 }, operation: op((options) => ({ operation: "pdf.pages-per-sheet", perSheet: options.perSheet }) as PdfOperationOptions) },
   split: { label: "Split", description: "Separates pages into individual PDFs.", category: "Organize", accepts: true, emits: true, defaults: { mode: "every", ranges: "" }, operation: op((options) => ({ operation: "pdf.split", mode: options.mode, ranges: options.ranges }) as PdfOperationOptions) },
+  "delete-pages": { label: "Delete pages", description: "Removes the pages you list.", category: "Organize", accepts: true, emits: true, defaults: { pages: "1" }, operation: op((options) => ({ operation: "pdf.delete-pages", pages: options.pages }) as PdfOperationOptions) },
+  reverse: { label: "Reverse pages", description: "Puts the last page first.", category: "Organize", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.reverse" }) },
+  watermark: {
+    label: "Watermark", description: "Writes text such as DRAFT across every page.", category: "Edit", accepts: true, emits: true,
+    defaults: { text: "CONFIDENTIAL", layout: "center", opacity: 0.2 },
+    operation: op((options) => ({
+      operation: "pdf.stamp-text", pages: "all", startNumber: 1,
+      // No stamp for empty text, so the step reports "Enter some text" instead of doing nothing.
+      stamps: String(options.text ?? "").trim() ? [{ text: String(options.text), position: options.layout === "tile" ? "tile" : "center", fontSize: 56, color: "#000000", opacity: Number(options.opacity) || 0.2, rotation: 45, font: "sans", bold: true }] : [],
+    }) as PdfOperationOptions),
+  },
+  "page-numbers": {
+    label: "Page numbers", description: "Numbers every page.", category: "Edit", accepts: true, emits: true,
+    defaults: { format: "Page {n} of {total}", position: "bottom-center" },
+    operation: op((options) => ({
+      operation: "pdf.stamp-text", pages: "all", startNumber: 1,
+      stamps: [{ text: String(options.format ?? ""), position: options.position, fontSize: 11, color: "#000000", opacity: 1, rotation: 0, font: "sans", bold: false }],
+    }) as PdfOperationOptions),
+  },
+  flatten: { label: "Flatten", description: "Makes filled forms and comments permanent.", category: "Edit", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.flatten" }) },
+  "remove-annotations": { label: "Remove annotations", description: "Strips comments, highlights and drawings.", category: "Edit", accepts: true, emits: true, defaults: { keepLinks: true }, operation: op((options) => ({ operation: "pdf.remove-annotations", keepLinks: Boolean(options.keepLinks) }) as PdfOperationOptions) },
   compress: { label: "Compress", description: "Shrinks photos and scans.", category: "Optimize", accepts: true, emits: true, defaults: { level: "balanced" }, operation: op((options) => ({ operation: "pdf.optimize", level: options.level }) as PdfOperationOptions) },
+  repair: { label: "Repair", description: "Rebuilds a damaged PDF.", category: "Optimize", accepts: true, emits: true, defaults: {}, operation: () => ({ operation: "pdf.repair" }) },
+  "remove-metadata": {
+    label: "Remove metadata", description: "Clears the title, author and other hidden details.", category: "Secure", accepts: true, emits: true, defaults: {},
+    operation: () => ({ operation: "pdf.set-metadata", clear: true, metadata: { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" } }),
+  },
   protect: {
     label: "Protect", description: "Adds a password (AES-256). Connect it straight to a Download.", category: "Secure", accepts: true, emits: true,
     defaults: { password: "", ownerPassword: "", allowPrinting: true, allowCopying: true, allowEditing: true },
