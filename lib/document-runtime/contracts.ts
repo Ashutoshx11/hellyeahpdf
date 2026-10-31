@@ -41,6 +41,13 @@ export type PagesPerSheet = (typeof PAGES_PER_SHEET)[number]
  * "removed" puts a note at the first one. The note says what changed.
  */
 export type ChangeMark = { pageIndex: number; kind: "added" | "removed"; rects: Array<[number, number, number, number]>; note: string }
+/**
+ * Where a picture goes on a page, as fractions of the page as shown (after /Rotate): left, top, width and
+ * height, from the top-left corner. The picture is drawn upright as the page is seen.
+ */
+export type ImagePlacement = { pageIndex: number; box: [number, number, number, number] }
+/** A PNG (a signature, initials or a stamp) and every place it goes. */
+export type PlacedImage = { png: Blob; placements: ImagePlacement[] }
 export type StampFont = "sans" | "serif" | "mono"
 /** One recognised word, in pixels of the rendered page image (origin top-left). */
 export type OcrWord = { text: string; box: [number, number, number, number] }
@@ -68,6 +75,7 @@ export type PdfOperationOptions =
   /** Greyscale or inverted as displayed and printed, with the text kept; see pdf-lib-color.ts. */
   | { operation: "pdf.recolor"; mode: "grayscale" | "invert" }
   | { operation: "pdf.mark-changes"; marks: ChangeMark[] }
+  | { operation: "pdf.place-images"; images: PlacedImage[] }
   /** Cuts each page in two along the middle of the page as shown: "vertical" gives left and right halves. */
   | { operation: "pdf.split-halves"; cut: "vertical" | "horizontal" }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
@@ -197,9 +205,9 @@ const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
-  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.recolor", "pdf.mark-changes",
+  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.recolor", "pdf.mark-changes", "pdf.place-images",
 ])
-const singleSourceOperations = new Set<string>(["pdf.mark-changes", "pdf.recolor", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.place-images", "pdf.mark-changes", "pdf.recolor", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -240,6 +248,16 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if (!Number.isSafeInteger(value.every) || Number(value.every) < 1 || Number(value.every) > 10_000) invalidRequest("Enter how often to add a blank page.")
       if (!Number.isSafeInteger(value.count) || Number(value.count) < 1 || Number(value.count) > 50) invalidRequest("Add between 1 and 50 blank pages at a time.")
       break
+    case "pdf.place-images": {
+      const fraction = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= -0.001 && value <= 1.001
+      const valid = Array.isArray(value.images) && value.images.length > 0 && value.images.length <= 20 && value.images.every((image: unknown) => isRecord(image)
+        && image.png instanceof Blob && image.png.size > 0 && image.png.size <= 10 * 1024 * 1024
+        && Array.isArray(image.placements) && image.placements.length > 0 && image.placements.length <= 1_000
+        && image.placements.every((placement: unknown) => isRecord(placement) && Number.isSafeInteger(placement.pageIndex) && Number(placement.pageIndex) >= 0
+          && Array.isArray(placement.box) && placement.box.length === 4 && placement.box.every(fraction) && Number(placement.box[2]) > 0 && Number(placement.box[3]) > 0))
+      if (!valid) invalidRequest("Place your signature on a page first.")
+      break
+    }
     case "pdf.mark-changes": {
       const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value)
       const valid = Array.isArray(value.marks) && value.marks.length > 0 && value.marks.length <= 20_000 && value.marks.every((mark: unknown) => isRecord(mark)

@@ -11,6 +11,7 @@ import { readMetadata, textToPdf, writeMetadata } from "../engines/pdf-lib-text.
 import { addTextLayer } from "../engines/pdf-lib-ocr.ts"
 import { recolorPdf } from "../engines/pdf-lib-color.ts"
 import { markChanges } from "../engines/pdf-lib-markup.ts"
+import { placeImages } from "../engines/pdf-lib-sign.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -77,6 +78,9 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   }
   if (request.operation === "pdf.remove-annotations") {
     return { ...identity, kind: "complete", operation: "pdf.remove-annotations", artifact: await removeAnnotations(request.sources[0], request.keepLinks, onProgress) }
+  }
+  if (request.operation === "pdf.place-images") {
+    return { ...identity, kind: "complete", operation: "pdf.place-images", artifact: await placeImages(request.sources[0], request.images, onProgress) }
   }
   if (request.operation === "pdf.mark-changes") {
     return { ...identity, kind: "complete", operation: "pdf.mark-changes", artifact: await markChanges(request.sources[0], request.marks, onProgress) }
