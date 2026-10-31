@@ -7,6 +7,7 @@ import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-pa
 import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
 import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
 import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
+import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
 import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
@@ -22,7 +23,6 @@ const pageManagementPaths = new Set([
   "/tools/pages-per-sheet",
   "/tools/flip-mirror",
   "/tools/organize-pages",
-  "/tools/rotate-pdf",
   "/tools/crop-resize",
   "/tools/pdf-to-zip",
 ])
@@ -35,6 +35,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
+  if (route.path === "/tools/rotate-pdf") return <RotatePdfPage route={route} />
   if (route.path === "/tools/images-to-pdf") return <ImagesToPdfPage route={route} />
   if (route.path === "/tools/unlock-pdf") return <UnlockPdfPage route={route} />
   if (route.path === "/tools/protect-pdf") return <ProtectPdfPage route={route} />

@@ -67,7 +67,7 @@ test("Unlock PDF opens restriction-only files silently and asks for real passwor
 })
 
 test("page tools unlock on add, and skipping leaves the file out", async ({ page }) => {
-  await page.goto("/tools/rotate-pdf")
+  await page.goto("/tools/flip-mirror")
   await page.locator('input[type="file"]').setInputFiles(await lockedPdf("notice.pdf", "pw"))
   await dialog(page).getByRole("button", { name: "Skip this file" }).click()
   await expect(page.getByText("Left out “notice.pdf” (no password).")).toBeVisible()
@@ -77,9 +77,9 @@ test("page tools unlock on add, and skipping leaves the file out", async ({ page
   await dialog(page).getByPlaceholder("PDF password").press("Enter")
   await expect(page.getByText("Unlocked “notice.pdf”.")).toBeVisible()
   await expect(page.getByText(/1 file · 2 pages/)).toBeVisible()
-  const output = await download(page, () => page.getByRole("button", { name: "Rotate & download" }).click())
-  expect(output.name).toBe("notice-rotated.pdf")
-  expect((await PDFDocument.load(output.bytes)).getPages().map((item) => item.getRotation().angle)).toEqual([90, 90])
+  const output = await download(page, () => page.getByRole("button", { name: "Flip & download" }).click())
+  expect(output.name).toBe("notice-horizontal-flip.pdf")
+  expect((await PDFDocument.load(output.bytes)).getPageCount()).toBe(2)
 })
 
 test("merge unlocks a locked source in place and merges it in order", async ({ page }) => {

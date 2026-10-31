@@ -15,13 +15,13 @@ export function PdfPreview({ source, paused = false, controls }: { source: Previ
   const [attempt, setAttempt] = useState(0)
   return <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card/65 shadow-sm" aria-label="PDF preview">
     <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
-      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={source?.title}>{source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after merging."}</p></div>
+      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={source?.title}>{source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after processing."}</p></div>
       {controls}
     </header>
     {!source || paused ? <div className="flex h-[610px] flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
       {paused ? <PiSpinnerGap className="size-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <PiFilePdf className="size-8" aria-hidden="true" />}
       <p role="status" className="text-sm font-medium text-foreground">{paused ? "Preview paused during PDF processing" : "Your pages will appear here"}</p>
-      <p className="max-w-xs text-xs leading-5">{paused ? "It resumes when reading or merging finishes. Download remains part of the same one-click action." : "Add PDFs, then choose a file or the merged result. Original files stay unchanged."}</p>
+      <p className="max-w-xs text-xs leading-5">{paused ? "It resumes when PDF processing finishes. Download remains part of the same one-click action." : "Add a PDF to see its pages here. Original files stay unchanged."}</p>
     </div> : <DocumentView key={`${source.key}:${attempt}`} source={source} onRetry={() => setAttempt((value) => value + 1)} />}
   </section>
 }

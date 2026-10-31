@@ -22,7 +22,7 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/pages-per-sheet", title: "Pages Per Sheet", section: "Page Management", description: "Arrange multiple PDF pages together on each output sheet." },
   { path: "/tools/flip-mirror", title: "Flip / Mirror", section: "Page Management", description: "Flip PDF pages horizontally or vertically." },
   { path: "/tools/organize-pages", title: "Organize Pages", section: "Page Management", description: "Reorder, duplicate, and remove pages before exporting." },
-  { path: "/tools/rotate-pdf", title: "Rotate PDF", section: "Page Management", description: "Rotate every page or selected pages to the correct orientation." },
+  { path: "/tools/rotate-pdf", title: "Rotate PDF", section: "Page Management", description: "Turn every page clockwise by 90°, 180° or 270° to fix its orientation." },
   { path: "/tools/crop-resize", title: "Crop & Resize", section: "Page Management", description: "Adjust page bounds, margins, and output dimensions." },
   { path: "/tools/pdf-to-zip", title: "PDF to ZIP", section: "Page Management", description: "Package PDF documents or extracted pages into one ZIP archive." },
   { path: "/tools/edit-annotate", title: "Edit & Annotate", section: "Tools", description: "Edit PDF content, add notes, highlight text, and collect feedback.", planned: true },

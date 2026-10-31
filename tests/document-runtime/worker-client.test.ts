@@ -144,3 +144,14 @@ test("factory failure, postMessage failure and dispose never leave a job busy", 
   await assert.rejects(pending, hasCode("CANCELLED"))
   assert.equal(workers[0].terminated, 1)
 })
+
+test("a rotate request reaches the worker with its angle and resolves with the artifact", async () => {
+  const { client, workers } = setup()
+  const job: PdfJobRequest = { ...request(), operation: "pdf.rotate", rotation: 270 }
+  const pending = client.run(job)
+  assert.equal((workers[0].requests[0] as PdfJobRequest & { rotation: number }).rotation, 270)
+  const artifact = { blob: new Blob(["pdf"], { type: "application/pdf" }), fileName: "a-rotated.pdf", pageCount: 1, sourceIds: ["A"] }
+  workers[0].emit({ ...job, kind: "complete", operation: "pdf.rotate", artifact })
+  const result = await pending
+  assert.equal(result.operation === "pdf.rotate" && result.artifact.fileName, "a-rotated.pdf")
+})

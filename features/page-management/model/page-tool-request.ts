@@ -7,7 +7,6 @@ export type PageToolSlug =
   | "pages-per-sheet"
   | "flip-mirror"
   | "organize-pages"
-  | "rotate-pdf"
   | "crop-resize"
   | "pdf-to-zip"
 
@@ -18,7 +17,6 @@ export type PageToolOptions = {
   pagesPerSheet: 2 | 4
   flipDirection: "horizontal" | "vertical"
   pageOrder: string
-  rotation: 90 | 180 | 270
   pageSize: "original" | "a4" | "letter"
   cropMargin: number
   zipMode: "originals" | "pages"
@@ -42,7 +40,6 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
     case "pages-per-sheet": return { operation: "pdf.pages-per-sheet", perSheet: options.pagesPerSheet }
     case "flip-mirror": return { operation: "pdf.flip", direction: options.flipDirection }
     case "organize-pages": return { operation: "pdf.organize", order: options.pageOrder }
-    case "rotate-pdf": return { operation: "pdf.rotate", rotation: options.rotation }
     case "crop-resize": return { operation: "pdf.crop", marginMm: Math.max(0, options.cropMargin || 0), pageSize: options.pageSize }
     case "pdf-to-zip": return { operation: "pdf.zip", mode: options.zipMode }
   }
@@ -75,7 +72,6 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     case "pages-per-sheet": return `${pages} output sheets created`
     case "flip-mirror": return `${pages} pages flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
     case "organize-pages": return `${pages} pages arranged`
-    case "rotate-pdf": return `${plural(pages, "page")} rotated ${options.rotation}°`
     case "crop-resize": return `${pages} pages cropped and resized`
     case "pdf-to-zip": return `${plural(pages, "PDF")} packaged`
   }

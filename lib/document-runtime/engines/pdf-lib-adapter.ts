@@ -83,13 +83,18 @@ export async function rotatePdfSource(
 ): Promise<PdfArtifact> {
   const document = await openSource(source)
   const pages = document.getPages()
+  // Add to the existing rotation so already-rotated scans turn by the requested amount.
+  const expectedAngles = pages.map((page) => (page.getRotation().angle + rotation) % 360)
   onProgress("transforming", 0, pages.length)
   pages.forEach((page, index) => {
-    // Add to the existing rotation so already-rotated scans turn by the requested amount.
-    page.setRotation(degrees((page.getRotation().angle + rotation) % 360))
+    page.setRotation(degrees(expectedAngles[index]))
     onProgress("transforming", index + 1, pages.length)
   })
-  const bytes = await saveVerified(document, pages.length, "The rotated PDF could not be verified. Your original file is unchanged; please try again.", onProgress)
+  const failure = "The rotated PDF could not be verified. Your original file is unchanged; please try again."
+  const bytes = await saveVerified(document, pages.length, failure, onProgress)
+  // Beyond the page count, check every page really ended up at its expected angle.
+  const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+  if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new DocumentJobError("INVALID_OUTPUT", failure)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
     fileName: `${outputBaseName(source.file.name)}-rotated.pdf`,
