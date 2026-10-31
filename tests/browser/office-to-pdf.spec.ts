@@ -28,7 +28,8 @@ test("a Word document becomes a PDF with LibreOffice in the browser", async ({ p
   // Arrive the way users do, through an in-app link: the page reloads once to turn on isolation.
   await page.goto("/tools/create-convert-pdf")
   await page.getByRole("link", { name: /Office to PDF/ }).first().click()
-  await expect.poll(() => page.evaluate(() => globalThis.crossOriginIsolated), { timeout: 30_000 }).toBe(true)
+  // The check can land mid-reload, which destroys its context; that counts as not isolated yet.
+  await expect.poll(() => page.evaluate(() => globalThis.crossOriginIsolated).catch(() => false), { timeout: 30_000 }).toBe(true)
 
   await page.getByLabel("Choose documents to convert").setInputFiles(await wordFile())
   await page.getByRole("button", { name: "Convert to PDF" }).click()
