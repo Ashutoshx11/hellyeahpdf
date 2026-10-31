@@ -11,8 +11,13 @@ export type PreviewRenderOptions = {
   /** Bitmap cap; previews keep the default, image export allows larger pages. */
   maximumPixels?: number
 }
+/** One run of text on a page: x/y are the baseline start in PDF points from the bottom-left. */
+export type PageTextItem = { text: string; x: number; y: number; width: number; fontSize: number; endsLine: boolean }
+export type PageText = { width: number; height: number; items: PageTextItem[] }
 export type PreviewDocument = {
   pageCount: number
   renderPage: (options: PreviewRenderOptions) => Promise<void>
+  /** The page's text with positions, for conversions such as PDF to Word. */
+  pageText: (pageNumber: number) => Promise<PageText>
 }
 export type PreviewLoadTask = { ready: Promise<PreviewDocument>; dispose: () => void }
