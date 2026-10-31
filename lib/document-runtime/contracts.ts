@@ -34,6 +34,7 @@ export type CompressionLevel = "lossless" | "balanced" | "strong"
 export type FilingLabel = { label: string; pages: string }
 export type StampPosition = "top-left" | "top-center" | "top-right" | "center" | "bottom-left" | "bottom-center" | "bottom-right" | "tile"
 export type StampFont = "sans" | "serif" | "mono"
+export type PdfMetadata = { title: string; author: string; subject: string; keywords: string; creator: string; producer: string }
 /** Text drawn on pages; {n}, {n:6}, {page}, {total}, {date} and {file} are filled in per page. */
 export type TextStamp = { text: string; position: StampPosition; fontSize: number; color: string; opacity: number; rotation: number; font: StampFont; bold: boolean }
 export type PdfOperationOptions =
@@ -61,6 +62,9 @@ export type PdfOperationOptions =
   | { operation: "pdf.flatten" }
   | { operation: "pdf.remove-annotations"; keepLinks: boolean }
   | { operation: "pdf.repair" }
+  | { operation: "pdf.from-text"; text: string; fontSize: number; pageSize: "a4" | "letter"; font: StampFont; title: string }
+  | { operation: "pdf.read-metadata" }
+  | { operation: "pdf.set-metadata"; metadata: PdfMetadata; clear: boolean }
   /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
   | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
@@ -120,8 +124,9 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: "pdf.read-metadata"; metadata: PdfMetadata; pageCount: number }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.read-metadata">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -168,8 +173,9 @@ const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
+  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata",
 ])
-const singleSourceOperations = new Set<string>(["pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -232,6 +238,20 @@ function validateOperationOptions(value: Record<string, unknown>) {
     case "pdf.delete-pages":
       if (!isPageList(value.pages) || !String(value.pages).trim()) invalidRequest("Enter the pages, such as 2, 5-7.")
       break
+    case "pdf.from-text":
+      if (typeof value.text !== "string" || !value.text.trim()) invalidRequest("Type or add some text first.")
+      if ((value.text as string).length > 5_000_000) invalidRequest("That text is too long. Keep it under 5 million characters.")
+      if (typeof value.fontSize !== "number" || value.fontSize < 6 || value.fontSize > 48 || (value.pageSize !== "a4" && value.pageSize !== "letter")
+        || (value.font !== "sans" && value.font !== "serif" && value.font !== "mono") || typeof value.title !== "string" || value.title.length > 200) invalidRequest("Choose a font, size and page size.")
+      break
+    case "pdf.set-metadata": {
+      const metadata = value.metadata
+      const fields = ["title", "author", "subject", "keywords", "creator", "producer"]
+      if (typeof value.clear !== "boolean" || !isRecord(metadata) || !fields.every((key) => typeof metadata[key] === "string" && (metadata[key] as string).length <= 2_000)) {
+        invalidRequest("Check the document details and try again.")
+      }
+      break
+    }
     case "pdf.remove-annotations":
       if (typeof value.keepLinks !== "boolean") invalidRequest("Choose whether to keep links.")
       break
@@ -305,6 +325,10 @@ export function validatePdfJobRequest(value: unknown): PdfJobRequest {
     validateImageSources(value.sources)
     return value as PdfJobRequest
   }
+  if (value.operation === "pdf.from-text") {
+    if (value.sources.length) invalidRequest("Text to PDF takes text, not files.")
+    return value as PdfJobRequest
+  }
   validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" ? 2 : 1)
   return value as PdfJobRequest
 }
@@ -333,6 +357,10 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
       && typeof item.id === "string" && (item.status === "ready"
         ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
         : item.status === "error" && isDocumentError(item.error)))
+  }
+  if (value.operation === "pdf.read-metadata") {
+    return isRecord(value.metadata) && Number.isSafeInteger(value.pageCount)
+      && ["title", "author", "subject", "keywords", "creator", "producer"].every((key) => typeof (value.metadata as Record<string, unknown>)[key] === "string")
   }
   if (value.operation === "pdf.prepare-filing") {
     return Array.isArray(value.artifacts) && value.artifacts.length > 0 && Number.isSafeInteger(value.labelledPages) && Number(value.labelledPages) >= 0

@@ -435,7 +435,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
         <NumberSetting label="Size" value={options.watermarkSize} suffix="pt" min={8} max={200} onChange={(watermarkSize) => onChange({ watermarkSize })} />
         <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
       </div>
-      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} />
+      <PagesSetting options={options} onChange={onChange} />
     </div>
   )
   if (tool === "page-numbers") return (
@@ -447,7 +447,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
         <NumberSetting label="Size" value={options.fontSize} suffix="pt" min={6} max={48} onChange={(fontSize) => onChange({ fontSize })} />
         <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
       </div>
-      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} hint="Numbering counts only these pages, so a cover can stay unnumbered." />
+      <PagesSetting options={options} onChange={onChange} hint="Numbering counts only these pages, so a cover can stay unnumbered." />
     </div>
   )
   if (tool === "header-footer") return (
@@ -466,7 +466,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
         <NumberSetting label="Size" value={options.fontSize} suffix="pt" min={6} max={48} onChange={(fontSize) => onChange({ fontSize })} />
         <ColorSetting label="Colour" value={options.textColor} onChange={(textColor) => onChange({ textColor })} />
       </div>
-      <PagesSetting options={options} pageCount={pageCount} onChange={onChange} />
+      <PagesSetting options={options} onChange={onChange} />
     </div>
   )
   if (tool === "bates-numbering") return (
@@ -493,7 +493,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   return null
 }
 
-function PagesSetting({ options, pageCount, hint, onChange }: { options: PageToolOptions; pageCount: number; hint?: string; onChange: (patch: Partial<PageToolOptions>) => void }) {
+function PagesSetting({ options, hint, onChange }: { options: PageToolOptions; hint?: string; onChange: (patch: Partial<PageToolOptions>) => void }) {
   return <TextSetting label="Pages" value={options.stampPages} placeholder="all" onChange={(stampPages) => onChange({ stampPages })} hint={hint ?? "“all”, or pages such as 2-5, 8."} />
 }
 

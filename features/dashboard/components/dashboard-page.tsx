@@ -25,6 +25,8 @@ import {
   PiFileText,
   PiFileTxt,
   PiHash,
+  PiInfo,
+  PiTextAa,
   PiRows,
   PiStackSimple,
   PiStamp,
@@ -124,6 +126,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   // Convert → PDF
   { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
   { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/office-to-pdf", icon: PiFileText },
+  { name: "Text to PDF", description: "Turn plain text or a .txt file into a clean PDF.", category: "Convert → PDF", href: "/tools/text-to-pdf", icon: PiTextAa },
 
   // Convert → Other
   { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
@@ -134,6 +137,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
   { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/protect-pdf", icon: PiLock },
+  { name: "Edit Metadata", description: "Change or remove the title, author and hidden details.", category: "Security & Privacy", href: "/tools/edit-metadata", icon: PiInfo },
   { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/edit-pdf", icon: PiEyeSlash },
 
   // AI Tools
