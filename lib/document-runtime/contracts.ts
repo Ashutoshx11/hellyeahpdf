@@ -46,6 +46,8 @@ export type PdfOperationOptions =
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
   /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
   | { operation: "pdf.unlock"; password: string }
+  /** Removes these redacted words from text kept outside the page drawing (annotations, metadata, bookmarks). */
+  | { operation: "pdf.scrub-text"; terms: string[] }
   /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
   | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
@@ -99,8 +101,8 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -145,9 +147,9 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text",
 ])
-const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -187,6 +189,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.optimize":
       if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
+      break
+    case "pdf.scrub-text":
+      if (!Array.isArray(value.terms) || value.terms.length > 500 || !value.terms.every((term: unknown) => typeof term === "string" && term.length <= 2_000)) invalidRequest("The redacted text list is not valid. Please try again.")
       break
     case "pdf.unlock":
       if (typeof value.password !== "string" || value.password.length > 1024) invalidRequest("Enter the PDF’s password.")

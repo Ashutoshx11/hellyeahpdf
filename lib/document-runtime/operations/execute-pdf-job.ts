@@ -4,6 +4,7 @@ import { prepareFiling } from "../engines/pdf-lib-filing.ts"
 import { imagesToPdf } from "../engines/pdf-lib-images.ts"
 import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
 import { protectPdf, unlockPdf } from "../engines/qpdf-security.ts"
+import { scrubDocumentText } from "../engines/pdf-lib-scrub.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -35,6 +36,9 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   }
   if (request.operation === "pdf.unlock") {
     return { ...identity, kind: "complete", operation: "pdf.unlock", artifact: await unlockPdf(request.sources[0], request.password) }
+  }
+  if (request.operation === "pdf.scrub-text") {
+    return { ...identity, kind: "complete", operation: "pdf.scrub-text", artifact: await scrubDocumentText(request.sources[0], request.terms, onProgress) }
   }
   if (request.operation === "pdf.protect") {
     const { password, ownerPassword, allowPrinting, allowCopying, allowEditing } = request
