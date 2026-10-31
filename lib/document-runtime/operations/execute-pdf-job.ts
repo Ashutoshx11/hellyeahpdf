@@ -1,5 +1,6 @@
 import { documentError, validatePdfJobRequest, type PdfJobEvent, type PdfJobResult, type PdfInspection, type PdfProgress } from "../contracts.ts"
 import { inspectPdf, mergePdfSources, rotatePdfSource } from "../engines/pdf-lib-adapter.ts"
+import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -25,6 +26,10 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
     const artifact = await rotatePdfSource(request.sources[0], request.rotation, onProgress)
     return { ...identity, kind: "complete", operation: "pdf.rotate", artifact }
   }
-  const artifact = await mergePdfSources(request.sources, onProgress)
-  return { ...identity, kind: "complete", operation: "pdf.merge", artifact }
+  if (request.operation === "pdf.merge") {
+    const artifact = await mergePdfSources(request.sources, onProgress)
+    return { ...identity, kind: "complete", operation: "pdf.merge", artifact }
+  }
+  const artifact = await runPageTool(request, onProgress)
+  return { ...identity, kind: "complete", operation: request.operation, artifact }
 }

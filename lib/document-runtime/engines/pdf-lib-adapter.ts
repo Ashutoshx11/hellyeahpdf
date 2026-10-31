@@ -2,13 +2,13 @@ import { EncryptedPDFError, PDFDocument, degrees } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 
-type OutputStage = "merging" | "transforming" | "saving" | "validating"
+export type OutputStage = "merging" | "transforming" | "saving" | "validating"
 
-function outputBaseName(fileName: string) {
+export function outputBaseName(fileName: string) {
   return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
 }
 
-async function openSource(source: PdfSource) {
+export async function openSource(source: PdfSource) {
   try {
     const document = await PDFDocument.load(await source.file.arrayBuffer(), { updateMetadata: false })
     if (!document.getPageCount()) throw new Error("Empty document")
@@ -26,7 +26,7 @@ export async function inspectPdf(source: PdfSource) {
   return document.getPageCount()
 }
 
-async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void) {
+export async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void = () => {}) {
   onProgress("saving")
   const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
   onProgress("validating")

@@ -22,13 +22,22 @@ export class DocumentJobError extends Error {
 
 export type PdfSource = { id: string; file: File }
 export type JobIdentity = { jobId: string; sessionId: string; revision: number }
-export type PdfOperation = "pdf.inspect" | "pdf.merge" | "pdf.rotate"
 export type PdfRotation = 90 | 180 | 270
-type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
-export type PdfJobRequest = PdfJobBase & (
-  | { operation: "pdf.inspect" | "pdf.merge" }
+export type PdfOperationOptions =
+  | { operation: "pdf.inspect" }
+  | { operation: "pdf.merge" }
+  | { operation: "pdf.optimize" }
   | { operation: "pdf.rotate"; rotation: PdfRotation }
-)
+  | { operation: "pdf.split"; mode: "every" | "ranges"; ranges: string }
+  | { operation: "pdf.organize"; order: string }
+  | { operation: "pdf.flip"; direction: "horizontal" | "vertical" }
+  | { operation: "pdf.crop"; marginMm: number; pageSize: "original" | "a4" | "letter" }
+  | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
+  | { operation: "pdf.alternate"; reverseSecond: boolean }
+  | { operation: "pdf.zip"; mode: "originals" | "pages" }
+export type PdfOperation = PdfOperationOptions["operation"]
+type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
+export type PdfJobRequest = PdfJobBase & PdfOperationOptions
 export type PdfInspection =
   | { id: string; status: "ready"; pageCount: number }
   | { id: string; status: "error"; error: DocumentError }
@@ -40,15 +49,25 @@ export type PdfArtifact = {
   sourceIds: string[]
 }
 
+export type ZipArtifact = {
+  blob: Blob
+  fileName: string
+  fileCount: number
+  sourceIds: string[]
+}
+
+export type DocumentArtifact = PdfArtifact | ZipArtifact
+
 export type PdfProgress = JobIdentity & {
   kind: "progress"
-  stage: "reading" | "merging" | "transforming" | "saving" | "validating"
+  stage: "reading" | "merging" | "transforming" | "saving" | "validating" | "packaging"
   completed?: number
   total?: number
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
   | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate">; artifact: DocumentArtifact }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -90,20 +109,61 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
   if (total > PDF_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
 }
 
-const operations = new Set<string>(["pdf.inspect", "pdf.merge", "pdf.rotate"])
+const operations = new Set<string>([
+  "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip",
+])
+const singleSourceOperations = new Set<string>(["pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+
+function invalidRequest(message: string): never {
+  throw new DocumentJobError("INVALID_REQUEST", message)
+}
+
+function isPageList(value: unknown) {
+  return typeof value === "string" && value.length <= 4_000
+}
+
+function validateOperationOptions(value: Record<string, unknown>) {
+  switch (value.operation) {
+    case "pdf.rotate":
+      if (value.rotation !== 90 && value.rotation !== 180 && value.rotation !== 270) invalidRequest("Choose a rotation of 90°, 180° or 270°.")
+      break
+    case "pdf.split":
+      if ((value.mode !== "every" && value.mode !== "ranges") || !isPageList(value.ranges)) invalidRequest("Choose how to split this PDF.")
+      break
+    case "pdf.organize":
+      if (!isPageList(value.order)) invalidRequest("Enter a page order, such as 3, 1-2.")
+      break
+    case "pdf.flip":
+      if (value.direction !== "horizontal" && value.direction !== "vertical") invalidRequest("Choose a horizontal or vertical flip.")
+      break
+    case "pdf.crop":
+      if (typeof value.marginMm !== "number" || !Number.isFinite(value.marginMm) || value.marginMm < 0 || value.marginMm > 500
+        || (value.pageSize !== "original" && value.pageSize !== "a4" && value.pageSize !== "letter")) invalidRequest("Enter a crop margin and page size.")
+      break
+    case "pdf.pages-per-sheet":
+      if (value.perSheet !== 2 && value.perSheet !== 4) invalidRequest("Choose 2 or 4 pages per sheet.")
+      break
+    case "pdf.alternate":
+      if (typeof value.reverseSecond !== "boolean") invalidRequest("Choose whether to reverse the second PDF.")
+      if (Array.isArray(value.sources) && value.sources.length !== 2) invalidRequest("Add exactly two PDFs to alternate and mix.")
+      break
+    case "pdf.zip":
+      if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
+      break
+  }
+  if (singleSourceOperations.has(String(value.operation)) && Array.isArray(value.sources) && value.sources.length > 1) {
+    invalidRequest("Choose one PDF for this tool.")
+  }
+}
 
 export function validatePdfJobRequest(value: unknown): PdfJobRequest {
   if (!hasJobIdentity(value) || !isRecord(value) || value.version !== 1
     || !operations.has(String(value.operation)) || !Array.isArray(value.sources)) {
-    throw new DocumentJobError("INVALID_REQUEST", "This document request is not supported. Reload the tool and try again.")
+    invalidRequest("This document request is not supported. Reload the tool and try again.")
   }
-  if (value.operation === "pdf.rotate") {
-    if (value.rotation !== 90 && value.rotation !== 180 && value.rotation !== 270) {
-      throw new DocumentJobError("INVALID_REQUEST", "Choose a rotation of 90°, 180° or 270°.")
-    }
-    if (value.sources.length > 1) throw new DocumentJobError("INVALID_REQUEST", "Rotate one PDF at a time.")
-  }
-  validatePdfSources(value.sources, value.operation === "pdf.merge" ? 2 : 1)
+  validateOperationOptions(value)
+  validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" ? 2 : 1)
   return value as PdfJobRequest
 }
 
@@ -120,7 +180,7 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
   if (!hasJobIdentity(value) || !isRecord(value)) return false
   if (value.kind === "error") return isDocumentError(value.error)
   if (value.kind === "progress") {
-    if (!["reading", "merging", "transforming", "saving", "validating"].includes(String(value.stage))) return false
+    if (!["reading", "merging", "transforming", "saving", "validating", "packaging"].includes(String(value.stage))) return false
     if (value.completed === undefined && value.total === undefined) return true
     return Number.isSafeInteger(value.completed) && Number.isSafeInteger(value.total)
       && Number(value.completed) >= 0 && Number(value.total) > 0 && Number(value.completed) <= Number(value.total)
@@ -132,13 +192,14 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
         ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
         : item.status === "error" && isDocumentError(item.error)))
   }
-  if ((value.operation === "pdf.merge" || value.operation === "pdf.rotate") && isRecord(value.artifact)) {
-    const artifact = value.artifact
-    return artifact.blob instanceof Blob && artifact.blob.size > 0 && artifact.blob.type === "application/pdf"
-      && typeof artifact.fileName === "string" && Number.isSafeInteger(artifact.pageCount) && Number(artifact.pageCount) > 0
-      && Array.isArray(artifact.sourceIds) && artifact.sourceIds.every((id: unknown) => typeof id === "string")
-  }
-  return false
+  if (!operations.has(String(value.operation)) || !isRecord(value.artifact)) return false
+  const artifact = value.artifact
+  if (!(artifact.blob instanceof Blob) || artifact.blob.size === 0 || typeof artifact.fileName !== "string"
+    || !Array.isArray(artifact.sourceIds) || !artifact.sourceIds.every((id: unknown) => typeof id === "string")) return false
+  if (artifact.blob.type === "application/pdf") return Number.isSafeInteger(artifact.pageCount) && Number(artifact.pageCount) > 0
+  // Only split and ZIP packaging may return several files.
+  return (value.operation === "pdf.split" || value.operation === "pdf.zip") && artifact.blob.type === "application/zip"
+    && Number.isSafeInteger(artifact.fileCount) && Number(artifact.fileCount) > 0
 }
 
 export function documentError(error: unknown): DocumentError {
