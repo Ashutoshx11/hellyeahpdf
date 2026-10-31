@@ -41,8 +41,9 @@ features/                              Tool-specific code, grouped by ownership
     model/gst-filing.ts               Portal presets, worker options and result summaries
   images-to-pdf/components/           Images → PDF screen (conversion runs as `pdf.from-images` in the worker)
   scan/components/                    Image/camera-to-PDF experience
-  workflows/components/               Workflow Builder: PDF recipe builder plus the original scan recipe tab
-  workflows/model/pdf-recipe.ts       Recipe validation, lossless storage and the step runner
+  workflows/components/               Workflow Builder: node canvas (React Flow) plus the original scan recipe tab
+  workflows/model/workflow-graph.ts   Node catalog, connection rules, validation and the graph runner
+  workflows/model/pdf-recipe.ts       Earlier list recipes: reading, validation and conversion support
 
 components/                            Reusable interface, not tool screens
   document-preview/                   PDF viewer, page canvases and source thumbnails
