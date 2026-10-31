@@ -8,6 +8,7 @@ import { documentError } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 type Item = { id: string; file: File; status: "waiting" | "converting" | "done" | "failed"; output?: File; pages?: number; error?: string }
 
@@ -23,7 +24,8 @@ const megabytes = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`
 const noSubscription = () => () => {}
 
 export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [items, setItems] = React.useState<Item[]>([])
+  // A conversion interrupted by leaving the page is waiting again on return.
+  const [items, setItems] = useToolMemory<Item[]>("office-to-pdf:items", [], (list) => list.map((item) => item.status === "converting" ? { ...item, status: "waiting" } : item))
   const [running, setRunning] = React.useState(false)
   const [engine, setEngine] = React.useState<{ loaded: number; total: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)

@@ -17,6 +17,8 @@ import {
   Upload,
 } from "lucide-react"
 
+import { useToolMemory } from "@/lib/workspace/tool-memory"
+
 type ColorMode = "color" | "grayscale" | "black-white"
 
 type ScanPage = {
@@ -99,13 +101,12 @@ async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) 
 }
 
 export function ScanDocumentPage() {
-  const [pages, setPages] = React.useState<ScanPage[]>([])
-  const [selectedColorMode, setSelectedColorMode] = React.useState<ColorMode | null>(null)
+  const [pages, setPages] = useToolMemory<ScanPage[]>("scan-document:pages", [])
+  const [selectedColorMode, setSelectedColorMode] = useToolMemory<ColorMode | null>("scan-document:color-mode", null)
   const [isExporting, setIsExporting] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const uploadInputRef = React.useRef<HTMLInputElement>(null)
   const cameraInputRef = React.useRef<HTMLInputElement>(null)
-  const previewUrlsRef = React.useRef<string[]>([])
   const activeWorkflowSnapshot = React.useSyncExternalStore(
     subscribeToActiveWorkflow,
     getActiveWorkflowSnapshot,
@@ -115,11 +116,7 @@ export function ScanDocumentPage() {
   const colorMode = selectedColorMode ?? (activeWorkflow?.steps.includes("grayscale") ? "grayscale" : "color")
   const optimize = activeWorkflow?.steps.includes("compress") ?? false
 
-  React.useEffect(() => {
-    const urls = previewUrlsRef.current
-    return () => urls.forEach((url) => URL.revokeObjectURL(url))
-  }, [])
-
+  // Thumbnails stay valid while the pages are remembered; each one is revoked when its page is removed.
   function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return
 
@@ -127,7 +124,6 @@ export function ScanDocumentPage() {
       .filter((file) => file.type.startsWith("image/"))
       .map((file) => {
         const previewUrl = URL.createObjectURL(file)
-        previewUrlsRef.current.push(previewUrl)
         return { id: crypto.randomUUID(), file, previewUrl, rotation: 0 }
       })
 

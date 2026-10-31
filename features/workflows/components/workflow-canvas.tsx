@@ -4,7 +4,7 @@ import "@xyflow/react/dist/style.css"
 
 import * as React from "react"
 import {
-  Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+  Background, Controls, Handle, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps,
 } from "@xyflow/react"
 import {
@@ -31,6 +31,22 @@ const categoryColor: Record<NodeCategory, string> = {
 }
 
 type FileMap = Record<string, File[]>
+type StatusMap = Record<string, { status: NodeStatus; detail?: string; error?: string }>
+
+/** The top strip shared with the scan recipe tab, matching the GST workspaces. */
+export const workspaceHeader = "relative z-20 flex min-h-12 flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2 dark:border-white/[0.07] md:px-4"
+const paneBorder = "border-black/10 dark:border-white/[0.07]"
+
+// The open workflow, its files and its last results stay in memory while moving between tools in this tab.
+// The graph (with passwords blanked) is also kept as a draft, so a reload brings the canvas back without the files.
+const DRAFT_KEY = "hell-yeah-pdf-workflow-draft"
+const session: { graph: WorkflowGraph | null; files: FileMap; statuses: StatusMap; outputs: WorkflowOutput[]; selectedId: string | null } = {
+  graph: null, files: {}, statuses: {}, outputs: [], selectedId: null,
+}
+
+function readDraft() {
+  try { return parseGraph(JSON.parse(readStore(DRAFT_KEY) ?? "null")) } catch { return null }
+}
 type CardData = { node: WorkflowNode; summary: string; status?: NodeStatus; detail?: string; problem?: string }
 type CardNode = Node<CardData, "step">
 
@@ -98,19 +114,19 @@ function subscribeToTheme(callback: () => void) {
 }
 const isDark = () => document.documentElement.classList.contains("dark")
 
-export function WorkflowCanvas() {
-  return <ReactFlowProvider><Canvas /></ReactFlowProvider>
+export function WorkflowCanvas({ title }: { title: React.ReactNode }) {
+  return <ReactFlowProvider><Canvas title={title} /></ReactFlowProvider>
 }
 
-function Canvas() {
+function Canvas({ title }: { title: React.ReactNode }) {
   const dark = React.useSyncExternalStore(subscribeToTheme, isDark, () => true)
   const flow = useReactFlow()
   const wrapperRef = React.useRef<HTMLDivElement>(null)
-  const [graph, setGraph] = React.useState<WorkflowGraph>(starterGraph)
-  const [files, setFiles] = React.useState<FileMap>({})
-  const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [statuses, setStatuses] = React.useState<Record<string, { status: NodeStatus; detail?: string; error?: string }>>({})
-  const [outputs, setOutputs] = React.useState<WorkflowOutput[]>([])
+  const [graph, setGraph] = React.useState<WorkflowGraph>(() => session.graph ?? starterGraph())
+  const [files, setFiles] = React.useState<FileMap>(() => session.files)
+  const [selectedId, setSelectedId] = React.useState<string | null>(() => session.selectedId)
+  const [statuses, setStatuses] = React.useState<StatusMap>(() => session.statuses)
+  const [outputs, setOutputs] = React.useState<WorkflowOutput[]>(() => session.outputs)
   const [running, setRunning] = React.useState(false)
   const [reading, setReading] = React.useState(false)
   const [showProblems, setShowProblems] = React.useState(false)
@@ -124,8 +140,32 @@ function Canvas() {
   const importRef = React.useRef<HTMLInputElement>(null)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
-  React.useEffect(() => () => clientRef.current?.dispose(), [])
+  React.useEffect(() => () => { cancelledRef.current = true; clientRef.current?.dispose() }, [])
   const client = () => (clientRef.current ??= new PdfWorkerClient())
+
+  // After a reload there is nothing in memory, so the draft is restored once the page is on screen.
+  React.useEffect(() => {
+    if (session.graph) return
+    const draft = readDraft()
+    if (!draft || !draft.nodes.length) return
+    setGraph({ schemaVersion: 2, id: draft.id, name: draft.name, nodes: draft.nodes, edges: draft.edges, savedAt: draft.savedAt })
+    window.setTimeout(() => flow.fitView({ padding: 0.08, maxZoom: 1 }), 0)
+  }, [flow])
+
+  React.useEffect(() => {
+    session.graph = graph
+    const timer = window.setTimeout(() => {
+      try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(forStorage(graph))) } catch { /* storage blocked: memory still has it */ }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [graph])
+  React.useEffect(() => { session.files = files }, [files])
+  React.useEffect(() => { session.selectedId = selectedId }, [selectedId])
+  React.useEffect(() => { session.outputs = outputs }, [outputs])
+  // A run left behind by navigating away was cancelled with its worker, so it isn't shown as still running.
+  React.useEffect(() => {
+    session.statuses = Object.fromEntries(Object.entries(statuses).map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
+  }, [statuses])
 
   const problems = graphProblems(graph, files)
   const problemByNode = new Map<string, string>()
@@ -190,7 +230,7 @@ function Canvas() {
     const node = createNode(kind, position ?? freeSpot())
     updateGraph((current) => ({ ...current, nodes: [...current.nodes, node] }))
     setSelectedId(node.id)
-    if (!position) window.setTimeout(() => flow.fitView({ padding: 0.2 }), 0)
+    if (!position) window.setTimeout(() => flow.fitView({ padding: 0.08, maxZoom: 1 }), 0)
   }
 
   function removeNode(id: string) {
@@ -304,7 +344,7 @@ function Canvas() {
     edited()
     setLoadOpen(false)
     setNotice(droppedNodes ? `Loaded “${loaded.name}”. ${droppedNodes} unsupported step${droppedNodes === 1 ? " was" : "s were"} left out.` : `Loaded “${loaded.name}”.`)
-    window.setTimeout(() => flow.fitView({ padding: 0.2 }), 0)
+    window.setTimeout(() => flow.fitView({ padding: 0.08, maxZoom: 1 }), 0)
   }
 
   function remove(id: string) {
@@ -339,11 +379,13 @@ function Canvas() {
   const doneCount = Object.values(statuses).filter((item) => item.status === "completed").length
 
   return (
-    <div className="mt-8 space-y-3">
+    <>
       {passwordDialog}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/70 p-2">
-        <input aria-label="Workflow name" value={graph.name} maxLength={60} disabled={running} onChange={(event) => { const name = event.target.value; setGraph((current) => ({ ...current, name })) }} className="h-9 min-w-40 flex-1 rounded-xl border border-transparent bg-transparent px-2 text-sm font-semibold outline-none focus:border-border" />
-        <span className="hidden text-[11px] text-muted-foreground sm:inline" role="status">{running ? `Running… ${doneCount}/${graph.nodes.length}` : `${graph.nodes.length} nodes · ${graph.edges.length} connections`}</span>
+      <header className={workspaceHeader}>
+        {title}
+        <span className="mx-1 hidden h-4 w-px bg-border/80 sm:block" aria-hidden="true" />
+        <input aria-label="Workflow name" value={graph.name} maxLength={60} disabled={running} onChange={(event) => { const name = event.target.value; setGraph((current) => ({ ...current, name })) }} className="h-8 min-w-32 flex-1 rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold outline-none hover:border-border/70 focus:border-border" />
+        <span className="hidden text-[10px] text-muted-foreground xl:inline" role="status">{running ? `Running… ${doneCount}/${graph.nodes.length}` : `${graph.nodes.length} nodes · ${graph.edges.length} connections`}</span>
         {running
           ? <ToolbarButton icon={Square} label="Cancel" onClick={cancel} />
           : <ToolbarButton icon={Play} label="Run" primary disabled={reading} onClick={() => void run()} />}
@@ -367,15 +409,11 @@ function Canvas() {
         <ToolbarButton icon={FileDown} label="Export" disabled={running} onClick={exportGraph} />
         <ToolbarButton icon={FileUp} label="Import" disabled={running} onClick={() => importRef.current?.click()} />
         <input ref={importRef} type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
-        <ToolbarButton icon={Plus} label="New" disabled={running} onClick={() => { setGraph(starterGraph()); setFiles({}); setSelectedId(null); setShowProblems(false); edited(); window.setTimeout(() => flow.fitView({ padding: 0.2 }), 0) }} />
-      </div>
+        <ToolbarButton icon={Plus} label="New" disabled={running} onClick={() => { setGraph(starterGraph()); setFiles({}); setSelectedId(null); setShowProblems(false); edited(); window.setTimeout(() => flow.fitView({ padding: 0.08, maxZoom: 1 }), 0) }} />
+      </header>
 
-      {(error || notice) && (
-        <p className={`rounded-xl border px-3 py-2 text-[11px] ${error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/[0.06] text-muted-foreground"}`} role={error ? "alert" : "status"}>{error ?? notice}</p>
-      )}
-
-      <div className="grid gap-3 lg:h-[640px] lg:grid-cols-[220px_minmax(0,1fr)_300px]">
-        <aside className="flex min-h-0 flex-col rounded-2xl border border-border bg-card/70 p-3" aria-label="Step library">
+      <div className="grid lg:h-[calc(100svh-8.25rem)] lg:grid-cols-[240px_minmax(0,1fr)_320px]">
+        <aside className={`flex min-h-0 flex-col border-b p-3 lg:border-r lg:border-b-0 ${paneBorder}`} aria-label="Step library">
           <label className="flex h-9 items-center gap-2 rounded-xl border border-border bg-background/40 px-2.5">
             <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search steps" aria-label="Search steps" className="min-w-0 flex-1 bg-transparent text-xs outline-none" />
@@ -404,7 +442,7 @@ function Canvas() {
           <p className="mt-2 border-t border-border pt-2 text-[10px] leading-4 text-muted-foreground">Drag or click to add. Connect a node’s right dot to the next node’s left dot. Select a connection or node and press Delete to remove it.</p>
         </aside>
 
-        <div ref={wrapperRef} className="h-[480px] overflow-hidden rounded-2xl border border-border bg-background lg:h-auto" data-testid="workflow-canvas"
+        <div ref={wrapperRef} className="relative h-[60svh] min-h-[420px] overflow-hidden bg-background lg:h-auto" data-testid="workflow-canvas"
           onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move" }}
           onDrop={(event) => {
             event.preventDefault()
@@ -425,16 +463,24 @@ function Canvas() {
             deleteKeyCode={running ? null : ["Backspace", "Delete"]}
             colorMode={dark ? "dark" : "light"}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
             proOptions={{ hideAttribution: false }}
           >
+            {(error || notice) && (
+              <Panel position="top-center" className="!m-3 max-w-[min(560px,calc(100%-24px))]">
+                <p className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-4 shadow-sm backdrop-blur ${error ? "border-destructive/25 bg-background/95 text-destructive" : "border-primary/20 bg-background/95 text-muted-foreground"}`} role={error ? "alert" : "status"}>
+                  <span className="min-w-0 flex-1">{error ?? notice}</span>
+                  <button type="button" aria-label="Dismiss message" onClick={() => { setError(null); setNotice(null) }} className="shrink-0 opacity-60 hover:opacity-100"><X className="size-3.5" aria-hidden="true" /></button>
+                </p>
+              </Panel>
+            )}
             <Background gap={20} />
             <Controls showInteractive={false} />
             <MiniMap pannable zoomable nodeColor={dark ? "#52525b" : "#a1a1aa"} nodeBorderRadius={6} />
           </ReactFlow>
         </div>
 
-        <aside className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card/70 p-4" aria-label="Node settings">
+        <aside className={`min-h-0 overflow-y-auto border-t p-4 lg:border-t-0 lg:border-l ${paneBorder}`} aria-label="Node settings">
           {selected ? (
             <NodeSettings
               node={selected} files={files[selected.id] ?? []} disabled={running} reading={reading}
@@ -451,13 +497,13 @@ function Canvas() {
           )}
         </aside>
       </div>
-    </div>
+    </>
   )
 }
 
 function ToolbarButton({ icon: Icon, label, onClick, disabled = false, primary = false }: { icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; primary?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold disabled:opacity-40 ${primary ? "bg-primary text-primary-foreground hover:opacity-90" : "border border-border bg-background/40 hover:bg-accent"}`}>
+    <button type="button" onClick={onClick} disabled={disabled} className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold disabled:opacity-40 ${primary ? "bg-primary text-primary-foreground hover:opacity-90" : "border border-border/80 hover:bg-accent dark:border-white/10"}`}>
       <Icon className="size-3.5" aria-hidden="true" /> {label}
     </button>
   )

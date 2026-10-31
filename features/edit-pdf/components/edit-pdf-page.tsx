@@ -9,6 +9,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
@@ -39,7 +40,7 @@ function stem(name: string) {
 }
 
 export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [file, setFile] = React.useState<File | null>(null)
+  const [file, setFile] = useToolMemory<File | null>("edit-pdf:file", null)
   const [status, setStatus] = React.useState<"idle" | "reading" | "loading" | "ready" | "saving">("idle")
   const [pendingCount, setPendingCount] = React.useState(0)
   const [error, setError] = React.useState<string | null>(null)

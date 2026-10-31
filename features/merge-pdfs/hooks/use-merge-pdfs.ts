@@ -7,12 +7,14 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { createMergeState, mergeSessionReducer, type MergeAction, type MergeSource } from "../model/merge-session"
 
 /** Owns one route's job lifecycle; the screen only renders state and invokes actions. */
 export function useMergePdfs() {
-  const [state, setState] = useState(createMergeState)
+  // A job or inspection cut short by leaving the page isn't remembered; its worker is gone.
+  const [state, setState] = useToolMemory("merge-pdfs", createMergeState, (value) => ({ ...value, job: null, progress: null, sources: value.sources.filter((source) => source.pageCount !== null || source.error) }))
   const stateRef = useRef(state)
   const clientRef = useRef<PdfWorkerClient | null>(null)
   const sessionIdRef = useRef("")
@@ -35,7 +37,7 @@ export function useMergePdfs() {
     stateRef.current = next
     if (mountedRef.current) setState(next)
     return next
-  }, [])
+  }, [setState])
 
   function requestFor(operation: "pdf.inspect" | "pdf.merge", sources: MergeSource[]): PdfJobRequest {
     if (!sessionIdRef.current) sessionIdRef.current = crypto.randomUUID()

@@ -85,6 +85,31 @@ test("problems are shown on the nodes before anything runs", async ({ page }) =>
   await expect(node(page, "protect")).toContainText("Needs a password")
 })
 
+test("the open workflow keeps its files and results across tools, and its graph across a reload", async ({ page }) => {
+  await page.getByLabel("Workflow name").fill("Monthly pack")
+  await node(page, "compress").click()
+  await page.getByRole("button", { name: "Strong", exact: true }).click()
+  await node(page, "input-pdf").click()
+  await page.getByLabel("Add PDFs").setInputFiles([await pdf("a.pdf", 1), await pdf("b.pdf", 2)])
+  await expect(node(page, "input-pdf")).toContainText("2 PDFs")
+  await downloads(page, 1, () => page.getByRole("button", { name: "Run", exact: true }).click())
+
+  // Away to another tool and back through the sidebar: nothing is lost.
+  await page.getByRole("link", { name: "Scan Document" }).click()
+  await expect(page).toHaveURL(/\/tools\/scan-document$/)
+  await page.getByRole("link", { name: "Workflow Builder" }).click()
+  await expect(page.getByLabel("Workflow name")).toHaveValue("Monthly pack")
+  await expect(node(page, "input-pdf")).toContainText("2 files")
+  await expect(page.getByRole("listitem").filter({ hasText: "b.pdf" })).toBeVisible()
+  await expect(page.locator('[data-node-status="completed"]')).toHaveCount(4)
+
+  // A reload brings the graph back; files are chosen again, never stored.
+  await page.reload()
+  await expect(page.getByLabel("Workflow name")).toHaveValue("Monthly pack")
+  await expect(node(page, "compress")).toContainText("Strong")
+  await expect(node(page, "input-pdf")).toContainText("No files yet")
+})
+
 test("workflows save, load, export and import; old list recipes still appear", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("hell-yeah-pdf-pdf-recipes", JSON.stringify([
     { schemaVersion: 1, id: "old", name: "Old list recipe", mode: "each", savedAt: "2026-10-01", steps: [{ operation: "pdf.rotate", rotation: 90 }] },

@@ -31,6 +31,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 const toolConfigs: Record<PageToolSlug, {
   icon: typeof FileText
@@ -91,15 +92,15 @@ function downloadOutput(output: PageToolOutput) {
 export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const tool = route.path.split("/").at(-1) as PageToolSlug
   const config = toolConfigs[tool]
-  const [files, setFiles] = React.useState<SelectedPdf[]>([])
-  const [options, setOptions] = React.useState<PageToolOptions>(defaultOptions)
+  const [files, setFiles] = useToolMemory<SelectedPdf[]>(`${route.path}:files`, [])
+  const [options, setOptions] = useToolMemory<PageToolOptions>(`${route.path}:options`, defaultOptions)
   const [isReading, setIsReading] = React.useState(false)
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [isDragging, setIsDragging] = React.useState(false)
   const [progress, setProgress] = React.useState(0)
   const [message, setMessage] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [lastOutput, setLastOutput] = React.useState<PageToolOutput | null>(null)
+  const [lastOutput, setLastOutput] = useToolMemory<PageToolOutput | null>(`${route.path}:output`, null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()

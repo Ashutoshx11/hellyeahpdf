@@ -7,6 +7,7 @@ import { documentError, IMAGE_LIMITS, validateImageSources, type PdfJobRequest, 
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 type SelectedImage = { id: string; file: File; previewUrl: string }
 type PageSize = Extract<PdfJobRequest, { operation: "pdf.from-images" }>["pageSize"]
@@ -27,25 +28,18 @@ function workerProgress(event: PdfProgress) {
 }
 
 export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [images, setImages] = React.useState<SelectedImage[]>([])
-  const [pageSize, setPageSize] = React.useState<PageSize>("a4")
-  const [margin, setMargin] = React.useState<Margin>("small")
+  const [images, setImages] = useToolMemory<SelectedImage[]>("images-to-pdf:images", [])
+  const [pageSize, setPageSize] = useToolMemory<PageSize>("images-to-pdf:page-size", "a4")
+  const [margin, setMargin] = useToolMemory<Margin>("images-to-pdf:margin", "small")
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [isDragging, setIsDragging] = React.useState(false)
   const [progress, setProgress] = React.useState(0)
   const [error, setError] = React.useState<string | null>(null)
-  const [output, setOutput] = React.useState<Output | null>(null)
+  const [output, setOutput] = useToolMemory<Output | null>("images-to-pdf:output", null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
-  const urlsRef = React.useRef(new Set<string>())
-
-  React.useEffect(() => {
-    const urls = urlsRef.current
-    return () => {
-      clientRef.current?.dispose()
-      urls.forEach((url) => URL.revokeObjectURL(url))
-    }
-  }, [])
+  // Thumbnails stay valid while the images are remembered; each one is revoked when its image is removed.
+  React.useEffect(() => () => clientRef.current?.dispose(), [])
 
   const totalSize = images.reduce((sum, image) => sum + image.file.size, 0)
 
@@ -67,7 +61,6 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
     }
     const added = incoming.map((item) => {
       const previewUrl = URL.createObjectURL(item.file)
-      urlsRef.current.add(previewUrl)
       return { ...item, previewUrl }
     })
     setImages((current) => [...current, ...added])
@@ -77,7 +70,6 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
     const removed = images.find((image) => image.id === id)
     if (removed) {
       URL.revokeObjectURL(removed.previewUrl)
-      urlsRef.current.delete(removed.previewUrl)
     }
     setImages((current) => current.filter((image) => image.id !== id))
     changed()
