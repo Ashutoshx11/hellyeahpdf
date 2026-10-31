@@ -173,7 +173,8 @@ export async function recompressImages(document: PDFDocument, level: Exclude<Com
       // One image we cannot decode should not cost the user the rest of the savings.
     }
   }
-  report("transforming", images.length, images.length)
+  // Progress needs a non-zero total, so a PDF without images reports nothing here.
+  if (images.length) report("transforming", images.length, images.length)
   return { images: images.length, recompressed }
 }
 

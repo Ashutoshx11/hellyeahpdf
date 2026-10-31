@@ -440,7 +440,8 @@ function StepOptions({ step, disabled, onChange }: { step: RecipeStep; disabled:
         {step.mode === "ranges" && <TextField label="Ranges" value={step.ranges} disabled={disabled} placeholder="1-3, 4-6" onChange={(ranges) => onChange({ ...step, ranges })} />}
       </>)
     case "pdf.optimize":
-      return null
+      // Recipes saved before levels existed have no level and keep their lossless behaviour.
+      return wrap(<Segmented label="Level" value={step.level ?? "lossless"} disabled={disabled} onChange={(value) => onChange({ ...step, level: value as "lossless" | "balanced" | "strong" })} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }]} />)
   }
 }
 

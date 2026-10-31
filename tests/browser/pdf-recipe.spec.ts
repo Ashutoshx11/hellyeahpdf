@@ -38,7 +38,7 @@ test("each mode reports the failing file and still downloads the others", async 
   await page.goto("/tools/workflow-builder")
   await page.getByLabel("Recipe name").fill("Reverse")
   await page.getByRole("button", { name: "Each PDF" }).click()
-  await page.getByRole("button", { name: "Remove Optimize" }).click()
+  await page.getByRole("button", { name: "Remove Compress" }).click()
   await page.getByRole("button", { name: /^Choose page order/ }).click()
   await page.getByLabel("Page order", { exact: true }).fill("3-1")
   await page.locator('input[type="file"]').setInputFiles([await fixture("long.pdf", 3), await fixture("short.pdf", 1), await fixture("other.pdf", 3)])

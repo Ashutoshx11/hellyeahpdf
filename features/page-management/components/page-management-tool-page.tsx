@@ -38,7 +38,7 @@ const toolConfigs: Record<PageToolSlug, {
   minimumFiles: number
   maximumFiles: number
 }> = {
-  "compress-pdf": { icon: Minimize2, eyebrow: "Optimize safely", helper: "Rewrite the PDF structure for a smaller file without lowering visual quality.", action: "Optimize & download", minimumFiles: 1, maximumFiles: 1 },
+  "compress-pdf": { icon: Minimize2, eyebrow: "Shrink file size", helper: "Re-encode photos and scans as smaller JPEGs; text and drawings stay sharp.", action: "Compress & download", minimumFiles: 1, maximumFiles: 1 },
   "split-pdf": { icon: Scissors, eyebrow: "Extract precisely", helper: "Separate every page or turn custom page ranges into individual PDFs.", action: "Split & download", minimumFiles: 1, maximumFiles: 1 },
   "alternate-mix": { icon: Layers3, eyebrow: "Interleave documents", helper: "Combine two PDFs by alternating one page from each document.", action: "Mix & download", minimumFiles: 2, maximumFiles: 2 },
   "pages-per-sheet": { icon: Grid2X2, eyebrow: "Create compact sheets", helper: "Place two or four original pages onto each A4 output sheet.", action: "Create sheets", minimumFiles: 1, maximumFiles: 1 },
@@ -60,6 +60,7 @@ const defaultOptions: PageToolOptions = {
   pageSize: "original",
   cropMargin: 0,
   zipMode: "originals",
+  compression: "balanced",
 }
 
 function formatBytes(bytes: number) {
@@ -332,7 +333,16 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   pageCount: number
   onChange: (patch: Partial<PageToolOptions>) => void
 }) {
-  if (tool === "compress-pdf") return <SettingNote>This performs lossless structural optimization. Image-heavy PDFs may see a smaller reduction.</SettingNote>
+  if (tool === "compress-pdf") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }]} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
+      <SettingNote>{{
+        lossless: "Only tidies the file structure. Nothing visible changes; savings are usually small.",
+        balanced: "Photos and scans become JPEGs at quality 75, at most 2500 px on the long side. Text and vector graphics are untouched.",
+        strong: "Photos and scans become JPEGs at quality 50, at most 1500 px. Smallest files; fine print in scans can blur.",
+      }[options.compression]}</SettingNote>
+    </div>
+  )
 
   if (tool === "split-pdf") return (
     <div className="space-y-4">

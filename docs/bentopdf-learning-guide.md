@@ -217,7 +217,7 @@ An operation shared with GST filing prep could return the same merged bytes. The
 
 ## 6. What compression actually means
 
-Our current `optimize` operation rewrites a document with object streams. That can reduce structural overhead, but it does not implement image resampling. Read [our current implementation](../lib/document-runtime/engines/pdf-lib-page-tools.ts) alongside BentoPDF's compression helper. [B10]
+Our `optimize` operation now has levels: *lossless* rewrites the structure only, while *balanced* and *strong* resample and re-encode images using BentoPDF's image preset values (see [compression](merge-worker-milestone.md)). BentoPDF's PDF-level engine, `hyper-compress-wasm`, is AGPL-3.0 and was not adopted. Read [our current implementation](../lib/document-runtime/engines/pdf-lib-page-tools.ts) alongside BentoPDF's compression helper. [B10]
 
 | Approach | What changes | Main benefit | Main tradeoff |
 | --- | --- | --- | --- |

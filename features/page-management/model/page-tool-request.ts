@@ -1,4 +1,4 @@
-import type { DocumentArtifact, PdfOperationOptions, PdfSource } from "../../../lib/document-runtime/contracts.ts"
+import type { CompressionLevel, DocumentArtifact, PdfOperationOptions, PdfSource } from "../../../lib/document-runtime/contracts.ts"
 
 export type PageToolSlug =
   | "compress-pdf"
@@ -22,6 +22,7 @@ export type PageToolOptions = {
   pageSize: "original" | "a4" | "letter"
   cropMargin: number
   zipMode: "originals" | "pages"
+  compression: CompressionLevel
 }
 
 export type SelectedPdf = PdfSource & { pageCount: number }
@@ -35,7 +36,7 @@ export type PageToolOutput = {
 /** Translates the screen's options into the worker operation for a tool. */
 export function toolOperation(tool: PageToolSlug, options: PageToolOptions): PdfOperationOptions {
   switch (tool) {
-    case "compress-pdf": return { operation: "pdf.optimize" }
+    case "compress-pdf": return { operation: "pdf.optimize", level: options.compression }
     case "split-pdf": return { operation: "pdf.split", mode: options.splitMode === "every" ? "every" : "ranges", ranges: options.pageRange }
     case "alternate-mix": return { operation: "pdf.alternate", reverseSecond: options.reverseSecond }
     case "pages-per-sheet": return { operation: "pdf.pages-per-sheet", perSheet: options.pagesPerSheet }
@@ -62,7 +63,12 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     case "compress-pdf": {
       const original = files[0]?.file.size ?? 0
       const reduction = original ? Math.round((Math.max(0, original - artifact.blob.size) / original) * 100) : 0
-      return reduction > 0 ? `${reduction}% smaller` : "Already compact — no size reduction found"
+      const images = artifact.compression
+      const imageNote = images?.recompressed ? ` · ${plural(images.recompressed, "image")} re-encoded` : ""
+      if (reduction > 0) return `${reduction}% smaller${imageNote}`
+      return options.compression === "lossless" || !images?.images
+        ? "Already compact — no size reduction found"
+        : "No smaller version found — your original is unchanged"
     }
     case "split-pdf": return `${plural(pages, "page")} extracted`
     case "alternate-mix": return `${pages} pages interleaved`

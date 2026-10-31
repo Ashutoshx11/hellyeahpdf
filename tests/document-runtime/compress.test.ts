@@ -4,7 +4,7 @@ import { deflateSync } from "node:zlib"
 import { test } from "node:test"
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, type PDFRef } from "pdf-lib"
 
-import { DocumentJobError, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
+import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
 import { compressPdf, recompressImages, stripExif, unpredictPng, type DecodedImage, type ImageCodec } from "../../lib/document-runtime/engines/pdf-lib-compress.ts"
 import { jpegOrientation } from "../../lib/document-runtime/engines/pdf-lib-images.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
@@ -169,4 +169,15 @@ test("EXIF is stripped before decoding so PDF JPEGs aren't rotated by the browse
   assert.equal(jpegOrientation(stripped), 1)
   assert.ok(stripped.length < rotated.length)
   assert.deepEqual(stripped.subarray(-2), rotated.subarray(-2))
+})
+
+test("every progress event is valid, including for a PDF with no images", async () => {
+  const document = await PDFDocument.create()
+  document.addPage().drawText("Text only")
+  const file = new File([new Uint8Array(await document.save())], "text.pdf", { type: "application/pdf" })
+  const events: unknown[] = []
+  const progress = (stage: string, completed?: number, total?: number) => events.push({ jobId: "J", sessionId: "S", revision: 0, kind: "progress", stage, completed, total })
+  const result = await compressPdf({ id: "A", file }, "balanced", progress as never, await stubCodec())
+  assert.deepEqual(result.compression, { images: 0, recompressed: 0 })
+  assert.ok(events.length > 0 && events.every(isPdfJobEvent), JSON.stringify(events))
 })

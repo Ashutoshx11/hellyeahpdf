@@ -36,7 +36,7 @@ export const RECIPE_STEPS: Record<RecipeOperation, { name: string; description: 
   "pdf.flip": { name: "Flip / mirror", description: "Mirror every page.", defaults: { operation: "pdf.flip", direction: "horizontal" } },
   "pdf.crop": { name: "Crop & resize", description: "Trim margins or fit to a paper size.", defaults: { operation: "pdf.crop", marginMm: 0, pageSize: "a4" } },
   "pdf.pages-per-sheet": { name: "Pages per sheet", description: "Put 2 or 4 pages on each A4 sheet.", defaults: { operation: "pdf.pages-per-sheet", perSheet: 2 } },
-  "pdf.optimize": { name: "Optimize", description: "Lossless structural clean-up.", defaults: { operation: "pdf.optimize" } },
+  "pdf.optimize": { name: "Compress", description: "Shrink photos and scans, or tidy structure only.", defaults: { operation: "pdf.optimize", level: "balanced" } },
   "pdf.split": { name: "Split", description: "Split into separate PDFs (ZIP). Must be last.", defaults: { operation: "pdf.split", mode: "every", ranges: "" }, endsChain: true },
 }
 
