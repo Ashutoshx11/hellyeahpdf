@@ -1,4 +1,4 @@
-import { PDFName } from "pdf-lib"
+import { PDFArray, PDFName } from "pdf-lib"
 
 import type { PdfArtifact, PdfProgress, PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
@@ -19,6 +19,13 @@ export async function recolorPdf(source: PdfSource, mode: "grayscale" | "invert"
   const { context } = document
   const blend = context.register(context.obj({ Type: "ExtGState", BM: mode === "invert" ? "Difference" : "Saturation", ca: 1, CA: 1 }))
   const pages = document.getPages()
+
+  // Some files share one /Contents array between pages. Each page gets its own copy first, so adding the
+  // layers to one page doesn't add them to the others too (two Difference layers would cancel out).
+  for (const page of pages) {
+    const contents = page.node.Contents()
+    if (contents instanceof PDFArray) page.node.set(PDFName.of("Contents"), context.obj(contents.asArray()))
+  }
 
   pages.forEach((page, index) => {
     const { x, y, width, height } = page.getMediaBox()

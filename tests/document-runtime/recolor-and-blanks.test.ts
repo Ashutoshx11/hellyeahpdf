@@ -80,3 +80,17 @@ test("ink coverage counts pixels darker than paper, and each sensitivity sets ho
   assert.deepEqual(blankPages(coverage, "scans"), [0, 1, 2, 3])
   assert.ok(BLANK_SENSITIVITY.strict.limit < BLANK_SENSITIVITY.normal.limit && BLANK_SENSITIVITY.normal.limit < BLANK_SENSITIVITY.scans.limit)
 })
+
+test("pages that share one content array each get one layer, not one per page", async () => {
+  const document = await PDFDocument.load(await (await pdfFixture("shared.pdf", ["A", "B", "C"])).arrayBuffer())
+  const first = document.getPage(0).node.Contents()!
+  const shared = document.context.register(document.context.obj(first instanceof PDFArray ? first.asArray() : [document.getPage(0).node.get(PDFName.of("Contents"))!]))
+  document.getPages().forEach((page) => page.node.set(PDFName.of("Contents"), shared))
+  const file = new File([new Uint8Array(await document.save())], "shared.pdf", { type: "application/pdf" })
+  const output = await PDFDocument.load(await (await run({ id: "A", file }, { operation: "pdf.recolor", mode: "invert" })).blob.arrayBuffer())
+  for (const pageIndex of [0, 1, 2]) {
+    const parts = streams(output, pageIndex)
+    assert.equal(parts.filter((part) => / gs 1 g /.test(part)).length, 1, `page ${pageIndex + 1} has exactly one blend layer`)
+    assert.equal(parts.filter((part) => part.startsWith("q 1 g ")).length, 1)
+  }
+})
