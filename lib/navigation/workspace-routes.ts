@@ -13,6 +13,7 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/starred", title: "Starred", section: "Workspace", description: "The tools you use most, one click away." },
   { path: "/tools/scan-workflow", title: "Scan & Workflow", section: "Tools", description: "Capture documents, run OCR, and automate repeatable PDF workflows." },
   { path: "/tools/scan-document", title: "Scan Document", section: "Scan & Workflow", description: "Turn photos and paper pages into one clean, private PDF." },
+  { path: "/tools/ocr-pdf", title: "OCR PDF", section: "Scan & Workflow", description: "Make scanned PDFs searchable and copyable by reading their text on this device." },
   { path: "/tools/workflow-builder", title: "Workflow Builder", section: "Scan & Workflow", description: "Build and save a repeatable sequence for your document tasks." },
   { path: "/tools/page-management", title: "Page Management", section: "Tools", description: "Merge, split, reorder, rotate, and organize pages with precision." },
   { path: "/tools/merge-pdfs", title: "Merge PDFs", section: "Page Management", description: "Combine multiple PDF files into one document in the order you choose." },

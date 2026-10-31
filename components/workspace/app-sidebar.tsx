@@ -9,6 +9,7 @@ import {
   PiArrowsDownUp as ArrowsDownUp,
   PiExport as ExportIcon,
   PiFileMinus as FileMinus,
+  PiTextT as TextRecognition,
   PiWrench as Wrench,
   PiArrowsIn as Minimize2,
   PiArrowsLeftRight as ArrowLeftRight,
@@ -62,6 +63,7 @@ const toolCategories = [
 
 const scanWorkflowItems = [
   { title: "Scan Document", href: "/tools/scan-document", icon: Camera },
+  { title: "OCR PDF", href: "/tools/ocr-pdf", icon: TextRecognition },
   { title: "Workflow Builder", href: "/tools/workflow-builder", icon: Workflow },
 ]
 
@@ -105,7 +107,7 @@ const childLinkClassName =
 type SidebarGroup = "scan-workflow" | "page-management" | "business"
 
 function getRouteGroup(pathname: string): SidebarGroup | null {
-  if (pathname.startsWith("/tools/scan-") || pathname === "/tools/workflow-builder") return "scan-workflow"
+  if (scanWorkflowItems.some((item) => item.href === pathname) || pathname === "/tools/scan-workflow") return "scan-workflow"
   if (pageManagementItems.some((item) => item.href === pathname) || pathname === "/tools/page-management") return "page-management"
   if (businessItems.some((item) => item.href === pathname) || pathname === "/tools/business") return "business"
   return null
@@ -283,7 +285,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                         <ScanLine className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">Scan &amp; Workflow</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">2</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{scanWorkflowItems.length}</span>
                       <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
                         <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${scanWorkflowExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                       </span>

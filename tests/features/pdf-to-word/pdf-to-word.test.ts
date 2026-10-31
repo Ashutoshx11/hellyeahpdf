@@ -4,7 +4,7 @@ import JSZip from "jszip"
 
 import type { PageTextItem } from "../../../lib/document-runtime/preview/contracts.ts"
 import { writeDocx } from "../../../features/pdf-to-word/model/docx-writer.ts"
-import { blocksOf, bodyFontSize, linesOf } from "../../../features/pdf-to-word/model/text-layout.ts"
+import { blocksOf, bodyFontSize, linesOf } from "../../../lib/document-runtime/text/layout.ts"
 
 const run = (text: string, x: number, y: number, fontSize = 11, width = text.length * fontSize * 0.5): PageTextItem => ({ text, x, y, width, fontSize, endsLine: false })
 const page = (items: PageTextItem[]) => ({ width: 595, height: 842, items })
