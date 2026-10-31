@@ -33,5 +33,6 @@ The viewer's own open, close, export and protect commands are disabled so every 
 
 - Existing page text can't be rewritten; new text is added as annotations.
 - Area redactions have no text to scrub elsewhere; only the page content under them is removed.
+- Downloading always rewrites the whole file, so digital signatures in the original stop verifying. The editor warns when a file is signed.
 - Non-Latin scripts in new free text use the device's fonts and may not embed in the saved file.
 - The editor code and engine add about 17 MB, loaded only on this page (and included in the opt-in offline copy).
