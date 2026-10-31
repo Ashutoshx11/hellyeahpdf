@@ -139,4 +139,4 @@ On Node.js 22.23.1 in this workspace:
 
 Test representative scanned, font-heavy, transparent and unusual-page-size documents. Then reuse this boundary in the next page operation, rather than introducing a second viewer implementation.
 
-Text selection/search, document-level accessibility/text layers, password entry, editable annotations, content editing, OCR, offline asset caching and a general cross-tool scheduler are not included. There is no browser-history persistence of this selected source list. Keep those omissions explicit when describing the product.
+Text selection/search, document-level accessibility/text layers, editable annotations, content editing, OCR, offline asset caching and a general cross-tool scheduler are not included. There is no browser-history persistence of this selected source list. Keep those omissions explicit when describing the product.

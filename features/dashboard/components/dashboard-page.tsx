@@ -21,6 +21,7 @@ import {
   PiImage,
   PiListChecks,
   PiLock,
+  PiLockOpen,
   PiMagnifyingGlass,
   PiPencilSimpleLine,
   PiPresentation,
@@ -42,15 +43,16 @@ function SoonTag({ inverted = false }: { inverted?: boolean }) {
   )
 }
 
-const quickTools = [
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
-  { name: "Sign PDF", href: "/tools/security-privacy", icon: PiSignature, accent: "[--tool-accent:#349779]" },
-  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]" },
+// The featured (first) card is always a tool that works today; unbuilt ones show a "Soon" tag.
+const quickTools: { name: string; href: string; icon: IconType; accent: string; tagline?: string }[] = [
+  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]", tagline: "Any order, previewed before you download" },
   { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
   { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
   { name: "Images to PDF", href: "/tools/images-to-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Unlock PDF", href: "/tools/unlock-pdf", icon: PiLockOpen, accent: "[--tool-accent:#349779]" },
   { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
 ]
 
 const categories = [
@@ -107,8 +109,9 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage },
 
   // Security & Privacy
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash },
+  { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
+  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock, planned: true },
+  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash, planned: true },
 
   // AI Tools
   { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
@@ -166,7 +169,7 @@ export function DashboardContent() {
             <span className="dashboard-title-accent">finally simple.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            Edit, sign, merge, compress, and convert without uploading a thing. No accounts, no watermarks, no surprises.
+            Merge, split, compress, unlock and turn images into PDFs, plus GST invoices and filing prep, without uploading a thing. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
@@ -251,9 +254,9 @@ export function DashboardContent() {
                     )}
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
-                    {isFeature && (
+                    {isFeature && tool.tagline && (
                       <span className="mb-2 block text-[12px] font-normal text-neutral-400 dark:text-neutral-500">
-                        The complete editor
+                        {tool.tagline}
                       </span>
                     )}
                     <span

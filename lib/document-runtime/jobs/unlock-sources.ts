@@ -17,7 +17,7 @@ export async function unlockOne(run: RunJob, source: PdfSource, ask: AskPassword
       const result = await run({ ...identity(), operation: "pdf.unlock", password, sources: [source] })
       if (result.operation !== "pdf.unlock") throw new DocumentJobError("INVALID_OUTPUT", "The unlock step returned an unexpected result. Please retry.")
       // Keep the original name so every tool names its output as if the file had never been locked.
-      return { file: new File([result.artifact.blob], source.file.name, { type: "application/pdf" }), pageCount: result.artifact.pageCount, askedForPassword: attempt > 0 }
+      return { file: new File([result.artifact.blob], source.file.name, { type: "application/pdf" }), pageCount: result.artifact.pageCount, askedForPassword: attempt > 0, wasLocked: result.artifact.wasLocked !== false }
     } catch (error) {
       if (!(error instanceof DocumentJobError) || error.code !== "PASSWORD_PROTECTED") throw error
       // Attempt 0 was the silent empty-password try, so only later failures are wrong passwords.

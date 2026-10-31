@@ -89,3 +89,21 @@ test("inspection errors stay attached to their source, not another same-named fi
   assert.equal(state.sources[1].pageCount, 2)
   assert.equal(state.sources[1].error, undefined)
 })
+
+test("an unlocked source keeps its place and identity, and stale output is cleared", () => {
+  let state = mergedState()
+  state = mergeSessionReducer(state, { type: "add", sources: [{ id: "C", file: new File(["locked"], "locked.pdf"), pageCount: null, error: { code: "PASSWORD_PROTECTED", message: "locked" } }] })
+  const revision = state.revision
+  const opened = new File(["opened"], "locked.pdf", { type: "application/pdf" })
+  state = mergeSessionReducer(state, { type: "unlocked", id: "C", file: opened, pageCount: 4 })
+  assert.deepEqual(state.sources.map((source) => [source.id, source.pageCount, source.error ?? null]), [["A", 1, null], ["B", 1, null], ["C", 4, null]])
+  assert.equal(state.sources[2].file, opened)
+  assert.equal(state.revision, revision + 1)
+  assert.equal(state.output, null)
+  assert.match(state.notice ?? "", /Unlocked locally/)
+
+  const job = request(state)
+  const running = mergeSessionReducer(state, { type: "start", request: job })
+  assert.equal(mergeSessionReducer(running, { type: "unlocked", id: "C", file: opened, pageCount: 4 }), running, "ignored while a job runs")
+  assert.equal(mergeSessionReducer(state, { type: "unlocked", id: "missing", file: opened, pageCount: 1 }), state)
+})

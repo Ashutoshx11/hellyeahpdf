@@ -27,6 +27,8 @@ import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import {
   GST_PORTAL_PRESETS,
   filingOperation,
@@ -97,6 +99,7 @@ export function GstFilingPrepPage() {
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const clientRef = useRef<PdfWorkerClient | null>(null)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
   useEffect(() => () => clientRef.current?.dispose(), [])
 
@@ -148,15 +151,15 @@ export function GstFilingPrepPage() {
       const request = jobRequest({ operation: "pdf.inspect" }, pdfFiles.map((file) => ({ id: crypto.randomUUID(), file })))
       // Check count and size limits before the worker reads any bytes.
       validatePdfSources([...files, ...request.sources])
-      const result = await client().run(request)
-      if (result.operation !== "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
-      const inspected: GstPrepInput[] = []
-      for (const [index, item] of result.inspections.entries()) {
-        if (item.status === "error") throw new Error(item.error.message)
-        inspected.push({ ...request.sources[index], pageCount: item.pageCount })
-      }
+      const worker = client()
+      // Locked statements and notices are unlocked here, asking for a password only when one is needed.
+      const outcome = await inspectAndUnlock((job) => worker.run(job), request.sources, askPassword)
+      const inspected: GstPrepInput[] = outcome.ready
       const next = [...files, ...inspected]
       setFiles(next)
+      if (outcome.unlocked.length) toast.success(`Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}`)
+      if (outcome.skipped.length) toast.info(`Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password)`)
+      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
@@ -226,6 +229,7 @@ export function GstFilingPrepPage() {
 
   return (
     <div className="gst-filing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
+      {passwordDialog}
       <div className="mx-auto isolate overflow-hidden">
         <header className="relative z-20 flex min-h-12 flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2 dark:border-white/[0.07] md:px-4">
           <div className="flex min-w-0 items-center gap-2 pr-1"><PiClipboardText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><h1 className="truncate text-xs font-semibold text-foreground">GST Filing Prep</h1></div>

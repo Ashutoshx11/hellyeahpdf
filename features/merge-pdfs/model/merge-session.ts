@@ -22,6 +22,7 @@ export type MergeAction =
   | { type: "cancel"; job: JobIdentity }
   | { type: "input-error"; message: string }
   | { type: "delivery-error"; message: string }
+  | { type: "unlocked"; id: string; file: File; pageCount: number }
 
 export function createMergeState(): MergeState {
   return { sources: [], revision: 0, job: null, progress: null, output: null, error: null, notice: null }
@@ -87,5 +88,13 @@ export function mergeSessionReducer(state: MergeState, action: MergeAction): Mer
       return state.job ? state : { ...state, error: action.message, notice: null }
     case "delivery-error":
       return { ...state, error: action.message }
+    case "unlocked": {
+      // Same identity, readable bytes: order and selection survive, and any earlier output is now stale.
+      if (state.job || !state.sources.some((source) => source.id === action.id)) return state
+      const sources = state.sources.map((source) => source.id === action.id ? { ...source, file: action.file, pageCount: action.pageCount, error: undefined } : source)
+      const next = changedSources(state, sources)
+      const remaining = sources.filter((source) => source.error).length
+      return remaining ? next : { ...next, notice: "Unlocked locally. Arrange the files, then merge." }
+    }
   }
 }

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { documentError, validatePdfSources, type PdfJobRequest } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 
 import { createMergeState, mergeSessionReducer, type MergeAction, type MergeSource } from "../model/merge-session"
 
@@ -15,6 +17,9 @@ export function useMergePdfs() {
   const clientRef = useRef<PdfWorkerClient | null>(null)
   const sessionIdRef = useRef("")
   const mountedRef = useRef(true)
+  const unlockingRef = useRef(false)
+  const [unlocking, setUnlocking] = useState(false)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
   useEffect(() => {
     mountedRef.current = true
@@ -51,6 +56,7 @@ export function useMergePdfs() {
       })
       if (!mountedRef.current) return
       const next = update({ type: "complete", event: result })
+      if (result.operation === "pdf.inspect") await unlockLocked()
       if (result.operation === "pdf.merge" && next.output?.jobId === result.jobId) {
         try { downloadPdfArtifact(next.output.blob, next.output.fileName) } catch {
           update({ type: "delivery-error", message: "The PDF is ready, but automatic download could not start. Use Download again below." })
@@ -61,8 +67,29 @@ export function useMergePdfs() {
     }
   }
 
+  /** Opens locked sources one at a time, asking for a password only when an empty one doesn't work. */
+  async function unlockLocked() {
+    const client = clientRef.current
+    if (!client || unlockingRef.current) return
+    unlockingRef.current = true
+    setUnlocking(true)
+    try {
+      for (const source of stateRef.current.sources.filter((item) => item.error?.code === "PASSWORD_PROTECTED")) {
+        try {
+          const opened = await unlockOne((job) => client.run(job), { id: source.id, file: source.file }, askPassword)
+          if (opened && mountedRef.current) update({ type: "unlocked", id: source.id, file: opened.file, pageCount: opened.pageCount })
+        } catch (error) {
+          if (mountedRef.current) update({ type: "input-error", message: documentError(error).message })
+        }
+      }
+    } finally {
+      unlockingRef.current = false
+      if (mountedRef.current) setUnlocking(false)
+    }
+  }
+
   function addFiles(fileList: FileList | File[]) {
-    if (stateRef.current.job) return
+    if (stateRef.current.job || unlockingRef.current) return
     const incoming = Array.from(fileList)
     if (!incoming.length) return
     const sources: MergeSource[] = incoming.map((file) => ({ id: crypto.randomUUID(), file, pageCount: null }))
@@ -85,7 +112,7 @@ export function useMergePdfs() {
 
   function merge() {
     const current = stateRef.current
-    if (current.job || current.sources.length < 2 || current.sources.some((source) => source.pageCount === null)) return
+    if (current.job || unlockingRef.current || current.sources.length < 2 || current.sources.some((source) => source.pageCount === null)) return
     void run(requestFor("pdf.merge", current.sources))
   }
 
@@ -109,7 +136,7 @@ export function useMergePdfs() {
     }
   }
 
-  const busy = state.job !== null
+  const busy = state.job !== null || unlocking
   const unreadCount = state.sources.filter((source) => source.pageCount === null).length
   const totalPages = state.sources.reduce((sum, source) => sum + (source.pageCount ?? 0), 0)
   const totalSize = state.sources.reduce((sum, source) => sum + source.file.size, 0)
@@ -122,7 +149,7 @@ export function useMergePdfs() {
   const progressPercent = progress?.total ? Math.round((progress.completed! / progress.total) * 100) : null
 
   return {
-    state, busy, unreadCount, totalPages, totalSize, canMerge, progressText, progressPercent,
+    state, busy, passwordDialog, unreadCount, totalPages, totalSize, canMerge, progressText, progressPercent,
     addFiles, cancel, merge, retryReading, moveSource, removeSource, downloadAgain,
   }
 }

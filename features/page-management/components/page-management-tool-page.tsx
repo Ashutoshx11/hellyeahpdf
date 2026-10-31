@@ -28,6 +28,8 @@ import { outputDetail, toolOperation, type PageToolOptions, type PageToolOutput,
 import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
 const toolConfigs: Record<PageToolSlug, {
@@ -100,6 +102,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const [lastOutput, setLastOutput] = React.useState<PageToolOutput | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
   React.useEffect(() => () => clientRef.current?.dispose(), [])
 
@@ -133,13 +136,16 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
       validatePdfSources(acceptsMultiple ? [...files, ...request.sources] : request.sources)
 
       if (!clientRef.current) clientRef.current = new PdfWorkerClient()
-      const result = await clientRef.current.run(request)
-      if (result.operation !== "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
-      const inspected: SelectedPdf[] = []
-      for (const [index, item] of result.inspections.entries()) {
-        if (item.status === "error") throw new Error(item.error.message)
-        inspected.push({ ...request.sources[index], pageCount: item.pageCount })
-      }
+      const client = clientRef.current
+      // Locked PDFs are unlocked here (asking for a password only if needed), so every tool accepts them.
+      const outcome = await inspectAndUnlock((job) => client.run(job), request.sources, askPassword)
+      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
+      const inspected: SelectedPdf[] = outcome.ready
+      const notes = [
+        outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
+        outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
+      ].filter(Boolean)
+      if (notes.length) setMessage(notes.join(" "))
 
       const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
       setFiles(next)
@@ -197,6 +203,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
 
   return (
     <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+      {passwordDialog}
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>
