@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Check, CircleAlert, Download, FileText, LoaderCircle, LockKeyhole, ShieldCheck, Trash2, Upload } from "lucide-react"
 
-import { convertOfficeFile, loadOfficeConverter, officeExtension, OFFICE_EXTENSIONS } from "@/lib/document-runtime/convert/office-to-pdf"
+import { convertOfficeFileSafely, loadOfficeConverter, officeExtension, OFFICE_EXTENSIONS } from "@/lib/document-runtime/convert/office-to-pdf"
 import { documentError } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -64,13 +64,15 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
     setRunning(true)
     setError(null)
     try {
-      const converter = await loadOfficeConverter((progress) => setEngine(progress))
+      // Load the engine up front so its download shows once; each file then converts under a watchdog.
+      await loadOfficeConverter((progress) => setEngine(progress))
       setEngine(null)
       const client = (clientRef.current ??= new PdfWorkerClient())
       for (const item of pending) {
         patch(item.id, { status: "converting", error: undefined })
         try {
-          const pdf = new File([await convertOfficeFile(converter, item.file)], `${stem(item.file.name)}.pdf`, { type: "application/pdf" })
+          const pdf = new File([await convertOfficeFileSafely(item.file, (progress) => setEngine(progress))], `${stem(item.file.name)}.pdf`, { type: "application/pdf" })
+          setEngine(null)
           // Reopen the result in the PDF worker so a broken conversion is reported, not downloaded.
           const check = await client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, operation: "pdf.inspect", sources: [{ id: item.id, file: pdf }] })
           const inspection = check.operation === "pdf.inspect" ? check.inspections[0] : null
