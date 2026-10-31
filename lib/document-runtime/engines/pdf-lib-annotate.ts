@@ -58,13 +58,26 @@ export function fillStampText(text: string, values: StampValues) {
 const MARGIN = 28
 
 /**
+ * The page as it is displayed (after /Rotate, within the crop box): its size, and a function that maps a
+ * point and angle on that displayed page back into the page's own coordinates.
+ */
+export function displayedPage(page: PDFPage) {
+  const box = page.getCropBox()
+  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
+  const toPage = (vx: number, vy: number, angle = 0) => {
+    const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
+    return { x: box.x + x, y: box.y + y, angle: angle + turn }
+  }
+  return { width, height, toPage }
+}
+
+/**
  * Where the text starts and at what angle, worked out on the page as it is displayed (so a page with
  * /Rotate still gets its footer along the visible bottom), then mapped back into the page's own space.
  */
 function placements(page: PDFPage, position: StampPosition, width: number, height: number, angle: number) {
-  const box = page.getCropBox()
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
-  const [visibleWidth, visibleHeight] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
+  const { width: visibleWidth, height: visibleHeight, toPage } = displayedPage(page)
 
   const visual: Array<[number, number, number]> = []
   // Rotated text is centred on its anchor; corner and edge text stays level.
@@ -88,10 +101,7 @@ function placements(page: PDFPage, position: StampPosition, width: number, heigh
     visual.push([x, y, 0])
   }
 
-  return visual.map(([vx, vy, a]) => {
-    const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
-    return { x: box.x + x, y: box.y + y, angle: a + turn }
-  })
+  return visual.map(([vx, vy, a]) => toPage(vx, vy, a))
 }
 
 /** The width, or null when the font can't encode the text (the standard fonts only cover Latin text). */

@@ -34,6 +34,11 @@ export type CompressionLevel = "lossless" | "balanced" | "strong"
 export type FilingLabel = { label: string; pages: string }
 export type StampPosition = "top-left" | "top-center" | "top-right" | "center" | "bottom-left" | "bottom-center" | "bottom-right" | "tile"
 export type StampFont = "sans" | "serif" | "mono"
+/** One recognised word, in pixels of the rendered page image (origin top-left). */
+export type OcrWord = { text: string; box: [number, number, number, number] }
+/** A line of recognised words; `baseline` is the image row the letters sit on. */
+export type OcrLine = { words: OcrWord[]; baseline: number }
+export type OcrPage = { pageIndex: number; imageWidth: number; imageHeight: number; lines: OcrLine[] }
 export type PdfMetadata = { title: string; author: string; subject: string; keywords: string; creator: string; producer: string }
 /** Text drawn on pages; {n}, {n:6}, {page}, {total}, {date} and {file} are filled in per page. */
 export type TextStamp = { text: string; position: StampPosition; fontSize: number; color: string; opacity: number; rotation: number; font: StampFont; bold: boolean }
@@ -64,6 +69,7 @@ export type PdfOperationOptions =
   | { operation: "pdf.repair" }
   | { operation: "pdf.from-text"; text: string; fontSize: number; pageSize: "a4" | "letter"; font: StampFont; title: string }
   | { operation: "pdf.read-metadata" }
+  | { operation: "pdf.add-text-layer"; pages: OcrPage[] }
   | { operation: "pdf.set-metadata"; metadata: PdfMetadata; clear: boolean }
   /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
   | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
@@ -124,9 +130,9 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.add-text-layer"; artifact: PdfArtifact }
   | { kind: "complete"; operation: "pdf.read-metadata"; metadata: PdfMetadata; pageCount: number }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.read-metadata">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.read-metadata" | "pdf.add-text-layer">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -173,9 +179,9 @@ const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
-  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata",
+  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer",
 ])
-const singleSourceOperations = new Set<string>(["pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -250,6 +256,16 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if (typeof value.clear !== "boolean" || !isRecord(metadata) || !fields.every((key) => typeof metadata[key] === "string" && (metadata[key] as string).length <= 2_000)) {
         invalidRequest("Check the document details and try again.")
       }
+      break
+    }
+    case "pdf.add-text-layer": {
+      const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value)
+      const valid = Array.isArray(value.pages) && value.pages.length <= 5_000 && value.pages.every((page: unknown) => isRecord(page)
+        && Number.isSafeInteger(page.pageIndex) && Number(page.pageIndex) >= 0 && finite(page.imageWidth) && Number(page.imageWidth) > 0 && finite(page.imageHeight) && Number(page.imageHeight) > 0
+        && Array.isArray(page.lines) && page.lines.length <= 10_000 && page.lines.every((line: unknown) => isRecord(line) && finite(line.baseline)
+          && Array.isArray(line.words) && line.words.length <= 1_000 && line.words.every((word: unknown) => isRecord(word)
+            && typeof word.text === "string" && word.text.length <= 500 && Array.isArray(word.box) && word.box.length === 4 && word.box.every(finite))))
+      if (!valid) invalidRequest("The recognised text could not be added. Please try again.")
       break
     }
     case "pdf.remove-annotations":
