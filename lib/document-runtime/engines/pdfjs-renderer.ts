@@ -144,7 +144,13 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
           page.cleanup()
         }
       }
-      return { pageCount: document.numPages, renderPage, pageText, pageWords }
+      async function pageSize(pageNumber: number) {
+        if (disposed) throw previewCancelled()
+        const page = await Promise.race([document.getPage(pageNumber), failure])
+        const { width, height } = page.getViewport({ scale: 1 })
+        return { width, height }
+      }
+      return { pageCount: document.numPages, renderPage, pageText, pageWords, pageSize }
     } catch (error) {
       dispose()
       throw error

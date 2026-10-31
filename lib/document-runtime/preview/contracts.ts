@@ -24,5 +24,7 @@ export type PreviewDocument = {
   /** The page's text with positions, for conversions such as PDF to Word. */
   pageText: (pageNumber: number) => Promise<PageText>
   pageWords: (pageNumber: number) => Promise<PageWords>
+  /** The page's size as shown (after /Rotate), in points. */
+  pageSize: (pageNumber: number) => Promise<{ width: number; height: number }>
 }
 export type PreviewLoadTask = { ready: Promise<PreviewDocument>; dispose: () => void }
