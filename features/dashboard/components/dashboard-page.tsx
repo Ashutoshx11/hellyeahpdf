@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { isPlannedPath } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
@@ -30,6 +31,16 @@ import {
   PiSignature,
   PiSparkle,
 } from "react-icons/pi"
+
+function SoonTag({ inverted = false }: { inverted?: boolean }) {
+  return (
+    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", inverted
+      ? "border-white/20 text-neutral-300 dark:border-black/20 dark:text-neutral-700"
+      : "border-black/10 text-neutral-500 dark:border-white/10 dark:text-neutral-400")}>
+      Soon
+    </span>
+  )
+}
 
 const quickTools = [
   { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
@@ -71,7 +82,7 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
 
 const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
 
-const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType }[] = [
+const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }[] = [
   // Scan & Workflow
   { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
   { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
@@ -104,8 +115,8 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: PiChatCircleText },
 
   // Business
-  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: PiReceipt },
-  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase },
+  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/gst-invoice", icon: PiReceipt },
+  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase, planned: true },
 
   // Collaborate & Share
   { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiShareNetwork },
@@ -227,6 +238,7 @@ export function DashboardContent() {
                     >
                       <tool.icon className={isFeature ? "size-5" : "size-[18px]"} aria-hidden="true" />
                     </span>
+                    {isPlannedPath(tool.href) ? <SoonTag inverted={isFeature} /> : (
                     <PiArrowUpRight
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
@@ -236,6 +248,7 @@ export function DashboardContent() {
                       )}
                       aria-hidden="true"
                     />
+                    )}
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
                     {isFeature && (
@@ -354,10 +367,12 @@ export function DashboardContent() {
                             >
                               <tool.icon className="size-[18px]" aria-hidden="true" />
                             </span>
+                            {tool.planned || isPlannedPath(tool.href) ? <SoonTag /> : (
                             <PiArrowUpRight
                               className="size-4 text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                               aria-hidden="true"
                             />
+                            )}
                           </div>
 
                           <div className="mt-auto pt-5 relative z-10">

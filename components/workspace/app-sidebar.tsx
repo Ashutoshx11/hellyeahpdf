@@ -39,19 +39,21 @@ import {
   PiUsersThree as Users,
 } from "react-icons/pi"
 
+import { isPlannedPath } from "@/lib/navigation/workspace-routes"
+
 const navigation = [
   { title: "Recent files", href: "/recent-files", icon: Clock3 },
   { title: "Starred", href: "/starred", icon: Star },
 ]
 
 const toolCategories = [
-  { title: "Edit & Annotate", href: "/tools/edit-annotate", count: 15, icon: PenLine },
-  { title: "Create & Convert → PDF", href: "/tools/create-convert-pdf", count: 11, icon: FilePlus2 },
-  { title: "Convert → Other", href: "/tools/convert-other", count: 9, icon: ArrowLeftRight },
-  { title: "Security & Privacy", href: "/tools/security-privacy", count: 6, icon: ShieldCheck },
-  { title: "AI Tools", href: "/tools/ai-tools", count: 5, icon: Sparkles },
-  { title: "Business", href: "/tools/business", count: 3, icon: BriefcaseBusiness },
-  { title: "Collaborate & Share", href: "/tools/collaborate-share", count: 2, icon: Users },
+  { title: "Edit & Annotate", href: "/tools/edit-annotate", icon: PenLine },
+  { title: "Create & Convert → PDF", href: "/tools/create-convert-pdf", icon: FilePlus2 },
+  { title: "Convert → Other", href: "/tools/convert-other", icon: ArrowLeftRight },
+  { title: "Security & Privacy", href: "/tools/security-privacy", icon: ShieldCheck },
+  { title: "AI Tools", href: "/tools/ai-tools", icon: Sparkles },
+  { title: "Business", href: "/tools/business", icon: BriefcaseBusiness },
+  { title: "Collaborate & Share", href: "/tools/collaborate-share", icon: Users },
 ]
 
 const scanWorkflowItems = [
@@ -351,7 +353,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                         <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{item.count}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{businessItems.length}</span>
                       <ChevronDown className={`size-3.5 shrink-0 transition-transform duration-300 ease-out motion-reduce:transition-none ${businessExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                     </button>
                     <CollapsibleSidebarItems id="business-tools" expanded={businessExpanded}>
@@ -381,7 +383,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                         <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      <span className="text-[10px] tabular-nums text-muted-foreground/80">{item.count}</span>
+                      {isPlannedPath(item.href) && <span className="text-[10px] text-muted-foreground/80">Soon</span>}
                     </Link>
                   </li>
                 ))}
