@@ -20,6 +20,12 @@ The `pdf.extract-images` worker job (our own; BentoPDF's uses PyMuPDF) saves JPE
 
 [library.ts](../lib/workspace/library.ts) keeps both in this browser's localStorage. Every download goes through `downloadPdfArtifact`, which records the file name, tool and time — never the file — unless "Remember the names of files I download" is switched off on Recent files. The star in the top bar adds the current tool to Starred.
 
+## Tools remember their work
+
+`useToolMemory` (`lib/workspace/tool-memory.ts`) works like `useState` but keeps the value in memory after a tool unmounts, so leaving a tool and coming back finds its files, settings and last result where they were. It is memory only: a reload or a new tab starts every tool fresh, and nothing is written to storage. Each key belongs to one tool (page tools are keyed by path), and a `keep` function drops anything that can't resume, such as a job whose worker went away with the page. Passwords typed into Protect PDF aren't remembered. Files still being read when you leave are dropped, and the Edit PDF file reopens without edits that weren't saved.
+
+The Workflow Builder also keeps its open graph as a draft in localStorage (`hell-yeah-pdf-workflow-draft`, with passwords blanked), so a reload brings the canvas back; the input files have to be chosen again.
+
 ## About, Technical Blog, Sponsor and Donate
 
 Edit [pages.ts](../features/content-pages/model/pages.ts): replace each `PLACEHOLDER` with text or a link. Until then the page shows a dashed "coming soon" box in that place. Blog posts are entries in the blog's `sections` list. The About page also lists the bundled open-source engines and their licences.

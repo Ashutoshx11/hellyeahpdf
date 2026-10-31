@@ -11,6 +11,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { PageText } from "@/lib/document-runtime/preview/contracts"
 import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize } from "../model/text-layout"
 
@@ -19,11 +20,11 @@ function stem(name: string) {
 }
 
 export function PdfToWordPage({ route }: { route: WorkspaceRoute }) {
-  const [source, setSource] = React.useState<InspectedSource | null>(null)
+  const [source, setSource] = useToolMemory<InspectedSource | null>("pdf-to-word:source", null)
   const [busy, setBusy] = React.useState<"reading" | "converting" | null>(null)
   const [progress, setProgress] = React.useState({ done: 0, total: 0 })
   const [error, setError] = React.useState<string | null>(null)
-  const [output, setOutput] = React.useState<{ blob: Blob; fileName: string; paragraphs: number } | null>(null)
+  const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; paragraphs: number } | null>("pdf-to-word:output", null)
   const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)

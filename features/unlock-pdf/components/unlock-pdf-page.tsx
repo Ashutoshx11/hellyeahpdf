@@ -9,6 +9,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 type Status = "waiting" | "working" | "unlocked" | "not-locked" | "skipped" | "failed"
 type Item = { id: string; file: File; status: Status; output?: File; pageCount?: number; error?: string }
@@ -32,7 +33,8 @@ const statusText: Record<Status, string> = {
 }
 
 export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [items, setItems] = React.useState<Item[]>([])
+  // A file interrupted by leaving the page is waiting again on return.
+  const [items, setItems] = useToolMemory<Item[]>("unlock-pdf:items", [], (list) => list.map((item) => item.status === "working" ? { ...item, status: "waiting" } : item))
   const [error, setError] = React.useState<string | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
   const [running, setRunning] = React.useState(false)

@@ -52,7 +52,8 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
   if (route.path === "/tools/pdf-to-word") return <PdfToWordPage route={route} />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
-  if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
+  // Keyed by path so each page tool keeps its own files and settings.
+  if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
   const tools = hubTools(route)
 

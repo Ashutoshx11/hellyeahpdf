@@ -7,12 +7,14 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { createRotateState, rotateSessionReducer, type RotateAction, type RotateSource } from "../model/rotate-session"
 
 /** Owns one route's job lifecycle; the screen only renders state and invokes actions. */
 export function useRotatePdf() {
-  const [state, setState] = useState(createRotateState)
+  // A job cut short by leaving the page isn't remembered; its worker is gone.
+  const [state, setState] = useToolMemory("rotate-pdf", createRotateState, (value) => ({ ...value, job: null, progress: null, source: value.source && (value.source.pageCount !== null || value.source.error) ? value.source : null }))
   const stateRef = useRef(state)
   const clientRef = useRef<PdfWorkerClient | null>(null)
   const sessionIdRef = useRef("")
@@ -34,7 +36,7 @@ export function useRotatePdf() {
     stateRef.current = next
     if (mountedRef.current) setState(next)
     return next
-  }, [])
+  }, [setState])
 
   function requestFor(source: RotateSource, operation: "pdf.inspect" | "pdf.rotate"): PdfJobRequest {
     if (!sessionIdRef.current) sessionIdRef.current = crypto.randomUUID()

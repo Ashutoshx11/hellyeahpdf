@@ -29,6 +29,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 import {
   GST_PORTAL_PRESETS,
   filingOperation,
@@ -87,11 +88,11 @@ function Toggle({ checked, onChange, label, helper }: { checked: boolean; onChan
 }
 
 export function GstFilingPrepPage() {
-  const [mode, setMode] = useState<GstPrepMode>("single")
-  const [files, setFiles] = useState<GstPrepInput[]>([])
-  const [options, setOptions] = useState<GstPrepOptions>(initialOptions)
-  const [mappings, setMappings] = useState<AnnexureMapping[]>([{ id: "annexure-a", label: "Annexure A", pages: "1" }])
-  const [outputs, setOutputs] = useState<GstPrepOutput[]>([])
+  const [mode, setMode] = useToolMemory<GstPrepMode>("gst-filing-prep:mode", "single")
+  const [files, setFiles] = useToolMemory<GstPrepInput[]>("gst-filing-prep:files", [])
+  const [options, setOptions] = useToolMemory<GstPrepOptions>("gst-filing-prep:options", initialOptions)
+  const [mappings, setMappings] = useToolMemory<AnnexureMapping[]>("gst-filing-prep:mappings", [{ id: "annexure-a", label: "Annexure A", pages: "1" }])
+  const [outputs, setOutputs] = useToolMemory<GstPrepOutput[]>("gst-filing-prep:outputs", [])
   const [isReading, setIsReading] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [isDragging, setIsDragging] = useState(false)

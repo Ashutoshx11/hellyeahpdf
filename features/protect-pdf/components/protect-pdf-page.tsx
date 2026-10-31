@@ -9,6 +9,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 type Permissions = { allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
 const permissionLabels: Array<[keyof Permissions, string]> = [["allowPrinting", "Allow printing"], ["allowCopying", "Allow copying text"], ["allowEditing", "Allow editing"]]
@@ -25,15 +26,15 @@ export function passwordProblems(password: string, confirm: string, ownerPasswor
 }
 
 export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [source, setSource] = React.useState<InspectedSource | null>(null)
+  const [source, setSource] = useToolMemory<InspectedSource | null>("protect-pdf:source", null)
   const [password, setPassword] = React.useState("")
   const [confirm, setConfirm] = React.useState("")
   const [ownerPassword, setOwnerPassword] = React.useState("")
   const [visible, setVisible] = React.useState(false)
-  const [permissions, setPermissions] = React.useState<Permissions>({ allowPrinting: true, allowCopying: true, allowEditing: true })
+  const [permissions, setPermissions] = useToolMemory<Permissions>("protect-pdf:permissions", { allowPrinting: true, allowCopying: true, allowEditing: true })
   const [busy, setBusy] = React.useState<"reading" | "protecting" | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [done, setDone] = React.useState<{ blob: Blob; fileName: string } | null>(null)
+  const [done, setDone] = useToolMemory<{ blob: Blob; fileName: string } | null>("protect-pdf:done", null)
   const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)

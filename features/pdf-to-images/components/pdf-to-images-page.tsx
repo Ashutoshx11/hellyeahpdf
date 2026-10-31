@@ -11,6 +11,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { parsePageSelection } from "@/lib/document-runtime/page-ranges"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 type Format = "png" | "jpeg"
 type Output = { blob: Blob; fileName: string; count: number; width: number; height: number; capped: boolean }
@@ -27,14 +28,14 @@ function canvasBlob(canvas: HTMLCanvasElement, format: Format) {
 }
 
 export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
-  const [source, setSource] = React.useState<InspectedSource | null>(null)
-  const [format, setFormat] = React.useState<Format>("png")
-  const [dpi, setDpi] = React.useState(150)
-  const [pages, setPages] = React.useState("all")
+  const [source, setSource] = useToolMemory<InspectedSource | null>("pdf-to-images:source", null)
+  const [format, setFormat] = useToolMemory<Format>("pdf-to-images:format", "png")
+  const [dpi, setDpi] = useToolMemory("pdf-to-images:dpi", 150)
+  const [pages, setPages] = useToolMemory("pdf-to-images:pages", "all")
   const [busy, setBusy] = React.useState<"reading" | "rendering" | null>(null)
   const [progress, setProgress] = React.useState({ done: 0, total: 0 })
   const [error, setError] = React.useState<string | null>(null)
-  const [output, setOutput] = React.useState<Output | null>(null)
+  const [output, setOutput] = useToolMemory<Output | null>("pdf-to-images:output", null)
   const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
