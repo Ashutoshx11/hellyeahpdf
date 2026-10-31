@@ -39,7 +39,7 @@ import {
   PiUsersThree as Users,
 } from "react-icons/pi"
 
-import { isPlannedPath } from "@/lib/navigation/workspace-routes"
+import { hubToolCount, isPlannedPath } from "@/lib/navigation/workspace-routes"
 
 const navigation = [
   { title: "Recent files", href: "/recent-files", icon: Clock3 },
@@ -383,7 +383,9 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                         <item.icon className="size-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      {isPlannedPath(item.href) && <span className="text-[10px] text-muted-foreground/80">Soon</span>}
+                      {isPlannedPath(item.href)
+                        ? <span className="text-[10px] text-muted-foreground/80">Soon</span>
+                        : <span className="text-[10px] tabular-nums text-muted-foreground/80">{hubToolCount(item.href)}</span>}
                     </Link>
                   </li>
                 ))}

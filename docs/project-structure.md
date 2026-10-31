@@ -39,6 +39,7 @@ features/                              Tool-specific code, grouped by ownership
   gst-filing-prep/
     components/                       Filing setup, review and results
     model/gst-filing.ts               Portal presets, worker options and result summaries
+  images-to-pdf/components/           Images → PDF screen (conversion runs as `pdf.from-images` in the worker)
   scan/components/                    Image/camera-to-PDF experience
   workflows/components/               Locally stored scan recipes
 

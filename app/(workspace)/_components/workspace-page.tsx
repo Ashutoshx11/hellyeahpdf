@@ -4,6 +4,7 @@ import { ArrowUpRight, Hourglass } from "lucide-react"
 import { DashboardContent } from "@/features/dashboard/components/dashboard-page"
 import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
 import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-page"
+import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
 import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
@@ -31,6 +32,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
+  if (route.path === "/tools/images-to-pdf") return <ImagesToPdfPage route={route} />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   const tools = hubTools(route)

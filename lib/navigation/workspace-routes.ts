@@ -26,7 +26,8 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/crop-resize", title: "Crop & Resize", section: "Page Management", description: "Adjust page bounds, margins, and output dimensions." },
   { path: "/tools/pdf-to-zip", title: "PDF to ZIP", section: "Page Management", description: "Package PDF documents or extracted pages into one ZIP archive." },
   { path: "/tools/edit-annotate", title: "Edit & Annotate", section: "Tools", description: "Edit PDF content, add notes, highlight text, and collect feedback.", planned: true },
-  { path: "/tools/create-convert-pdf", title: "Create & Convert to PDF", section: "Tools", description: "Build PDFs from documents, images, spreadsheets, and presentations.", planned: true },
+  { path: "/tools/create-convert-pdf", title: "Create & Convert to PDF", section: "Tools", description: "Build PDFs from documents, images, spreadsheets, and presentations." },
+  { path: "/tools/images-to-pdf", title: "Images to PDF", section: "Create & Convert to PDF", description: "Turn photos and images into one PDF, one page per image, in the order you choose." },
   { path: "/tools/convert-other", title: "Convert to Other Formats", section: "Tools", description: "Export PDF content into editable, shareable file formats.", planned: true },
   { path: "/tools/security-privacy", title: "Security & Privacy", section: "Tools", description: "Protect, redact, sign, and securely share sensitive documents.", planned: true },
   { path: "/tools/ai-tools", title: "AI Tools", section: "Tools", description: "Summarize, translate, extract, and understand long documents faster.", planned: true },
@@ -47,6 +48,11 @@ export function getWorkspaceRoute(pathname: string) {
 
 export function isPlannedPath(pathname: string) {
   return getWorkspaceRoute(pathname)?.planned === true
+}
+
+export function hubToolCount(pathname: string) {
+  const route = getWorkspaceRoute(pathname)
+  return route ? hubTools(route).length : 0
 }
 
 /** Working tools listed under a section hub such as Page Management. */

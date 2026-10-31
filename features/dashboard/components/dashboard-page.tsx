@@ -49,7 +49,7 @@ const quickTools = [
   { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
   { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
   { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
-  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Images to PDF", href: "/tools/images-to-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
   { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
 ]
 
@@ -99,8 +99,8 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiListChecks },
 
   // Convert → PDF
-  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiImage },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText },
+  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
+  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText, planned: true },
 
   // Convert → Other
   { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText },
