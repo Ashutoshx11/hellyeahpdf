@@ -29,11 +29,13 @@ export class DocumentJobError extends Error {
 export type PdfSource = { id: string; file: File }
 export type JobIdentity = { jobId: string; sessionId: string; revision: number }
 export type PdfRotation = 90 | 180 | 270
+/** lossless: structure only. balanced/strong: also re-encode photos and scans as smaller JPEGs. */
+export type CompressionLevel = "lossless" | "balanced" | "strong"
 export type FilingLabel = { label: string; pages: string }
 export type PdfOperationOptions =
   | { operation: "pdf.inspect" }
   | { operation: "pdf.merge" }
-  | { operation: "pdf.optimize" }
+  | { operation: "pdf.optimize"; level?: CompressionLevel }
   | { operation: "pdf.rotate"; rotation: PdfRotation }
   | { operation: "pdf.split"; mode: "every" | "ranges"; ranges: string }
   | { operation: "pdf.organize"; order: string }
@@ -65,6 +67,8 @@ export type PdfArtifact = {
   fileName: string
   pageCount: number
   sourceIds: string[]
+  /** Set by compression: how many images were found and how many were re-encoded smaller. */
+  compression?: { images: number; recompressed: number }
 }
 
 export type ZipArtifact = {
@@ -172,6 +176,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.zip":
       if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
+      break
+    case "pdf.optimize":
+      if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
       break
     case "pdf.from-images":
       if ((value.pageSize !== "image" && value.pageSize !== "a4" && value.pageSize !== "letter")

@@ -3,6 +3,7 @@ import { PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, type DocumentArtifact, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { compressPdf } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" }>
@@ -73,20 +74,6 @@ async function zipArtifact(zip: JSZipType, fileName: string, fileCount: number, 
     },
   )
   return { blob, fileName, fileCount, sourceIds: sources.map((source) => source.id) }
-}
-
-async function optimize(source: PdfSource, report: Report) {
-  const document = await openSource(source)
-  document.setProducer("Hell Yeah PDF")
-  report("saving")
-  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false })
-  report("validating")
-  try {
-    if ((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount() !== document.getPageCount()) throw new Error("Unexpected page count")
-  } catch {
-    throw new DocumentJobError("INVALID_OUTPUT", verifyFailure("optimized"))
-  }
-  return pdfArtifact(bytes, `${outputBaseName(source.file.name)}-compressed.pdf`, document.getPageCount(), [source])
 }
 
 async function split(source: PdfSource, mode: "every" | "ranges", ranges: string, report: Report) {
@@ -251,7 +238,7 @@ async function packageZip(sources: PdfSource[], mode: "originals" | "pages", rep
 export function runPageTool(request: PageToolRequest, report: Report): Promise<DocumentArtifact> {
   const [source] = request.sources
   switch (request.operation) {
-    case "pdf.optimize": return optimize(source, report)
+    case "pdf.optimize": return compressPdf(source, request.level ?? "lossless", report)
     case "pdf.split": return split(source, request.mode, request.ranges, report)
     case "pdf.alternate": return alternate(request.sources, request.reverseSecond, report)
     case "pdf.pages-per-sheet": return pagesPerSheet(source, request.perSheet, report)
