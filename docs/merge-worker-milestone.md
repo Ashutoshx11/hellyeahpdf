@@ -109,4 +109,4 @@ An additional production-browser check cancelled a genuinely active merge after 
 - The original worker slice did not add a renderer; the subsequent preview milestone adds PDF.js separately. Image-aware compression, OCR, a general workflow executor, global runtime provider and persistent project archive remain unimplemented.
 - No document uploads, new external processing service or production deployment is part of these local changes.
 
-Rotate PDF is the first page tool moved onto this worker. The other page tools (split, organize, flip, crop, pages per sheet, ZIP, optimize) still run pdf-lib on the main thread and move over one at a time.
+Every page tool now runs on this worker: rotate, split, organize, flip, crop, pages per sheet, alternate mix, PDF to ZIP and optimize. Split and PDF to ZIP can return a ZIP artifact; same-named files inside a ZIP get `-2`, `-3` suffixes instead of overwriting each other. GST filing prep still has its own pdf-lib helpers.

@@ -217,7 +217,7 @@ An operation shared with GST filing prep could return the same merged bytes. The
 
 ## 6. What compression actually means
 
-Our current `compressPdf` function rewrites a document with object streams. That can reduce structural overhead, but it does not implement image resampling. Read [our current implementation](../features/page-management/lib/pdf-page-tools.ts) alongside BentoPDF's compression helper. [B10]
+Our current `optimize` operation rewrites a document with object streams. That can reduce structural overhead, but it does not implement image resampling. Read [our current implementation](../lib/document-runtime/engines/pdf-lib-page-tools.ts) alongside BentoPDF's compression helper. [B10]
 
 | Approach | What changes | Main benefit | Main tradeoff |
 | --- | --- | --- | --- |
@@ -379,7 +379,7 @@ This table describes the checked-in source at `c171dba`, not the text on dashboa
 | GST filing prep | Merge/select, numbering, page-group splitting, manual annexure labels. | Reuse processing, improve compression, evaluate reviewed index extraction. |
 | Edit/conversion/security/AI/collaboration category routes | Generic workspace fallback in the current route dispatcher. | Treat these as capability gaps, not completed tools. |
 
-Source entry points: [route dispatcher](../app/(workspace)/_components/workspace-page.tsx), [page operations](../features/page-management/lib/pdf-page-tools.ts), [workflow builder](../features/workflows/components/workflow-builder-page.tsx), [scan](../features/scan/components/scan-document-page.tsx), [GST filing operations](../features/gst-filing-prep/lib/gst-filing-tools.ts), [invoice](../features/gst-invoice/components/gst-invoice-page.tsx), and [POS](../features/pos-billing/components/pos-billing-page.tsx).
+Source entry points: [route dispatcher](../app/(workspace)/_components/workspace-page.tsx), [page operations](../lib/document-runtime/engines/pdf-lib-page-tools.ts), [workflow builder](../features/workflows/components/workflow-builder-page.tsx), [scan](../features/scan/components/scan-document-page.tsx), [GST filing operations](../features/gst-filing-prep/lib/gst-filing-tools.ts), [invoice](../features/gst-invoice/components/gst-invoice-page.tsx), and [POS](../features/pos-billing/components/pos-billing-page.tsx).
 
 The architecture work should make those existing working tools more consistent while giving us a reliable way to implement the remaining categories.
 

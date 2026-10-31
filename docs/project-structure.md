@@ -27,7 +27,7 @@ features/                              Tool-specific code, grouped by ownership
     model/merge-preview.ts           Current original/result preview selection
   page-management/
     components/                       Existing page-tool interface
-    lib/pdf-page-tools.ts             Existing non-migrated PDF operations
+    model/page-tool-request.ts        Screen options → worker operation, result summary
   gst-invoice/
     components/                       Guided editor, preview and current writer
     model/gst-invoice.ts              Invoice data and calculation authority

@@ -513,7 +513,7 @@ For POS history, export the selected finalized `PosReceipt` snapshot. A new acti
 
 ### Page-management tools
 
-Today, [page-management UI](../features/page-management/components/page-management-tool-page.tsx) dynamically imports `processPageTool` from [pdf-page-tools](../features/page-management/lib/pdf-page-tools.ts). Its input type includes bytes and a live `PDFDocument`.
+Done: [page-management UI](../features/page-management/components/page-management-tool-page.tsx) now registers sources and sends validated options to worker operations in [pdf-lib-page-tools.ts](../lib/document-runtime/engines/pdf-lib-page-tools.ts). The worker owns every `PDFDocument`. The paragraphs below record the original reasoning.
 
 Proposed change: the screen registers source files and sends validated options to operations. The worker constructs/owns `PDFDocument` handles and returns artifacts. Preserve existing ordering, page-range semantics and ZIP naming through fixture tests before replacing the old call.
 
@@ -721,7 +721,7 @@ Use unit tests for pure contracts/calculations, adapter integration tests for ac
 | [workspace route](<../app/(workspace)/[...slug]/page.tsx>) | Known route generation and parameter handling. | Keep catalog imports lightweight; no engine imports for route discovery. |
 | [workspace-shell.tsx](../components/workspace/workspace-shell.tsx) | Sidebar, theme, fonts and navigation behavior. | Only expose visible job state if background-job support is deliberately added. |
 | [workspace-page.tsx](../app/(workspace)/_components/workspace-page.tsx) | Current working route/component mapping. | Connect migrated tools; distinguish unavailable placeholder capabilities. |
-| [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts) | Tested page transformation semantics. | Extract operations/adapters; stop requiring UI-held live engine instances. |
+| `pdf-page-tools.ts` (removed; now worker operations) | Tested page transformation semantics. | Extract operations/adapters; stop requiring UI-held live engine instances. |
 | [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) | Upload/options/results interaction. | Register sources, submit jobs and consume artifacts/progress through the runtime. |
 | [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) | Reviewed labels, page grouping and oversize results. | Compose shared operations; move browser download effects to export helpers. |
 | [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) | Minimal setup/review/results workflow and theme. | Track one filing run with explicit per-step/input results. |

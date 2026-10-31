@@ -6,7 +6,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  CopyPlus,
   Crop,
   Download,
   FileText,
@@ -25,8 +24,9 @@ import {
   Upload,
 } from "lucide-react"
 
-import type { PageToolInput, PageToolOptions, PageToolOutput, PageToolSlug } from "../lib/pdf-page-tools"
-import { documentError, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { outputDetail, toolOperation, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
+import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
@@ -38,7 +38,6 @@ const toolConfigs: Record<PageToolSlug, {
   minimumFiles: number
   maximumFiles: number
 }> = {
-  "merge-pdfs": { icon: CopyPlus, eyebrow: "Combine documents", helper: "Add two or more PDFs, then arrange them in the exact order you want.", action: "Merge & download", minimumFiles: 2, maximumFiles: 30 },
   "compress-pdf": { icon: Minimize2, eyebrow: "Optimize safely", helper: "Rewrite the PDF structure for a smaller file without lowering visual quality.", action: "Optimize & download", minimumFiles: 1, maximumFiles: 1 },
   "split-pdf": { icon: Scissors, eyebrow: "Extract precisely", helper: "Separate every page or turn custom page ranges into individual PDFs.", action: "Split & download", minimumFiles: 1, maximumFiles: 1 },
   "alternate-mix": { icon: Layers3, eyebrow: "Interleave documents", helper: "Combine two PDFs by alternating one page from each document.", action: "Mix & download", minimumFiles: 2, maximumFiles: 2 },
@@ -69,37 +68,27 @@ function formatBytes(bytes: number) {
 }
 
 function workerProgress(event: PdfProgress) {
-  if (event.stage === "saving") return 88
-  if (event.stage === "validating") return 95
-  return event.total ? 8 + Math.round(((event.completed ?? 0) / event.total) * 72) : 8
+  if (event.stage === "saving") return 80
+  if (event.stage === "validating") return 86
+  if (event.stage === "packaging") return 86 + Math.round(((event.completed ?? 0) / (event.total ?? 100)) * 12)
+  return event.total ? 8 + Math.round(((event.completed ?? 0) / event.total) * 70) : 8
 }
 
-/** Tools listed here run in the shared PDF worker; the rest still use the in-page pdf-lib path. */
-async function runInWorker(client: PdfWorkerClient, tool: PageToolSlug, input: PageToolInput, options: PageToolOptions, onProgress: (progress: number) => void): Promise<PageToolOutput | null> {
-  if (tool !== "rotate-pdf") return null
-  const request = {
-    version: 1 as const, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0,
-    operation: "pdf.rotate" as const, rotation: options.rotation, sources: [{ id: crypto.randomUUID(), file: input.file }],
+function jobRequest(operation: PdfOperationOptions, sources: SelectedPdf[] | File[]): PdfJobRequest {
+  return {
+    version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, ...operation,
+    sources: sources.map((item) => item instanceof File ? { id: crypto.randomUUID(), file: item } : { id: item.id, file: item.file }),
   }
-  const result = await client.run(request, (event) => onProgress(workerProgress(event)))
-  if (result.operation !== "pdf.rotate") throw new Error("The PDF worker returned an unexpected result. Please retry.")
-  const { blob, fileName, pageCount } = result.artifact
-  return { blob, fileName, detail: `${pageCount} page${pageCount === 1 ? "" : "s"} rotated ${options.rotation}°` }
 }
 
 function downloadOutput(output: PageToolOutput) {
-  const url = URL.createObjectURL(output.blob)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = output.fileName
-  anchor.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  downloadPdfArtifact(output.blob, output.fileName)
 }
 
 export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const tool = route.path.split("/").at(-1) as PageToolSlug
   const config = toolConfigs[tool]
-  const [files, setFiles] = React.useState<PageToolInput[]>([])
+  const [files, setFiles] = React.useState<SelectedPdf[]>([])
   const [options, setOptions] = React.useState<PageToolOptions>(defaultOptions)
   const [isReading, setIsReading] = React.useState(false)
   const [isProcessing, setIsProcessing] = React.useState(false)
@@ -138,29 +127,27 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     try {
       const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
       if (pdfFiles.length !== incoming.length) throw new Error("Only PDF files can be used here.")
-      if (pdfFiles.some((file) => file.size > 250 * 1024 * 1024)) throw new Error("Each PDF must be smaller than 250 MB.")
+      const request = jobRequest({ operation: "pdf.inspect" }, acceptsMultiple ? pdfFiles : pdfFiles.slice(-1))
+      // Check count and size limits before the worker reads any bytes.
+      validatePdfSources(acceptsMultiple ? [...files, ...request.sources] : request.sources)
 
-      const { PDFDocument } = await import("pdf-lib")
-      const inspected: PageToolInput[] = []
-      for (const file of pdfFiles) {
-        try {
-          const bytes = new Uint8Array(await file.arrayBuffer())
-          const document = await PDFDocument.load(bytes, { updateMetadata: false })
-          inspected.push({ file, pageCount: document.getPageCount(), bytes, document })
-        } catch {
-          throw new Error(`“${file.name}” is password-protected, damaged, or not a valid PDF.`)
-        }
+      if (!clientRef.current) clientRef.current = new PdfWorkerClient()
+      const result = await clientRef.current.run(request)
+      if (result.operation !== "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      const inspected: SelectedPdf[] = []
+      for (const [index, item] of result.inspections.entries()) {
+        if (item.status === "error") throw new Error(item.error.message)
+        inspected.push({ ...request.sources[index], pageCount: item.pageCount })
       }
 
       const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
-      if (next.reduce((sum, item) => sum + item.file.size, 0) > 500 * 1024 * 1024) throw new Error("Keep the combined selection below 500 MB.")
       setFiles(next)
       if (tool === "organize-pages" && next[0]) setOptions((current) => ({ ...current, pageOrder: `1-${next[0].pageCount}` }))
       if (acceptsMultiple && files.length + inspected.length > config.maximumFiles) {
         setMessage(`This tool accepts up to ${config.maximumFiles} PDFs.`)
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Those files could not be opened.")
+      setError(caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message)
     } finally {
       setIsReading(false)
     }
@@ -192,11 +179,9 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
 
     try {
       if (!clientRef.current) clientRef.current = new PdfWorkerClient()
-      let output = await runInWorker(clientRef.current, tool, files[0], options, setProgress)
-      if (!output) {
-        const { processPageTool } = await import("../lib/pdf-page-tools")
-        output = await processPageTool(tool, files, options, setProgress)
-      }
+      const result = await clientRef.current.run(jobRequest(toolOperation(tool, options), files), (event) => setProgress(workerProgress(event)))
+      if (result.operation === "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      const output: PageToolOutput = { blob: result.artifact.blob, fileName: result.artifact.fileName, detail: outputDetail(tool, options, result.artifact, files) }
       setProgress(100)
       setLastOutput(output)
       setMessage(output.detail)
@@ -347,7 +332,6 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   pageCount: number
   onChange: (patch: Partial<PageToolOptions>) => void
 }) {
-  if (tool === "merge-pdfs") return <SettingNote>Files are merged from top to bottom. Use the arrow buttons to change their order.</SettingNote>
   if (tool === "compress-pdf") return <SettingNote>This performs lossless structural optimization. Image-heavy PDFs may see a smaller reduction.</SettingNote>
 
   if (tool === "split-pdf") return (

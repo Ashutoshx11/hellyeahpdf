@@ -37,6 +37,7 @@ test("rotate runs in the PDF worker and can download again after changing the an
     await expect(page.getByText(`3 pages rotated ${angle}`)).toBeVisible()
   }
 
-  expect(await page.evaluate(() => (window as unknown as { __rotateWorkers: number }).__rotateWorkers)).toBe(2)
+  // One worker reads the file, then one per rotate job.
+  expect(await page.evaluate(() => (window as unknown as { __rotateWorkers: number }).__rotateWorkers)).toBe(3)
   expect(errors).toEqual([])
 })

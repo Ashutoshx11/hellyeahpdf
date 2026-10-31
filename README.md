@@ -137,7 +137,7 @@ Merge has a route-owned controller/model under `features/merge-pdfs/` and worker
 
 ### Three existing processing paths
 
-**Uploaded PDFs:** [the merge screen](features/merge-pdfs/components/merge-pdfs-page.tsx) renders file controls and status; [its controller](features/merge-pdfs/hooks/use-merge-pdfs.ts) keeps original files/metadata and sends inspection/merge jobs through a worker client. The other page tools use [page-management-tool-page.tsx](features/page-management/components/page-management-tool-page.tsx) and `processPageTool` in [pdf-page-tools.ts](features/page-management/lib/pdf-page-tools.ts); their inputs still include bytes and live `PDFDocument` instances. GST filing prep retains its own helpers in [gst-filing-tools.ts](features/gst-filing-prep/lib/gst-filing-tools.ts).
+**Uploaded PDFs:** [the merge screen](features/merge-pdfs/components/merge-pdfs-page.tsx) renders file controls and status; [its controller](features/merge-pdfs/hooks/use-merge-pdfs.ts) keeps original files/metadata and sends inspection/merge jobs through a worker client. The other page tools use [page-management-tool-page.tsx](features/page-management/components/page-management-tool-page.tsx), which reads files and runs every operation through the same worker; the operations live in [pdf-lib-page-tools.ts](lib/document-runtime/engines/pdf-lib-page-tools.ts). GST filing prep retains its own helpers in [gst-filing-tools.ts](features/gst-filing-prep/lib/gst-filing-tools.ts).
 
 **Generated documents:** invoice types/calculations live in [gst-invoice.ts](features/gst-invoice/model/gst-invoice.ts), and POS types/calculations in [pos-billing.ts](features/pos-billing/model/pos-billing.ts). Their screens still contain PDF writers. Preview editing changes business data; it is not a native PDF-content editor. Completed POS sales capture receipt snapshots that must remain stable after later catalog changes.
 
@@ -272,7 +272,7 @@ These are contribution areas, not a claim that matching issues already exist. Ch
 | --- | --- | --- |
 | First contribution | Improve setup instructions, accessible labels or misleading feature descriptions. | This README, route dispatcher and the relevant screen. |
 | Interface/accessibility | Keyboard focus, dark/light contrast, native input readability and reachable actions on short screens. | `app/globals.css`, shared controls, invoice/POS screens. |
-| PDF correctness | Reproducible page-order, crop, rotation, naming and repeated-export cases. | `features/page-management/lib/pdf-page-tools.ts`, current page-tool UI. |
+| PDF correctness | Reproducible page-order, crop, rotation, naming and repeated-export cases. | `lib/document-runtime/engines/pdf-lib-page-tools.ts`, current page-tool UI. |
 | Business documents | Long item tables, wrapping, preview/export agreement and finalized receipt stability. | Invoice/POS domain helpers and their current writers. |
 | Infrastructure | Extend the merge/preview slices with measured resource handling and the next operation boundary. | Merge and preview milestone guides; blueprint sections 7–10 and 23. |
 | Filing preparation | Reviewable labels, oversize-page reporting, duplicate output names and documented preset verification. | Filing prep component and helpers. |

@@ -218,7 +218,7 @@ Derived values can be cached for efficiency, but they still come from the same a
 
 ## 7. Follow a real merge from click to download
 
-**Today:** open [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) and [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts). Search for `addFiles`, `processFiles`, `processPageTool` and `mergePdfs`.
+**Today:** open [use-merge-pdfs.ts](../features/merge-pdfs/hooks/use-merge-pdfs.ts), [execute-pdf-job.ts](../lib/document-runtime/operations/execute-pdf-job.ts) and [pdf-lib-adapter.ts](../lib/document-runtime/engines/pdf-lib-adapter.ts). Search for `addFiles`, `merge`, `executePdfJob` and `mergePdfSources`.
 
 Here is the journey in ordinary language:
 
@@ -983,7 +983,7 @@ Explain how a path becomes a particular screen before studying its internal layo
 
 ### Follow one complete document journey
 
-For uploaded PDFs, read [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) with [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts).
+For uploaded PDFs, read [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) with [pdf-lib-page-tools.ts](../lib/document-runtime/engines/pdf-lib-page-tools.ts).
 
 For business documents, start with [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) or [pos-billing.ts](../features/pos-billing/model/pos-billing.ts), then follow the corresponding [invoice](../features/gst-invoice/components/gst-invoice-page.tsx) or [POS](../features/pos-billing/components/pos-billing-page.tsx) screen from state update to preview to export.
 
