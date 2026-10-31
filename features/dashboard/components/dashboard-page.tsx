@@ -110,7 +110,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
 
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock, planned: true },
+  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/protect-pdf", icon: PiLock },
   { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash, planned: true },
 
   // AI Tools

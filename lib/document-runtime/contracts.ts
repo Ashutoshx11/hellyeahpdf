@@ -46,6 +46,8 @@ export type PdfOperationOptions =
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
   /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
   | { operation: "pdf.unlock"; password: string }
+  /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
+  | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
   | {
     operation: "pdf.prepare-filing"
@@ -97,8 +99,8 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -143,9 +145,9 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect",
 ])
-const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -189,6 +191,14 @@ function validateOperationOptions(value: Record<string, unknown>) {
     case "pdf.unlock":
       if (typeof value.password !== "string" || value.password.length > 1024) invalidRequest("Enter the PDF’s password.")
       break
+    case "pdf.protect": {
+      const text = (key: string) => typeof value[key] === "string" && (value[key] as string).length <= 1024
+      if (!text("password") || !(value.password as string).length || !text("ownerPassword")
+        || typeof value.allowPrinting !== "boolean" || typeof value.allowCopying !== "boolean" || typeof value.allowEditing !== "boolean") invalidRequest("Enter a password to protect this PDF.")
+      const limited = !value.allowPrinting || !value.allowCopying || !value.allowEditing
+      if (limited && (!value.ownerPassword || value.ownerPassword === value.password)) invalidRequest("Limits need a separate owner password, different from the open password.")
+      break
+    }
     case "pdf.from-images":
       if ((value.pageSize !== "image" && value.pageSize !== "a4" && value.pageSize !== "letter")
         || (value.margin !== "none" && value.margin !== "small" && value.margin !== "large")) invalidRequest("Choose a page size and margin.")

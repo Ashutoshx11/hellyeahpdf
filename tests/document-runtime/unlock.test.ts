@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
-import { QPDF_WASM_VERSION, unlockPdf, type QpdfFactory } from "../../lib/document-runtime/engines/qpdf-unlock.ts"
+import { QPDF_WASM_VERSION, unlockPdf, type QpdfFactory } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { pageOperators, pdfFixture } from "./fixtures.ts"
 import { lockedPdf, nodeQpdf } from "./qpdf-node.ts"

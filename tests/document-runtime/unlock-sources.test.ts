@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { PdfJobRequest } from "../../lib/document-runtime/contracts.ts"
-import { unlockPdf } from "../../lib/document-runtime/engines/qpdf-unlock.ts"
+import { unlockPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { inspectAndUnlock, unlockOne } from "../../lib/document-runtime/jobs/unlock-sources.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { pdfFixture } from "./fixtures.ts"

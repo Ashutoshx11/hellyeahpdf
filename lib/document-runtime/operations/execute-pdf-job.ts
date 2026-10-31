@@ -3,7 +3,7 @@ import { inspectPdf, mergePdfSources, rotatePdfSource } from "../engines/pdf-lib
 import { prepareFiling } from "../engines/pdf-lib-filing.ts"
 import { imagesToPdf } from "../engines/pdf-lib-images.ts"
 import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
-import { unlockPdf } from "../engines/qpdf-unlock.ts"
+import { protectPdf, unlockPdf } from "../engines/qpdf-security.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -35,6 +35,10 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   }
   if (request.operation === "pdf.unlock") {
     return { ...identity, kind: "complete", operation: "pdf.unlock", artifact: await unlockPdf(request.sources[0], request.password) }
+  }
+  if (request.operation === "pdf.protect") {
+    const { password, ownerPassword, allowPrinting, allowCopying, allowEditing } = request
+    return { ...identity, kind: "complete", operation: "pdf.protect", artifact: await protectPdf(request.sources[0], { password, ownerPassword, allowPrinting, allowCopying, allowEditing }) }
   }
   if (request.operation === "pdf.from-images") {
     return { ...identity, kind: "complete", operation: "pdf.from-images", artifact: await imagesToPdf(request, onProgress) }

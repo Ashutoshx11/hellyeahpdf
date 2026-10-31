@@ -1,6 +1,6 @@
 import { createRequire } from "node:module"
 
-import type { QpdfFactory, QpdfInstance } from "../../lib/document-runtime/engines/qpdf-unlock.ts"
+import type { QpdfFactory, QpdfInstance } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { pdfFixture } from "./fixtures.ts"
 
 const require = createRequire(import.meta.url)

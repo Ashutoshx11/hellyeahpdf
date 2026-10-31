@@ -105,3 +105,33 @@ test("workflow recipes unlock files when they are added", async ({ page }) => {
   expect(merged.name).toBe("statements.pdf")
   expect((await PDFDocument.load(merged.bytes)).getPageCount()).toBe(5)
 })
+
+test("Protect PDF encrypts with a password and the chosen limits", async ({ page }) => {
+  await page.goto("/tools/protect-pdf")
+  await page.locator('input[type="file"]').setInputFiles(await plainPdf("contract.pdf", 2))
+  await expect(page.getByText("2 pages")).toBeVisible()
+  await page.getByLabel("Password to open").fill("correct horse")
+  await page.getByLabel("Type it again").fill("correct hose")
+  await expect(page.getByText("The two passwords don’t match.")).toBeVisible()
+  await page.getByLabel("Type it again").fill("correct horse")
+  await page.getByLabel("Allow printing").uncheck()
+  await expect(page.getByText("Add an owner password to apply the limits.")).toBeVisible()
+  await page.getByLabel("Owner password (to change limits)").fill("owner only")
+
+  const output = await download(page, () => page.getByRole("button", { name: "Protect & download" }).click())
+  expect(output.name).toBe("contract-protected.pdf")
+  await expect(page.getByText("Protected with AES-256 and checked.")).toBeVisible()
+  await expect(PDFDocument.load(output.bytes)).rejects.toThrow()
+
+  const qpdf: Qpdf = await load("@neslinesli93/qpdf-wasm")({ locateFile: () => qpdfWasm, noInitialRun: true })
+  qpdf.FS.writeFile("/protected.pdf", output.bytes)
+  const exitCode = process.exitCode
+  const lines: string[] = []
+  const write = process.stdout.write.bind(process.stdout)
+  process.stdout.write = ((chunk: string | Uint8Array) => { lines.push(String(chunk).trim()); return true }) as typeof process.stdout.write
+  try { qpdf.callMain(["--show-encryption", "--password=correct horse", "/protected.pdf"]) } catch { /* exit status */ } finally { process.stdout.write = write; process.exitCode = exitCode }
+  expect(lines).toContain("print high resolution: not allowed")
+  expect(lines).toContain("extract for any purpose: allowed")
+  try { qpdf.callMain(["--password=correct horse", "--decrypt", "/protected.pdf", "/open.pdf"]) } catch { /* exit status */ } finally { process.exitCode = exitCode }
+  expect((await PDFDocument.load(qpdf.FS.readFile("/open.pdf"))).getPageCount()).toBe(2)
+})

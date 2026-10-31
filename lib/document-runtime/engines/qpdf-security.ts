@@ -86,3 +86,51 @@ export async function unlockPdf(source: PdfSource, password: string, createQpdf:
   }
   return { blob: new Blob([new Uint8Array(unlocked)], { type: "application/pdf" }), fileName, pageCount, sourceIds: [source.id], wasLocked: true }
 }
+
+export type ProtectOptions = { password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
+
+/**
+ * Encrypts with AES-256 via qpdf (the engine BentoPDF also uses for this). Permission limits only bind
+ * with a separate owner password; the output is verified to need the password and to open with it.
+ */
+export async function protectPdf(source: PdfSource, options: ProtectOptions, createQpdf: QpdfFactory = browserQpdf): Promise<PdfArtifact> {
+  const name = source.file.name
+  const bytes = new Uint8Array(await source.file.arrayBuffer())
+  const state = await lockState(bytes, name)
+  if (state.locked) throw new DocumentJobError("PASSWORD_PROTECTED", `“${name}” is already locked. Unlock it first, then protect it with a new password.`)
+
+  let qpdf: QpdfInstance
+  try {
+    qpdf = await createQpdf()
+  } catch {
+    throw new DocumentJobError("WORKER_UNAVAILABLE", "The protection engine could not load. Check your connection to this site and try again.")
+  }
+  const input = "/input.pdf"
+  const output = "/output.pdf"
+  const check = "/check.pdf"
+  const limited = !options.allowPrinting || !options.allowCopying || !options.allowEditing
+  const owner = options.ownerPassword || options.password
+  const permissions = limited ? [
+    `--print=${options.allowPrinting ? "full" : "none"}`,
+    `--extract=${options.allowCopying ? "y" : "n"}`,
+    `--modify=${options.allowEditing ? "all" : "none"}`,
+  ] : []
+  let encrypted: Uint8Array
+  try {
+    qpdf.FS.writeFile(input, bytes)
+    const code = run(qpdf, ["--encrypt", options.password, owner, "256", ...permissions, "--", input, output])
+    if (code !== 0 && code !== 3) throw new DocumentJobError("WORKER_FAILED", `“${name}” could not be protected. Your original is unchanged; please try again.`)
+    encrypted = qpdf.FS.readFile(output)
+    // Prove the result: it must open with the password and must not open without it.
+    const opens = run(qpdf, [`--password=${options.password}`, "--decrypt", output, check])
+    const reopened = opens === 0 || opens === 3 ? qpdf.FS.readFile(check) : null
+    const pages = reopened ? (await PDFDocument.load(reopened, { updateMetadata: false })).getPageCount() : 0
+    if (pages !== state.pageCount || !declaresEncryption(encrypted)) throw new Error("Verification failed")
+  } catch (error) {
+    if (error instanceof DocumentJobError) throw error
+    throw new DocumentJobError("INVALID_OUTPUT", `The protected copy of “${name}” couldn’t be verified, so it wasn’t saved. Your original is unchanged.`)
+  } finally {
+    for (const path of [input, output, check]) { try { qpdf.FS.unlink(path) } catch { /* not created */ } }
+  }
+  return { blob: new Blob([new Uint8Array(encrypted)], { type: "application/pdf" }), fileName: `${outputBaseName(name)}-protected.pdf`, pageCount: state.pageCount, sourceIds: [source.id] }
+}

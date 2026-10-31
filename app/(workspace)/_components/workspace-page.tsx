@@ -5,6 +5,7 @@ import { DashboardContent } from "@/features/dashboard/components/dashboard-page
 import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
 import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-page"
 import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
+import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
 import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
@@ -35,6 +36,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
   if (route.path === "/tools/images-to-pdf") return <ImagesToPdfPage route={route} />
   if (route.path === "/tools/unlock-pdf") return <UnlockPdfPage route={route} />
+  if (route.path === "/tools/protect-pdf") return <ProtectPdfPage route={route} />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
 
   const tools = hubTools(route)
