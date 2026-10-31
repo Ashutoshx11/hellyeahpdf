@@ -18,9 +18,11 @@ import {
   Upload,
 } from "lucide-react"
 
-import { documentError, type PdfJobRequest } from "@/lib/document-runtime/contracts"
+import { documentError, validatePdfSources, type PdfJobRequest } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 
 import {
   RECIPE_STEPS,
@@ -44,7 +46,7 @@ const storageKey = "hell-yeah-pdf-pdf-recipes"
 const storageEvent = "hell-yeah-pdf-pdf-recipes-changed"
 
 type EditableStep = { key: string; step: RecipeStep }
-type SelectedPdf = { id: string; file: File }
+type SelectedPdf = { id: string; file: File; pageCount: number }
 
 function subscribe(callback: () => void) {
   window.addEventListener(storageEvent, callback)
@@ -75,6 +77,8 @@ export function PdfRecipeBuilder() {
   const [statuses, setStatuses] = React.useState<Record<string, StepStatus>>({})
   const [outputs, setOutputs] = React.useState<RecipeOutput[] | null>(null)
   const [running, setRunning] = React.useState(false)
+  const [reading, setReading] = React.useState(false)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
   const [notice, setNotice] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -120,11 +124,33 @@ export function PdfRecipeBuilder() {
     edited()
   }
 
-  function addFiles(list: FileList | File[]) {
+  async function addFiles(list: FileList | File[]) {
     const incoming = Array.from(list).map((file) => ({ id: crypto.randomUUID(), file }))
-    if (!incoming.length || running) return
-    setFiles((current) => [...current, ...incoming])
+    if (!incoming.length || running || reading) return
     edited()
+    try {
+      validatePdfSources([...files, ...incoming])
+    } catch (caught) {
+      return setError(documentError(caught).message)
+    }
+    setReading(true)
+    if (!clientRef.current) clientRef.current = new PdfWorkerClient()
+    const client = clientRef.current
+    try {
+      // Read now so broken files show up before a run, and locked ones are unlocked once, here.
+      const outcome = await inspectAndUnlock((job) => client.run(job), incoming, askPassword)
+      setFiles((current) => [...current, ...outcome.ready])
+      const notes = [
+        outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
+        outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
+      ].filter(Boolean)
+      if (notes.length) setNotice(notes.join(" "))
+      if (outcome.failed.length) setError(outcome.failed.map((item) => item.error.message).join(" "))
+    } catch (caught) {
+      setError(documentError(caught).message)
+    } finally {
+      setReading(false)
+    }
   }
 
   function moveFile(index: number, direction: -1 | 1) {
@@ -171,7 +197,7 @@ export function PdfRecipeBuilder() {
   }
 
   async function run() {
-    if (running || problems.length || !files.length) return
+    if (running || reading || problems.length || !files.length) return
     edited()
     setRunning(true)
     cancelledRef.current = false
@@ -221,6 +247,7 @@ export function PdfRecipeBuilder() {
 
   return (
     <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {passwordDialog}
       <div className="space-y-5">
         <section className="placeholder-panel rounded-3xl p-4 sm:p-6" aria-labelledby="recipe-steps-heading">
           <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
@@ -267,11 +294,11 @@ export function PdfRecipeBuilder() {
               <h2 id="recipe-files-heading" className="text-sm font-medium">PDFs to run on</h2>
               <p className="mt-1 text-xs text-muted-foreground">{files.length ? `${files.length} PDF${files.length === 1 ? "" : "s"} · ${mode === "combine" ? "combined top to bottom" : "each processed on its own"}` : "Files are chosen each run and never saved with the recipe."}</p>
             </div>
-            <button type="button" onClick={() => inputRef.current?.click()} disabled={running} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-40">
-              <Upload className="size-4" aria-hidden="true" /> Add PDFs
+            <button type="button" onClick={() => inputRef.current?.click()} disabled={running || reading} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-40">
+              {reading ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />} {reading ? "Reading…" : "Add PDFs"}
             </button>
           </div>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
+          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
           {files.length > 0 && (
             <ol className="mt-4 space-y-2">
               {files.map((item, index) => {
@@ -282,7 +309,7 @@ export function PdfRecipeBuilder() {
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-4" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.file.name}</span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatBytes(item.file.size)}{laneStatus ? ` · ${laneStatus}` : ""}</span>
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">{item.pageCount} page{item.pageCount === 1 ? "" : "s"} · {formatBytes(item.file.size)}{laneStatus ? ` · ${laneStatus}` : ""}</span>
                     </span>
                     {output?.artifact && <IconButton label={`Download ${output.artifact.fileName}`} icon={Download} onClick={() => downloadPdfArtifact(output.artifact!.blob, output.artifact!.fileName)} />}
                     <IconButton label={`Move ${item.file.name} up`} icon={ArrowUp} disabled={running || index === 0} onClick={() => moveFile(index, -1)} />
@@ -309,7 +336,7 @@ export function PdfRecipeBuilder() {
               <Square className="size-3.5" aria-hidden="true" /> Cancel
             </button>
           ) : (
-            <button type="button" onClick={() => void run()} disabled={!files.length || problems.length > 0} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+            <button type="button" onClick={() => void run()} disabled={!files.length || reading || problems.length > 0} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
               <Play className="size-4" aria-hidden="true" /> {files.length ? "Run recipe" : "Add PDFs to run"}
             </button>
           )}

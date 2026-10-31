@@ -91,3 +91,17 @@ test("merge unlocks a locked source in place and merges it in order", async ({ p
   const merged = await download(page, () => page.getByRole("button", { name: /^Merge/ }).first().click())
   expect((await PDFDocument.load(merged.bytes)).getPages().map((item) => item.getWidth())).toEqual([200, 300, 310])
 })
+
+test("workflow recipes unlock files when they are added", async ({ page }) => {
+  await page.goto("/tools/workflow-builder")
+  await page.getByLabel("Recipe name").fill("Statements")
+  await page.locator('input[type="file"]').setInputFiles([await lockedPdf("restricted.pdf", ""), await lockedPdf("protected.pdf", "pw", 3)])
+  await dialog(page).getByPlaceholder("PDF password").fill("pw")
+  await dialog(page).getByRole("button", { name: "Unlock" }).click()
+  await expect(page.getByText("Unlocked “restricted.pdf”, “protected.pdf”.")).toBeVisible()
+  await expect(page.getByText(/^3 pages ·/)).toBeVisible()
+
+  const merged = await download(page, () => page.getByRole("button", { name: "Run recipe" }).click())
+  expect(merged.name).toBe("statements.pdf")
+  expect((await PDFDocument.load(merged.bytes)).getPageCount()).toBe(5)
+})
