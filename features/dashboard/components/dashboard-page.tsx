@@ -44,7 +44,7 @@ function SoonTag({ inverted = false }: { inverted?: boolean }) {
 }
 
 // The featured (first) card is always a tool that works today; unbuilt ones show a "Soon" tag.
-const quickTools: { name: string; href: string; icon: IconType; accent: string; tagline?: string }[] = [
+const quickTools: { name: string; href: string; icon: IconType; accent: string; tagline?: string; planned?: true }[] = [
   { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]", tagline: "Any order, previewed before you download" },
   { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
   { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
@@ -52,7 +52,7 @@ const quickTools: { name: string; href: string; icon: IconType; accent: string; 
   { name: "Unlock PDF", href: "/tools/unlock-pdf", icon: PiLockOpen, accent: "[--tool-accent:#349779]" },
   { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
   { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]", planned: true },
 ]
 
 const categories = [
@@ -105,8 +105,9 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText, planned: true },
 
   // Convert → Other
-  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage },
+  { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
+  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText, planned: true },
+  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage, planned: true },
 
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
@@ -241,7 +242,7 @@ export function DashboardContent() {
                     >
                       <tool.icon className={isFeature ? "size-5" : "size-[18px]"} aria-hidden="true" />
                     </span>
-                    {isPlannedPath(tool.href) ? <SoonTag inverted={isFeature} /> : (
+                    {tool.planned || isPlannedPath(tool.href) ? <SoonTag inverted={isFeature} /> : (
                     <PiArrowUpRight
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",

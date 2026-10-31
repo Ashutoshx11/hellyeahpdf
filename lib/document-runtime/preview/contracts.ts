@@ -8,6 +8,8 @@ export type PreviewRenderOptions = {
   pixelRatio?: number
   signal: AbortSignal
   thumbnail?: boolean
+  /** Bitmap cap; previews keep the default, image export allows larger pages. */
+  maximumPixels?: number
 }
 export type PreviewDocument = {
   pageCount: number
