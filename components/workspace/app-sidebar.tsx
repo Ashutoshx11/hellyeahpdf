@@ -195,7 +195,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
         isOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-full opacity-0"
       }`}
     >
-      <div className="flex flex-1 border-none p-2">
+      <div className="flex min-h-0 flex-1 border-none p-2">
         <div className="flex h-full w-full flex-col">
           <div className="flex w-full shrink-0 items-center justify-center pb-3">
             <Link
@@ -255,7 +255,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
             <nav className="relative flex w-full min-w-0 flex-col p-2">
               <ul className="flex w-full min-w-0 flex-col gap-1">
                 {navigation.map((item) => (
