@@ -1,5 +1,9 @@
-import { documentError, validatePdfJobRequest, type PdfJobEvent, type PdfJobResult, type PdfInspection } from "../contracts.ts"
+import { documentError, validatePdfJobRequest, type PdfJobEvent, type PdfJobResult, type PdfInspection, type PdfProgress } from "../contracts.ts"
 import { inspectPdf, mergePdfSources, rotatePdfSource } from "../engines/pdf-lib-adapter.ts"
+import { prepareFiling } from "../engines/pdf-lib-filing.ts"
+import { imagesToPdf } from "../engines/pdf-lib-images.ts"
+import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
+import { protectPdf, unlockPdf } from "../engines/qpdf-security.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -18,14 +22,30 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
     }
     return { ...identity, kind: "complete", operation: "pdf.inspect", inspections }
   }
+  const onProgress = (stage: PdfProgress["stage"], completed?: number, total?: number) => {
+    report({ ...identity, kind: "progress", stage, completed, total })
+  }
   if (request.operation === "pdf.rotate") {
-    const artifact = await rotatePdfSource(request.sources[0], request.angle, (stage, completed, total) => {
-      report({ ...identity, kind: "progress", stage, completed, total })
-    })
+    const artifact = await rotatePdfSource(request.sources[0], request.rotation, onProgress)
     return { ...identity, kind: "complete", operation: "pdf.rotate", artifact }
   }
-  const artifact = await mergePdfSources(request.sources, (stage, completed, total) => {
-    report({ ...identity, kind: "progress", stage, completed, total })
-  })
-  return { ...identity, kind: "complete", operation: "pdf.merge", artifact }
+  if (request.operation === "pdf.merge") {
+    const artifact = await mergePdfSources(request.sources, onProgress)
+    return { ...identity, kind: "complete", operation: "pdf.merge", artifact }
+  }
+  if (request.operation === "pdf.unlock") {
+    return { ...identity, kind: "complete", operation: "pdf.unlock", artifact: await unlockPdf(request.sources[0], request.password) }
+  }
+  if (request.operation === "pdf.protect") {
+    const { password, ownerPassword, allowPrinting, allowCopying, allowEditing } = request
+    return { ...identity, kind: "complete", operation: "pdf.protect", artifact: await protectPdf(request.sources[0], { password, ownerPassword, allowPrinting, allowCopying, allowEditing }) }
+  }
+  if (request.operation === "pdf.from-images") {
+    return { ...identity, kind: "complete", operation: "pdf.from-images", artifact: await imagesToPdf(request, onProgress) }
+  }
+  if (request.operation === "pdf.prepare-filing") {
+    return { ...identity, kind: "complete", operation: "pdf.prepare-filing", ...await prepareFiling(request, onProgress) }
+  }
+  const artifact = await runPageTool(request, onProgress)
+  return { ...identity, kind: "complete", operation: request.operation, artifact }
 }

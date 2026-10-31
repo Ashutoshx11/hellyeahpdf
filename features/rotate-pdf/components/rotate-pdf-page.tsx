@@ -12,10 +12,10 @@ import { chooseRotatePreview, rotatePreviewSources, selectedRotatePreview, type 
 
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { useRotatePdf } from "../hooks/use-rotate-pdf"
-import type { RotationAngle } from "@/lib/document-runtime/contracts"
+import type { PdfRotation } from "@/lib/document-runtime/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
-const angles: RotationAngle[] = [90, 180, 270]
+const angles: PdfRotation[] = [90, 180, 270]
 
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -26,7 +26,7 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
   const [previewChoice, setPreviewChoice] = useState<RotatePreviewChoice | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const {
-    state, busy, unread, canRotate, progressText, progressPercent,
+    state, busy, passwordDialog, unread, canRotate, progressText, progressPercent,
     selectFile, clear, setAngle, cancel, rotate, retryReading, downloadAgain,
   } = useRotatePdf()
   const previewSources = rotatePreviewSources(state)
@@ -36,6 +36,7 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
 
   return (
     <div className="mx-auto min-h-full w-full max-w-[1440px] px-5 py-10 sm:px-7 md:py-16">
+      {passwordDialog}
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>

@@ -1,9 +1,9 @@
-import { sameJob, type DocumentError, type JobIdentity, type PdfArtifact, type PdfJobRequest, type PdfJobResult, type PdfProgress, type PdfSource, type RotationAngle } from "../../../lib/document-runtime/contracts.ts"
+import { sameJob, type DocumentError, type JobIdentity, type PdfArtifact, type PdfJobRequest, type PdfJobResult, type PdfProgress, type PdfSource, type PdfRotation } from "../../../lib/document-runtime/contracts.ts"
 
 export type RotateSource = PdfSource & { pageCount: number | null; error?: DocumentError }
 export type RotateState = {
   source: RotateSource | null
-  angle: RotationAngle
+  angle: PdfRotation
   revision: number
   job: PdfJobRequest | null
   progress: PdfProgress | null
@@ -15,7 +15,7 @@ export type RotateState = {
 export type RotateAction =
   | { type: "select"; source: RotateSource }
   | { type: "clear" }
-  | { type: "angle"; angle: RotationAngle }
+  | { type: "angle"; angle: PdfRotation }
   | { type: "start"; request: PdfJobRequest }
   | { type: "progress"; event: PdfProgress }
   | { type: "complete"; event: PdfJobResult }
@@ -23,6 +23,7 @@ export type RotateAction =
   | { type: "cancel"; job: JobIdentity }
   | { type: "input-error"; message: string }
   | { type: "delivery-error"; message: string }
+  | { type: "unlocked"; id: string; file: File; pageCount: number }
 
 export function createRotateState(): RotateState {
   return { source: null, angle: 90, revision: 0, job: null, progress: null, output: null, error: null, notice: null }
@@ -52,7 +53,7 @@ export function rotateSessionReducer(state: RotateState, action: RotateAction): 
         return {
           ...state, job: null, progress: null,
           output: { ...action.event.artifact, jobId: action.event.jobId, sessionId: action.event.sessionId, revision: action.event.revision },
-          notice: `${pageCount} page${pageCount === 1 ? "" : "s"} rotated ${state.job.angle}° clockwise.`,
+          notice: `${pageCount} page${pageCount === 1 ? "" : "s"} rotated ${state.job.rotation}° clockwise.`,
         }
       }
       if (action.event.operation !== "pdf.inspect") return state
@@ -76,5 +77,9 @@ export function rotateSessionReducer(state: RotateState, action: RotateAction): 
       return state.job ? state : { ...state, error: action.message, notice: null }
     case "delivery-error":
       return { ...state, error: action.message }
+    case "unlocked":
+      // Same selection, readable bytes; any earlier result is now stale.
+      return state.job || state.source?.id !== action.id ? state
+        : { ...changedInput(state, { source: { ...state.source, file: action.file, pageCount: action.pageCount, error: undefined } }), notice: "Unlocked locally. Choose an angle, then rotate." }
   }
 }

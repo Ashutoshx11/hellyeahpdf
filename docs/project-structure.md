@@ -25,25 +25,25 @@ features/                              Tool-specific code, grouped by ownership
     hooks/use-merge-pdfs.ts           Route lifecycle, commands and downloads
     model/merge-session.ts           Pure revision/job/result state transitions
     model/merge-preview.ts           Current original/result preview selection
-  rotate-pdf/
-    components/rotate-pdf-page.tsx    One-file picker, angle control and status
-    hooks/use-rotate-pdf.ts           Route lifecycle, commands and downloads
-    model/rotate-session.ts          Pure revision/job/result state transitions
-    model/rotate-preview.ts          Current original/result preview selection
   page-management/
     components/                       Existing page-tool interface
-    lib/pdf-page-tools.ts             Existing non-migrated PDF operations (not Merge or Rotate)
+    model/page-tool-request.ts        Screen options → worker operation, result summary
   gst-invoice/
-    components/                       Guided editor, preview and current writer
+    components/                       Guided editor and live preview
+    lib/invoice-pdf.ts                PDF writer for one captured invoice snapshot
     model/gst-invoice.ts              Invoice data and calculation authority
   pos-billing/
-    components/                       Sale/payment/receipt UI and current writer
-    model/pos-billing.ts              Catalog, cart, receipt types and calculations
+    components/                       Sale/payment/receipt UI
+    lib/receipt-pdf.ts                PDF writer for one finalized receipt
+    model/pos-billing.ts              Catalog, cart, receipt capture and calculations
   gst-filing-prep/
     components/                       Filing setup, review and results
-    lib/gst-filing-tools.ts           Existing preparation/export helpers
+    model/gst-filing.ts               Portal presets, worker options and result summaries
+  images-to-pdf/components/           Images → PDF screen (conversion runs as `pdf.from-images` in the worker)
   scan/components/                    Image/camera-to-PDF experience
-  workflows/components/               Locally stored scan recipes
+  workflows/components/               Workflow Builder: node canvas (React Flow) plus the original scan recipe tab
+  workflows/model/workflow-graph.ts   Node catalog, connection rules, validation and the graph runner
+  workflows/model/pdf-recipe.ts       Earlier list recipes: reading, validation and conversion support
 
 components/                            Reusable interface, not tool screens
   document-preview/                   PDF viewer, page canvases and source thumbnails
@@ -62,7 +62,7 @@ lib/
   document-runtime/
     contracts.ts                      Typed worker messages, errors and limits
     jobs/worker-client.ts             Worker transport, timeout and cancellation
-    operations/execute-pdf-job.ts      Validated inspect/merge/rotate dispatch
+    operations/execute-pdf-job.ts      Validated inspect/merge dispatch
     engines/pdf-lib-adapter.ts         Engine calls and output validation
     engines/pdfjs-renderer.ts          Lazy PDF.js loading, rendering and cleanup
     preview/                          Preview interface, queues and allocation rules
@@ -74,7 +74,6 @@ tests/
   architecture/                       Import resolution, boundaries and cycles
   document-runtime/                   Real PDF operations and worker-client tests
   features/merge-pdfs/                 Pure merge-session regression tests
-  features/rotate-pdf/                 Pure rotate-session and preview tests
   browser/                            Real canvas/download Playwright checks
 
 scripts/create-merge-fixtures.mjs       Synthetic sample PDFs in a temporary folder

@@ -218,7 +218,7 @@ Derived values can be cached for efficiency, but they still come from the same a
 
 ## 7. Follow a real merge from click to download
 
-**Today:** open [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) and [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts). Search for `addFiles`, `processFiles`, `processPageTool` and `mergePdfs`.
+**Today:** open [use-merge-pdfs.ts](../features/merge-pdfs/hooks/use-merge-pdfs.ts), [execute-pdf-job.ts](../lib/document-runtime/operations/execute-pdf-job.ts) and [pdf-lib-adapter.ts](../lib/document-runtime/engines/pdf-lib-adapter.ts). Search for `addFiles`, `merge`, `executePdfJob` and `mergePdfSources`.
 
 Here is the journey in ordinary language:
 
@@ -248,7 +248,7 @@ That is the foundation we want to preserve. Moving PDF generation into another m
 
 ### What happens when you download?
 
-The current screen calls `buildInvoicePdf(data, totals)`, packages its bytes as a PDF Blob, and downloads it. The current writer is still inside the component file; the proposal is to extract it into a business-document module and eventually call it through shared export handling.
+The screen copies the current invoice (`structuredClone`) at the moment you click, passes that snapshot to [`buildInvoicePdf`](../features/gst-invoice/lib/invoice-pdf.ts), and hands the result to the shared `deliverPdf` helper. The writer recalculates totals from the same snapshot, so the PDF cannot disagree with it, and edits made while it renders belong to the next download. If a print tab is blocked, the PDF downloads instead.
 
 There are two separate correctness questions:
 
@@ -299,7 +299,7 @@ Also remember the memory cost: a compressed image file can expand dramatically w
 
 ## 11. What GST filing prep does and does not do
 
-**Today:** [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) handles the workflow UI, and [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) performs the current processing.
+**Today:** [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) handles the workflow UI, and the worker runs the processing in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts).
 
 The modes have distinct purposes:
 
@@ -983,11 +983,11 @@ Explain how a path becomes a particular screen before studying its internal layo
 
 ### Follow one complete document journey
 
-For uploaded PDFs, read [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) with [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts).
+For uploaded PDFs, read [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) with [pdf-lib-page-tools.ts](../lib/document-runtime/engines/pdf-lib-page-tools.ts).
 
 For business documents, start with [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) or [pos-billing.ts](../features/pos-billing/model/pos-billing.ts), then follow the corresponding [invoice](../features/gst-invoice/components/gst-invoice-page.tsx) or [POS](../features/pos-billing/components/pos-billing-page.tsx) screen from state update to preview to export.
 
-For image preparation, read [scan-document-page.tsx](../features/scan/components/scan-document-page.tsx). For composed filing behavior, read [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) with [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts).
+For image preparation, read [scan-document-page.tsx](../features/scan/components/scan-document-page.tsx). For composed filing behavior, read [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) with [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts).
 
 ### Then move into the architectural plan
 

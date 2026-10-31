@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
+import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib"
 
@@ -151,9 +153,26 @@ test("leaving the route releases the preview and transform workers", async ({ pa
   await expect.poll(() => page.evaluate(() => Object.values(window.__workers).reduce((sum, count) => sum + count, 0))).toBe(0)
 })
 
-test("other page tools still use the existing processing path", async ({ page }) => {
+test("other page tools keep their own screen", async ({ page }) => {
   await page.goto("/tools/flip-mirror")
   await expect(page.getByRole("button", { name: "Flip & download" })).toBeVisible()
+})
+
+test("a locked PDF is unlocked before rotating", async ({ page }) => {
+  const load = createRequire(join(process.cwd(), "package.json"))
+  const wasm = load.resolve("@neslinesli93/qpdf-wasm/dist/qpdf.wasm")
+  const qpdf = await load("@neslinesli93/qpdf-wasm")({ locateFile: () => wasm, noInitialRun: true })
+  qpdf.FS.writeFile("/p.pdf", await fixture([0, 90]))
+  const exitCode = process.exitCode
+  try { qpdf.callMain(["--encrypt", "pw", "owner", "256", "--", "/p.pdf", "/l.pdf"]) } catch { /* exit */ } finally { process.exitCode = exitCode }
+  await picker(page).setInputFiles({ name: "locked.pdf", mimeType: "application/pdf", buffer: Buffer.from(qpdf.FS.readFile("/l.pdf")) })
+  const dialog = page.getByRole("dialog", { name: "Enter the password" })
+  await dialog.getByPlaceholder("PDF password").fill("pw")
+  await dialog.getByRole("button", { name: "Unlock" }).click()
+  await expect(page.getByText("Unlocked locally. Choose an angle, then rotate.")).toBeVisible()
+  const rotated = await downloadedPdf(page, () => page.getByRole("button", { name: "Rotate & download", exact: true }).click())
+  expect(rotated.name).toBe("locked-rotated.pdf")
+  expect(rotated.pdf.getPages().map((item) => item.getRotation().angle)).toEqual([90, 180])
 })
 
 for (const theme of ["light", "dark"]) {

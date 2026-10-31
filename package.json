@@ -7,10 +7,12 @@
   },
   "scripts": {
     "assets:pdfjs": "node scripts/sync-pdfjs-assets.mjs",
-    "predev": "npm run assets:pdfjs",
+    "assets:qpdf": "node scripts/sync-qpdf-assets.mjs",
+    "predev": "npm run assets:pdfjs && npm run assets:qpdf",
     "dev": "next dev",
-    "prebuild": "npm run assets:pdfjs",
+    "prebuild": "npm run assets:pdfjs && npm run assets:qpdf",
     "build": "next build --webpack",
+    "postbuild": "node scripts/build-service-worker.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --experimental-test-isolation=none --test tests/architecture/*.test.ts tests/document-runtime/*.test.ts tests/features/*/*.test.ts",
@@ -21,6 +23,7 @@
     "check": "npm run test && npm run typecheck && npm run lint"
   },
   "dependencies": {
+    "@neslinesli93/qpdf-wasm": "0.3.0",
     "@radix-ui/react-avatar": "1.2.6",
     "@radix-ui/react-collapsible": "1.1.20",
     "@radix-ui/react-dialog": "1.1.23",
@@ -29,11 +32,12 @@
     "@radix-ui/react-slot": "1.3.3",
     "@radix-ui/react-tooltip": "1.2.16",
     "@vercel/analytics": "^2.0.1",
+    "@xyflow/react": "12.12.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.49.0",
-    "next": "^16.4.0",
+    "next": "^16.4.3",
     "next-themes": "^0.4.6",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.4.299",
@@ -51,7 +55,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.4.0",
+    "eslint-config-next": "^16.4.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

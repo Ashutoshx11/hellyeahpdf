@@ -12,8 +12,8 @@ Changing the angle or replacing the file clears the old result, its **Download a
 
 | Responsibility | File |
 | --- | --- |
-| `pdf.rotate` request, `RotationAngle`, validation and result checks | [contracts.ts](../lib/document-runtime/contracts.ts) |
-| In-place page rotation and output verification | [pdf-lib-adapter.ts](../lib/document-runtime/engines/pdf-lib-adapter.ts) |
+| `pdf.rotate` request (`rotation`, a `PdfRotation`), validation and result checks | [contracts.ts](../lib/document-runtime/contracts.ts) |
+| In-place page rotation and output verification (page count and every page's angle) | [pdf-lib-adapter.ts](../lib/document-runtime/engines/pdf-lib-adapter.ts) |
 | Operation dispatch | [execute-pdf-job.ts](../lib/document-runtime/operations/execute-pdf-job.ts) |
 | Revision, job and result state | [rotate-session.ts](../features/rotate-pdf/model/rotate-session.ts) |
 | Original and result preview selection | [rotate-preview.ts](../features/rotate-pdf/model/rotate-preview.ts) |
@@ -22,7 +22,7 @@ Changing the angle or replacing the file clears the old result, its **Download a
 
 The adapter rotates pages inside the loaded document instead of copying them into a new one. The old path copied pages into an empty document, which dropped document-level data such as the title. A test now checks that the title survives.
 
-The legacy `rotatePdf` helper and the rotate entries in the page-management screen are deleted, not kept beside the new path. Other page tools still use [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts).
+The legacy `rotatePdf` helper and the rotate entries in the page-management screen are deleted, not kept beside the new path. When this PR was merged into `main`, the other page tools had since moved onto the same worker (with a shared engine in [pdf-lib-page-tools.ts](../lib/document-runtime/engines/pdf-lib-page-tools.ts)); Rotate keeps this dedicated screen because of its previews.
 
 ## Verify it
 
@@ -31,11 +31,11 @@ npm run check
 npm run build
 ```
 
-Run the browser suite against the development server with `npm run test:browser`. Then run it against the production build, because worker delivery differs there:
+`npm run test:browser` starts the production build itself after `npm run build`. To test a server you already run, including `next dev` (use `localhost`):
 
 ```bash
-npm start -- --hostname 127.0.0.1 --port 3100
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:browser
+npm run dev
+PLAYWRIGHT_BASE_URL=http://localhost:3000 npm run test:browser
 ```
 
 `npm test` covers the angle arithmetic, including 270° on a page already at 180°, plus page size, text, title, file name, request validation and stale-result handling. [rotate-preview.spec.ts](../tests/browser/rotate-preview.spec.ts) checks downloaded angles, canvas orientation, invalidation after an angle change, malformed-file recovery, cancellation of a 4,000-page rotation, worker cleanup on navigation, and mobile layout in both themes.
@@ -44,5 +44,5 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:browser
 
 - One file at a time, every page, clockwise only. There is no per-page selection.
 - The output keeps the document title. Bookmarks, forms and signatures are not tested and are not guaranteed.
-- Protected files are not unlocked.
+- Locked PDFs are unlocked after reading, with the shared password prompt (an empty password is tried first).
 - The same 250 MB file limit and three-minute timeout as Merge apply. These are input guards, not a device guarantee.

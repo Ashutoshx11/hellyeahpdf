@@ -17,6 +17,10 @@
 
 # Generated from the pinned pdfjs-dist dependency by predev/prebuild.
 /public/pdfjs/
+# Generated from the pinned qpdf-wasm dependency by predev/prebuild.
+/public/qpdf/
+# Generated for each build by scripts/build-service-worker.mjs.
+/public/sw.js
 
 # next.js
 /.next/

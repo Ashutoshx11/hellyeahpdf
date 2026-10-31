@@ -11,7 +11,7 @@ type ToolGraphicProps = {
 }
 
 export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: ToolGraphicProps) {
-  if (isFeature || toolName === "Edit PDF & Add Signature" || toolName === "Edit PDF") {
+  if (toolName === "Edit PDF & Add Signature" || toolName === "Edit PDF" || (isFeature && toolName === "Sign PDF")) {
     return <SignatureCardGraphic className={className} />
   }
 
@@ -36,6 +36,7 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: 
       return <WorkflowBuilderGraphic className={className} />
     case "Document to PDF":
       return <DocToPdfGraphic className={className} />
+    case "Unlock PDF":
     case "Protect PDF":
       return <ProtectPdfGraphic className={className} />
     case "Redact PDF":

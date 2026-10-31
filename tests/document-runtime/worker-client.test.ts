@@ -147,9 +147,9 @@ test("factory failure, postMessage failure and dispose never leave a job busy", 
 
 test("a rotate request reaches the worker with its angle and resolves with the artifact", async () => {
   const { client, workers } = setup()
-  const job: PdfJobRequest = { ...request(), operation: "pdf.rotate", angle: 270 }
+  const job: PdfJobRequest = { ...request(), operation: "pdf.rotate", rotation: 270 }
   const pending = client.run(job)
-  assert.equal((workers[0].requests[0] as PdfJobRequest & { angle: number }).angle, 270)
+  assert.equal((workers[0].requests[0] as PdfJobRequest & { rotation: number }).rotation, 270)
   const artifact = { blob: new Blob(["pdf"], { type: "application/pdf" }), fileName: "a-rotated.pdf", pageCount: 1, sourceIds: ["A"] }
   workers[0].emit({ ...job, kind: "complete", operation: "pdf.rotate", artifact })
   const result = await pending

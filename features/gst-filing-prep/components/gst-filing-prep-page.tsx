@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   PiArrowDown,
   PiArrowUp,
@@ -24,16 +24,22 @@ import {
 import { toast } from "sonner"
 
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
+import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import {
   GST_PORTAL_PRESETS,
-  downloadGstOutputs,
+  filingOperation,
+  filingOutputs,
   type AnnexureMapping,
   type GstPortalPreset,
   type GstPrepInput,
   type GstPrepMode,
   type GstPrepOptions,
   type GstPrepOutput,
-} from "../lib/gst-filing-tools"
+} from "../model/gst-filing"
 
 const modeOptions: Array<{ value: GstPrepMode; label: string; helper: string; icon: typeof PiFilePdf }> = [
   { value: "single", label: "Single filing", helper: "Merge, select pages and fit one filing set to portal limits.", icon: PiFilePdf },
@@ -47,6 +53,8 @@ const initialOptions: GstPrepOptions = {
   splitOversized: true,
   addPageNumbers: false,
   labelPosition: "top-right",
+  // Off by default so prepared files stay byte-identical to the sources unless the user opts in.
+  compression: "lossless",
 }
 
 function formatBytes(bytes: number) {
@@ -55,8 +63,18 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`
 }
 
-function downloadOne(output: GstPrepOutput) {
-  void downloadGstOutputs([output])
+function jobRequest(operation: PdfOperationOptions, sources: Array<{ id: string; file: File }>): PdfJobRequest {
+  return { version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, ...operation, sources }
+}
+
+function workerProgress(event: PdfProgress) {
+  if (event.stage === "saving") return 72
+  if (event.stage === "validating") return 92
+  return event.total ? 6 + Math.round(((event.completed ?? 0) / event.total) * 60) : 10
+}
+
+function errorMessage(caught: unknown) {
+  return caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message
 }
 
 function Toggle({ checked, onChange, label, helper }: { checked: boolean; onChange: (checked: boolean) => void; label: string; helper: string }) {
@@ -80,6 +98,15 @@ export function GstFilingPrepPage() {
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const clientRef = useRef<PdfWorkerClient | null>(null)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
+
+  useEffect(() => () => clientRef.current?.dispose(), [])
+
+  function client() {
+    if (!clientRef.current) clientRef.current = new PdfWorkerClient()
+    return clientRef.current
+  }
 
   const selectedMode = modeOptions.find((item) => item.value === mode) ?? modeOptions[0]
   const portal = GST_PORTAL_PRESETS[options.portal]
@@ -121,24 +148,20 @@ export function GstFilingPrepPage() {
     try {
       const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
       if (pdfFiles.length !== incoming.length) throw new Error("Only PDF documents can be added here.")
-      if (pdfFiles.some((file) => file.size > 250 * 1024 * 1024)) throw new Error("Keep each source PDF below 250 MB.")
-      const { PDFDocument } = await import("pdf-lib")
-      const inspected: GstPrepInput[] = []
-      for (const file of pdfFiles) {
-        try {
-          const bytes = new Uint8Array(await file.arrayBuffer())
-          const document = await PDFDocument.load(bytes, { updateMetadata: false })
-          inspected.push({ id: crypto.randomUUID(), file, bytes, pageCount: document.getPageCount() })
-        } catch {
-          throw new Error(`“${file.name}” is locked, damaged, or not a valid PDF.`)
-        }
-      }
-      const next = [...files, ...inspected].slice(0, 30)
-      if (next.reduce((sum, item) => sum + item.file.size, 0) > 500 * 1024 * 1024) throw new Error("Keep the combined working set below 500 MB.")
+      const request = jobRequest({ operation: "pdf.inspect" }, pdfFiles.map((file) => ({ id: crypto.randomUUID(), file })))
+      // Check count and size limits before the worker reads any bytes.
+      validatePdfSources([...files, ...request.sources])
+      const worker = client()
+      // Locked statements and notices are unlocked here, asking for a password only when one is needed.
+      const outcome = await inspectAndUnlock((job) => worker.run(job), request.sources, askPassword)
+      const inspected: GstPrepInput[] = outcome.ready
+      const next = [...files, ...inspected]
       setFiles(next)
-      if (files.length + inspected.length > 30) toast.info("The workspace accepts up to 30 source PDFs at once")
+      if (outcome.unlocked.length) toast.success(`Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}`)
+      if (outcome.skipped.length) toast.info(`Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password)`)
+      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Those PDFs could not be opened.")
+      setError(errorMessage(caught))
     } finally {
       setIsReading(false)
     }
@@ -168,22 +191,45 @@ export function GstFilingPrepPage() {
     setOutputs([])
     setError(null)
     try {
-      const { processGstFiling } = await import("../lib/gst-filing-tools")
-      const prepared = await processGstFiling(mode, files, options, mappings, setProgress)
+      const request = jobRequest(filingOperation(mode, options, mappings), files.map(({ id, file }) => ({ id, file })))
+      const result = await client().run(request, (event) => setProgress(workerProgress(event)))
+      if (result.operation !== "pdf.prepare-filing") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      const prepared = filingOutputs(mode, result.artifacts, result.labelledPages)
+      setProgress(100)
       setOutputs(prepared)
       const allReady = prepared.every((output) => output.withinLimit) && prepared.length <= portal.fileLimit
       if (allReady) toast.success(`${prepared.length} portal-ready file${prepared.length === 1 ? "" : "s"} created`)
       else toast.warning("Prepared files need a quick limit review")
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The filing set could not be prepared.")
+      setError(errorMessage(caught))
       setProgress(0)
     } finally {
       setIsProcessing(false)
     }
   }
 
+  function downloadOne(output: GstPrepOutput) {
+    try { downloadPdfArtifact(output.blob, output.fileName) } catch {
+      setError("The download could not start. Please try again.")
+    }
+  }
+
+  async function downloadAll() {
+    if (outputs.length === 1) return downloadOne(outputs[0])
+    try {
+      // Packaging reuses the shared ZIP operation, which also keeps same-named parts apart.
+      const sources = outputs.map((output) => ({ id: output.id, file: new File([output.blob], output.fileName, { type: "application/pdf" }) }))
+      const result = await client().run(jobRequest({ operation: "pdf.zip", mode: "originals" }, sources))
+      if (!("artifact" in result)) throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      downloadPdfArtifact(result.artifact.blob, "gst-filing-ready.zip")
+    } catch (caught) {
+      setError(errorMessage(caught))
+    }
+  }
+
   return (
     <div className="gst-filing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
+      {passwordDialog}
       <div className="mx-auto isolate overflow-hidden">
         <header className="relative z-20 flex min-h-12 flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2 dark:border-white/[0.07] md:px-4">
           <div className="flex min-w-0 items-center gap-2 pr-1"><PiClipboardText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><h1 className="truncate text-xs font-semibold text-foreground">GST Filing Prep</h1></div>
@@ -232,10 +278,13 @@ export function GstFilingPrepPage() {
 
               {outputs.length ? (
                 <section className="mt-7" aria-labelledby="filing-results-heading">
-                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadGstOutputs(outputs)}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
+                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadAll()}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
                   <div className="divide-y divide-border/70">
                     {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
+                  {outputs.some((output) => !output.withinLimit) && options.compression !== "strong" ? (
+                    <p className="mt-3 flex gap-2 text-[10px] leading-4 text-amber-700 dark:text-amber-300"><PiWarningCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Still over the limit? Set image compression to {options.compression === "lossless" ? "Balanced" : "Strong"} and prepare again; scanned pages usually shrink a lot.</p>
+                  ) : null}
                 </section>
               ) : null}
             </div>
@@ -249,6 +298,8 @@ export function GstFilingPrepPage() {
               {mode === "single" ? <SingleOptions options={options} onChange={updateOptions} totalPages={totalPages} /> : null}
               {mode === "batch" ? <BatchOptions options={options} onChange={updateOptions} /> : null}
               {mode === "annexure" ? <AnnexureOptions options={options} onChange={updateOptions} mappings={mappings} onMappings={(next) => { setMappings(next); setOutputs([]); setError(null) }} totalPages={totalPages} /> : null}
+
+              <CompressionOption value={options.compression} onChange={(compression) => updateOptions({ compression })} />
 
               <div className="mt-6 border-t border-border/70 pt-5">
                 <p className="text-[10px] font-medium text-foreground">Portal check</p>
@@ -276,6 +327,27 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
 
 function ReadinessRow({ good, label }: { good: boolean; label: string }) {
   return <div className="flex items-center gap-2 text-[10px] text-muted-foreground">{good ? <PiCheckCircle className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-300" /> : <PiInfo className="size-3.5 shrink-0 text-amber-700 dark:text-amber-300" />}<span>{label}</span></div>
+}
+
+function CompressionOption({ value, onChange }: { value: GstPrepOptions["compression"]; onChange: (value: GstPrepOptions["compression"]) => void }) {
+  const notes = {
+    lossless: "Pages stay exactly as they are.",
+    balanced: "Scans and photos become JPEG (quality 75, ≤ 2500 px). Text stays sharp.",
+    strong: "Smallest files (quality 50, ≤ 1500 px). Check that small print is still readable.",
+  }
+  return (
+    <div className="py-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-foreground">Image compression</p>
+        <div className="flex rounded-lg border border-border/80 p-0.5 dark:border-white/10" role="group" aria-label="Image compression">
+          {(["lossless", "balanced", "strong"] as const).map((level) => (
+            <button type="button" key={level} aria-pressed={value === level} onClick={() => onChange(level)} className={`h-7 rounded-md px-2.5 text-[9px] font-medium transition-[background-color,color] duration-75 ${value === level ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`}>{level === "lossless" ? "Off" : level === "balanced" ? "Balanced" : "Strong"}</button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">{notes[value]}</p>
+    </div>
+  )
 }
 
 function SingleOptions({ options, onChange, totalPages }: { options: GstPrepOptions; onChange: (patch: Partial<GstPrepOptions>) => void; totalPages: number }) {

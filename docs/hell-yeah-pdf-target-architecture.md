@@ -513,7 +513,7 @@ For POS history, export the selected finalized `PosReceipt` snapshot. A new acti
 
 ### Page-management tools
 
-Today, [page-management UI](../features/page-management/components/page-management-tool-page.tsx) dynamically imports `processPageTool` from [pdf-page-tools](../features/page-management/lib/pdf-page-tools.ts). Its input type includes bytes and a live `PDFDocument`.
+Done: [page-management UI](../features/page-management/components/page-management-tool-page.tsx) now registers sources and sends validated options to worker operations in [pdf-lib-page-tools.ts](../lib/document-runtime/engines/pdf-lib-page-tools.ts). The worker owns every `PDFDocument`. The paragraphs below record the original reasoning.
 
 Proposed change: the screen registers source files and sends validated options to operations. The worker constructs/owns `PDFDocument` handles and returns artifacts. Preserve existing ordering, page-range semantics and ZIP naming through fixture tests before replacing the old call.
 
@@ -523,7 +523,7 @@ Do not move a live engine object through the worker boundary. Reopening a source
 
 Today, [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) defines domain data and calculations, while [gst-invoice-page.tsx](../features/gst-invoice/components/gst-invoice-page.tsx) contains the PDF writer and UI.
 
-Extract the existing `buildInvoicePdf` into a business-document writer that accepts a captured `GstInvoiceData` snapshot and its consistent calculated totals. Keep the domain calculator authoritative and test that the writer's totals correspond to the same snapshot. Share preview/form updates through domain state, not worker events.
+Done: the writer lives in [invoice-pdf.ts](../features/gst-invoice/lib/invoice-pdf.ts), recalculates totals from the captured snapshot, and exports through the shared `deliverPdf` helper (download, print, or download when print is blocked). Original plan: extract the existing `buildInvoicePdf` into a business-document writer that accepts a captured `GstInvoiceData` snapshot and its consistent calculated totals. Keep the domain calculator authoritative and test that the writer's totals correspond to the same snapshot. Share preview/form updates through domain state, not worker events.
 
 Changing arithmetic representation, rounding policy or GST calculation rules is separate work. A runtime refactor should not quietly alter business calculations.
 
@@ -531,7 +531,7 @@ Changing arithmetic representation, rounding policy or GST calculation rules is 
 
 Today, [pos-billing.ts](../features/pos-billing/model/pos-billing.ts) defines bill/product/receipt types and calculation helpers. [pos-billing-page.tsx](../features/pos-billing/components/pos-billing-page.tsx) owns the live sale, held bills, payment flow, finalized receipt snapshot and PDF generation.
 
-Extract `buildReceiptPdf` without changing the sale/payment state machine. Preserve the deep-captured receipt meaning in `completeSale`. Route final receipt download/print through shared export handling, and keep draft receipt previews identified separately from completed-sale artifacts.
+Done: [receipt-pdf.ts](../features/pos-billing/lib/receipt-pdf.ts) writes from the finalized receipt only, and `createPosReceipt` in the model makes the deep copy that `completeSale` uses. Original plan: extract `buildReceiptPdf` without changing the sale/payment state machine. Preserve the deep-captured receipt meaning in `completeSale`. Route final receipt download/print through shared export handling, and keep draft receipt previews identified separately from completed-sale artifacts.
 
 ### Scan
 
@@ -541,7 +541,7 @@ Extract image preparation/PDF assembly where appropriate. A worker implementatio
 
 ### GST filing prep
 
-Today, [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) provides merge/select, numbering, manual annexure labeling, size-based page grouping and downloads. [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
+Done: filing prep now runs as one `pdf.prepare-filing` worker job in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts), reusing the shared open/verify helpers; the ZIP download reuses `pdf.zip`. Portal presets stay in [gst-filing.ts](../features/gst-filing-prep/model/gst-filing.ts). Optional image compression (Off / Balanced / Strong, default Off) now runs after labels and numbering and before the byte-cap split, using the same engine as Compress PDF, so step 4 below is implemented. [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
 
 The target sequence is:
 
@@ -560,6 +560,8 @@ Current SCN/APL presets are application settings, not a verified legal/portal sp
 Automatic annexure-index extraction is not the current manual labeling implementation. If added, show detected mappings for user review, retain page-reference conventions, and handle scanned indexes/OCR separately. Never stamp guessed mappings invisibly.
 
 ### Workflows and placeholder routes
+
+Done: the builder's **PDF workflow** tab is a visual node canvas modelled on BentoPDF's workflow editor, drawn with React Flow (`@xyflow/react`, MIT) because BentoPDF's Rete.js setup targets Lit rather than React. [workflow-graph.ts](../features/workflows/model/workflow-graph.ts) holds the node catalog (PDF/Images input; Merge, Rotate, Choose pages, Flip, Crop, Pages per sheet, Split; Compress; Protect; Download), connection rules (forward only, no loops), validation against the worker contract, and the runner. Like BentoPDF, only nodes that lead to a Download run, a node given several PDFs applies to each, Merge combines everything connected (top to bottom on the canvas), and Protect may only feed Downloads. Unlike BentoPDF, every step is a worker job, independent branches keep going when another branch fails, and Download nodes are ordered by canvas position. Workflows save locally or export/import as JSON with Protect passwords blanked; list recipes from the earlier builder appear under Load, converted to graphs without rewriting their stored copies.
 
 The current [workflow builder](../features/workflows/components/workflow-builder-page.tsx) stores scan recipes and navigates to the scanner. It is not yet a general PDF operation executor.
 
@@ -686,6 +688,8 @@ Distinguish first visit, engine downloading, engine ready, cached offline ready 
 
 Cache keys must use full build identity. Update caches deliberately; don't delete a build that a running job still depends on. Test a fresh deployment, a warm reload, no-network use and upgrade from a previous cached build. Offline support is a separate delivery milestone, not an automatic consequence of browser processing.
 
+**Implemented (opt-in).** *Offline use* in the workspace settings registers `/sw.js`, which `npm run build` generates from [the template](../scripts/service-worker.template.js) via [build-service-worker.mjs](../scripts/build-service-worker.mjs). The cache is named `hyp-<Next BUILD_ID>` and is filled with exactly that build's prerendered pages, `/_next/static` files and `/public` assets (pdf.js, qpdf, images; about 13 MB), fetched fresh; one failed file fails the install, so "Available offline" always means a complete, consistent build. Pages are network-first (online users always get the live build) with the cache as the offline fallback; static and engine files are cache-first. A new deploy installs alongside and waits — no `skipWaiting` — so tabs keep the build they started with; the setting shows "Reload to update", and the old cache is deleted only when the new build takes over. Turning the setting off unregisters the worker and deletes every `hyp-` cache. Compared with BentoPDF's service worker (hand-bumped cache name, runtime caching, immediate `skipWaiting`), this trades automatic updates for consistency. [offline.spec.ts](../tests/browser/offline.spec.ts) covers the fresh install, merge and unlock with no network, and an upgrade from a previous cached build.
+
 ## 19. Tests that prove user outcomes
 
 The following is a proposed verification plan, not a report of executed tests.
@@ -721,9 +725,9 @@ Use unit tests for pure contracts/calculations, adapter integration tests for ac
 | [workspace route](<../app/(workspace)/[...slug]/page.tsx>) | Known route generation and parameter handling. | Keep catalog imports lightweight; no engine imports for route discovery. |
 | [workspace-shell.tsx](../components/workspace/workspace-shell.tsx) | Sidebar, theme, fonts and navigation behavior. | Only expose visible job state if background-job support is deliberately added. |
 | [workspace-page.tsx](../app/(workspace)/_components/workspace-page.tsx) | Current working route/component mapping. | Connect migrated tools; distinguish unavailable placeholder capabilities. |
-| [pdf-page-tools.ts](../features/page-management/lib/pdf-page-tools.ts) | Tested page transformation semantics. | Extract operations/adapters; stop requiring UI-held live engine instances. |
+| `pdf-page-tools.ts` (removed; now worker operations) | Tested page transformation semantics. | Extract operations/adapters; stop requiring UI-held live engine instances. |
 | [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) | Upload/options/results interaction. | Register sources, submit jobs and consume artifacts/progress through the runtime. |
-| [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) | Reviewed labels, page grouping and oversize results. | Compose shared operations; move browser download effects to export helpers. |
+| `gst-filing-tools.ts` (removed; now a worker operation) | Reviewed labels, page grouping and oversize results. | Compose shared operations; move browser download effects to export helpers. |
 | [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) | Minimal setup/review/results workflow and theme. | Track one filing run with explicit per-step/input results. |
 | [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) | Typed invoice model and calculation authority. | Add snapshot/revision integration without changing tax policy. |
 | [gst-invoice-page.tsx](../features/gst-invoice/components/gst-invoice-page.tsx) | Guided editing and direct preview interactions. | Extract writer; route exports through snapshot-aware controller; preserve drafts. |

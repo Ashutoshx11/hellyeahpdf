@@ -72,7 +72,7 @@ These files contain synthetic content only. They are not placed in the public si
 7. Cancel a merge. Confirm no cancelled output becomes the current result, files remain selected and another merge can run. Tiny inputs can finish too quickly to click Cancel; that is normal.
 8. While work is active, confirm add/remove/reorder controls are locked. Navigate away and return: there should be no late result or permanently busy state. Returning starts a new empty merge context.
 9. Test light/dark mode and a narrow viewport. Reordering controls should remain accessible on mobile.
-10. Try the existing Rotate PDF page too; its separate processing path should still work.
+10. Try Rotate PDF too: it now uses the same worker (`pdf.rotate`) and should download `<name>-rotated.pdf`.
 
 The shared theme toggle also received a hydration fix: a saved light preference previously changed the first client icon/label relative to server HTML. The initial render now matches before resolving the theme, and the toggle uses Phosphor icons.
 
@@ -104,9 +104,15 @@ An additional production-browser check cancelled a genuinely active merge after 
 
 - Up to 30 PDFs; 250 MB per file and 500 MB combined. These are input guards, not a guarantee that a low-memory device can process the maximum safely.
 - One inspection or merge job at a time, with a three-minute timeout. Retry may need a smaller selection on a slow device.
-- Protected files are not unlocked; no password UI or password storage was added.
+- Locked PDFs are unlocked with qpdf (`pdf.unlock`, see below). Passwords are typed into a dialog, used once in the worker, and never stored.
 - Output is reopened and its page count checked. This does not certify visual fidelity, bookmarks, forms, signatures or every PDF structure. Those are not guaranteed to be preserved.
 - The original worker slice did not add a renderer; the subsequent preview milestone adds PDF.js separately. Image-aware compression, OCR, a general workflow executor, global runtime provider and persistent project archive remain unimplemented.
 - No document uploads, new external processing service or production deployment is part of these local changes.
 
-Next, test representative real-world documents and devices, including the new preview path, before extending the runtime to more operations.
+Every page tool now runs on this worker: rotate, split, organize, flip, crop, pages per sheet, alternate mix, PDF to ZIP and optimize. Split and PDF to ZIP can return a ZIP artifact; same-named files inside a ZIP get `-2`, `-3` suffixes instead of overwriting each other. GST filing prep runs here too as `pdf.prepare-filing`: the worker gets only a byte cap (presets stay in the feature), returns each part with a `withinLimit` verdict, and the ZIP download reuses `pdf.zip`.
+
+Images → PDF runs here too as `pdf.from-images`. JPG and PNG are embedded byte-for-byte; EXIF rotations 3/6/8 become page `/Rotate` so phone photos stay upright without re-compression. WebP, GIF, BMP, AVIF and mirrored JPEGs are decoded with `createImageBitmap` + `OffscreenCanvas` inside the worker and embedded as lossless PNG; browsers without those get a clear "use a JPG or PNG copy" error. HEIC is detected by file signature and rejected with export instructions. Limits: 100 images, 50 MB each, 500 MB combined.
+
+Compress PDF (`pdf.optimize` with a `level`) also runs here. *Lossless* only re-saves the structure. *Balanced* (JPEG quality 0.75, longest side ≤ 2500 px) and *Strong* (0.5, ≤ 1500 px) — the same pairs BentoPDF uses for its image presets — re-encode 8-bit RGB/gray photos and scans (JPEG, Flate, and Flate with PNG predictors) with `createImageBitmap` + `OffscreenCanvas` in the worker. Masks, CMYK, indexed, 16-bit, `/Decode` and tiny images keep their exact bytes; a re-encode is used only if it saves at least 10%, EXIF is stripped before decoding so the browser can't rotate a PDF image, and the output is never larger than the input. Text, fonts and vector drawings are never touched. BentoPDF's own PDF compressor (`hyper-compress-wasm`) is AGPL-3.0, so it was studied but not used. Saved recipes from before levels existed keep their lossless meaning.
+
+Locked PDFs: `pdf.unlock` runs [qpdf](https://github.com/qpdf/qpdf) 12.2 (Apache-2.0) compiled to WebAssembly by `@neslinesli93/qpdf-wasm` 0.3.0 (ISC). `npm run assets:qpdf` copies the pinned `qpdf.wasm` to `/public/qpdf/<version>/`; the worker loads it only when a locked file appears. Encryption is detected with pdf-lib plus a scan for the `/Encrypt` key (pdf-lib often fails on encrypted object streams before it can say "encrypted"; BentoPDF uses the same key scan). Every tool that reads PDFs — page tools, Merge, GST filing prep, and the Unlock PDF page — first tries an empty password, so files that only restrict printing/editing open silently, then asks with a dialog until the password works or the user skips the file. BentoPDF unlocks with cpdf/PyMuPDF, which are AGPL, so they were not used. `next.config.ts` maps `fs`/`path`/`crypto` to an empty module in browser bundles (webpack `resolve.fallback`, Turbopack `resolveAlias`) because qpdf's Emscripten loader references them behind a Node-only branch. The Workflow Builder reads and unlocks PDFs when they are added to a recipe, so runs never stop on a locked input.

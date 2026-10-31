@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { PdfJobRequest, PdfJobResult, PdfOperation } from "../../../lib/document-runtime/contracts.ts"
+import type { PdfJobRequest, PdfJobResult } from "../../../lib/document-runtime/contracts.ts"
 import { createMergeState, mergeSessionReducer, type MergeState } from "../../../features/merge-pdfs/model/merge-session.ts"
 
 function readyState() {
   return mergeSessionReducer(createMergeState(), { type: "add", sources: ["A", "B"].map((id) => ({ id, file: new File([id], "same.pdf"), pageCount: 1 })) })
 }
 
-function request(state: MergeState, operation: Exclude<PdfOperation, "pdf.rotate"> = "pdf.merge"): PdfJobRequest {
+function request(state: MergeState, operation: "pdf.inspect" | "pdf.merge" = "pdf.merge"): PdfJobRequest {
   return { version: 1, jobId: "job-1", sessionId: "session-1", revision: state.revision, operation, sources: state.sources }
 }
 
@@ -88,4 +88,22 @@ test("inspection errors stay attached to their source, not another same-named fi
   assert.equal(state.sources[0].error?.code, "INVALID_PDF")
   assert.equal(state.sources[1].pageCount, 2)
   assert.equal(state.sources[1].error, undefined)
+})
+
+test("an unlocked source keeps its place and identity, and stale output is cleared", () => {
+  let state = mergedState()
+  state = mergeSessionReducer(state, { type: "add", sources: [{ id: "C", file: new File(["locked"], "locked.pdf"), pageCount: null, error: { code: "PASSWORD_PROTECTED", message: "locked" } }] })
+  const revision = state.revision
+  const opened = new File(["opened"], "locked.pdf", { type: "application/pdf" })
+  state = mergeSessionReducer(state, { type: "unlocked", id: "C", file: opened, pageCount: 4 })
+  assert.deepEqual(state.sources.map((source) => [source.id, source.pageCount, source.error ?? null]), [["A", 1, null], ["B", 1, null], ["C", 4, null]])
+  assert.equal(state.sources[2].file, opened)
+  assert.equal(state.revision, revision + 1)
+  assert.equal(state.output, null)
+  assert.match(state.notice ?? "", /Unlocked locally/)
+
+  const job = request(state)
+  const running = mergeSessionReducer(state, { type: "start", request: job })
+  assert.equal(mergeSessionReducer(running, { type: "unlocked", id: "C", file: opened, pageCount: 4 }), running, "ignored while a job runs")
+  assert.equal(mergeSessionReducer(state, { type: "unlocked", id: "missing", file: opened, pageCount: 1 }), state)
 })

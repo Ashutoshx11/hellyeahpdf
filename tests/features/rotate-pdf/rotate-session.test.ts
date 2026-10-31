@@ -10,7 +10,7 @@ function readyState() {
 
 function request(state: RotateState, operation: "pdf.inspect" | "pdf.rotate" = "pdf.rotate", jobId = "job-1"): PdfJobRequest {
   const base = { version: 1 as const, jobId, sessionId: "session-1", revision: state.revision, sources: [state.source!] }
-  return operation === "pdf.rotate" ? { ...base, operation, angle: state.angle } : { ...base, operation }
+  return operation === "pdf.rotate" ? { ...base, operation, rotation: state.angle } : { ...base, operation }
 }
 
 function complete(job: PdfJobRequest, pageCount = 3): PdfJobResult {

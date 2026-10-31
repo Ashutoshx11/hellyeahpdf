@@ -27,7 +27,7 @@ export function renderSourceThumbnail(blob: Blob, canvas: HTMLCanvasElement, sig
 }
 
 export function previewErrorMessage(error: unknown) {
-  if (error instanceof Error && error.name === "PasswordException") return "This PDF needs a password. Protected-file preview is not supported yet."
+  if (error instanceof Error && error.name === "PasswordException") return "This PDF needs a password. Unlock it first, then preview it."
   if (error instanceof Error && error.name === "InvalidPDFException") return "This PDF could not be previewed. Try another file; your selected originals are unchanged."
   return error instanceof Error && error.message ? error.message : "The preview could not load. Retry, or use the download instead."
 }

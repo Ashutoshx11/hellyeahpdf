@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { documentError, validatePdfSources, type PdfJobRequest, type RotationAngle } from "@/lib/document-runtime/contracts"
+import { documentError, validatePdfSources, type PdfJobRequest, type PdfRotation } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 
 import { createRotateState, rotateSessionReducer, type RotateAction, type RotateSource } from "../model/rotate-session"
 
@@ -15,6 +17,8 @@ export function useRotatePdf() {
   const clientRef = useRef<PdfWorkerClient | null>(null)
   const sessionIdRef = useRef("")
   const mountedRef = useRef(true)
+  const [unlocking, setUnlocking] = useState(false)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
   useEffect(() => {
     mountedRef.current = true
@@ -38,7 +42,7 @@ export function useRotatePdf() {
       version: 1 as const, jobId: crypto.randomUUID(), sessionId: sessionIdRef.current,
       revision: stateRef.current.revision, sources: [{ id: source.id, file: source.file }],
     }
-    return operation === "pdf.rotate" ? { ...base, operation, angle: stateRef.current.angle } : { ...base, operation }
+    return operation === "pdf.rotate" ? { ...base, operation, rotation: stateRef.current.angle } : { ...base, operation }
   }
 
   async function run(request: PdfJobRequest) {
@@ -51,6 +55,7 @@ export function useRotatePdf() {
       })
       if (!mountedRef.current) return
       const next = update({ type: "complete", event: result })
+      if (result.operation === "pdf.inspect" && next.source?.error?.code === "PASSWORD_PROTECTED") await unlockSelected()
       if (result.operation === "pdf.rotate" && next.output?.jobId === result.jobId) {
         try { downloadPdfArtifact(next.output.blob, next.output.fileName) } catch {
           update({ type: "delivery-error", message: "The PDF is ready, but automatic download could not start. Use Download again below." })
@@ -58,6 +63,22 @@ export function useRotatePdf() {
       }
     } catch (error) {
       if (mountedRef.current) update({ type: "failure", job: request, error: documentError(error) })
+    }
+  }
+
+  /** Opens a locked selection, asking for a password only when an empty one doesn't work. */
+  async function unlockSelected() {
+    const source = stateRef.current.source
+    const client = clientRef.current
+    if (!source || !client) return
+    setUnlocking(true)
+    try {
+      const opened = await unlockOne((job) => client.run(job), { id: source.id, file: source.file }, askPassword)
+      if (opened && mountedRef.current) update({ type: "unlocked", id: source.id, file: opened.file, pageCount: opened.pageCount })
+    } catch (error) {
+      if (mountedRef.current) update({ type: "input-error", message: documentError(error).message })
+    } finally {
+      if (mountedRef.current) setUnlocking(false)
     }
   }
 
@@ -83,7 +104,7 @@ export function useRotatePdf() {
     update({ type: "clear" })
   }
 
-  function setAngle(angle: RotationAngle) {
+  function setAngle(angle: PdfRotation) {
     update({ type: "angle", angle })
   }
 
@@ -113,18 +134,18 @@ export function useRotatePdf() {
     }
   }
 
-  const busy = state.job !== null
+  const busy = state.job !== null || unlocking
   const unread = state.source !== null && state.source.pageCount === null
   const canRotate = !busy && state.source !== null && !unread
   const progress = state.progress
   const progressText = progress?.stage === "reading" ? "Reading PDF…"
-    : progress?.stage === "rotating" ? (progress.completed ? `Rotated ${progress.completed} of ${progress.total} pages` : "Opening PDF…")
+    : progress?.stage === "transforming" ? (progress.completed ? `Rotated ${progress.completed} of ${progress.total} pages` : "Opening PDF…")
       : progress?.stage === "saving" ? "Writing rotated PDF…"
         : progress?.stage === "validating" ? "Checking rotated PDF…" : "Starting local PDF worker…"
   const progressPercent = progress?.total ? Math.round((progress.completed! / progress.total) * 100) : null
 
   return {
-    state, busy, unread, canRotate, progressText, progressPercent,
+    state, busy, passwordDialog, unread, canRotate, progressText, progressPercent,
     selectFile, clear, setAngle, cancel, rotate, retryReading, downloadAgain,
   }
 }

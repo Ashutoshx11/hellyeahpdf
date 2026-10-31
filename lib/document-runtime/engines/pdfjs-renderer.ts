@@ -76,7 +76,7 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
           const scale = options.zoom && options.zoom !== "fit" ? options.zoom
             : Math.min(options.width / base.width, options.maximumHeight ? options.maximumHeight / base.height : Infinity)
           const viewport = page.getViewport({ scale })
-          const bitmap = canvasSize(viewport.width, viewport.height, options.pixelRatio ?? 1)
+          const bitmap = canvasSize(viewport.width, viewport.height, options.pixelRatio ?? 1, options.maximumPixels)
           const { canvas } = options
           canvas.width = bitmap.width
           canvas.height = bitmap.height

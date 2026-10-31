@@ -4,8 +4,14 @@ export const PDF_LIMITS = {
   maximumTotalBytes: 500 * 1024 * 1024,
 } as const
 
+export const IMAGE_LIMITS = {
+  maximumFiles: 100,
+  maximumFileBytes: 50 * 1024 * 1024,
+  maximumTotalBytes: 500 * 1024 * 1024,
+} as const
+
 export type DocumentErrorCode =
-  | "INVALID_REQUEST" | "INVALID_PDF" | "PASSWORD_PROTECTED" | "LIMIT_EXCEEDED"
+  | "INVALID_REQUEST" | "INVALID_PDF" | "INVALID_IMAGE" | "PASSWORD_PROTECTED" | "LIMIT_EXCEEDED"
   | "INVALID_OUTPUT" | "WORKER_UNAVAILABLE" | "WORKER_FAILED" | "TIMEOUT" | "CANCELLED" | "BUSY"
 
 export type DocumentError = { code: DocumentErrorCode; message: string }
@@ -22,13 +28,42 @@ export class DocumentJobError extends Error {
 
 export type PdfSource = { id: string; file: File }
 export type JobIdentity = { jobId: string; sessionId: string; revision: number }
-export type RotationAngle = 90 | 180 | 270
-export type PdfOperation = "pdf.inspect" | "pdf.merge" | "pdf.rotate"
-type PdfRequestBase = JobIdentity & { version: 1; sources: PdfSource[] }
-export type PdfJobRequest = PdfRequestBase & (
-  | { operation: "pdf.inspect" | "pdf.merge" }
-  | { operation: "pdf.rotate"; angle: RotationAngle }
-)
+export type PdfRotation = 90 | 180 | 270
+/** lossless: structure only. balanced/strong: also re-encode photos and scans as smaller JPEGs. */
+export type CompressionLevel = "lossless" | "balanced" | "strong"
+export type FilingLabel = { label: string; pages: string }
+export type PdfOperationOptions =
+  | { operation: "pdf.inspect" }
+  | { operation: "pdf.merge" }
+  | { operation: "pdf.optimize"; level?: CompressionLevel }
+  | { operation: "pdf.rotate"; rotation: PdfRotation }
+  | { operation: "pdf.split"; mode: "every" | "ranges"; ranges: string }
+  | { operation: "pdf.organize"; order: string }
+  | { operation: "pdf.flip"; direction: "horizontal" | "vertical" }
+  | { operation: "pdf.crop"; marginMm: number; pageSize: "original" | "a4" | "letter" }
+  | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
+  | { operation: "pdf.alternate"; reverseSecond: boolean }
+  | { operation: "pdf.zip"; mode: "originals" | "pages" }
+  /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
+  | { operation: "pdf.unlock"; password: string }
+  /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
+  | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
+  | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
+  | {
+    operation: "pdf.prepare-filing"
+    mode: "single" | "batch" | "annexure"
+    pageRange: string
+    maxBytes: number
+    splitOversized: boolean
+    addPageNumbers: boolean
+    labelPosition: "top-left" | "top-right"
+    labels: FilingLabel[]
+    /** Shrinks images before splitting to the byte cap; omitted means lossless (no image changes). */
+    compression?: CompressionLevel
+  }
+export type PdfOperation = PdfOperationOptions["operation"]
+type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
+export type PdfJobRequest = PdfJobBase & PdfOperationOptions
 export type PdfInspection =
   | { id: string; status: "ready"; pageCount: number }
   | { id: string; status: "error"; error: DocumentError }
@@ -38,18 +73,35 @@ export type PdfArtifact = {
   fileName: string
   pageCount: number
   sourceIds: string[]
+  /** Set by compression: how many images were found and how many were re-encoded smaller. */
+  compression?: { images: number; recompressed: number }
+  /** Set by unlock: false when the PDF wasn't encrypted, so the original bytes came back unchanged. */
+  wasLocked?: boolean
 }
+
+export type ZipArtifact = {
+  blob: Blob
+  fileName: string
+  fileCount: number
+  sourceIds: string[]
+}
+
+export type DocumentArtifact = PdfArtifact | ZipArtifact
+
+/** One upload-ready part; `withinLimit` compares its actual bytes with the requested cap. */
+export type FilingArtifact = PdfArtifact & { withinLimit: boolean }
 
 export type PdfProgress = JobIdentity & {
   kind: "progress"
-  stage: "reading" | "merging" | "rotating" | "saving" | "validating"
+  stage: "reading" | "merging" | "transforming" | "saving" | "validating" | "packaging"
   completed?: number
   total?: number
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: "pdf.rotate"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -91,21 +143,124 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
   if (total > PDF_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
 }
 
+const operations = new Set<string>([
+  "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect",
+])
+const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+
+function invalidRequest(message: string): never {
+  throw new DocumentJobError("INVALID_REQUEST", message)
+}
+
+function isPageList(value: unknown) {
+  return typeof value === "string" && value.length <= 4_000
+}
+
+function validateOperationOptions(value: Record<string, unknown>) {
+  switch (value.operation) {
+    case "pdf.rotate":
+      if (value.rotation !== 90 && value.rotation !== 180 && value.rotation !== 270) invalidRequest("Choose a rotation of 90°, 180° or 270°.")
+      break
+    case "pdf.split":
+      if ((value.mode !== "every" && value.mode !== "ranges") || !isPageList(value.ranges)) invalidRequest("Choose how to split this PDF.")
+      break
+    case "pdf.organize":
+      if (!isPageList(value.order)) invalidRequest("Enter a page order, such as 3, 1-2.")
+      break
+    case "pdf.flip":
+      if (value.direction !== "horizontal" && value.direction !== "vertical") invalidRequest("Choose a horizontal or vertical flip.")
+      break
+    case "pdf.crop":
+      if (typeof value.marginMm !== "number" || !Number.isFinite(value.marginMm) || value.marginMm < 0 || value.marginMm > 500
+        || (value.pageSize !== "original" && value.pageSize !== "a4" && value.pageSize !== "letter")) invalidRequest("Enter a crop margin and page size.")
+      break
+    case "pdf.pages-per-sheet":
+      if (value.perSheet !== 2 && value.perSheet !== 4) invalidRequest("Choose 2 or 4 pages per sheet.")
+      break
+    case "pdf.alternate":
+      if (typeof value.reverseSecond !== "boolean") invalidRequest("Choose whether to reverse the second PDF.")
+      if (Array.isArray(value.sources) && value.sources.length !== 2) invalidRequest("Add exactly two PDFs to alternate and mix.")
+      break
+    case "pdf.zip":
+      if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
+      break
+    case "pdf.optimize":
+      if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
+      break
+    case "pdf.unlock":
+      if (typeof value.password !== "string" || value.password.length > 1024) invalidRequest("Enter the PDF’s password.")
+      break
+    case "pdf.protect": {
+      const text = (key: string) => typeof value[key] === "string" && (value[key] as string).length <= 1024
+      if (!text("password") || !(value.password as string).length || !text("ownerPassword")
+        || typeof value.allowPrinting !== "boolean" || typeof value.allowCopying !== "boolean" || typeof value.allowEditing !== "boolean") invalidRequest("Enter a password to protect this PDF.")
+      const limited = !value.allowPrinting || !value.allowCopying || !value.allowEditing
+      if (limited && (!value.ownerPassword || value.ownerPassword === value.password)) invalidRequest("Limits need a separate owner password, different from the open password.")
+      break
+    }
+    case "pdf.from-images":
+      if ((value.pageSize !== "image" && value.pageSize !== "a4" && value.pageSize !== "letter")
+        || (value.margin !== "none" && value.margin !== "small" && value.margin !== "large")) invalidRequest("Choose a page size and margin.")
+      break
+    case "pdf.prepare-filing":
+      if ((value.mode !== "single" && value.mode !== "batch" && value.mode !== "annexure") || !isPageList(value.pageRange)
+        || !Number.isSafeInteger(value.maxBytes) || Number(value.maxBytes) <= 0
+        || typeof value.splitOversized !== "boolean" || typeof value.addPageNumbers !== "boolean"
+        || (value.labelPosition !== "top-left" && value.labelPosition !== "top-right")
+        || (value.compression !== undefined && value.compression !== "lossless" && value.compression !== "balanced" && value.compression !== "strong")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
+      if (!Array.isArray(value.labels) || value.labels.length > 100 || !value.labels.every((item: unknown) => isRecord(item)
+        && typeof item.label === "string" && item.label.length <= 80 && isPageList(item.pages))) invalidRequest("Keep annexure labels under 80 characters, with up to 100 labels.")
+      break
+  }
+  if (singleSourceOperations.has(String(value.operation)) && Array.isArray(value.sources) && value.sources.length > 1) {
+    invalidRequest("Choose one PDF for this tool.")
+  }
+}
+
+const imageExtensions = /\.(jpe?g|png|webp|gif|bmp|avif)$/i
+
+export function validateImageSources(sources: PdfSource[]) {
+  if (sources.length < 1) throw new DocumentJobError("INVALID_REQUEST", "Add at least 1 image to continue.")
+  if (sources.length > IMAGE_LIMITS.maximumFiles) throw new DocumentJobError("LIMIT_EXCEEDED", "Choose no more than 100 images.")
+  const ids = new Set<string>()
+  let total = 0
+  for (const source of sources) {
+    if (!isRecord(source) || typeof source.id !== "string" || !source.id || ids.has(source.id)
+      || !(source.file instanceof Blob) || typeof source.file.name !== "string") {
+      throw new DocumentJobError("INVALID_REQUEST", "The selected images could not be read. Please select them again.")
+    }
+    ids.add(source.id)
+    const file = source.file
+    if (/\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/.test(file.type)) {
+      throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is a HEIC photo, which browsers can’t read. Export it as JPG first (on iPhone: Settings → Camera → Formats → Most Compatible).`)
+    }
+    if (!file.type.startsWith("image/") && !imageExtensions.test(file.name)) {
+      throw new DocumentJobError("INVALID_IMAGE", "Only JPG, PNG, WebP, GIF, BMP or AVIF images can be added here.")
+    }
+    if (file.size === 0) throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is empty.`)
+    if (file.size > IMAGE_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep each image at or below 50 MB.")
+    total += file.size
+  }
+  if (total > IMAGE_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
+}
+
 export function validatePdfJobRequest(value: unknown): PdfJobRequest {
   if (!hasJobIdentity(value) || !isRecord(value) || value.version !== 1
-    || (value.operation !== "pdf.inspect" && value.operation !== "pdf.merge" && value.operation !== "pdf.rotate") || !Array.isArray(value.sources)) {
-    throw new DocumentJobError("INVALID_REQUEST", "This document request is not supported. Reload the tool and try again.")
+    || !operations.has(String(value.operation)) || !Array.isArray(value.sources)) {
+    invalidRequest("This document request is not supported. Reload the tool and try again.")
   }
-  validatePdfSources(value.sources, value.operation === "pdf.merge" ? 2 : 1)
-  if (value.operation === "pdf.rotate") {
-    if (value.sources.length > 1) throw new DocumentJobError("INVALID_REQUEST", "Rotate one PDF at a time.")
-    if (value.angle !== 90 && value.angle !== 180 && value.angle !== 270) throw new DocumentJobError("INVALID_REQUEST", "Choose a rotation of 90°, 180° or 270°.")
+  validateOperationOptions(value)
+  if (value.operation === "pdf.from-images") {
+    validateImageSources(value.sources)
+    return value as PdfJobRequest
   }
+  validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" ? 2 : 1)
   return value as PdfJobRequest
 }
 
 const errorCodes = new Set<DocumentErrorCode>([
-  "INVALID_REQUEST", "INVALID_PDF", "PASSWORD_PROTECTED", "LIMIT_EXCEEDED", "INVALID_OUTPUT",
+  "INVALID_REQUEST", "INVALID_PDF", "INVALID_IMAGE", "PASSWORD_PROTECTED", "LIMIT_EXCEEDED", "INVALID_OUTPUT",
   "WORKER_UNAVAILABLE", "WORKER_FAILED", "TIMEOUT", "CANCELLED", "BUSY",
 ])
 
@@ -113,17 +268,11 @@ function isDocumentError(value: unknown): value is DocumentError {
   return isRecord(value) && errorCodes.has(value.code as DocumentErrorCode) && typeof value.message === "string"
 }
 
-function isPdfArtifact(value: unknown): value is PdfArtifact {
-  return isRecord(value) && value.blob instanceof Blob && value.blob.size > 0 && value.blob.type === "application/pdf"
-    && typeof value.fileName === "string" && Number.isSafeInteger(value.pageCount) && Number(value.pageCount) > 0
-    && Array.isArray(value.sourceIds) && value.sourceIds.every((id: unknown) => typeof id === "string")
-}
-
 export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
   if (!hasJobIdentity(value) || !isRecord(value)) return false
   if (value.kind === "error") return isDocumentError(value.error)
   if (value.kind === "progress") {
-    if (!["reading", "merging", "rotating", "saving", "validating"].includes(String(value.stage))) return false
+    if (!["reading", "merging", "transforming", "saving", "validating", "packaging"].includes(String(value.stage))) return false
     if (value.completed === undefined && value.total === undefined) return true
     return Number.isSafeInteger(value.completed) && Number.isSafeInteger(value.total)
       && Number(value.completed) >= 0 && Number(value.total) > 0 && Number(value.completed) <= Number(value.total)
@@ -135,8 +284,19 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
         ? Number.isSafeInteger(item.pageCount) && Number(item.pageCount) > 0
         : item.status === "error" && isDocumentError(item.error)))
   }
-  if (value.operation === "pdf.merge" || value.operation === "pdf.rotate") return isPdfArtifact(value.artifact)
-  return false
+  if (value.operation === "pdf.prepare-filing") {
+    return Array.isArray(value.artifacts) && value.artifacts.length > 0 && Number.isSafeInteger(value.labelledPages) && Number(value.labelledPages) >= 0
+      && value.artifacts.every((item: unknown) => isArtifact(item, false) && typeof item.withinLimit === "boolean")
+  }
+  // Only split and ZIP packaging may return several files.
+  return operations.has(String(value.operation)) && isArtifact(value.artifact, value.operation === "pdf.split" || value.operation === "pdf.zip")
+}
+
+function isArtifact(value: unknown, allowZip: boolean): value is Record<string, unknown> {
+  if (!isRecord(value) || !(value.blob instanceof Blob) || value.blob.size === 0 || typeof value.fileName !== "string"
+    || !Array.isArray(value.sourceIds) || !value.sourceIds.every((id: unknown) => typeof id === "string")) return false
+  if (value.blob.type === "application/pdf") return Number.isSafeInteger(value.pageCount) && Number(value.pageCount) > 0
+  return allowZip && value.blob.type === "application/zip" && Number.isSafeInteger(value.fileCount) && Number(value.fileCount) > 0
 }
 
 export function documentError(error: unknown): DocumentError {

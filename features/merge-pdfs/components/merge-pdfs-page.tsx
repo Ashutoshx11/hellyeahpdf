@@ -26,6 +26,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
   const {
     state, busy, unreadCount, totalPages, totalSize, canMerge, progressText, progressPercent,
     addFiles, cancel, merge, retryReading, moveSource, removeSource, downloadAgain,
+    passwordDialog,
   } = useMergePdfs()
   const previewSources = mergePreviewSources(state)
   const preview = selectedMergePreview(state, previewChoice)
@@ -34,6 +35,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
 
   return (
     <div className="mx-auto min-h-full w-full max-w-[1440px] px-5 py-10 sm:px-7 md:py-16">
+      {passwordDialog}
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>

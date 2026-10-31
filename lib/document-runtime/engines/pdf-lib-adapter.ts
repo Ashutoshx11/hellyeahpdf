@@ -1,22 +1,38 @@
 import { EncryptedPDFError, PDFDocument, degrees } from "pdf-lib"
 
-import { DocumentJobError, type PdfArtifact, type PdfSource, type RotationAngle } from "../contracts.ts"
+import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 
-async function openSource(source: PdfSource) {
+export type OutputStage = "merging" | "transforming" | "saving" | "validating"
+
+export function outputBaseName(fileName: string) {
+  return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
+}
+
+const encryptKey = new TextEncoder().encode("/Encrypt")
+
+/**
+ * True when the file declares encryption. pdf-lib often fails on encrypted object streams before it can
+ * say "encrypted", but the /Encrypt key itself is never encrypted (same check BentoPDF uses).
+ */
+export function declaresEncryption(bytes: Uint8Array) {
+  for (let index = bytes.indexOf(encryptKey[0]); index !== -1; index = bytes.indexOf(encryptKey[0], index + 1)) {
+    if (encryptKey.every((byte, offset) => bytes[index + offset] === byte)) return true
+  }
+  return false
+}
+
+export async function openSource(source: PdfSource) {
+  const bytes = new Uint8Array(await source.file.arrayBuffer())
   try {
-    const document = await PDFDocument.load(await source.file.arrayBuffer(), { updateMetadata: false })
+    const document = await PDFDocument.load(bytes, { updateMetadata: false })
     if (!document.getPageCount()) throw new Error("Empty document")
     return document
   } catch (error) {
-    if (error instanceof EncryptedPDFError) {
-      throw new DocumentJobError("PASSWORD_PROTECTED", `“${source.file.name}” is password-protected. Choose an unlocked copy; passwords are not supported here yet.`)
+    if (error instanceof EncryptedPDFError || declaresEncryption(bytes)) {
+      throw new DocumentJobError("PASSWORD_PROTECTED", `“${source.file.name}” is locked. Unlock it first; you’ll be asked for its password if it has one.`)
     }
     throw new DocumentJobError("INVALID_PDF", `“${source.file.name}” could not be opened as a PDF. Choose a valid, unlocked copy.`)
   }
-}
-
-function baseName(fileName: string) {
-  return fileName.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "document"
 }
 
 export async function inspectPdf(source: PdfSource) {
@@ -24,9 +40,22 @@ export async function inspectPdf(source: PdfSource) {
   return document.getPageCount()
 }
 
+export async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void = () => {}) {
+  onProgress("saving")
+  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
+  onProgress("validating")
+  try {
+    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+    if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
+  } catch {
+    throw new DocumentJobError("INVALID_OUTPUT", failure)
+  }
+  return bytes
+}
+
 export async function mergePdfSources(
   sources: PdfSource[],
-  onProgress: (stage: "merging" | "saving" | "validating", completed?: number, total?: number) => void,
+  onProgress: (stage: OutputStage, completed?: number, total?: number) => void,
 ): Promise<PdfArtifact> {
   const output = await PDFDocument.create()
   let expectedPages = 0
@@ -38,15 +67,7 @@ export async function mergePdfSources(
     expectedPages += source.getPageCount()
     onProgress("merging", index + 1, sources.length)
   }
-  onProgress("saving")
-  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
-  onProgress("validating")
-  try {
-    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
-    if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
-  } catch {
-    throw new DocumentJobError("INVALID_OUTPUT", "The merged PDF could not be verified. Your source files are unchanged; please try again.")
-  }
+  const bytes = await saveVerified(output, expectedPages, "The merged PDF could not be verified. Your source files are unchanged; please try again.", onProgress)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
     fileName: "merged.pdf",
@@ -57,30 +78,26 @@ export async function mergePdfSources(
 
 export async function rotatePdfSource(
   source: PdfSource,
-  angle: RotationAngle,
-  onProgress: (stage: "rotating" | "saving" | "validating", completed?: number, total?: number) => void,
+  rotation: PdfRotation,
+  onProgress: (stage: OutputStage, completed?: number, total?: number) => void,
 ): Promise<PdfArtifact> {
   const document = await openSource(source)
   const pages = document.getPages()
-  const expectedAngles = pages.map((page) => (page.getRotation().angle + angle) % 360)
-  onProgress("rotating", 0, pages.length)
+  // Add to the existing rotation so already-rotated scans turn by the requested amount.
+  const expectedAngles = pages.map((page) => (page.getRotation().angle + rotation) % 360)
+  onProgress("transforming", 0, pages.length)
   pages.forEach((page, index) => {
     page.setRotation(degrees(expectedAngles[index]))
-    onProgress("rotating", index + 1, pages.length)
+    onProgress("transforming", index + 1, pages.length)
   })
-  onProgress("saving")
-  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: true })
-  onProgress("validating")
-  try {
-    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
-    if (reopened.getPageCount() !== pages.length) throw new Error("Unexpected page count")
-    if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new Error("Unexpected rotation")
-  } catch {
-    throw new DocumentJobError("INVALID_OUTPUT", "The rotated PDF could not be verified. Your original file is unchanged; please try again.")
-  }
+  const failure = "The rotated PDF could not be verified. Your original file is unchanged; please try again."
+  const bytes = await saveVerified(document, pages.length, failure, onProgress)
+  // Beyond the page count, check every page really ended up at its expected angle.
+  const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+  if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new DocumentJobError("INVALID_OUTPUT", failure)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
-    fileName: `${baseName(source.file.name)}-rotated.pdf`,
+    fileName: `${outputBaseName(source.file.name)}-rotated.pdf`,
     pageCount: pages.length,
     sourceIds: [source.id],
   }

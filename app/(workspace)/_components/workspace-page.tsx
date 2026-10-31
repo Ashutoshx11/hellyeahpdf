@@ -1,21 +1,20 @@
-import { ArrowUpRight, FileCheck2, Files, WandSparkles } from "lucide-react"
+import Link from "next/link"
+import { ArrowUpRight, Hourglass } from "lucide-react"
 
 import { DashboardContent } from "@/features/dashboard/components/dashboard-page"
 import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
 import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-page"
+import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
+import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
+import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
+import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
+import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
 import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
-import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
 import { ScanDocumentPage } from "@/features/scan/components/scan-document-page"
 import { WorkflowBuilderPage } from "@/features/workflows/components/workflow-builder-page"
-import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
-
-const highlights = [
-  { label: "Documents", value: "24", icon: Files },
-  { label: "Completed", value: "18", icon: FileCheck2 },
-  { label: "Automations", value: "6", icon: WandSparkles },
-]
+import { hubTools, type WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
 const pageManagementPaths = new Set([
   "/tools/compress-pdf",
@@ -37,7 +36,13 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (route.path === "/tools/merge-pdfs") return <MergePdfsPage route={route} />
   if (route.path === "/tools/rotate-pdf") return <RotatePdfPage route={route} />
+  if (route.path === "/tools/images-to-pdf") return <ImagesToPdfPage route={route} />
+  if (route.path === "/tools/unlock-pdf") return <UnlockPdfPage route={route} />
+  if (route.path === "/tools/protect-pdf") return <ProtectPdfPage route={route} />
+  if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage route={route} />
+
+  const tools = hubTools(route)
 
   return (
     <div className="flex min-h-full flex-col gap-5 p-4 md:p-6">
@@ -47,30 +52,30 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{route.description}</p>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {highlights.map((item) => (
-          <article key={item.label} className="placeholder-panel rounded-2xl p-5">
-            <div className="flex items-start justify-between">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <item.icon className="size-4" aria-hidden="true" />
-              </span>
-              <ArrowUpRight className="size-4 text-muted-foreground/60" aria-hidden="true" />
-            </div>
-            <p className="mt-8 text-2xl font-semibold tracking-tight text-foreground">{item.value}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{item.label}</p>
-          </article>
-        ))}
-      </div>
-
-      <section className="placeholder-panel min-h-80 flex-1 rounded-2xl p-6">
-        <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-4">
-          <div>
-            <h2 className="text-sm font-medium text-foreground">{route.title} workspace</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Your tools and files will appear here.</p>
-          </div>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">Ready</span>
-        </div>
-      </section>
+      {tools.length ? (
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {tools.map((tool) => (
+            <li key={tool.path}>
+              <Link href={tool.path} className="placeholder-panel group flex h-full flex-col rounded-2xl p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="text-sm font-medium text-foreground">{tool.title}</span>
+                  <ArrowUpRight className="size-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                </span>
+                <span className="mt-2 text-xs leading-5 text-muted-foreground">{tool.description}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <section className="placeholder-panel flex min-h-80 flex-1 flex-col items-center justify-center rounded-2xl p-6 text-center" aria-labelledby="coming-soon-heading">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <Hourglass className="size-4" aria-hidden="true" />
+          </span>
+          <h2 id="coming-soon-heading" className="mt-4 text-sm font-medium text-foreground">Coming soon</h2>
+          <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">This part of Hell Yeah PDF isn’t built yet, so there’s nothing to use here today.</p>
+          <Link href="/dashboard" className="mt-5 rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-accent">Browse working tools</Link>
+        </section>
+      )}
     </div>
   )
 }

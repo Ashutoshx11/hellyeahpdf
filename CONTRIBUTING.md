@@ -39,7 +39,7 @@ npm run build
 
 For PDF changes, also exercise the browser flow with synthetic files. Reopen the exported PDF and inspect page order, content, dimensions or rotation as appropriate. Check cancel/retry and edit → download → edit → download when relevant. A toast or screenshot alone does not verify the exported file.
 
-The committed Playwright suite runs with `npm run test:browser` against an already running app. Install Chromium with `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible executable. Set `PLAYWRIGHT_BASE_URL` to test another port or the production server. See the [preview milestone](docs/pdf-preview-milestone.md) for exact commands and limits.
+`npm run build` also writes `public/sw.js` (git-ignored) for opt-in offline use. The committed Playwright suite runs with `npm run test:browser`. After `npm run build` it starts the production server itself on port 3100; set `PLAYWRIGHT_BASE_URL` to test a server you already run instead (use `localhost`, not `127.0.0.1`, for `next dev`). Install Chromium with `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible executable. Set `PLAYWRIGHT_BASE_URL` to test another port or the production server. See the [preview milestone](docs/pdf-preview-milestone.md) for exact commands and limits.
 
 Use `npm run test:fixtures` and the [merge testing guide](docs/merge-worker-milestone.md) for harmless sample inputs. Never commit personal invoices or private documents as fixtures.
 

@@ -21,6 +21,8 @@ import {
   Workflow,
 } from "lucide-react"
 
+import { WorkflowCanvas } from "./workflow-canvas"
+
 const storageKey = "hell-yeah-pdf-workflows"
 const storageEvent = "hell-yeah-pdf-workflows-changed"
 
@@ -70,7 +72,33 @@ function parseSavedWorkflows(value: string): SavedWorkflow[] {
   }
 }
 
+type BuilderKind = "pdf" | "scan"
+
 export function WorkflowBuilderPage() {
+  const [kind, setKind] = React.useState<BuilderKind>("pdf")
+  const tabs = (
+    <div className="mt-5 inline-flex rounded-xl border border-border bg-card/60 p-1" role="tablist" aria-label="Recipe type">
+      {([["pdf", "PDF workflow"], ["scan", "Scan recipe"]] as const).map(([value, label]) => (
+        <button key={value} type="button" role="tab" aria-selected={kind === value} onClick={() => setKind(value)} className={`h-8 rounded-lg px-3 text-xs font-medium ${kind === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+      ))}
+    </div>
+  )
+  if (kind === "scan") return <ScanRecipeBuilder tabs={tabs} />
+  return (
+    <div className="mx-auto min-h-full w-full max-w-[1440px] px-5 py-10 sm:px-7 md:py-16">
+      <header className="border-b border-border pb-8">
+        <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Scan &amp; Workflow</p>
+        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">Workflow Builder</h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Connect steps on a canvas, then run them on any PDFs. Branch, merge and download several results at once; everything runs on this device.</p>
+        {tabs}
+      </header>
+      <WorkflowCanvas />
+    </div>
+  )
+}
+
+/** The original scan recipe builder; its saved records and hand-off to the scanner are unchanged. */
+function ScanRecipeBuilder({ tabs }: { tabs: React.ReactNode }) {
   const router = useRouter()
   const [name, setName] = React.useState("Paper to clean PDF")
   const [steps, setSteps] = React.useState<StepId[]>(defaultSteps)
@@ -145,6 +173,7 @@ export function WorkflowBuilderPage() {
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Scan &amp; Workflow</p>
           <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">Workflow Builder</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Arrange your repeatable document steps once, then keep the recipe on this device.</p>
+          {tabs}
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={saveWorkflow} className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold hover:bg-accent">

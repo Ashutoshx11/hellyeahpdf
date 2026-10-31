@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { isPlannedPath } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
@@ -20,6 +21,7 @@ import {
   PiImage,
   PiListChecks,
   PiLock,
+  PiLockOpen,
   PiMagnifyingGlass,
   PiPencilSimpleLine,
   PiPresentation,
@@ -31,15 +33,26 @@ import {
   PiSparkle,
 } from "react-icons/pi"
 
-const quickTools = [
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
-  { name: "Sign PDF", href: "/tools/security-privacy", icon: PiSignature, accent: "[--tool-accent:#349779]" },
-  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]" },
+function SoonTag({ inverted = false }: { inverted?: boolean }) {
+  return (
+    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", inverted
+      ? "border-white/20 text-neutral-300 dark:border-black/20 dark:text-neutral-700"
+      : "border-black/10 text-neutral-500 dark:border-white/10 dark:text-neutral-400")}>
+      Soon
+    </span>
+  )
+}
+
+// The featured (first) card is always a tool that works today; unbuilt ones show a "Soon" tag.
+const quickTools: { name: string; href: string; icon: IconType; accent: string; tagline?: string; planned?: true }[] = [
+  { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]", tagline: "Any order, previewed before you download" },
   { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
   { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
-  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
-  { name: "Images to PDF", href: "/tools/create-convert-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Images to PDF", href: "/tools/images-to-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
+  { name: "Unlock PDF", href: "/tools/unlock-pdf", icon: PiLockOpen, accent: "[--tool-accent:#349779]" },
   { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]", planned: true },
 ]
 
 const categories = [
@@ -71,7 +84,7 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
 
 const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
 
-const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType }[] = [
+const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }[] = [
   // Scan & Workflow
   { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
   { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
@@ -88,24 +101,26 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiListChecks },
 
   // Convert → PDF
-  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiImage },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText },
+  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
+  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/create-convert-pdf", icon: PiFileText, planned: true },
 
   // Convert → Other
-  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage },
+  { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
+  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText, planned: true },
+  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage, planned: true },
 
   // Security & Privacy
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiLock },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash },
+  { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
+  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/protect-pdf", icon: PiLock },
+  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash, planned: true },
 
   // AI Tools
   { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
   { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: PiChatCircleText },
 
   // Business
-  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/business", icon: PiReceipt },
-  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase },
+  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/gst-invoice", icon: PiReceipt },
+  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase, planned: true },
 
   // Collaborate & Share
   { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiShareNetwork },
@@ -155,7 +170,7 @@ export function DashboardContent() {
             <span className="dashboard-title-accent">finally simple.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            Edit, sign, merge, compress, and convert without uploading a thing. No accounts, no watermarks, no surprises.
+            Merge, split, compress, unlock and turn images into PDFs, plus GST invoices and filing prep, without uploading a thing. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
@@ -227,6 +242,7 @@ export function DashboardContent() {
                     >
                       <tool.icon className={isFeature ? "size-5" : "size-[18px]"} aria-hidden="true" />
                     </span>
+                    {tool.planned || isPlannedPath(tool.href) ? <SoonTag inverted={isFeature} /> : (
                     <PiArrowUpRight
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
@@ -236,11 +252,12 @@ export function DashboardContent() {
                       )}
                       aria-hidden="true"
                     />
+                    )}
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
-                    {isFeature && (
+                    {isFeature && tool.tagline && (
                       <span className="mb-2 block text-[12px] font-normal text-neutral-400 dark:text-neutral-500">
-                        The complete editor
+                        {tool.tagline}
                       </span>
                     )}
                     <span
@@ -354,10 +371,12 @@ export function DashboardContent() {
                             >
                               <tool.icon className="size-[18px]" aria-hidden="true" />
                             </span>
+                            {tool.planned || isPlannedPath(tool.href) ? <SoonTag /> : (
                             <PiArrowUpRight
                               className="size-4 text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                               aria-hidden="true"
                             />
+                            )}
                           </div>
 
                           <div className="mt-auto pt-5 relative z-10">
