@@ -1,5 +1,5 @@
 import type JSZipType from "jszip"
-import { PDFDocument } from "pdf-lib"
+import { PDFDocument, PDFName } from "pdf-lib"
 
 import { DocumentJobError, type DocumentArtifact, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
@@ -40,6 +40,17 @@ export function parsePageGroups(value: string, pageCount: number) {
     if (pages.some((page) => page < 1 || page > pageCount)) invalid(`Page selection must stay between 1 and ${pageCount}.`)
     return pages.map((page) => page - 1)
   })
+}
+
+/**
+ * Blank pages (and pages that only hold form fields) have no content stream, which pdf-lib refuses to
+ * embed. Give them an empty one so flip, crop and n-up treat them like any other page.
+ */
+function withContents(document: PDFDocument) {
+  for (const page of document.getPages()) {
+    if (!page.node.Contents()) page.node.set(PDFName.of("Contents"), document.context.register(document.context.flateStream("")))
+  }
+  return document
 }
 
 function pdfArtifact(bytes: Uint8Array, fileName: string, pageCount: number, sources: PdfSource[]): PdfArtifact {
@@ -117,7 +128,7 @@ async function alternate(sources: PdfSource[], reverseSecond: boolean, report: R
 }
 
 async function pagesPerSheet(source: PdfSource, perSheet: 2 | 4, report: Report) {
-  const document = await openSource(source)
+  const document = withContents(await openSource(source))
   const output = await PDFDocument.create()
   const columns = perSheet === 4 ? 2 : 1
   const rows = 2
@@ -149,7 +160,7 @@ async function pagesPerSheet(source: PdfSource, perSheet: 2 | 4, report: Report)
 }
 
 async function flip(source: PdfSource, direction: "horizontal" | "vertical", report: Report) {
-  const document = await openSource(source)
+  const document = withContents(await openSource(source))
   const output = await PDFDocument.create()
   const total = document.getPageCount()
 
@@ -179,7 +190,7 @@ async function organize(source: PdfSource, order: string, report: Report) {
 }
 
 async function crop(source: PdfSource, marginMm: number, pageSize: "original" | "a4" | "letter", report: Report) {
-  const document = await openSource(source)
+  const document = withContents(await openSource(source))
   const output = await PDFDocument.create()
   const margin = marginMm * 2.83465
   const total = document.getPageCount()
