@@ -39,7 +39,7 @@ import {
   Upload,
 } from "lucide-react"
 
-import { EDGE_POSITIONS, batesPreview, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
+import { EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
 import { PAGES_PER_SHEET, documentError, validatePdfSources, type PagesPerSheet, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -102,6 +102,7 @@ const defaultOptions: PageToolOptions = {
   zipMode: "originals",
   minimumImageSize: 32,
   compression: "balanced",
+  compressionTargetMb: 5,
   stampPages: "all",
   textColor: "#000000",
   fontSize: 11,
@@ -127,11 +128,6 @@ const positionLabels: Record<EdgePosition, string> = {
   "bottom-left": "Bottom left", "bottom-center": "Bottom centre", "bottom-right": "Bottom right",
 }
 const positionOptions = EDGE_POSITIONS.map((value) => ({ value, label: positionLabels[value] }))
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(bytes > 10 * 1024 * 1024 ? 0 : 1)} MB`
-}
 
 function workerProgress(event: PdfProgress) {
   if (event.stage === "saving") return 80
@@ -173,7 +169,8 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
 
   const totalPages = files.reduce((sum, item) => sum + item.pageCount, 0)
   const totalSize = files.reduce((sum, item) => sum + item.file.size, 0)
-  const canProcess = files.length >= config.minimumFiles && files.length <= config.maximumFiles && !isReading && !isProcessing
+  const targetMissing = tool === "compress-pdf" && options.compression === "target" && !(options.compressionTargetMb > 0)
+  const canProcess = files.length >= config.minimumFiles && files.length <= config.maximumFiles && !isReading && !isProcessing && !targetMissing
   const acceptsMultiple = config.maximumFiles > 1
   const Icon = config.icon
 
@@ -405,8 +402,18 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
 }) {
   if (tool === "compress-pdf") return (
     <div className="space-y-4">
-      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }]} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
+      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
+      {options.compression === "target" && (
+        <label className="block">
+          <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Target size (MB)</span>
+          <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
+            <input type="number" min={0.01} step={0.1} defaultValue={options.compressionTargetMb} onChange={(event) => onChange({ compressionTargetMb: Number(event.target.value) })} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
+            <span className="text-[10px] text-muted-foreground">MB</span>
+          </span>
+        </label>
+      )}
       <SettingNote>{{
+        target: "Photos and scans shrink only as far as needed to get under this size, never below a readable quality. If the text, fonts and drawings alone are bigger, you get the smallest readable file and a note that says so.",
         lossless: "Only tidies the file structure. Nothing visible changes; savings are usually small.",
         balanced: "Photos and scans become JPEGs at quality 75, at most 2500 px on the long side. Text and vector graphics are untouched.",
         strong: "Photos and scans become JPEGs at quality 50, at most 1500 px. Smallest files; fine print in scans can blur.",
