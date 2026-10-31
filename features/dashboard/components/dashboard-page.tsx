@@ -129,7 +129,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
 
   // Edit & Annotate
   { name: "Edit PDF", description: "Annotate, highlight, add text boxes, shapes and images.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiPencilSimpleLine },
-  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiSignature },
+  { name: "Sign PDF", description: "Type, draw or upload a signature and place it on the pages.", category: "Edit & Annotate", href: "/tools/sign-pdf", icon: PiSignature },
   { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiListChecks },
   { name: "Add Watermark", description: "Write DRAFT or CONFIDENTIAL across your pages.", category: "Edit & Annotate", href: "/tools/add-watermark", icon: PiDrop },
   { name: "Page Numbers", description: "Number pages in the corner and style you choose.", category: "Edit & Annotate", href: "/tools/page-numbers", icon: PiHash },
