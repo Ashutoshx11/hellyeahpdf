@@ -18,7 +18,7 @@ test("a route is marked planned exactly when no page is built for it", () => {
 
 test("hub pages only link to working tools", () => {
   const pageManagement = workspaceRoutes.find((route) => route.path === "/tools/page-management")!
-  assert.equal(hubTools(pageManagement).length, 14)
+  assert.equal(hubTools(pageManagement).length, 17)
   for (const route of workspaceRoutes) {
     assert.ok(hubTools(route).every((tool) => !tool.planned && builtPaths.has(tool.path)), route.path)
   }

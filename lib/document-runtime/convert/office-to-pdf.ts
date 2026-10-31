@@ -72,8 +72,8 @@ export function conversionTimeoutMs(bytes: number) {
 }
 
 /**
- * Runs `attempt` with a deadline. If it doesn't finish in time, `restart` replaces whatever is stuck and
- * the attempt runs once more; a second timeout gives up. Errors other than a timeout are passed through.
+ * Runs `attempt` with a deadline. If it doesn't finish in time, `restart` replaces whatever is stuck (untimed)
+ * and the attempt runs once more; a second timeout gives up. Errors other than a timeout are passed through.
  */
 export async function withWatchdog<T>(attempt: () => Promise<T>, restart: () => Promise<void>, timeoutMs: number): Promise<T> {
   const once = () => new Promise<T>((resolve, reject) => {
@@ -101,6 +101,9 @@ async function abandon(converter: Converter) {
  * tried once more before it is reported as failed.
  */
 export async function convertOfficeFileSafely(file: File, onEngine: (progress: EngineProgress) => void = () => {}) {
+  // Only the conversion is timed. Downloading and starting the engine shows its own progress and can take
+  // well over a minute on a slow connection or machine, which must not count as a hang.
+  await loadOfficeConverter(onEngine)
   try {
     return await withWatchdog(
       async () => convertOfficeFile(await loadOfficeConverter(onEngine), file),
@@ -108,6 +111,7 @@ export async function convertOfficeFileSafely(file: File, onEngine: (progress: E
         const stuck = ready
         ready = null
         if (stuck) await stuck.then(abandon, () => undefined)
+        await loadOfficeConverter(onEngine)
       },
       conversionTimeoutMs(file.size),
     )

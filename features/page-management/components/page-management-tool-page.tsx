@@ -6,6 +6,9 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  BookOpenText,
+  Columns2,
+  FilePlus2,
   Check,
   Droplets,
   Eraser,
@@ -35,7 +38,7 @@ import {
 } from "lucide-react"
 
 import { EDGE_POSITIONS, batesPreview, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
-import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { PAGES_PER_SHEET, documentError, validatePdfSources, type PagesPerSheet, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -54,7 +57,10 @@ const toolConfigs: Record<PageToolSlug, {
   "compress-pdf": { icon: Minimize2, eyebrow: "Shrink file size", helper: "Re-encode photos and scans as smaller JPEGs; text and drawings stay sharp.", action: "Compress & download", minimumFiles: 1, maximumFiles: 1 },
   "split-pdf": { icon: Scissors, eyebrow: "Extract precisely", helper: "Separate every page or turn custom page ranges into individual PDFs.", action: "Split & download", minimumFiles: 1, maximumFiles: 1 },
   "alternate-mix": { icon: Layers3, eyebrow: "Interleave documents", helper: "Combine two PDFs by alternating one page from each document.", action: "Mix & download", minimumFiles: 2, maximumFiles: 2 },
-  "pages-per-sheet": { icon: Grid2X2, eyebrow: "Create compact sheets", helper: "Place two or four original pages onto each A4 output sheet.", action: "Create sheets", minimumFiles: 1, maximumFiles: 1 },
+  "pages-per-sheet": { icon: Grid2X2, eyebrow: "Create compact sheets", helper: "Print 2 to 16 pages on each sheet, turned whichever way shows them largest.", action: "Create sheets", minimumFiles: 1, maximumFiles: 1 },
+  "booklet": { icon: BookOpenText, eyebrow: "Print, fold and staple", helper: "Put the pages in booklet order, two to each side of a landscape sheet. Print double-sided, flipping on the short edge, then fold the stack in half.", action: "Make booklet", minimumFiles: 1, maximumFiles: 1 },
+  "add-blank-pages": { icon: FilePlus2, eyebrow: "Make room", helper: "Insert blank pages for notes, or to start each section on a right-hand page. Each blank matches the size of the page before it.", action: "Add blank pages", minimumFiles: 1, maximumFiles: 1 },
+  "split-pages-in-half": { icon: Columns2, eyebrow: "Separate two-page spreads", helper: "Cut every page down the middle into two pages, such as a book scanned two pages at a time. Text and drawings stay sharp.", action: "Split & download", minimumFiles: 1, maximumFiles: 1 },
   "flip-mirror": { icon: FlipHorizontal2, eyebrow: "Mirror every page", helper: "Flip the complete PDF horizontally or vertically while preserving vectors.", action: "Flip & download", minimumFiles: 1, maximumFiles: 1 },
   "organize-pages": { icon: LayoutGrid, eyebrow: "Rebuild the page order", helper: "Reorder, remove, or duplicate pages with one precise page sequence.", action: "Organize & download", minimumFiles: 1, maximumFiles: 1 },
   "crop-resize": { icon: Crop, eyebrow: "Refine page bounds", helper: "Trim equal margins and optionally fit pages to A4 or US Letter.", action: "Crop & download", minimumFiles: 1, maximumFiles: 1 },
@@ -77,6 +83,14 @@ const defaultOptions: PageToolOptions = {
   pageRange: "1-3, 4, 5-7",
   reverseSecond: false,
   pagesPerSheet: 2,
+  sheetSize: "a4",
+  sheetBorder: false,
+  bookletBinding: "left",
+  blankWhere: "end",
+  blankAfter: "",
+  blankEvery: 2,
+  blankCount: 1,
+  halvesCut: "vertical",
   flipDirection: "horizontal",
   pageOrder: "",
   pageSize: "original",
@@ -407,7 +421,41 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
     <ToggleSetting label="Reverse second PDF" description="Useful for double-sided scans made in two passes." checked={options.reverseSecond} onChange={(reverseSecond) => onChange({ reverseSecond })} />
   )
 
-  if (tool === "pages-per-sheet") return <SegmentedControl label="Layout" value={String(options.pagesPerSheet)} options={[{ value: "2", label: "2 per sheet" }, { value: "4", label: "4 per sheet" }]} onChange={(value) => onChange({ pagesPerSheet: Number(value) as 2 | 4 })} />
+  if (tool === "pages-per-sheet") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Pages on each sheet" value={String(options.pagesPerSheet)} options={PAGES_PER_SHEET.map((count) => ({ value: String(count), label: String(count) }))} onChange={(value) => onChange({ pagesPerSheet: Number(value) as PagesPerSheet })} />
+      <SheetSizeSetting options={options} onChange={onChange} />
+      <ToggleSetting label="Draw a border" description="A thin grey line around each page, to cut along or to tell pages apart." checked={options.sheetBorder} onChange={(sheetBorder) => onChange({ sheetBorder })} />
+      {pageCount > 0 && <SettingNote>{pageCount} {pageCount === 1 ? "page" : "pages"} fit on {Math.ceil(pageCount / options.pagesPerSheet)} {Math.ceil(pageCount / options.pagesPerSheet) === 1 ? "sheet" : "sheets"}. Pages are placed left to right, top to bottom.</SettingNote>}
+    </div>
+  )
+  if (tool === "booklet") {
+    const sheets = Math.ceil(pageCount / 4)
+    const blanks = sheets * 4 - pageCount
+    return (
+      <div className="space-y-4">
+        <SheetSizeSetting options={options} onChange={onChange} />
+        <SegmentedControl label="Binding" value={options.bookletBinding} options={[{ value: "left", label: "Left (most books)" }, { value: "right", label: "Right" }]} onChange={(value) => onChange({ bookletBinding: value as PageToolOptions["bookletBinding"] })} />
+        {pageCount > 0 && <SettingNote>{sheets} {sheets === 1 ? "sheet" : "sheets"} of paper, printed on both sides.{blanks ? ` ${blanks} blank ${blanks === 1 ? "page is" : "pages are"} added at the end so the pages fold evenly.` : ""} Choose right binding for books read right to left, such as Urdu.</SettingNote>}
+      </div>
+    )
+  }
+  if (tool === "add-blank-pages") return (
+    <div className="space-y-4">
+      <SelectSetting label="Where" value={options.blankWhere} onChange={(value) => onChange({ blankWhere: value as PageToolOptions["blankWhere"] })} options={[{ value: "end", label: "At the end" }, { value: "start", label: "At the start" }, { value: "after", label: "After the pages I list" }, { value: "every", label: "After every few pages" }]} />
+      {options.blankWhere === "after" && <TextSetting label="After pages" value={options.blankAfter} placeholder={pageCount ? `1, ${Math.max(1, Math.ceil(pageCount / 2))}` : "1, 4"} onChange={(blankAfter) => onChange({ blankAfter })} hint="A blank page goes after each page you list." />}
+      <div className="grid grid-cols-2 gap-3">
+        {options.blankWhere === "every" && <NumberSetting label="Every" value={options.blankEvery} suffix="pages" min={1} max={10000} onChange={(blankEvery) => onChange({ blankEvery })} />}
+        <NumberSetting label="Blank pages each time" value={options.blankCount} suffix="" min={1} max={50} onChange={(blankCount) => onChange({ blankCount })} />
+      </div>
+    </div>
+  )
+  if (tool === "split-pages-in-half") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Cut" value={options.halvesCut} options={[{ value: "vertical", label: "Down the middle" }, { value: "horizontal", label: "Across the middle" }]} onChange={(value) => onChange({ halvesCut: value as PageToolOptions["halvesCut"] })} />
+      <SettingNote>{options.halvesCut === "vertical" ? "Each page becomes its left half, then its right half." : "Each page becomes its top half, then its bottom half."} The cut follows the page as you see it, even if it was stored turned.</SettingNote>
+    </div>
+  )
   if (tool === "flip-mirror") return <SegmentedControl label="Flip direction" value={options.flipDirection} options={[{ value: "horizontal", label: "Horizontal" }, { value: "vertical", label: "Vertical" }]} onChange={(value) => onChange({ flipDirection: value as PageToolOptions["flipDirection"] })} />
   if (tool === "organize-pages") return <TextSetting label="New page order" value={options.pageOrder} placeholder={pageCount ? `1-${pageCount}` : "3, 1-2, 2"} onChange={(pageOrder) => onChange({ pageOrder })} hint="Use a page twice to duplicate it; omit it to remove it." />
 
@@ -572,4 +620,8 @@ function FileAction({ label, icon: Icon, onClick, disabled = false, destructive 
       <Icon className="size-3.5" aria-hidden="true" />
     </button>
   )
+}
+
+function SheetSizeSetting({ options, onChange }: { options: PageToolOptions; onChange: (patch: Partial<PageToolOptions>) => void }) {
+  return <SegmentedControl label="Paper" value={options.sheetSize} options={[{ value: "a4", label: "A4" }, { value: "letter", label: "US Letter" }]} onChange={(value) => onChange({ sheetSize: value as PageToolOptions["sheetSize"] })} />
 }

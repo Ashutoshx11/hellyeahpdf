@@ -174,3 +174,16 @@ test("edit steps chain: delete a page, watermark, number, reverse and strip meta
   assert.deepEqual(graphProblems(graph([["in", "input-pdf", 0, 0], ["mark", "watermark", 250, 0, { text: "" }], ["out", "output", 500, 0]], [["in", "mark"], ["mark", "out"]]))
     .map((problem) => problem.message), ["Watermark: Enter some text to add."])
 })
+
+test("layout steps chain: split spreads in half, pad with a blank, then make a booklet", async () => {
+  // Three 600 pt wide spreads become six pages; one blank at the end makes seven, which a booklet pads to eight.
+  const spreads = await pdfFixture("spreads.pdf", ["S1", "S2", "S3"], 600)
+  const [output] = await runWorkflow(graph(
+    [["in", "input-pdf", 0, 0], ["halves", "split-halves", 250, 0], ["blank", "blank-pages", 500, 0], ["book", "booklet", 750, 0, { sheet: "letter" }], ["out", "output", 1000, 0]],
+    [["in", "halves"], ["halves", "blank"], ["blank", "book"], ["book", "out"]],
+  ), { in: [spreads] }, run, () => {})
+  const document = await PDFDocument.load(new Uint8Array(await output.files[0].arrayBuffer()))
+  assert.equal(document.getPageCount(), 4)
+  assert.deepEqual(document.getPages().map((page) => [page.getWidth(), page.getHeight()]), Array(4).fill([792, 612]))
+  assert.deepEqual(graphProblems(graph([["in", "input-pdf", 0, 0], ["sheet", "pages-per-sheet", 250, 0, { perSheet: 9 }], ["out", "output", 500, 0]], [["in", "sheet"], ["sheet", "out"]])), [])
+})

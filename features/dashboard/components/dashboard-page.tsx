@@ -12,6 +12,10 @@ import {
   PiArrowClockwise,
   PiArrowsDownUp,
   PiArrowsInSimple,
+  PiBookOpenText,
+  PiFilePlus,
+  PiSquareSplitHorizontal,
+  PiSquaresFour,
   PiArrowUpRight,
   PiBriefcase,
   PiCamera,
@@ -112,6 +116,10 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Delete Pages", description: "Remove the pages you list and keep the rest.", category: "Page Management", href: "/tools/delete-pages", icon: PiFileMinus },
   { name: "Extract Pages", description: "Save just the pages you choose as a new PDF.", category: "Page Management", href: "/tools/extract-pages", icon: PiExport },
   { name: "Reverse Pages", description: "Put the pages in the opposite order.", category: "Page Management", href: "/tools/reverse-pages", icon: PiArrowsDownUp },
+  { name: "Pages Per Sheet", description: "Print 2, 4, 6, 9 or 16 pages on each sheet.", category: "Page Management", href: "/tools/pages-per-sheet", icon: PiSquaresFour },
+  { name: "Make a Booklet", description: "Print double-sided, fold and staple into a booklet.", category: "Page Management", href: "/tools/booklet", icon: PiBookOpenText },
+  { name: "Add Blank Pages", description: "Insert blank pages wherever you need them.", category: "Page Management", href: "/tools/add-blank-pages", icon: PiFilePlus },
+  { name: "Split Pages in Half", description: "Cut scanned two-page spreads into single pages.", category: "Page Management", href: "/tools/split-pages-in-half", icon: PiSquareSplitHorizontal },
   { name: "Repair PDF", description: "Recover a damaged PDF that won’t open properly.", category: "Page Management", href: "/tools/repair-pdf", icon: PiWrench },
 
   // Edit & Annotate

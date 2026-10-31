@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFDocument, degrees } from "pdf-lib"
+import { EncryptedPDFError, PDFDocument, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 
@@ -101,4 +101,19 @@ export async function rotatePdfSource(
     pageCount: pages.length,
     sourceIds: [source.id],
   }
+}
+
+/**
+ * The page as it is displayed (after /Rotate, within the crop box): its size, and a function that maps a
+ * point and angle on that displayed page back into the page's own coordinates.
+ */
+export function displayedPage(page: PDFPage) {
+  const box = page.getCropBox()
+  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
+  const toPage = (vx: number, vy: number, angle = 0) => {
+    const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
+    return { x: box.x + x, y: box.y + y, angle: angle + turn }
+  }
+  return { width, height, toPage }
 }
