@@ -14,8 +14,10 @@ import { createRotateState, rotateSessionReducer, type RotateAction, type Rotate
 /** Owns one route's job lifecycle; the screen only renders state and invokes actions. */
 export function useRotatePdf() {
   // A job cut short by leaving the page isn't remembered; its worker is gone.
-  const [state, setState] = useToolMemory("rotate-pdf", createRotateState, (value) => ({ ...value, job: null, progress: null, source: value.source && (value.source.pageCount !== null || value.source.error) ? value.source : null }))
+  const [state, setState] = useToolMemory("rotate-pdf", createRotateState, { keep: (value) => ({ ...value, job: null, progress: null, source: value.source && (value.source.pageCount !== null || value.source.error) ? value.source : null }) })
   const stateRef = useRef(state)
+  // Follows state restored after a reload; updates still commit to the ref first.
+  useEffect(() => { stateRef.current = state }, [state])
   const clientRef = useRef<PdfWorkerClient | null>(null)
   const sessionIdRef = useRef("")
   const mountedRef = useRef(true)

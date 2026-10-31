@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { EyeOff, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
+import { EyeOff, HardDrive, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import {
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { OfflineSetting } from "@/components/workspace/offline-support"
+import { keepsFilesAfterReload, setKeepFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
 const BORING_MODE_KEY = "hell-yeah-pdf-boring-mode"
 
@@ -99,8 +100,34 @@ export function WorkspaceSettings() {
             <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${boringMode ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
           </span>
         </button>
+        <KeepFilesSetting />
         <OfflineSetting />
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Tools keep their files in this browser's IndexedDB so a reload doesn't lose them; off deletes them. */
+function KeepFilesSetting() {
+  const enabled = React.useSyncExternalStore(subscribeToKeepFiles, keepsFilesAfterReload, () => true)
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      title="Tools keep their files in this browser so a reload doesn't lose them. Turning this off deletes them."
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        void setKeepFilesAfterReload(!enabled)
+      }}
+      className="mt-1 flex h-9 w-full items-center gap-2 rounded-lg px-1.5 text-left text-[13px] transition-colors hover:bg-muted/70 hover:text-foreground"
+    >
+      <HardDrive className="size-4 text-muted-foreground" aria-hidden="true" />
+      <span className="flex-1">Keep files after reload</span>
+      <span className={`relative h-5 w-9 rounded-full border transition-colors ${enabled ? "border-transparent bg-foreground" : "border-border bg-muted"}`} aria-hidden="true">
+        <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${enabled ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
+      </span>
+    </button>
   )
 }

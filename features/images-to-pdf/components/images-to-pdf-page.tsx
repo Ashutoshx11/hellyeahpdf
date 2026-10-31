@@ -28,7 +28,7 @@ function workerProgress(event: PdfProgress) {
 }
 
 export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
-  const [images, setImages] = useToolMemory<SelectedImage[]>("images-to-pdf:images", [])
+  const [images, setImages] = useToolMemory<SelectedImage[]>("images-to-pdf:images", [], { revive: (list) => list.map((image) => ({ ...image, previewUrl: URL.createObjectURL(image.file) })) })
   const [pageSize, setPageSize] = useToolMemory<PageSize>("images-to-pdf:page-size", "a4")
   const [margin, setMargin] = useToolMemory<Margin>("images-to-pdf:margin", "small")
   const [isProcessing, setIsProcessing] = React.useState(false)
