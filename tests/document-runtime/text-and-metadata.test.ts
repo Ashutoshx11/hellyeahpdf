@@ -1,18 +1,12 @@
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
-import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
 import { test } from "node:test"
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib"
 
 import { DocumentJobError, validatePdfJobRequest, type PdfJobRequest, type PdfOperationOptions } from "../../lib/document-runtime/contracts.ts"
-import type { FontLoader } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { nodeFonts } from "./node-fonts.ts"
 import { textToPdf } from "../../lib/document-runtime/engines/pdf-lib-text.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 
-const require = createRequire(import.meta.url)
-const dejavuDirectory = dirname(require.resolve("dejavu-fonts-ttf/package.json"))
-const nodeFonts: FontLoader = async (bold) => new Uint8Array(await readFile(join(dejavuDirectory, "ttf", bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf")))
 const report = () => {}
 const textOptions = { fontSize: 11, pageSize: "a4" as const, font: "sans" as const, title: "Meeting notes" }
 

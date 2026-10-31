@@ -6,7 +6,8 @@ import { test } from "node:test"
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfJobRequest, type PdfOperationOptions, type TextStamp } from "../../lib/document-runtime/contracts.ts"
-import { DEJAVU_VERSION, fillStampText, stampText, type FontLoader } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { DEJAVU_VERSION, fillStampText, stampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { nodeFonts } from "./node-fonts.ts"
 import { repairPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { nodeQpdf } from "./qpdf-node.ts"
@@ -14,7 +15,6 @@ import fontkit from "@pdf-lib/fontkit"
 
 const require = createRequire(import.meta.url)
 const dejavuDirectory = dirname(require.resolve("dejavu-fonts-ttf/package.json"))
-const nodeFonts: FontLoader = async (bold) => new Uint8Array(await readFile(join(dejavuDirectory, "ttf", bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf")))
 
 /** Glyphs in the embedded font file that actually have an outline (a broken subset loses them). */
 function drawableGlyphs(document: PDFDocument) {
@@ -99,7 +99,7 @@ test("a centred watermark is rotated about the page centre", async () => {
 
 })
 
-test("₹ and Cyrillic are drawn with an embedded subset of DejaVu Sans; Indic scripts get a clear error", async () => {
+test("₹ and Cyrillic are drawn with an embedded subset of DejaVu Sans; scripts without a font get a clear error", async () => {
   const report = () => {}
   const source = { id: "A", file: await pdf(1) }
   const plain = await stampText(source, [stamp({ text: "Page 1" })], "all", 1, report, nodeFonts)
@@ -118,8 +118,8 @@ test("₹ and Cyrillic are drawn with an embedded subset of DejaVu Sans; Indic s
   // Only the glyphs used are embedded, so the file stays small.
   assert.ok(rupee.blob.size < 40_000, `subset too large: ${rupee.blob.size}`)
 
-  await assert.rejects(stampText(source, [stamp({ text: "नमस्ते" })], "all", 1, report, nodeFonts),
-    (error: unknown) => error instanceof DocumentJobError && /Hindi and other Indian scripts can’t be drawn correctly yet/.test(error.message))
+  await assert.rejects(stampText(source, [stamp({ text: "বাংলা" })], "all", 1, report, nodeFonts),
+    (error: unknown) => error instanceof DocumentJobError && /Bengali, Tamil, Telugu and other Indian scripts besides Hindi/.test(error.message))
   await assert.rejects(stampText(source, [stamp({ text: "合同" })], "all", 1, report, nodeFonts),
     (error: unknown) => error instanceof DocumentJobError && /“合” can’t be drawn yet/.test(error.message))
 })
