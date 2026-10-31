@@ -127,7 +127,7 @@ test("requests with the wrong options or file count are rejected before parsing"
   assert.throws(() => validatePdfJobRequest(request(two, { operation: "pdf.split", mode: "every", ranges: "" })), /one PDF/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.alternate", reverseSecond: false })), /exactly two/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.split", mode: "odd", ranges: "" })), /how to split/)
-  assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.pages-per-sheet", perSheet: 3 })), /2 or 4/)
+  assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.pages-per-sheet", perSheet: 3 })), /2, 4, 6, 9 or 16/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.crop", marginMm: -1, pageSize: "a4" })), /crop margin/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.zip", mode: "all" })), /ZIP/)
   assert.throws(() => validatePdfJobRequest(request(one, { operation: "pdf.organize", order: "1".repeat(5_000) })), /page order/)

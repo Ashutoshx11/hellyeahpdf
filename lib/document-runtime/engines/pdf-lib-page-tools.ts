@@ -1,8 +1,8 @@
 import type JSZipType from "jszip"
-import { PDFDocument, PDFName } from "pdf-lib"
+import { PDFDocument, PDFName, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib"
 
-import { DocumentJobError, type DocumentArtifact, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
-import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { DocumentJobError, type DocumentArtifact, type PagesPerSheet, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource, type SheetSize } from "../contracts.ts"
+import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
@@ -127,36 +127,160 @@ async function alternate(sources: PdfSource[], reverseSecond: boolean, report: R
   return pdfArtifact(await saveVerified(output, pages, verifyFailure("mixed"), report), "alternated-mix.pdf", pages, sources)
 }
 
-async function pagesPerSheet(source: PdfSource, perSheet: 2 | 4, report: Report) {
+type Shown = { embedded: PDFEmbeddedPage; width: number; height: number; turn: number }
+type Cell = { x: number; y: number; width: number; height: number }
+
+const sheetSizes: Record<SheetSize, [number, number]> = { a4, letter }
+
+/** Embeds a page the way it is displayed: only what is inside its crop box, turned by its /Rotate. */
+async function embedShown(output: PDFDocument, page: PDFPage): Promise<Shown> {
+  const box = page.getCropBox()
+  const embedded = await output.embedPage(page, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height })
+  const { width, height } = displayedPage(page)
+  return { embedded, width, height, turn: ((page.getRotation().angle % 360) + 360) % 360 }
+}
+
+/** Draws a page scaled to fit and centred in the cell, the right way up. */
+function drawFitted(sheet: PDFPage, shown: Shown, cell: Cell, border = false) {
+  const scale = Math.min(cell.width / shown.width, cell.height / shown.height)
+  const width = shown.width * scale
+  const height = shown.height * scale
+  const x = cell.x + (cell.width - width) / 2
+  const y = cell.y + (cell.height - height) / 2
+  // Turning the drawing about its corner moves it, so start from the corner that ends up bottom-left.
+  const [originX, originY] = shown.turn === 90 ? [x, y + height] : shown.turn === 180 ? [x + width, y + height] : shown.turn === 270 ? [x + width, y] : [x, y]
+  sheet.drawPage(shown.embedded, { x: originX, y: originY, width: shown.embedded.width * scale, height: shown.embedded.height * scale, rotate: degrees(-shown.turn) })
+  if (border) sheet.drawRectangle({ x, y, width, height, borderColor: rgb(0.62, 0.62, 0.62), borderWidth: 0.5 })
+}
+
+const grids: Record<PagesPerSheet, [number, number]> = { 2: [2, 1], 4: [2, 2], 6: [3, 2], 9: [3, 3], 16: [4, 4] }
+
+/** The sheet orientation and grid that show the pages largest, judged on the first page. */
+function sheetLayout(perSheet: PagesPerSheet, size: [number, number], page: { width: number; height: number }) {
+  const margin = 18
+  const gutter = 10
+  const [long, short] = grids[perSheet]
+  let best: { sheet: [number, number]; columns: number; rows: number; cells: Cell[]; scale: number } | undefined
+  for (const sheet of [size, [size[1], size[0]] as [number, number]]) {
+    for (const [columns, rows] of [[long, short], [short, long]]) {
+      const width = (sheet[0] - margin * 2 - gutter * (columns - 1)) / columns
+      const height = (sheet[1] - margin * 2 - gutter * (rows - 1)) / rows
+      const scale = Math.min(width / page.width, height / page.height)
+      if (best && scale <= best.scale + 1e-6) continue
+      const cells = Array.from({ length: columns * rows }, (_, index) => ({
+        x: margin + (index % columns) * (width + gutter),
+        y: sheet[1] - margin - (Math.floor(index / columns) + 1) * height - Math.floor(index / columns) * gutter,
+        width,
+        height,
+      }))
+      best = { sheet, columns, rows, cells, scale }
+    }
+  }
+  return best!
+}
+
+async function pagesPerSheet(source: PdfSource, perSheet: PagesPerSheet, sheetSize: SheetSize, border: boolean, report: Report) {
   const document = withContents(await openSource(source))
   const output = await PDFDocument.create()
-  const columns = perSheet === 4 ? 2 : 1
-  const rows = 2
-  const gutter = 16
-  const cellWidth = (a4[0] - gutter * (columns + 1)) / columns
-  const cellHeight = (a4[1] - gutter * (rows + 1)) / rows
-  const total = document.getPageCount()
+  const pages = document.getPages()
+  const layout = sheetLayout(perSheet, sheetSizes[sheetSize], displayedPage(pages[0]))
 
-  for (let start = 0; start < total; start += perSheet) {
-    const outputPage = output.addPage(a4)
-    const batch = document.getPages().slice(start, start + perSheet)
-    const embedded = await output.embedPages(batch)
-
-    embedded.forEach((page, index) => {
-      const column = index % columns
-      const row = Math.floor(index / columns)
-      const scale = Math.min(cellWidth / page.width, cellHeight / page.height)
-      const width = page.width * scale
-      const height = page.height * scale
-      const x = gutter + column * (cellWidth + gutter) + (cellWidth - width) / 2
-      const y = a4[1] - gutter - (row + 1) * cellHeight - row * gutter + (cellHeight - height) / 2
-      outputPage.drawPage(page, { x, y, width, height })
-    })
-    report("transforming", start + batch.length, total)
+  for (let start = 0; start < pages.length; start += perSheet) {
+    const sheet = output.addPage(layout.sheet)
+    const batch = pages.slice(start, start + perSheet)
+    for (const [index, page] of batch.entries()) drawFitted(sheet, await embedShown(output, page), layout.cells[index], border)
+    report("transforming", start + batch.length, pages.length)
   }
 
   const sheets = output.getPageCount()
   return pdfArtifact(await saveVerified(output, sheets, verifyFailure("combined"), report), `${outputBaseName(source.file.name)}-${perSheet}-up.pdf`, sheets, [source])
+}
+
+/**
+ * Which pages go on each side of each folded sheet, as [left, right] page indexes; indexes past the
+ * end are blank. Printed double-sided (flip on the short edge), folded and stapled, it reads in order.
+ */
+export function bookletOrder(pageCount: number, binding: "left" | "right") {
+  const padded = Math.ceil(pageCount / 4) * 4
+  const sides: Array<[number, number]> = []
+  for (let sheet = 0; sheet < padded / 4; sheet += 1) {
+    sides.push([padded - 1 - sheet * 2, sheet * 2], [sheet * 2 + 1, padded - 2 - sheet * 2])
+  }
+  return binding === "left" ? sides : sides.map(([left, right]) => [right, left] as [number, number])
+}
+
+async function booklet(source: PdfSource, sheetSize: SheetSize, binding: "left" | "right", report: Report) {
+  const document = withContents(await openSource(source))
+  const output = await PDFDocument.create()
+  const pages = document.getPages()
+  const [short, long] = sheetSizes[sheetSize]
+  const half = long / 2
+  const margin = 18
+  const sides = bookletOrder(pages.length, binding)
+
+  for (const [index, side] of sides.entries()) {
+    const sheet = output.addPage([long, short])
+    for (const [slot, pageIndex] of side.entries()) {
+      if (pageIndex >= pages.length) continue
+      drawFitted(sheet, await embedShown(output, pages[pageIndex]), { x: slot * half + margin, y: margin, width: half - margin * 2, height: short - margin * 2 })
+    }
+    report("transforming", index + 1, sides.length)
+  }
+
+  return pdfArtifact(await saveVerified(output, sides.length, verifyFailure("booklet"), report), `${outputBaseName(source.file.name)}-booklet.pdf`, sides.length, [source])
+}
+
+/** Adds blank pages in place, each the size and orientation of the page before it (or after it, at the start). */
+async function insertBlank(source: PdfSource, where: "start" | "end" | "after" | "every", pages: string, every: number, count: number, report: Report) {
+  const document = await openSource(source)
+  const total = document.getPageCount()
+  // Positions are "after this many pages": 0 is before the first page.
+  let positions: number[]
+  if (where === "start") positions = [0]
+  else if (where === "end") positions = [total]
+  else if (where === "after") positions = [...new Set(parsePageGroups(pages, total).flat().map((index) => index + 1))]
+  else {
+    positions = Array.from({ length: Math.floor(total / every) }, (_, index) => (index + 1) * every)
+    if (!positions.length) invalid(`This PDF has fewer than ${every} pages, so no blank pages would be added.`)
+  }
+  const added = positions.length * count
+  if (total + added > 10_000) invalid("That would make more than 10,000 pages. Add fewer blank pages.")
+
+  for (const position of positions.sort((first, second) => second - first)) {
+    const { width, height } = displayedPage(document.getPage(Math.max(0, position - 1)))
+    for (let copy = 0; copy < count; copy += 1) document.insertPage(position, [width, height])
+  }
+  withContents(document)
+  report("transforming", added, added)
+  return pdfArtifact(await saveVerified(document, total + added, verifyFailure("padded"), report), `${outputBaseName(source.file.name)}-with-blanks.pdf`, total + added, [source])
+}
+
+/** Cuts every page in two (left then right, or top then bottom, as the page is shown) without redrawing it. */
+async function splitHalves(source: PdfSource, cut: "vertical" | "horizontal", report: Report) {
+  const document = await openSource(source)
+  const output = await PDFDocument.create()
+  const total = document.getPageCount()
+
+  for (let index = 0; index < total; index += 1) {
+    const { width, height, toPage } = displayedPage(document.getPage(index))
+    const halves: Cell[] = cut === "vertical"
+      ? [{ x: 0, y: 0, width: width / 2, height }, { x: width / 2, y: 0, width: width / 2, height }]
+      : [{ x: 0, y: height / 2, width, height: height / 2 }, { x: 0, y: 0, width, height: height / 2 }]
+    const copies = await output.copyPages(document, [index, index])
+    copies.forEach((page, copy) => {
+      const half = halves[copy]
+      const [first, second] = [toPage(half.x, half.y), toPage(half.x + half.width, half.y + half.height)]
+      const [x, y] = [Math.min(first.x, second.x), Math.min(first.y, second.y)]
+      const [boxWidth, boxHeight] = [Math.abs(first.x - second.x), Math.abs(first.y - second.y)]
+      page.setMediaBox(x, y, boxWidth, boxHeight)
+      page.setCropBox(x, y, boxWidth, boxHeight)
+      for (const name of ["BleedBox", "TrimBox", "ArtBox"]) page.node.delete(PDFName.of(name))
+      output.addPage(page)
+    })
+    report("transforming", index + 1, total)
+  }
+
+  return pdfArtifact(await saveVerified(output, total * 2, verifyFailure("split"), report), `${outputBaseName(source.file.name)}-halves.pdf`, total * 2, [source])
 }
 
 async function flip(source: PdfSource, direction: "horizontal" | "vertical", report: Report) {
@@ -270,7 +394,10 @@ export function runPageTool(request: PageToolRequest, report: Report): Promise<D
     case "pdf.optimize": return compressPdf(source, request.level ?? "lossless", report)
     case "pdf.split": return split(source, request.mode, request.ranges, report)
     case "pdf.alternate": return alternate(request.sources, request.reverseSecond, report)
-    case "pdf.pages-per-sheet": return pagesPerSheet(source, request.perSheet, report)
+    case "pdf.pages-per-sheet": return pagesPerSheet(source, request.perSheet, request.sheet ?? "a4", request.border ?? false, report)
+    case "pdf.booklet": return booklet(source, request.sheet, request.binding, report)
+    case "pdf.insert-blank": return insertBlank(source, request.where, request.pages, request.every, request.count, report)
+    case "pdf.split-halves": return splitHalves(source, request.cut, report)
     case "pdf.flip": return flip(source, request.direction, report)
     case "pdf.organize": return organize(source, request.order, report)
     case "pdf.extract-pages": return organize(source, request.pages, report, "extracted")

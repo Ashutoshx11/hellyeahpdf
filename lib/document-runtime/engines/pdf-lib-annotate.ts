@@ -9,7 +9,9 @@ import "regenerator-runtime/runtime.js"
 import fontkit from "@pdf-lib/fontkit"
 
 import { DocumentJobError, type PdfArtifact, type PdfProgress, type PdfSource, type StampFont, type StampPosition, type TextStamp } from "../contracts.ts"
-import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+
+export { displayedPage }
 import { parsePageGroups } from "./pdf-lib-page-tools.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
@@ -57,20 +59,6 @@ export function fillStampText(text: string, values: StampValues) {
 
 const MARGIN = 28
 
-/**
- * The page as it is displayed (after /Rotate, within the crop box): its size, and a function that maps a
- * point and angle on that displayed page back into the page's own coordinates.
- */
-export function displayedPage(page: PDFPage) {
-  const box = page.getCropBox()
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
-  const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
-  const toPage = (vx: number, vy: number, angle = 0) => {
-    const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
-    return { x: box.x + x, y: box.y + y, angle: angle + turn }
-  }
-  return { width, height, toPage }
-}
 
 /**
  * Where the text starts and at what angle, worked out on the page as it is displayed (so a page with

@@ -33,6 +33,9 @@ export type PdfRotation = 90 | 180 | 270
 export type CompressionLevel = "lossless" | "balanced" | "strong"
 export type FilingLabel = { label: string; pages: string }
 export type StampPosition = "top-left" | "top-center" | "top-right" | "center" | "bottom-left" | "bottom-center" | "bottom-right" | "tile"
+export type SheetSize = "a4" | "letter"
+export const PAGES_PER_SHEET = [2, 4, 6, 9, 16] as const
+export type PagesPerSheet = (typeof PAGES_PER_SHEET)[number]
 export type StampFont = "sans" | "serif" | "mono"
 /** One recognised word, in pixels of the rendered page image (origin top-left). */
 export type OcrWord = { text: string; box: [number, number, number, number] }
@@ -51,7 +54,14 @@ export type PdfOperationOptions =
   | { operation: "pdf.organize"; order: string }
   | { operation: "pdf.flip"; direction: "horizontal" | "vertical" }
   | { operation: "pdf.crop"; marginMm: number; pageSize: "original" | "a4" | "letter" }
-  | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
+  /** Older requests carry only perSheet: A4 sheets, no borders. */
+  | { operation: "pdf.pages-per-sheet"; perSheet: PagesPerSheet; sheet?: SheetSize; border?: boolean }
+  /** Folded-booklet order on landscape sheets, two pages a side; right binding is for right-to-left books. */
+  | { operation: "pdf.booklet"; sheet: SheetSize; binding: "left" | "right" }
+  /** Blank pages the size of their neighbour: at the start, the end, after the listed pages, or after every N pages. */
+  | { operation: "pdf.insert-blank"; where: "start" | "end" | "after" | "every"; pages: string; every: number; count: number }
+  /** Cuts each page in two along the middle of the page as shown: "vertical" gives left and right halves. */
+  | { operation: "pdf.split-halves"; cut: "vertical" | "horizontal" }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
   /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
@@ -179,9 +189,9 @@ const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
-  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer",
+  "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves",
 ])
-const singleSourceOperations = new Set<string>(["pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -210,7 +220,20 @@ function validateOperationOptions(value: Record<string, unknown>) {
         || (value.pageSize !== "original" && value.pageSize !== "a4" && value.pageSize !== "letter")) invalidRequest("Enter a crop margin and page size.")
       break
     case "pdf.pages-per-sheet":
-      if (value.perSheet !== 2 && value.perSheet !== 4) invalidRequest("Choose 2 or 4 pages per sheet.")
+      if (!PAGES_PER_SHEET.includes(value.perSheet as PagesPerSheet)) invalidRequest("Choose 2, 4, 6, 9 or 16 pages per sheet.")
+      if ((value.sheet !== undefined && value.sheet !== "a4" && value.sheet !== "letter") || (value.border !== undefined && typeof value.border !== "boolean")) invalidRequest("Choose a sheet size.")
+      break
+    case "pdf.booklet":
+      if ((value.sheet !== "a4" && value.sheet !== "letter") || (value.binding !== "left" && value.binding !== "right")) invalidRequest("Choose a sheet size and binding edge.")
+      break
+    case "pdf.insert-blank":
+      if (!["start", "end", "after", "every"].includes(String(value.where)) || !isPageList(value.pages)) invalidRequest("Choose where to add the blank pages.")
+      if (value.where === "after" && !String(value.pages).trim()) invalidRequest("Enter the pages to add blanks after, such as 1, 4.")
+      if (!Number.isSafeInteger(value.every) || Number(value.every) < 1 || Number(value.every) > 10_000) invalidRequest("Enter how often to add a blank page.")
+      if (!Number.isSafeInteger(value.count) || Number(value.count) < 1 || Number(value.count) > 50) invalidRequest("Add between 1 and 50 blank pages at a time.")
+      break
+    case "pdf.split-halves":
+      if (value.cut !== "vertical" && value.cut !== "horizontal") invalidRequest("Choose where to cut the pages.")
       break
     case "pdf.alternate":
       if (typeof value.reverseSecond !== "boolean") invalidRequest("Choose whether to reverse the second PDF.")
