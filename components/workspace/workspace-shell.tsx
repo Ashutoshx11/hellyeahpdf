@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/workspace/app-sidebar"
 import { BackgroundGradient } from "@/components/graphics/background-gradient"
 import { CornerDecorator } from "@/components/graphics/corner-decorator"
 import { ThemeToggle } from "@/components/theme/theme-toggle"
+import { StarTool } from "@/components/workspace/star-tool"
 import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { useIsMobile } from "@/hooks/use-mobile"
 
@@ -157,6 +158,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               : "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75"
             }`}
         >
+          <StarTool />
           <ThemeToggle />
           <WorkspaceSettings />
         </div>

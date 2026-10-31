@@ -1,0 +1,91 @@
+"use client"
+
+import { useSyncExternalStore } from "react"
+import Link from "next/link"
+import { PiArrowUpRight, PiClockCounterClockwise, PiStar, PiTrash } from "react-icons/pi"
+
+import { getWorkspaceRoute, type WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import {
+  clearHistory, historyEnabledSnapshot, historySnapshot, parseHistory, parseStarred, setHistoryEnabled, starredSnapshot, subscribeToLibrary, toggleStarred,
+} from "@/lib/workspace/library"
+
+function Header({ route }: { route: WorkspaceRoute }) {
+  return (
+    <header className="border-b border-border pb-8">
+      <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
+      <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
+      <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
+    </header>
+  )
+}
+
+function Empty({ icon: Icon, title, text }: { icon: typeof PiStar; title: string; text: string }) {
+  return (
+    <div className="placeholder-panel mt-8 flex min-h-72 flex-col items-center justify-center rounded-3xl p-6 text-center">
+      <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Icon className="size-4" aria-hidden="true" /></span>
+      <h2 className="mt-4 text-sm font-medium">{title}</h2>
+      <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">{text}</p>
+      <Link href="/dashboard" className="mt-5 rounded-full border border-border px-3.5 py-1.5 text-xs font-medium hover:bg-accent">Browse tools</Link>
+    </div>
+  )
+}
+
+export function StarredPage({ route }: { route: WorkspaceRoute }) {
+  const starred = parseStarred(useSyncExternalStore(subscribeToLibrary, starredSnapshot, () => "[]"))
+  const tools = starred.map((path) => getWorkspaceRoute(path)!).filter(Boolean)
+  return (
+    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+      <Header route={route} />
+      {tools.length ? (
+        <ul className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {tools.map((tool) => (
+            <li key={tool.path} className="placeholder-panel group relative flex flex-col rounded-2xl p-5">
+              <Link href={tool.path} className="flex items-start justify-between gap-3 text-sm font-medium after:absolute after:inset-0">
+                {tool.title}<PiArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
+              </Link>
+              <span className="mt-2 text-xs leading-5 text-muted-foreground">{tool.description}</span>
+              <button type="button" onClick={() => toggleStarred(tool.path)} aria-label={`Remove ${tool.title} from Starred`} className="relative z-10 mt-4 w-fit text-[11px] font-medium text-muted-foreground hover:text-foreground">Remove</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty icon={PiStar} title="No starred tools yet" text="Open a tool and press the star in the top bar to keep it here." />
+      )}
+    </div>
+  )
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
+
+export function RecentFilesPage({ route }: { route: WorkspaceRoute }) {
+  const history = parseHistory(useSyncExternalStore(subscribeToLibrary, historySnapshot, () => "[]"))
+  const enabled = useSyncExternalStore(subscribeToLibrary, historyEnabledSnapshot, () => true)
+  return (
+    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+      <Header route={route} />
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3 text-xs">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={enabled} onChange={(event) => setHistoryEnabled(event.target.checked)} className="size-4" />
+          Remember the names of files I download
+        </label>
+        <span className="flex-1 text-[11px] text-muted-foreground">Only names, tools and times are kept, in this browser. The files themselves are never stored.</span>
+        {history.length > 0 && <button type="button" onClick={clearHistory} className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 font-medium hover:bg-accent"><PiTrash className="size-3.5" aria-hidden="true" /> Clear history</button>}
+      </div>
+      {history.length ? (
+        <ol className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card/50" aria-label="Recently downloaded files">
+          {history.map((entry) => (
+            <li key={`${entry.path}-${entry.fileName}-${entry.at}`} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{entry.fileName}</span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">{entry.title} · <time dateTime={entry.at}>{timeFormat.format(new Date(entry.at))}</time></span>
+              </span>
+              <Link href={entry.path} className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-medium hover:bg-accent">Open {entry.title} <PiArrowUpRight className="size-3" aria-hidden="true" /></Link>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty icon={PiClockCounterClockwise} title={enabled ? "Nothing downloaded yet" : "History is off"} text={enabled ? "Files you download from any tool will be listed here, so you can get back to the tool you used." : "Turn it on above to list the names of files you download here."} />
+      )}
+    </div>
+  )
+}

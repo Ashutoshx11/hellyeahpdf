@@ -87,3 +87,20 @@ test("export images saves the embedded JPEG exactly, in a ZIP", async ({ page })
   expect(Buffer.from(await zip.files["flyer-page-1-image-1.jpg"].async("uint8array")).equals(photo)).toBe(true)
   await expect(page.getByText("1 picture saved")).toBeVisible()
 })
+
+test("downloads appear under Recent files and tools can be starred", async ({ page }) => {
+  await page.goto("/tools/split-pdf")
+  await page.getByRole("button", { name: "Star Split PDF" }).click()
+  await expect(page.getByRole("button", { name: "Remove Split PDF from Starred" })).toHaveAttribute("aria-pressed", "true")
+  await page.locator('input[type="file"]').setInputFiles(await fixture("minutes", 2))
+  await runTool(page, "Split & download")
+
+  await page.goto("/recent-files")
+  await expect(page.getByRole("list", { name: "Recently downloaded files" })).toContainText("minutes-split.zip")
+  await expect(page.getByRole("link", { name: /Open Split PDF/ })).toHaveAttribute("href", "/tools/split-pdf")
+  await page.getByLabel("Remember the names of files I download").uncheck()
+  await expect(page.getByText("History is off")).toBeVisible()
+
+  await page.goto("/starred")
+  await expect(page.getByRole("link", { name: "Split PDF" })).toHaveAttribute("href", "/tools/split-pdf")
+})
