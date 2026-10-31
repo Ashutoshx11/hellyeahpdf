@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { PiMagnifyingGlass as Search, PiPlus as Plus, PiSidebarSimple as PanelLeft } from "react-icons/pi"
 
 import { AppSidebar } from "@/components/workspace/app-sidebar"
@@ -11,6 +11,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle"
 import { StarTool } from "@/components/workspace/star-tool"
 import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { handOffFile } from "@/lib/workspace/open-file"
 
 const SIDEBAR_MIN = 220
 const SIDEBAR_MAX = 420
@@ -29,6 +30,8 @@ function getSavedWidth(): number {
 
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile()
+  const router = useRouter()
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = React.useState(true)
   const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
@@ -138,14 +141,32 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             >
               <Search className="size-3.5" aria-hidden="true" />
             </button>
-            <Link
-              href="/dashboard"
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
               tabIndex={isSidebarOpen ? -1 : 0}
-              aria-label="Dashboard"
+              aria-label="Open a PDF"
+              title="Open a PDF"
               className="flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-muted-foreground transition-[transform,background-color,color] duration-150 ease-out hover:bg-muted/50 hover:text-foreground active:scale-90 motion-reduce:transform-none motion-reduce:transition-none"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-            </Link>
+            </button>
+            {/* The picked PDF opens in the editor, which is the one tool that can do a bit of everything. */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ""
+                if (!file) return
+                handOffFile(file)
+                router.push("/tools/edit-pdf")
+              }}
+            />
           </div>
         </div>
       </div>
