@@ -134,3 +134,64 @@ export async function protectPdf(source: PdfSource, options: ProtectOptions, cre
   }
   return { blob: new Blob([new Uint8Array(encrypted)], { type: "application/pdf" }), fileName: `${outputBaseName(name)}-protected.pdf`, pageCount: state.pageCount, sourceIds: [source.id] }
 }
+
+/** Saves a fresh copy with pdf-lib, which finds objects by scanning the file rather than trusting its index. */
+async function rebuildWithPdfLib(bytes: Uint8Array) {
+  try {
+    const document = await PDFDocument.load(bytes, { updateMetadata: false })
+    return new Uint8Array(await document.save({ useObjectStreams: false }))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Rewrites a damaged PDF. qpdf goes first: it keeps encryption and fixes many structural problems. Its
+ * WebAssembly build can't rebuild a broken cross-reference table, so for unencrypted files pdf-lib, which
+ * scans for objects, rebuilds the file instead. A PDF that needs a password has to be unlocked first.
+ */
+export async function repairPdf(source: PdfSource, createQpdf: QpdfFactory = browserQpdf): Promise<PdfArtifact> {
+  const name = source.file.name
+  const bytes = new Uint8Array(await source.file.arrayBuffer())
+  const encrypted = declaresEncryption(bytes)
+
+  let qpdf: QpdfInstance
+  try {
+    qpdf = await createQpdf()
+  } catch {
+    throw new DocumentJobError("WORKER_UNAVAILABLE", "The repair engine could not load. Check your connection to this site and try again.")
+  }
+  const input = "/input.pdf"
+  const output = "/output.pdf"
+  let repaired: Uint8Array | null = null
+  let problemsFound = false
+  try {
+    qpdf.FS.writeFile(input, bytes)
+    // 0 = clean, 3 = rewritten after fixing problems, anything else = qpdf couldn't read it.
+    const code = run(qpdf, [input, output])
+    if (code === 0 || code === 3) {
+      repaired = qpdf.FS.readFile(output)
+      problemsFound = code === 3
+    }
+  } finally {
+    for (const path of [input, output]) { try { qpdf.FS.unlink(path) } catch { /* not created */ } }
+  }
+  if (!repaired) {
+    if (encrypted) throw new DocumentJobError("PASSWORD_PROTECTED", `“${name}” is encrypted and damaged. Unlock it first, then repair it.`)
+    repaired = await rebuildWithPdfLib(bytes)
+    problemsFound = true
+    if (!repaired) throw new DocumentJobError("INVALID_PDF", `“${name}” is too damaged to recover. Nothing usable was found in it.`)
+  }
+
+  let pageCount: number
+  try {
+    pageCount = (await PDFDocument.load(repaired, { updateMetadata: false, ignoreEncryption: true })).getPageCount()
+    if (!pageCount) throw new Error("No pages")
+  } catch {
+    throw new DocumentJobError("INVALID_OUTPUT", `“${name}” couldn’t be repaired into a readable PDF. Your original is unchanged.`)
+  }
+  return {
+    blob: new Blob([new Uint8Array(repaired)], { type: "application/pdf" }), fileName: `${outputBaseName(name)}-repaired.pdf`,
+    pageCount, sourceIds: [source.id], problemsFound,
+  }
+}

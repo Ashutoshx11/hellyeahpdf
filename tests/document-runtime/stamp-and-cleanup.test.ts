@@ -1,0 +1,129 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
+
+import { DocumentJobError, type PdfJobRequest, type PdfOperationOptions, type TextStamp } from "../../lib/document-runtime/contracts.ts"
+import { fillStampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { repairPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
+import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
+import { nodeQpdf } from "./qpdf-node.ts"
+
+async function pdf(pages: number, build?: (document: PDFDocument) => void | Promise<void>) {
+  const document = await PDFDocument.create()
+  for (let index = 0; index < pages; index += 1) document.addPage([400 + index, 600])
+  await build?.(document)
+  return new File([new Uint8Array(await document.save())], "doc.pdf", { type: "application/pdf" })
+}
+
+async function run(file: File, options: PdfOperationOptions) {
+  const request = { version: 1, jobId: "j", sessionId: "s", revision: 0, sources: [{ id: "A", file }], ...options } as PdfJobRequest
+  const result = await executePdfJob(request, () => {})
+  assert.ok("artifact" in result)
+  return { artifact: result.artifact, document: await PDFDocument.load(new Uint8Array(await result.artifact.blob.arrayBuffer())) }
+}
+
+/** Every string shown with Tj on the page, and the text matrix it was drawn with. */
+function shownText(page: PDFPage) {
+  const contents = page.node.Contents()
+  const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => page.doc.context.lookup(ref)) : [contents]
+  const operators = streams.map((stream) => stream instanceof PDFRawStream ? new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode()) : "").join("\n")
+  return [...operators.matchAll(/([-\d. ]+) Tm\s*<([0-9A-F]*)> Tj/g)].map((match) => ({
+    matrix: match[1].trim().split(/\s+/).map(Number),
+    text: Buffer.from(match[2], "hex").toString("latin1"),
+  }))
+}
+
+const stamp = (patch: Partial<TextStamp>): TextStamp => ({ text: "x", position: "bottom-center", fontSize: 12, color: "#000000", opacity: 1, rotation: 0, font: "sans", bold: false, ...patch })
+
+test("stamp tokens fill in numbers, padding, totals and the file name", () => {
+  const values = { n: 7, page: 3, total: 9, date: "2026-10-31", file: "brief" }
+  assert.equal(fillStampText("{n:6} · {page} of {total} · {file} · {date} · {n}", values), "000007 · 3 of 9 · brief · 2026-10-31 · 7")
+})
+
+test("page numbers go on the chosen pages, counted from the start number", async () => {
+  const { document } = await run(await pdf(4), { operation: "pdf.stamp-text", stamps: [stamp({ text: "Page {n} of {total}" })], pages: "2-4", startNumber: 1 })
+  const pages = document.getPages()
+  assert.deepEqual(shownText(pages[0]), [])
+  assert.deepEqual(pages.slice(1).map((page) => shownText(page)[0].text), ["Page 1 of 4", "Page 2 of 4", "Page 3 of 4"])
+  // Bottom centre: level text, centred, near the bottom edge.
+  const [a, , , , x, y] = shownText(pages[1])[0].matrix
+  assert.equal(a, 1)
+  assert.ok(Math.abs(x + (pages[1].getWidth() / 2 - x) * 2 - pages[1].getWidth()) < pages[1].getWidth() / 2)
+  assert.ok(y > 20 && y < 40)
+})
+
+test("Bates numbers are zero-padded and a header lands on the visible top of a rotated page", async () => {
+  const file = await pdf(2, (document) => { document.getPage(1).setRotation(degrees(90)) })
+  const { document } = await run(file, { operation: "pdf.stamp-text", stamps: [stamp({ text: "ACME-{n:6}", position: "top-right" })], pages: "all", startNumber: 41 })
+  const [first, second] = document.getPages().map((page) => shownText(page)[0])
+  assert.deepEqual([first.text, second.text], ["ACME-000041", "ACME-000042"])
+  // /Rotate 90 turns the page clockwise for display, so its visible top edge is the page's left side (small x)
+  // and level-looking text has to run up the page.
+  const [a, b, , , x, y] = second.matrix
+  assert.ok(Math.abs(a) < 1e-6 && Math.abs(b - 1) < 1e-6, `expected text turned 90°, got ${second.matrix}`)
+  assert.ok(x < 60, `expected the stamp near the visible top, got x=${x}`)
+  assert.ok(y > 300, `expected the stamp towards the visible right, got y=${y}`)
+})
+
+test("a centred watermark is rotated about the page centre; unsupported characters get a clear error", async () => {
+  const { document } = await run(await pdf(1), { operation: "pdf.stamp-text", stamps: [stamp({ text: "DRAFT", position: "center", fontSize: 60, rotation: 45, opacity: 0.2 })], pages: "all", startNumber: 1 })
+  const [{ matrix }] = shownText(document.getPage(0))
+  assert.ok(Math.abs(matrix[0] - Math.SQRT1_2) < 1e-3 && Math.abs(matrix[1] - Math.SQRT1_2) < 1e-3)
+  // The text starts down-left of the centre so that its middle sits on it.
+  assert.ok(matrix[4] < 200 && matrix[5] < 300 && Math.hypot(200 - matrix[4], 300 - matrix[5]) < 120)
+
+  await assert.rejects(run(await pdf(1), { operation: "pdf.stamp-text", stamps: [stamp({ text: "₹ 500" })], pages: "all", startNumber: 1 }),
+    (error: unknown) => error instanceof DocumentJobError && error.code === "INVALID_REQUEST" && /built-in PDF fonts/.test(error.message))
+})
+
+test("delete, extract and reverse pages keep exactly the pages asked for", async () => {
+  const widths = (document: PDFDocument) => document.getPages().map((page) => page.getWidth())
+  assert.deepEqual(widths((await run(await pdf(5), { operation: "pdf.delete-pages", pages: "2, 4-5" })).document), [400, 402])
+  assert.deepEqual(widths((await run(await pdf(5), { operation: "pdf.extract-pages", pages: "4, 1-2" })).document), [403, 400, 401])
+  assert.deepEqual(widths((await run(await pdf(3), { operation: "pdf.reverse" })).document), [402, 401, 400])
+  await assert.rejects(run(await pdf(2), { operation: "pdf.delete-pages", pages: "1-2" }), /delete every page/)
+})
+
+test("flatten turns form fields into page content", async () => {
+  const file = await pdf(1, (document) => {
+    const field = document.getForm().createTextField("name")
+    field.setText("Asha")
+    field.addToPage(document.getPage(0), { x: 50, y: 500, width: 200, height: 24 })
+  })
+  const { artifact, document } = await run(file, { operation: "pdf.flatten" })
+  assert.equal("changed" in artifact && artifact.changed, 1)
+  assert.equal(document.getForm().getFields().length, 0)
+  assert.equal(document.getPage(0).node.lookup(PDFName.of("Annots")), undefined)
+  await assert.rejects(run(await pdf(1), { operation: "pdf.flatten" }), /no form fields or annotations/)
+})
+
+test("remove annotations keeps links and form fields when asked", async () => {
+  const file = await pdf(1, (document) => {
+    const page = document.getPage(0)
+    const note = document.context.register(document.context.obj({ Type: "Annot", Subtype: "Text", Rect: [10, 10, 30, 30], Contents: "hi" }))
+    const link = document.context.register(document.context.obj({ Type: "Annot", Subtype: "Link", Rect: [40, 40, 90, 60] }))
+    page.node.set(PDFName.of("Annots"), document.context.obj([note, link]))
+  })
+  const kept = (await run(file, { operation: "pdf.remove-annotations", keepLinks: true })).document.getPage(0).node.lookup(PDFName.of("Annots"), PDFArray)
+  assert.equal(kept.size(), 1)
+  assert.equal(kept.lookup(0, (await import("pdf-lib")).PDFDict).lookup(PDFName.of("Subtype")), PDFName.of("Link"))
+  const none = (await run(file, { operation: "pdf.remove-annotations", keepLinks: false })).document.getPage(0).node.lookup(PDFName.of("Annots"))
+  assert.equal(none, undefined)
+})
+
+test("repair rebuilds a PDF whose cross-reference table is broken", async () => {
+  // A classic cross-reference table, as most damaged files in the wild have.
+  const source = await PDFDocument.load(new Uint8Array(await (await pdf(3)).arrayBuffer()))
+  const healthy = new Uint8Array(await source.save({ useObjectStreams: false }))
+  // Point startxref at the wrong place: the index can no longer be trusted, so the file has to be rebuilt.
+  const text = new TextDecoder("latin1").decode(healthy)
+  const broken = new Uint8Array(Buffer.from(text.replace(/startxref\s+\d+/, "startxref\n10"), "latin1"))
+  const result = await repairPdf({ id: "A", file: new File([broken], "broken.pdf", { type: "application/pdf" }) }, nodeQpdf)
+  assert.equal(result.pageCount, 3)
+  assert.equal(result.problemsFound, true)
+  assert.equal(result.fileName, "broken-repaired.pdf")
+
+  const clean = await repairPdf({ id: "A", file: new File([healthy], "fine.pdf", { type: "application/pdf" }) }, nodeQpdf)
+  assert.equal(clean.problemsFound, false)
+  await assert.rejects(repairPdf({ id: "A", file: new File([new Uint8Array(Buffer.from("not a pdf at all"))], "junk.pdf") }, nodeQpdf), /too damaged/)
+})
