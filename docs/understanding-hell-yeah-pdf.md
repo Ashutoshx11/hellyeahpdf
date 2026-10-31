@@ -248,7 +248,7 @@ That is the foundation we want to preserve. Moving PDF generation into another m
 
 ### What happens when you download?
 
-The current screen calls `buildInvoicePdf(data, totals)`, packages its bytes as a PDF Blob, and downloads it. The current writer is still inside the component file; the proposal is to extract it into a business-document module and eventually call it through shared export handling.
+The screen copies the current invoice (`structuredClone`) at the moment you click, passes that snapshot to [`buildInvoicePdf`](../features/gst-invoice/lib/invoice-pdf.ts), and hands the result to the shared `deliverPdf` helper. The writer recalculates totals from the same snapshot, so the PDF cannot disagree with it, and edits made while it renders belong to the next download. If a print tab is blocked, the PDF downloads instead.
 
 There are two separate correctness questions:
 

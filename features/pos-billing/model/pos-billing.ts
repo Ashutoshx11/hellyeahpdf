@@ -109,6 +109,17 @@ export function createPosDraft(): PosDraft {
   }
 }
 
+/** Freezes a completed sale: the receipt keeps its own copies, so later shop, catalogue or cart edits never rewrite it. */
+export function createPosReceipt(id: string, createdAt: string, shop: PosShop, products: PosProduct[], draft: PosDraft): PosReceipt {
+  return {
+    id,
+    createdAt,
+    shop: { ...shop },
+    products: products.map((product) => ({ ...product })),
+    draft: { ...draft, cart: draft.cart.map((line) => ({ ...line })) },
+  }
+}
+
 export function calculatePosBill(draft: PosDraft, products: PosProduct[], pricesIncludeGst: boolean): PosTotals {
   const productMap = new Map(products.map((product) => [product.id, product]))
   const billFactor = Math.max(0, Math.min(100, draft.billDiscount)) / 100

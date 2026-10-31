@@ -29,11 +29,13 @@ features/                              Tool-specific code, grouped by ownership
     components/                       Existing page-tool interface
     model/page-tool-request.ts        Screen options → worker operation, result summary
   gst-invoice/
-    components/                       Guided editor, preview and current writer
+    components/                       Guided editor and live preview
+    lib/invoice-pdf.ts                PDF writer for one captured invoice snapshot
     model/gst-invoice.ts              Invoice data and calculation authority
   pos-billing/
-    components/                       Sale/payment/receipt UI and current writer
-    model/pos-billing.ts              Catalog, cart, receipt types and calculations
+    components/                       Sale/payment/receipt UI
+    lib/receipt-pdf.ts                PDF writer for one finalized receipt
+    model/pos-billing.ts              Catalog, cart, receipt capture and calculations
   gst-filing-prep/
     components/                       Filing setup, review and results
     model/gst-filing.ts               Portal presets, worker options and result summaries

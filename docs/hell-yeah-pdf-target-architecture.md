@@ -523,7 +523,7 @@ Do not move a live engine object through the worker boundary. Reopening a source
 
 Today, [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) defines domain data and calculations, while [gst-invoice-page.tsx](../features/gst-invoice/components/gst-invoice-page.tsx) contains the PDF writer and UI.
 
-Extract the existing `buildInvoicePdf` into a business-document writer that accepts a captured `GstInvoiceData` snapshot and its consistent calculated totals. Keep the domain calculator authoritative and test that the writer's totals correspond to the same snapshot. Share preview/form updates through domain state, not worker events.
+Done: the writer lives in [invoice-pdf.ts](../features/gst-invoice/lib/invoice-pdf.ts), recalculates totals from the captured snapshot, and exports through the shared `deliverPdf` helper (download, print, or download when print is blocked). Original plan: extract the existing `buildInvoicePdf` into a business-document writer that accepts a captured `GstInvoiceData` snapshot and its consistent calculated totals. Keep the domain calculator authoritative and test that the writer's totals correspond to the same snapshot. Share preview/form updates through domain state, not worker events.
 
 Changing arithmetic representation, rounding policy or GST calculation rules is separate work. A runtime refactor should not quietly alter business calculations.
 
@@ -531,7 +531,7 @@ Changing arithmetic representation, rounding policy or GST calculation rules is 
 
 Today, [pos-billing.ts](../features/pos-billing/model/pos-billing.ts) defines bill/product/receipt types and calculation helpers. [pos-billing-page.tsx](../features/pos-billing/components/pos-billing-page.tsx) owns the live sale, held bills, payment flow, finalized receipt snapshot and PDF generation.
 
-Extract `buildReceiptPdf` without changing the sale/payment state machine. Preserve the deep-captured receipt meaning in `completeSale`. Route final receipt download/print through shared export handling, and keep draft receipt previews identified separately from completed-sale artifacts.
+Done: [receipt-pdf.ts](../features/pos-billing/lib/receipt-pdf.ts) writes from the finalized receipt only, and `createPosReceipt` in the model makes the deep copy that `completeSale` uses. Original plan: extract `buildReceiptPdf` without changing the sale/payment state machine. Preserve the deep-captured receipt meaning in `completeSale`. Route final receipt download/print through shared export handling, and keep draft receipt previews identified separately from completed-sale artifacts.
 
 ### Scan
 

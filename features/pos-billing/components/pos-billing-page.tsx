@@ -36,6 +36,7 @@ import {
   DEFAULT_POS_SHOP,
   calculatePosBill,
   createPosBillNumber,
+  createPosReceipt,
   createPosDraft,
   formatPosMoney,
   type PosCartLine,
@@ -46,6 +47,7 @@ import {
   type PosShop,
   type PosTotals,
 } from "../model/pos-billing"
+import { deliverPdf, openPrintWindow } from "@/lib/document-runtime/exports/download"
 
 const DRAFT_KEY = "hell-yeah-pdf-pos-draft"
 const PRODUCTS_KEY = "hell-yeah-pdf-pos-products"
@@ -83,22 +85,6 @@ function safeStoredArray<T>(key: string, fallback: T[]): T[] {
   }
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = fileName
-  anchor.hidden = true
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
-function pdfSafe(value: string) {
-  return value.replace(/[^\x20-\x7E]/g, (character) => character === "₹" ? "Rs." : " ")
-}
-
 function receiptText(receipt: PosReceipt, totals: PosTotals) {
   return [
     receipt.shop.name,
@@ -107,82 +93,6 @@ function receiptText(receipt: PosReceipt, totals: PosTotals) {
     `Total — ${formatPosMoney(totals.total)}`,
     `Paid via ${receipt.draft.paymentMethod}`,
   ].join("\n")
-}
-
-async function buildReceiptPdf(receipt: PosReceipt) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib")
-  const totals = calculatePosBill(receipt.draft, receipt.products, receipt.shop.pricesIncludeGst)
-  const width = 255
-  const height = Math.max(450, 330 + totals.lines.length * 38)
-  const document = await PDFDocument.create()
-  const page = document.addPage([width, height])
-  const regular = await document.embedFont(StandardFonts.Courier)
-  const bold = await document.embedFont(StandardFonts.CourierBold)
-  const ink = rgb(0.08, 0.08, 0.09)
-  const muted = rgb(0.42, 0.42, 0.44)
-  let y = height - 30
-
-  const draw = (value: string, x: number, size = 8, strong = false, color = ink) => page.drawText(pdfSafe(value), { x, y, size, font: strong ? bold : regular, color })
-  const center = (value: string, size = 8, strong = false, color = ink) => {
-    const font = strong ? bold : regular
-    const text = pdfSafe(value)
-    draw(text, Math.max(15, (width - font.widthOfTextAtSize(text, size)) / 2), size, strong, color)
-  }
-  const rule = () => page.drawLine({ start: { x: 16, y }, end: { x: width - 16, y }, thickness: 0.5, color: rgb(0.72, 0.72, 0.74) })
-
-  center(receipt.shop.name.toUpperCase(), 13, true)
-  y -= 17
-  center(receipt.shop.tagline, 7, false, muted)
-  y -= 13
-  center(receipt.shop.address.slice(0, 58), 7, false, muted)
-  y -= 11
-  center(receipt.shop.phone, 7, false, muted)
-  if (receipt.shop.gstin) { y -= 11; center(`GSTIN ${receipt.shop.gstin}`, 7, true, muted) }
-  y -= 18
-  rule()
-  y -= 15
-  draw("Bill", 16, 7, false, muted)
-  draw(receipt.id, 138, 8, true)
-  y -= 12
-  draw("Date", 16, 7, false, muted)
-  draw(new Date(receipt.createdAt).toLocaleString("en-IN"), 94, 7)
-  if (receipt.draft.customerName) { y -= 12; draw("Customer", 16, 7, false, muted); draw(receipt.draft.customerName.slice(0, 24), 94, 7, true) }
-  y -= 16
-  rule()
-  y -= 15
-  draw("ITEM", 16, 7, true)
-  draw("QTY", 151, 7, true)
-  draw("AMOUNT", 194, 7, true)
-  y -= 12
-  rule()
-  y -= 15
-  totals.lines.forEach((line) => {
-    draw(line.product.name.slice(0, 25), 16, 7, true)
-    draw(String(line.quantity), 155, 7)
-    draw(line.total.toFixed(2), 194, 7)
-    y -= 11
-    draw(`GST ${line.product.gstRate}% · HSN ${line.product.hsn || "—"}`, 16, 6, false, muted)
-    y -= 18
-  })
-  rule()
-  y -= 16
-  const totalRow = (label: string, value: number, strong = false) => {
-    draw(label, 92, strong ? 9 : 7, strong, strong ? ink : muted)
-    draw(value.toFixed(2), 194, strong ? 9 : 7, strong)
-    y -= strong ? 18 : 13
-  }
-  totalRow("Taxable", totals.taxable)
-  totalRow("GST", totals.tax)
-  if (totals.discount > 0.004) totalRow("Discount", -totals.discount)
-  totalRow("TOTAL", totals.total, true)
-  draw(`Paid via ${receipt.draft.paymentMethod}`, 16, 7, false, muted)
-  y -= 20
-  rule()
-  y -= 18
-  center(receipt.shop.footer, 8, true)
-  y -= 14
-  center("Generated locally by Hell Yeah PDF", 6, false, muted)
-  return document.save()
 }
 
 function Overlay({ title, description, onClose, children, footer }: { title: string; description?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
@@ -322,7 +232,7 @@ export function PosBillingPage() {
   const completeSale = () => {
     if (draft.paymentMethod === "Cash" && draft.amountReceived + 0.005 < totals.total) return toast.error("Amount received is lower than the bill total")
     if (draft.paymentMethod === "Split" && draft.splitCash + draft.splitDigital + 0.005 < totals.total) return toast.error("Split payments do not cover the bill total")
-    const completed: PosReceipt = { id: createPosBillNumber(), createdAt: new Date().toISOString(), shop: { ...shop }, products: products.map((product) => ({ ...product })), draft: { ...draft, cart: draft.cart.map((line) => ({ ...line })) } }
+    const completed = createPosReceipt(createPosBillNumber(), new Date().toISOString(), shop, products, draft)
     setReceipt(completed)
     setStage("receipt")
     try {
@@ -334,22 +244,16 @@ export function PosBillingPage() {
 
   const downloadReceipt = async (print = false) => {
     if (!receipt) return
-    const printWindow = print ? window.open("", "_blank") : null
-    if (print && !printWindow) return toast.error("Allow pop-ups to print the receipt")
+    const printTarget = print ? openPrintWindow() : undefined
     setBusy(true)
     try {
-      const bytes = await buildReceiptPdf(receipt)
-      const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" })
-      if (print) {
-        const url = URL.createObjectURL(blob)
-        printWindow!.location.href = url
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      } else {
-        downloadBlob(blob, `${receipt.id}.pdf`)
-        toast.success("Receipt PDF downloaded")
-      }
+      const { buildReceiptPdf } = await import("../lib/receipt-pdf")
+      const blob = new Blob([new Uint8Array(await buildReceiptPdf(receipt))], { type: "application/pdf" })
+      const delivery = deliverPdf(blob, `${receipt.id}.pdf`, printTarget)
+      if (delivery === "downloaded") toast.success("Receipt PDF downloaded")
+      if (delivery === "print-blocked") toast.info("Pop-ups are blocked, so the receipt PDF was downloaded instead")
     } catch {
-      printWindow?.close()
+      printTarget?.close()
       toast.error("Could not create the receipt PDF")
     } finally {
       setBusy(false)
