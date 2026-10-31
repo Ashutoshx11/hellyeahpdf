@@ -187,6 +187,32 @@
   height: 0;
 }
 
+/* The sidebar nav is the one place we want a visible scrollbar: a thin thumb
+   that follows the theme (white on light, black on dark) and no track. */
+.sidebar-scroll {
+  --sidebar-thumb: hsl(0 0% 100% / 0.9);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sidebar-thumb) transparent;
+}
+
+.dark .sidebar-scroll {
+  --sidebar-thumb: hsl(0 0% 0% / 0.9);
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--sidebar-thumb);
+  border-radius: 9999px;
+}
+
 /* Keep browser autofill inside the workspace theme instead of painting fields blue. */
 .gst-field:-webkit-autofill,
 .gst-field:-webkit-autofill:hover,
