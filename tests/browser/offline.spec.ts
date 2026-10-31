@@ -37,7 +37,7 @@ test("opting in saves the whole build; tools then work with no network", async (
   test.setTimeout(120_000)
   await page.goto("/dashboard")
   await openSettings(page)
-  await expect(offlineStatus(page)).toHaveText(/Saves the app \(about 13 MB\)/)
+  await expect(offlineStatus(page)).toHaveText(/Saves the app \(about 30 MB/)
   await page.getByRole("switch", { name: "Offline use" }).click()
   await expect(offlineStatus(page)).toHaveAttribute("data-offline-state", "ready", { timeout: 60_000 })
   await expect(offlineStatus(page)).toHaveText("Available offline.")

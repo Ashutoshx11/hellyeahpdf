@@ -51,7 +51,7 @@ const quickTools: { name: string; href: string; icon: IconType; accent: string; 
   { name: "Images to PDF", href: "/tools/images-to-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
   { name: "Unlock PDF", href: "/tools/unlock-pdf", icon: PiLockOpen, accent: "[--tool-accent:#349779]" },
   { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
-  { name: "Edit PDF & Add Signature", href: "/tools/edit-annotate", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "Edit PDF & Add Signature", href: "/tools/edit-pdf", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
   { name: "PDF to Word", href: "/tools/convert-other", icon: PiFileText, accent: "[--tool-accent:#6476ca]", planned: true },
 ]
 
@@ -96,9 +96,9 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: PiArrowClockwise },
 
   // Edit & Annotate
-  { name: "Edit PDF", description: "Add and update text, shapes, links, and images.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiPencilSimpleLine },
-  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiSignature },
-  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-annotate", icon: PiListChecks },
+  { name: "Edit PDF", description: "Annotate, highlight, add text boxes, shapes and images.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiPencilSimpleLine },
+  { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiSignature },
+  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiListChecks },
 
   // Convert → PDF
   { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
@@ -112,7 +112,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
   { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/protect-pdf", icon: PiLock },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/security-privacy", icon: PiEyeSlash, planned: true },
+  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/edit-pdf", icon: PiEyeSlash },
 
   // AI Tools
   { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
@@ -170,7 +170,7 @@ export function DashboardContent() {
             <span className="dashboard-title-accent">finally simple.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            Merge, split, compress, unlock and turn images into PDFs, plus GST invoices and filing prep, without uploading a thing. No accounts, no watermarks, no surprises.
+            Edit, sign, merge, split, compress and convert PDFs, plus GST invoices and filing prep, without uploading a thing. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">

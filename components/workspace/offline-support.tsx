@@ -37,7 +37,7 @@ function unavailableReason() {
   return null
 }
 
-/** Opt-in offline support: saves one complete build (~13 MB) with a service worker. */
+/** Opt-in offline support: saves one complete build (~30 MB, mostly the PDF editor engine) with a service worker. */
 export function useOfflineSupport() {
   // Read on the client only; the server snapshot keeps hydration stable.
   const unavailable = React.useSyncExternalStore(noSubscription, unavailableReason, () => "Checking…")
@@ -125,7 +125,7 @@ export function OfflineSetting() {
       </button>
       <p className="mt-1 pl-6 text-[11px] leading-4 text-muted-foreground" role="status" aria-live="polite" data-offline-state={state.kind}>
         {state.kind === "unavailable" && state.reason}
-        {state.kind === "off" && "Saves the app (about 13 MB) so every tool works without internet."}
+        {state.kind === "off" && "Saves the app (about 30 MB, including the PDF editor) so every tool works without internet."}
         {state.kind === "saving" && `Saving for offline…${percent === null ? "" : ` ${percent}%`}`}
         {state.kind === "ready" && "Available offline."}
         {state.kind === "failed" && "Couldn’t save everything for offline use. "}

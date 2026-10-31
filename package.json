@@ -8,9 +8,10 @@
   "scripts": {
     "assets:pdfjs": "node scripts/sync-pdfjs-assets.mjs",
     "assets:qpdf": "node scripts/sync-qpdf-assets.mjs",
-    "predev": "npm run assets:pdfjs && npm run assets:qpdf",
+    "assets:embedpdf": "node scripts/sync-embedpdf-assets.mjs",
+    "predev": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf",
     "dev": "next dev",
-    "prebuild": "npm run assets:pdfjs && npm run assets:qpdf",
+    "prebuild": "npm run assets:pdfjs && npm run assets:qpdf && npm run assets:embedpdf",
     "build": "next build --webpack",
     "postbuild": "node scripts/build-service-worker.mjs",
     "start": "next start",
@@ -23,6 +24,9 @@
     "check": "npm run test && npm run typecheck && npm run lint"
   },
   "dependencies": {
+    "@embedpdf/fonts-latin": "1.0.0",
+    "@embedpdf/pdfium": "2.15.1",
+    "@embedpdf/snippet": "2.15.1",
     "@neslinesli93/qpdf-wasm": "0.3.0",
     "@radix-ui/react-avatar": "1.2.6",
     "@radix-ui/react-collapsible": "1.1.20",
