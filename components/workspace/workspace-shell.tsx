@@ -218,9 +218,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
           <CornerDecorator isOpen={desktopSidebarOpen} />
 
+          {/* With the sidebar closed the floating toolbar sits over this corner, so push the page down to clear it. */}
           <div
-            className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${desktopSidebarOpen ? "mt-4" : "mt-0"
-              }`}
+            className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${desktopSidebarOpen ? "mt-4" : "mt-0"
+              } ${isSidebarOpen ? "pt-0" : "pt-12"}`}
           >
             {children}
           </div>
