@@ -9,6 +9,7 @@ export type PageToolSlug =
   | "organize-pages"
   | "crop-resize"
   | "pdf-to-zip"
+  | "extract-images"
 
 export type PageToolOptions = {
   splitMode: "every" | "custom"
@@ -21,6 +22,7 @@ export type PageToolOptions = {
   cropMargin: number
   zipMode: "originals" | "pages"
   compression: CompressionLevel
+  minimumImageSize: number
 }
 
 export type SelectedPdf = PdfSource & { pageCount: number }
@@ -42,6 +44,7 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
     case "organize-pages": return { operation: "pdf.organize", order: options.pageOrder }
     case "crop-resize": return { operation: "pdf.crop", marginMm: Math.max(0, options.cropMargin || 0), pageSize: options.pageSize }
     case "pdf-to-zip": return { operation: "pdf.zip", mode: options.zipMode }
+    case "extract-images": return { operation: "pdf.extract-images", minimumSize: options.minimumImageSize }
   }
 }
 
@@ -52,6 +55,10 @@ function plural(count: number, word: string) {
 /** A short, honest summary of what the downloaded file contains. */
 export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artifact: DocumentArtifact, files: SelectedPdf[]) {
   if ("fileCount" in artifact) {
+    if (tool === "extract-images") {
+      const skipped = artifact.skipped ? ` · ${plural(artifact.skipped, "picture")} skipped (format can’t be saved exactly)` : ""
+      return `${plural(artifact.fileCount, "picture")} saved${skipped}`
+    }
     if (tool === "pdf-to-zip") return options.zipMode === "originals" ? `${plural(artifact.fileCount, "PDF")} packaged` : `${plural(artifact.fileCount, "page PDF")} packaged`
     return `${plural(artifact.fileCount, "PDF")} created`
   }
@@ -74,5 +81,6 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     case "organize-pages": return `${pages} pages arranged`
     case "crop-resize": return `${pages} pages cropped and resized`
     case "pdf-to-zip": return `${plural(pages, "PDF")} packaged`
+    case "extract-images": return `${plural(pages, "picture")} saved`
   }
 }

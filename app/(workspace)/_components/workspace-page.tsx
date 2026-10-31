@@ -26,6 +26,7 @@ const pageManagementPaths = new Set([
   "/tools/organize-pages",
   "/tools/crop-resize",
   "/tools/pdf-to-zip",
+  "/tools/extract-images",
 ])
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {

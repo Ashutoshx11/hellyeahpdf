@@ -107,7 +107,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   // Convert → Other
   { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
   { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/convert-other", icon: PiFileText, planned: true },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/convert-other", icon: PiImage, planned: true },
+  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/extract-images", icon: PiImage },
 
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },

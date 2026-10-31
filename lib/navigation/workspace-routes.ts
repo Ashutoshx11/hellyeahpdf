@@ -30,6 +30,7 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/create-convert-pdf", title: "Create & Convert to PDF", section: "Tools", description: "Build PDFs from documents, images, spreadsheets, and presentations." },
   { path: "/tools/images-to-pdf", title: "Images to PDF", section: "Create & Convert to PDF", description: "Turn photos and images into one PDF, one page per image, in the order you choose." },
   { path: "/tools/convert-other", title: "Convert to Other Formats", section: "Tools", description: "Export PDF content into editable, shareable file formats." },
+  { path: "/tools/extract-images", title: "Export PDF Images", section: "Convert to Other Formats", description: "Save the photos and graphics embedded in a PDF as image files." },
   { path: "/tools/pdf-to-images", title: "PDF to Images", section: "Convert to Other Formats", description: "Turn PDF pages into PNG or JPG images at the resolution you choose." },
   { path: "/tools/security-privacy", title: "Security & Privacy", section: "Tools", description: "Protect, redact, sign, and securely share sensitive documents." },
   { path: "/tools/protect-pdf", title: "Protect PDF", section: "Security & Privacy", description: "Add a password with AES-256 encryption, and optionally limit printing, copying and editing." },
