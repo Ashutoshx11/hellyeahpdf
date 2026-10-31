@@ -5,7 +5,7 @@ import { Check, Download, FileText, ImageDown, LoaderCircle, LockKeyhole, Shield
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
-import { createPdfJsPreview } from "@/lib/document-runtime/engines/pdfjs-renderer"
+import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -81,7 +81,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
     setProgress({ done: 0, total: selection.length })
     const abort = new AbortController()
     abortRef.current = abort
-    const task = createPdfJsPreview(source.file)
+    const task = openPdfPreview(source.file)
     try {
       const document = await task.ready
       const images: Array<{ name: string; blob: Blob }> = []
