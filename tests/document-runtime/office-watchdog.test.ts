@@ -29,3 +29,17 @@ test("the deadline grows with file size and is capped", () => {
   assert.equal(conversionTimeoutMs(5 * 1_048_576), 135_000)
   assert.equal(conversionTimeoutMs(500 * 1_048_576), 600_000)
 })
+
+test("a crash restarts straight away instead of waiting for the deadline", async () => {
+  const { ConversionTimeout } = await import("../../lib/document-runtime/convert/office-to-pdf.ts")
+  let attempts = 0
+  let restarts = 0
+  const started = Date.now()
+  const result = await withWatchdog(
+    () => { attempts += 1; return attempts === 1 ? Promise.reject(new ConversionTimeout("LibreOffice crashed")) : Promise.resolve("pdf") },
+    async () => { restarts += 1 },
+    60_000,
+  )
+  assert.deepEqual([result, attempts, restarts], ["pdf", 2, 1])
+  assert.ok(Date.now() - started < 1_000)
+})
