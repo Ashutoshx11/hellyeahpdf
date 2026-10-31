@@ -48,6 +48,8 @@ export type PdfOperationOptions =
   | { operation: "pdf.unlock"; password: string }
   /** Removes these redacted words from text kept outside the page drawing (annotations, metadata, bookmarks). */
   | { operation: "pdf.scrub-text"; terms: string[] }
+  /** Saves embedded pictures; images narrower or shorter than minimumSize pixels (icons, dots) are left out. */
+  | { operation: "pdf.extract-images"; minimumSize: number }
   /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
   | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
@@ -86,6 +88,8 @@ export type ZipArtifact = {
   fileName: string
   fileCount: number
   sourceIds: string[]
+  /** Set by image extraction: pictures that couldn't be saved exactly. */
+  skipped?: number
 }
 
 export type DocumentArtifact = PdfArtifact | ZipArtifact
@@ -147,9 +151,9 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
 ])
-const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -189,6 +193,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.optimize":
       if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
+      break
+    case "pdf.extract-images":
+      if (!Number.isSafeInteger(value.minimumSize) || Number(value.minimumSize) < 0 || Number(value.minimumSize) > 2_000) invalidRequest("Choose a minimum image size.")
       break
     case "pdf.scrub-text":
       if (!Array.isArray(value.terms) || value.terms.length > 500 || !value.terms.every((term: unknown) => typeof term === "string" && term.length <= 2_000)) invalidRequest("The redacted text list is not valid. Please try again.")
@@ -293,8 +300,8 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
     return Array.isArray(value.artifacts) && value.artifacts.length > 0 && Number.isSafeInteger(value.labelledPages) && Number(value.labelledPages) >= 0
       && value.artifacts.every((item: unknown) => isArtifact(item, false) && typeof item.withinLimit === "boolean")
   }
-  // Only split and ZIP packaging may return several files.
-  return operations.has(String(value.operation)) && isArtifact(value.artifact, value.operation === "pdf.split" || value.operation === "pdf.zip")
+  // Only split, ZIP packaging and image extraction may return several files.
+  return operations.has(String(value.operation)) && isArtifact(value.artifact, value.operation === "pdf.split" || value.operation === "pdf.zip" || value.operation === "pdf.extract-images")
 }
 
 function isArtifact(value: unknown, allowZip: boolean): value is Record<string, unknown> {

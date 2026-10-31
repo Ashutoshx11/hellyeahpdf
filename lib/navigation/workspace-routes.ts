@@ -9,8 +9,8 @@ export type WorkspaceRoute = {
 
 export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/dashboard", title: "Dashboard", section: "Workspace", description: "A clear view of your recent documents, activity, and favorite PDF tools." },
-  { path: "/recent-files", title: "Recent files", section: "Workspace", description: "Pick up where you left off across your latest PDF projects.", planned: true },
-  { path: "/starred", title: "Starred", section: "Workspace", description: "Keep important documents and frequently used tools close at hand.", planned: true },
+  { path: "/recent-files", title: "Recent files", section: "Workspace", description: "Files you downloaded recently, and the tools you used for them." },
+  { path: "/starred", title: "Starred", section: "Workspace", description: "The tools you use most, one click away." },
   { path: "/tools/scan-workflow", title: "Scan & Workflow", section: "Tools", description: "Capture documents, run OCR, and automate repeatable PDF workflows." },
   { path: "/tools/scan-document", title: "Scan Document", section: "Scan & Workflow", description: "Turn photos and paper pages into one clean, private PDF." },
   { path: "/tools/workflow-builder", title: "Workflow Builder", section: "Scan & Workflow", description: "Build and save a repeatable sequence for your document tasks." },
@@ -28,8 +28,11 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/edit-annotate", title: "Edit & Annotate", section: "Tools", description: "Edit PDF content, add notes, highlight text, and collect feedback." },
   { path: "/tools/edit-pdf", title: "Edit PDF", section: "Edit & Annotate", description: "Annotate, highlight, comment, sign, fill forms and redact PDFs, all on this device." },
   { path: "/tools/create-convert-pdf", title: "Create & Convert to PDF", section: "Tools", description: "Build PDFs from documents, images, spreadsheets, and presentations." },
+  { path: "/tools/office-to-pdf", title: "Office to PDF", section: "Create & Convert to PDF", description: "Turn Word, Excel, PowerPoint and OpenDocument files into PDFs, on this device." },
   { path: "/tools/images-to-pdf", title: "Images to PDF", section: "Create & Convert to PDF", description: "Turn photos and images into one PDF, one page per image, in the order you choose." },
   { path: "/tools/convert-other", title: "Convert to Other Formats", section: "Tools", description: "Export PDF content into editable, shareable file formats." },
+  { path: "/tools/extract-images", title: "Export PDF Images", section: "Convert to Other Formats", description: "Save the photos and graphics embedded in a PDF as image files." },
+  { path: "/tools/pdf-to-word", title: "PDF to Word", section: "Convert to Other Formats", description: "Turn a PDF's text into an editable Word document, with paragraphs and headings." },
   { path: "/tools/pdf-to-images", title: "PDF to Images", section: "Convert to Other Formats", description: "Turn PDF pages into PNG or JPG images at the resolution you choose." },
   { path: "/tools/security-privacy", title: "Security & Privacy", section: "Tools", description: "Protect, redact, sign, and securely share sensitive documents." },
   { path: "/tools/protect-pdf", title: "Protect PDF", section: "Security & Privacy", description: "Add a password with AES-256 encryption, and optionally limit printing, copying and editing." },
@@ -40,10 +43,10 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/pos-billing", title: "POS Billing", section: "Business", description: "Prepare fast, accurate point-of-sale bills for customers." },
   { path: "/tools/gst-filing-prep", title: "GST Filing Prep", section: "Business", description: "Organize invoice data and documents before filing GST returns." },
   { path: "/tools/collaborate-share", title: "Collaborate & Share", section: "Tools", description: "Review documents together and share the latest version with confidence.", planned: true },
-  { path: "/technical-blog", title: "Technical Blog", section: "Resources", description: "Product notes, engineering stories, and practical PDF guides.", planned: true },
-  { path: "/about", title: "About Hell Yeah PDF", section: "Resources", description: "Meet the ideas and people behind a better PDF workspace.", planned: true },
-  { path: "/sponsor", title: "Sponsor a slot", section: "Support", description: "Reach focused document professionals inside Hell Yeah PDF.", planned: true },
-  { path: "/donate", title: "Donate", section: "Support", description: "Support the continued development of fast, accessible PDF tools.", planned: true },
+  { path: "/technical-blog", title: "Technical Blog", section: "Resources", description: "Product notes, engineering stories, and practical PDF guides." },
+  { path: "/about", title: "About Hell Yeah PDF", section: "Resources", description: "Meet the ideas and people behind a better PDF workspace." },
+  { path: "/sponsor", title: "Sponsor a slot", section: "Support", description: "Reach focused document professionals inside Hell Yeah PDF." },
+  { path: "/donate", title: "Donate", section: "Support", description: "Support the continued development of fast, accessible PDF tools." },
 ]
 
 export function getWorkspaceRoute(pathname: string) {

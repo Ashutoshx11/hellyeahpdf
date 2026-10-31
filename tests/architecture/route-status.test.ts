@@ -5,7 +5,8 @@ import { test } from "node:test"
 import { hubTools, workspaceRoutes } from "../../lib/navigation/workspace-routes.ts"
 
 const dispatcher = readFileSync(new URL("../../app/(workspace)/_components/workspace-page.tsx", import.meta.url), "utf8")
-const builtPaths = new Set([...dispatcher.matchAll(/"(\/(?:tools\/[a-z-]+|dashboard))"/g)].map((match) => match[1]))
+// Every quoted path in the dispatcher: `route.path === "/…"` checks, path lists and the page-tool set.
+const builtPaths = new Set([...dispatcher.matchAll(/"(\/[a-z/-]+)"/g)].map((match) => match[1]))
 
 test("a route is marked planned exactly when no page is built for it", () => {
   const wrong = workspaceRoutes.filter((route) => {

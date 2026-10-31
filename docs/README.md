@@ -11,6 +11,7 @@ Start with the question you have. These guides serve different purposes; you do 
 | What is implemented in the first worker-backed tool, and how do I test it? | [Merge worker milestone](merge-worker-milestone.md) |
 | How do actual PDF previews, thumbnails and renderer cleanup work? | [PDF preview milestone](pdf-preview-milestone.md) |
 | How does the PDF editor work, and how is redaction made safe? | [Edit & Annotate](edit-pdf-milestone.md) |
+| How do Office to PDF, PDF to Word, image export, Recent files and the content pages work? | [Conversions and workspace](conversions-and-workspace.md) |
 | How did Rotate move onto the worker, and what does it preserve? | [Rotate milestone](rotate-worker-milestone.md) |
 | Where are we heading architecturally? | [Target architecture blueprint](hell-yeah-pdf-target-architecture.md) |
 | What can we learn from BentoPDF? | [BentoPDF source study](bentopdf-learning-guide.md) |

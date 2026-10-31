@@ -18,7 +18,8 @@ const toUrl = (base, path) => `${base}/${relative(base === "" ? join(root, "publ
 const { routes } = JSON.parse(await readFile(join(root, ".next", "prerender-manifest.json"), "utf8"))
 const pages = Object.keys(routes).filter((route) => route !== "/" && !route.startsWith("/_"))
 const staticFiles = (await files(join(root, ".next", "static"))).map((path) => toUrl("/_next/static", path))
-const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js")
+// LibreOffice (~77 MB) is too large for the offline copy; Office → PDF needs a connection the first time.
+const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js" && !url.startsWith("/libreoffice/"))
 const precache = [...new Set([...pages, ...staticFiles, ...publicFiles])].sort()
 
 const template = await readFile(join(root, "scripts", "service-worker.template.js"), "utf8")

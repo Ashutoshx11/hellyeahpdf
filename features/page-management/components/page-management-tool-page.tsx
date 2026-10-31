@@ -8,6 +8,7 @@ import {
   Check,
   Crop,
   Download,
+  ImageDown,
   FileText,
   FlipHorizontal2,
   Grid2X2,
@@ -47,6 +48,7 @@ const toolConfigs: Record<PageToolSlug, {
   "organize-pages": { icon: LayoutGrid, eyebrow: "Rebuild the page order", helper: "Reorder, remove, or duplicate pages with one precise page sequence.", action: "Organize & download", minimumFiles: 1, maximumFiles: 1 },
   "crop-resize": { icon: Crop, eyebrow: "Refine page bounds", helper: "Trim equal margins and optionally fit pages to A4 or US Letter.", action: "Crop & download", minimumFiles: 1, maximumFiles: 1 },
   "pdf-to-zip": { icon: Archive, eyebrow: "Package for delivery", helper: "Bundle original PDFs or extract every page as its own PDF inside a ZIP.", action: "Create ZIP", minimumFiles: 1, maximumFiles: 30 },
+  "extract-images": { icon: ImageDown, eyebrow: "Save embedded pictures", helper: "Save the photos and graphics inside a PDF as image files, without re-compressing them.", action: "Save pictures", minimumFiles: 1, maximumFiles: 1 },
 }
 
 const defaultOptions: PageToolOptions = {
@@ -59,6 +61,7 @@ const defaultOptions: PageToolOptions = {
   pageSize: "original",
   cropMargin: 0,
   zipMode: "originals",
+  minimumImageSize: 32,
   compression: "balanced",
 }
 
@@ -203,7 +206,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
       {passwordDialog}
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>
+          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
           <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
         </div>
@@ -371,6 +374,12 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   )
 
   if (tool === "pdf-to-zip") return <SegmentedControl label="Package" value={options.zipMode} options={[{ value: "originals", label: "Original PDFs" }, { value: "pages", label: "Every page" }]} onChange={(value) => onChange({ zipMode: value as PageToolOptions["zipMode"] })} />
+  if (tool === "extract-images") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Leave out small images" value={String(options.minimumImageSize)} options={[{ value: "0", label: "Keep all" }, { value: "32", label: "Icons" }, { value: "100", label: "Under 100 px" }]} onChange={(value) => onChange({ minimumImageSize: Number(value) })} />
+      <SettingNote>JPEG pictures are saved exactly as stored. Other pictures become lossless PNGs. Pictures in formats that can’t be saved exactly (such as CMYK) are counted, not converted.</SettingNote>
+    </div>
+  )
   return null
 }
 

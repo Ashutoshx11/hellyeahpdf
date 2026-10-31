@@ -80,3 +80,9 @@ test("other tools explain how to unlock instead of saying passwords are unsuppor
   await assert.rejects(executePdfJob({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.rotate", rotation: 90, sources: [{ id: "A", file }] }, () => {}),
     (error: unknown) => error instanceof DocumentJobError && error.code === "PASSWORD_PROTECTED" && /Unlock it first/.test(error.message))
 })
+
+test("the Office converter's pinned asset version matches the installed package", async () => {
+  const { LIBREOFFICE_VERSION } = await import("../../lib/document-runtime/convert/office-to-pdf.ts")
+  const installed = JSON.parse(await readFile(new URL("../../node_modules/@matbee/libreoffice-converter/package.json", import.meta.url), "utf8")).version
+  assert.equal(LIBREOFFICE_VERSION, installed)
+})

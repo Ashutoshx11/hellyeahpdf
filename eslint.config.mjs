@@ -14,7 +14,12 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "musicblocks/**",
     "musicblocks-pr-8638/**",
+    // Engine files copied from pinned packages by the assets:* scripts.
     "public/pdfjs/**",
+    "public/qpdf/**",
+    "public/embedpdf/**",
+    "public/libreoffice/**",
+    "public/sw.js",
     "test-results/**",
     "playwright-report/**",
   ]),

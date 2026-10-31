@@ -1,7 +1,7 @@
 import pdfjsPackage from "pdfjs-dist/package.json"
 import type { PDFDocumentLoadingTask, PDFWorker, RenderTask } from "pdfjs-dist"
 
-import type { PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
+import type { PageText, PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
 import { canvasSize } from "../preview/preview-math.ts"
 import { PreviewTaskQueue, previewCancelled, withPreviewAbort } from "../preview/task-queue.ts"
 
@@ -105,7 +105,24 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
           }
         }, options.signal, options.thumbnail ? 1 : 0)
       }
-      return { pageCount: document.numPages, renderPage }
+      async function pageText(pageNumber: number): Promise<PageText> {
+        if (disposed) throw previewCancelled()
+        const page = await Promise.race([document.getPage(pageNumber), failure])
+        try {
+          const [, , width, height] = page.view
+          const content = await Promise.race([page.getTextContent(), failure])
+          const items = content.items.flatMap((item) => {
+            if (!("str" in item)) return []
+            const [a, b, , , x, y] = item.transform
+            // The text matrix scale is the font size, also when the text is rotated.
+            return [{ text: item.str, x, y, width: item.width, fontSize: Math.hypot(a, b), endsLine: item.hasEOL }]
+          })
+          return { width, height, items }
+        } finally {
+          page.cleanup()
+        }
+      }
+      return { pageCount: document.numPages, renderPage, pageText }
     } catch (error) {
       dispose()
       throw error

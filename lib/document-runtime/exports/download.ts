@@ -1,3 +1,5 @@
+import { recordDownload } from "../../workspace/library.ts"
+
 export function downloadPdfArtifact(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement("a")
@@ -7,6 +9,7 @@ export function downloadPdfArtifact(blob: Blob, fileName: string) {
     anchor.hidden = true
     document.body.appendChild(anchor)
     anchor.click()
+    recordDownload(fileName)
   } finally {
     anchor.remove()
     // Leave time for the browser to consume the Blob, including consecutive downloads.

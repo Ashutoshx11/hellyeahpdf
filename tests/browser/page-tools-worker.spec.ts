@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import JSZip from "jszip"
 import { PDFDocument, StandardFonts } from "pdf-lib"
@@ -70,4 +71,36 @@ test("a broken file is rejected when added, without a page crash", async ({ page
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
   const output = await runTool(page, "Organize & download")
   expect((await PDFDocument.load(output.bytes)).getPageCount()).toBe(3)
+})
+
+test("export images saves the embedded JPEG exactly, in a ZIP", async ({ page }) => {
+  const photo = await readFile(join(process.cwd(), "tests/fixtures/images/photo.jpg"))
+  const pdf = await PDFDocument.create()
+  pdf.addPage([300, 300]).drawImage(await pdf.embedJpg(photo), { x: 0, y: 0, width: 60, height: 40 })
+  await page.goto("/tools/extract-images")
+  await page.locator('input[type="file"]').setInputFiles({ name: "flyer.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
+  await expect(page.getByText(/1 file · 1 page/)).toBeVisible()
+  const output = await runTool(page, "Save pictures")
+  expect(output.name).toBe("flyer-images.zip")
+  const zip = await JSZip.loadAsync(output.bytes)
+  expect(Object.keys(zip.files)).toEqual(["flyer-page-1-image-1.jpg"])
+  expect(Buffer.from(await zip.files["flyer-page-1-image-1.jpg"].async("uint8array")).equals(photo)).toBe(true)
+  await expect(page.getByText("1 picture saved")).toBeVisible()
+})
+
+test("downloads appear under Recent files and tools can be starred", async ({ page }) => {
+  await page.goto("/tools/split-pdf")
+  await page.getByRole("button", { name: "Star Split PDF" }).click()
+  await expect(page.getByRole("button", { name: "Remove Split PDF from Starred" })).toHaveAttribute("aria-pressed", "true")
+  await page.locator('input[type="file"]').setInputFiles(await fixture("minutes", 2))
+  await runTool(page, "Split & download")
+
+  await page.goto("/recent-files")
+  await expect(page.getByRole("list", { name: "Recently downloaded files" })).toContainText("minutes-split.zip")
+  await expect(page.getByRole("link", { name: /Open Split PDF/ })).toHaveAttribute("href", "/tools/split-pdf")
+  await page.getByLabel("Remember the names of files I download").uncheck()
+  await expect(page.getByText("History is off")).toBeVisible()
+
+  await page.goto("/starred")
+  await expect(page.getByRole("link", { name: "Split PDF" })).toHaveAttribute("href", "/tools/split-pdf")
 })
