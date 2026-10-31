@@ -22,7 +22,7 @@ Nothing comes from a CDN. tesseract.js keeps the language data in IndexedDB afte
 
 ## Languages
 
-English, and English + Hindi. Hindi is recognised and comes out in the .txt download and in PDF to Word and PDF to Text. It is left out of the searchable PDF layer, because the embedded fonts can't map Devanagari correctly (see [page-stamping-and-cleanup.md](page-stamping-and-cleanup.md)), and the result says how many words were left out. Doing this properly needs a glyph-less font like Tesseract's own PDF renderer uses.
+English, and English + Hindi. Hindi is recognised and comes out in the .txt download, in PDF to Word and PDF to Text, and in the searchable PDF layer, where it is shaped like any other Hindi text (see [hindi-text.md](hindi-text.md)) so search and copy give back the words as written. Words in a script no embedded font can show are left out of the layer, and the result says how many.
 
 ## Tests
 

@@ -10,7 +10,7 @@ One worker job, `pdf.stamp-text` ([pdf-lib-annotate.ts](../lib/document-runtime/
 - Positions are worked out on the page as displayed and then mapped into the page's own coordinates, so a page saved with `/Rotate` still gets its footer along the visible bottom, reading level.
 - Text uses the standard PDF fonts when they can show it, which adds nothing to the file. Otherwise `fontPicker` embeds DejaVu Sans (regular or bold, from `/fonts/dejavu/<version>/`, copied by `scripts/sync-font-assets.mjs`) with only the glyphs used. That covers ₹, Greek, Cyrillic and extended Latin. Characters it lacks get a clear error instead of empty boxes.
 - Why DejaVu and not Noto: @pdf-lib/fontkit's subsetter corrupted the Noto Sans build we tried; whole runs of glyphs vanished, Latin included. A unit test now opens the embedded subset and checks that every glyph used has an outline.
-- Hindi and other Indian scripts are refused with an explanation. Their glyphs exist in Noto, but correct text needs shaping, such as moving ि before its consonant and forming half letters, and pdf-lib's layout gets this visibly wrong. Supporting them properly needs a real shaper, such as HarfBuzz compiled to WebAssembly.
+- Hindi (Devanagari) is shaped with HarfBuzz and drawn in Noto Sans Devanagari; see [hindi-text.md](hindi-text.md). Other Indian scripts (Bengali, Tamil, Telugu and so on) are refused with an explanation until they get fonts.
 - fontkit's prebuilt subsetter needs a global `regeneratorRuntime`, so the engine imports `regenerator-runtime` first.
 
 ## Delete, extract and reverse pages

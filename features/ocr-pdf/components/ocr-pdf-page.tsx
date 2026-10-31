@@ -79,10 +79,10 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
         if ("artifact" in response) {
           pdf = { blob: response.artifact.blob, fileName: response.artifact.fileName }
           const layered = "changed" in response.artifact ? response.artifact.changed ?? 0 : 0
-          if (layered < words) note = `${words - layered} words (such as Hindi) are in the text file but not in the searchable layer yet.`
+          if (layered < words) note = `${words - layered} words in a script the PDF fonts can’t show are in the text file but not in the searchable layer.`
         }
       } catch (caught) {
-        // Text the PDF fonts can't carry (only Hindi, say) still comes out as a text file.
+        // Text the PDF fonts can't carry still comes out as a text file.
         note = documentError(caught).message
       }
       const made: Result = { pdf, text, words, recognised: pages.length, skipped: skipped.length, note }
