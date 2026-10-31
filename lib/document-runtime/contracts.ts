@@ -31,6 +31,11 @@ export type JobIdentity = { jobId: string; sessionId: string; revision: number }
 export type PdfRotation = 90 | 180 | 270
 /** lossless: structure only. balanced/strong: also re-encode photos and scans as smaller JPEGs. */
 export type CompressionLevel = "lossless" | "balanced" | "strong"
+export type SizeTarget = { maxBytes: number }
+/** A level (what saved recipes send) or a byte target; a request can't carry both. */
+export type CompressionGoal = CompressionLevel | SizeTarget
+/** Images found and re-encoded; `quality`/`maxDimension` name the rung used, `target.fits` comes from the returned bytes. */
+export type CompressionStats = { images: number; recompressed: number; quality?: number; maxDimension?: number; target?: { maxBytes: number; fits: boolean } }
 export type FilingLabel = { label: string; pages: string }
 export type StampPosition = "top-left" | "top-center" | "top-right" | "center" | "bottom-left" | "bottom-center" | "bottom-right" | "tile"
 export type SheetSize = "a4" | "letter"
@@ -60,7 +65,7 @@ export type TextStamp = { text: string; position: StampPosition; fontSize: numbe
 export type PdfOperationOptions =
   | { operation: "pdf.inspect" }
   | { operation: "pdf.merge" }
-  | { operation: "pdf.optimize"; level?: CompressionLevel }
+  | { operation: "pdf.optimize"; level?: CompressionGoal }
   | { operation: "pdf.rotate"; rotation: PdfRotation }
   | { operation: "pdf.split"; mode: "every" | "ranges"; ranges: string }
   | { operation: "pdf.organize"; order: string }
@@ -109,8 +114,8 @@ export type PdfOperationOptions =
     addPageNumbers: boolean
     labelPosition: "top-left" | "top-right"
     labels: FilingLabel[]
-    /** Shrinks images before splitting to the byte cap; omitted means lossless (no image changes). */
-    compression?: CompressionLevel
+    /** Shrinks images before splitting to the byte cap; "fit" shrinks each part only as far as `maxBytes` needs. Omitted means lossless. */
+    compression?: CompressionLevel | "fit"
   }
 export type PdfOperation = PdfOperationOptions["operation"]
 type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
@@ -125,7 +130,7 @@ export type PdfArtifact = {
   pageCount: number
   sourceIds: string[]
   /** Set by compression: how many images were found and how many were re-encoded smaller. */
-  compression?: { images: number; recompressed: number }
+  compression?: CompressionStats
   /** Set by unlock: false when the PDF wasn't encrypted, so the original bytes came back unchanged. */
   wasLocked?: boolean
   /** Set by flatten and remove-annotations: how many fields and annotations were changed. */
@@ -145,8 +150,8 @@ export type ZipArtifact = {
 
 export type DocumentArtifact = PdfArtifact | ZipArtifact
 
-/** One upload-ready part; `withinLimit` compares its actual bytes with the requested cap. */
-export type FilingArtifact = PdfArtifact & { withinLimit: boolean }
+/** One upload-ready part; `withinLimit` compares its actual bytes with the requested cap. `firstPage` is 1-based within the prepared set (batch: its source). */
+export type FilingArtifact = PdfArtifact & { withinLimit: boolean; firstPage: number }
 
 export type PdfProgress = JobIdentity & {
   kind: "progress"
@@ -159,7 +164,7 @@ export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.add-text-layer"; artifact: PdfArtifact }
   | { kind: "complete"; operation: "pdf.read-metadata"; metadata: PdfMetadata; pageCount: number }
   | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair" | "pdf.from-text" | "pdf.set-metadata" | "pdf.read-metadata" | "pdf.add-text-layer">; artifact: DocumentArtifact }
-  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
+  | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: CompressionStats }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
 export type PdfJobEvent = PdfProgress | PdfJobResult | PdfJobFailure
@@ -282,7 +287,9 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
       break
     case "pdf.optimize":
-      if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
+      if (isRecord(value.level)) {
+        if (!Number.isSafeInteger(value.level.maxBytes) || Number(value.level.maxBytes) < 10_000) invalidRequest("Choose a target size of at least 0.01 MB.")
+      } else if (value.level !== undefined && value.level !== "lossless" && value.level !== "balanced" && value.level !== "strong") invalidRequest("Choose a compression level.")
       break
     case "pdf.extract-images":
       if (!Number.isSafeInteger(value.minimumSize) || Number(value.minimumSize) < 0 || Number(value.minimumSize) > 2_000) invalidRequest("Choose a minimum image size.")
@@ -356,7 +363,7 @@ function validateOperationOptions(value: Record<string, unknown>) {
         || !Number.isSafeInteger(value.maxBytes) || Number(value.maxBytes) <= 0
         || typeof value.splitOversized !== "boolean" || typeof value.addPageNumbers !== "boolean"
         || (value.labelPosition !== "top-left" && value.labelPosition !== "top-right")
-        || (value.compression !== undefined && value.compression !== "lossless" && value.compression !== "balanced" && value.compression !== "strong")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
+        || (value.compression !== undefined && value.compression !== "lossless" && value.compression !== "balanced" && value.compression !== "strong" && value.compression !== "fit")) invalidRequest("These filing options are not supported. Reload the tool and try again.")
       if (!Array.isArray(value.labels) || value.labels.length > 100 || !value.labels.every((item: unknown) => isRecord(item)
         && typeof item.label === "string" && item.label.length <= 80 && isPageList(item.pages))) invalidRequest("Keep annexure labels under 80 characters, with up to 100 labels.")
       break
@@ -442,15 +449,24 @@ export function isPdfJobEvent(value: unknown): value is PdfJobEvent {
   }
   if (value.operation === "pdf.prepare-filing") {
     return Array.isArray(value.artifacts) && value.artifacts.length > 0 && Number.isSafeInteger(value.labelledPages) && Number(value.labelledPages) >= 0
-      && value.artifacts.every((item: unknown) => isArtifact(item, false) && typeof item.withinLimit === "boolean")
+      && isCompressionStats(value.compression)
+      && value.artifacts.every((item: unknown) => isArtifact(item, false) && typeof item.withinLimit === "boolean" && Number.isSafeInteger(item.firstPage) && Number(item.firstPage) >= 1)
   }
   // Only split, ZIP packaging and image extraction may return several files.
   return operations.has(String(value.operation)) && isArtifact(value.artifact, value.operation === "pdf.split" || value.operation === "pdf.zip" || value.operation === "pdf.extract-images")
 }
 
+function isCompressionStats(value: unknown) {
+  if (value === undefined) return true
+  if (!isRecord(value) || !Number.isSafeInteger(value.images) || !Number.isSafeInteger(value.recompressed)) return false
+  if (value.quality !== undefined && !(typeof value.quality === "number" && value.quality > 0 && value.quality <= 1)) return false
+  if (value.maxDimension !== undefined && !(Number.isSafeInteger(value.maxDimension) && Number(value.maxDimension) > 0)) return false
+  return value.target === undefined || (isRecord(value.target) && Number.isSafeInteger(value.target.maxBytes) && typeof value.target.fits === "boolean")
+}
+
 function isArtifact(value: unknown, allowZip: boolean): value is Record<string, unknown> {
   if (!isRecord(value) || !(value.blob instanceof Blob) || value.blob.size === 0 || typeof value.fileName !== "string"
-    || !Array.isArray(value.sourceIds) || !value.sourceIds.every((id: unknown) => typeof id === "string")) return false
+    || !Array.isArray(value.sourceIds) || !value.sourceIds.every((id: unknown) => typeof id === "string") || !isCompressionStats(value.compression)) return false
   if (value.blob.type === "application/pdf") return Number.isSafeInteger(value.pageCount) && Number(value.pageCount) > 0
   return allowZip && value.blob.type === "application/zip" && Number.isSafeInteger(value.fileCount) && Number(value.fileCount) > 0
 }
