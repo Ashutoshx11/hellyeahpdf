@@ -16,6 +16,7 @@ export function officeExtension(fileName: string): OfficeExtension | null {
 export type EngineProgress = { loaded: number; total: number }
 type Converter = {
   initialize(): Promise<void>
+  destroy?(): Promise<void>
   convert(input: Uint8Array, options: { outputFormat: "pdf"; inputFormat?: string }, filename?: string): Promise<{ data: Uint8Array; mimeType: string }>
 }
 
@@ -61,6 +62,59 @@ export function loadOfficeConverter(onProgress: (progress: EngineProgress) => vo
   // A failed load (offline, blocked) can be retried later.
   ready.catch(() => { ready = null })
   return ready
+}
+
+export class ConversionTimeout extends Error {}
+
+/** Converting is allowed 60 s plus 15 s per MB (at most 10 minutes); a normal document takes a few seconds. */
+export function conversionTimeoutMs(bytes: number) {
+  return Math.min(600_000, 60_000 + Math.ceil(bytes / 1_048_576) * 15_000)
+}
+
+/**
+ * Runs `attempt` with a deadline. If it doesn't finish in time, `restart` replaces whatever is stuck and
+ * the attempt runs once more; a second timeout gives up. Errors other than a timeout are passed through.
+ */
+export async function withWatchdog<T>(attempt: () => Promise<T>, restart: () => Promise<void>, timeoutMs: number): Promise<T> {
+  const once = () => new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ConversionTimeout("timed out")), timeoutMs)
+    attempt().then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+  try {
+    return await once()
+  } catch (error) {
+    if (!(error instanceof ConversionTimeout)) throw error
+    await restart()
+    return once()
+  }
+}
+
+/** Ends a converter whose worker may be stuck: a moment to shut down cleanly, then the worker is terminated. */
+async function abandon(converter: Converter) {
+  await Promise.race([converter.destroy?.().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2_000))])
+  ;(converter as unknown as { worker?: Worker | null }).worker?.terminate()
+}
+
+/**
+ * Converts one document. LibreOffice in WebAssembly occasionally hangs after loading a document (seen on
+ * slow machines); when that happens the engine is restarted, from the browser's cache, and the file is
+ * tried once more before it is reported as failed.
+ */
+export async function convertOfficeFileSafely(file: File, onEngine: (progress: EngineProgress) => void = () => {}) {
+  try {
+    return await withWatchdog(
+      async () => convertOfficeFile(await loadOfficeConverter(onEngine), file),
+      async () => {
+        const stuck = ready
+        ready = null
+        if (stuck) await stuck.then(abandon, () => undefined)
+      },
+      conversionTimeoutMs(file.size),
+    )
+  } catch (error) {
+    if (error instanceof ConversionTimeout) throw new Error(`LibreOffice stopped responding while converting “${file.name}”, twice. Reload the page and try again, or save the document in a newer format first.`)
+    throw error
+  }
 }
 
 export async function convertOfficeFile(converter: Converter, file: File) {

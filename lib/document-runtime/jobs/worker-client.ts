@@ -53,7 +53,8 @@ export class PdfWorkerClient {
         const expectedIds = request.sources.map((source) => source.id)
         const actualIds = message.operation === "pdf.inspect" ? message.inspections.map((item) => item.id)
           : message.operation === "pdf.prepare-filing" ? [...new Set(message.artifacts.flatMap((item) => item.sourceIds))]
-            : message.artifact.sourceIds
+            : message.operation === "pdf.read-metadata" ? expectedIds
+              : message.artifact.sourceIds
         if (message.operation !== request.operation || expectedIds.length !== actualIds.length || expectedIds.some((id, index) => id !== actualIds[index])) {
           return finish(new DocumentJobError("INVALID_OUTPUT", "The result does not match the selected files. Please retry."))
         }

@@ -26,9 +26,9 @@ import {
 
 const STORAGE_KEY = "hell-yeah-pdf-workflow-graphs"
 const LEGACY_KEY = "hell-yeah-pdf-pdf-recipes"
-const CATEGORIES: NodeCategory[] = ["Input", "Organize", "Optimize", "Secure", "Output"]
+const CATEGORIES: NodeCategory[] = ["Input", "Organize", "Edit", "Optimize", "Secure", "Output"]
 const categoryColor: Record<NodeCategory, string> = {
-  Input: "bg-sky-500", Organize: "bg-amber-500", Optimize: "bg-emerald-500", Secure: "bg-rose-500", Output: "bg-violet-500",
+  Input: "bg-sky-500", Organize: "bg-amber-500", Edit: "bg-orange-500", Optimize: "bg-emerald-500", Secure: "bg-rose-500", Output: "bg-violet-500",
 }
 
 type FileMap = Record<string, File[]>
@@ -75,6 +75,14 @@ function summary(node: WorkflowNode, files: File[]) {
     case "split": return o.mode === "every" ? "Every page" : `Ranges ${o.ranges || "—"}`
     case "compress": return String(o.level).replace(/^./, (letter) => letter.toUpperCase())
     case "protect": return o.password ? "Password set" : "Needs a password"
+    case "delete-pages": return `Remove ${o.pages || "—"}`
+    case "reverse": return "Last page first"
+    case "watermark": return `“${o.text || "—"}”${o.layout === "tile" ? " · tiled" : ""}`
+    case "page-numbers": return String(o.format || "—").replace("{n}", "1").replace("{total}", "N")
+    case "flatten": return "Forms and comments"
+    case "remove-annotations": return o.keepLinks ? "Keeps links" : "Removes links too"
+    case "repair": return "Rebuild the file"
+    case "remove-metadata": return "Title, author, dates"
     case "output": return `${o.fileName || "output"}.pdf / .zip`
   }
 }
@@ -601,6 +609,10 @@ function NodeSettings({ node, files, disabled, reading, status, problem, output,
       {node.kind === "crop" && <>{text("Trim each edge (mm)", "marginMm", "0", "number")}{seg("Page size", "pageSize", [["original", "Keep"], ["a4", "A4"], ["letter", "Letter"]])}</>}
       {node.kind === "pages-per-sheet" && seg("Per sheet", "perSheet", [[2, "2"], [4, "4"]])}
       {node.kind === "split" && <>{seg("Split", "mode", [["every", "Every page"], ["ranges", "Ranges"]])}{o.mode === "ranges" && text("Ranges", "ranges", "1-3, 4-6")}</>}
+      {node.kind === "delete-pages" && text("Pages to remove", "pages", "2, 4-6")}
+      {node.kind === "watermark" && <>{text("Text", "text", "CONFIDENTIAL")}{seg("Layout", "layout", [["center", "Centred"], ["tile", "Tiled"]])}{seg("Strength", "opacity", [[0.1, "Faint"], [0.2, "Light"], [0.4, "Strong"]])}</>}
+      {node.kind === "page-numbers" && <>{seg("Format", "format", [["{n}", "1"], ["{n} / {total}", "1 / N"], ["Page {n} of {total}", "Page 1 of N"]])}{seg("Position", "position", [["bottom-center", "Bottom"], ["bottom-right", "Bottom right"], ["top-right", "Top right"]])}</>}
+      {node.kind === "remove-annotations" && check("Keep links", "keepLinks")}
       {node.kind === "compress" && seg("Level", "level", [["lossless", "Lossless"], ["balanced", "Balanced"], ["strong", "Strong"]])}
       {node.kind === "protect" && (
         <>

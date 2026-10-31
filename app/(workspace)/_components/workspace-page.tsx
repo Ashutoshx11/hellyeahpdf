@@ -9,6 +9,8 @@ import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-pa
 import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
 import { OfficeToPdfPage } from "@/features/office-to-pdf/components/office-to-pdf-page"
 import { PdfToWordPage } from "@/features/pdf-to-word/components/pdf-to-word-page"
+import { TextToPdfPage } from "@/features/text-to-pdf/components/text-to-pdf-page"
+import { EditMetadataPage } from "@/features/edit-metadata/components/edit-metadata-page"
 import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
 import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
 import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
@@ -60,6 +62,8 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/protect-pdf") return <ProtectPdfPage route={route} />
   if (route.path === "/tools/edit-pdf") return <EditPdfPage route={route} />
   if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
+  if (route.path === "/tools/text-to-pdf") return <TextToPdfPage route={route} />
+  if (route.path === "/tools/edit-metadata") return <EditMetadataPage route={route} />
   if (route.path === "/tools/pdf-to-word") return <PdfToWordPage key={route.path} route={route} />
   if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />

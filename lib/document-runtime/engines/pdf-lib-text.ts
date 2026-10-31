@@ -1,0 +1,140 @@
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from "pdf-lib"
+
+import { DocumentJobError, type PdfArtifact, type PdfMetadata, type PdfProgress, type PdfSource, type StampFont } from "../contracts.ts"
+import { browserFonts, fontPicker, type FontLoader } from "./pdf-lib-annotate.ts"
+import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+
+type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
+
+const sizes = { a4: [595.28, 841.89], letter: [612, 792] } as const
+const MARGIN = 56
+
+export type TextToPdfOptions = { text: string; fontSize: number; pageSize: "a4" | "letter"; font: StampFont; title: string }
+
+/**
+ * Lays plain text out on pages: lines wrap at word boundaries (long words break where they must), blank
+ * lines are kept, tabs become four spaces and a form feed starts a new page.
+ */
+export async function textToPdf(options: TextToPdfOptions, report: Report, loadFont: FontLoader = browserFonts): Promise<PdfArtifact> {
+  const text = options.text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ")
+  if (!text.trim()) throw new DocumentJobError("INVALID_REQUEST", "Type or add some text first.")
+  const document = await PDFDocument.create()
+  const pick = fontPicker(document, loadFont)
+  const style = { font: options.font, bold: false, fontSize: options.fontSize }
+  const [width, height] = sizes[options.pageSize]
+  const usable = width - MARGIN * 2
+  const lineHeight = options.fontSize * 1.4
+  // One typeface for the whole document: if any line needs DejaVu (for ₹ and the like), every line uses it.
+  let unicode = false
+  for (const line of text.split(/[\n\f]/)) {
+    if (line.trim() && (await pick(style, line)).font.name !== (await pick(style, "a")).font.name) { unicode = true; break }
+  }
+  const measure = async (line: string) => (await pick(style, line, unicode)).width
+
+  // Wrap each source line into lines that fit the usable width.
+  const wrap = async (line: string) => {
+    if (!line.trim()) return [""]
+    const lines: string[] = []
+    let current = ""
+    for (const word of line.split(/(?<= )/)) {
+      const candidate = current + word
+      if (!current || await measure(candidate.trimEnd()) <= usable) { current = candidate; continue }
+      lines.push(current.trimEnd())
+      current = word
+    }
+    if (current) lines.push(current.trimEnd())
+    // A word wider than the page is split by characters.
+    const fitted: string[] = []
+    for (const item of lines) {
+      let rest = item
+      while (rest && await measure(rest) > usable) {
+        let cut = rest.length - 1
+        while (cut > 1 && await measure(rest.slice(0, cut)) > usable) cut = Math.floor(cut * 0.9)
+        fitted.push(rest.slice(0, cut))
+        rest = rest.slice(cut)
+      }
+      fitted.push(rest)
+    }
+    return fitted
+  }
+
+  const sections = text.split("\f")
+  let page = document.addPage([width, height])
+  let y = height - MARGIN - options.fontSize
+  let written = 0
+  const total = text.split("\n").length
+  for (const [sectionIndex, section] of sections.entries()) {
+    if (sectionIndex > 0) { page = document.addPage([width, height]); y = height - MARGIN - options.fontSize }
+    for (const line of section.split("\n")) {
+      for (const piece of await wrap(line)) {
+        if (y < MARGIN) { page = document.addPage([width, height]); y = height - MARGIN - options.fontSize }
+        if (piece) {
+          const { font } = await pick(style, piece, unicode)
+          page.drawText(piece, { x: MARGIN, y, size: options.fontSize, font, color: rgb(0, 0, 0) })
+        }
+        y -= lineHeight
+      }
+      written += 1
+      if (written % 200 === 0) report("transforming", written, total)
+    }
+  }
+  const title = options.title.trim() || "Text"
+  document.setTitle(title)
+  document.setCreator("Hell Yeah PDF")
+  report("saving")
+  const bytes = await saveVerified(document, document.getPageCount(), "The PDF could not be verified. Please try again.")
+  const fileName = `${title.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "text"}.pdf`
+  return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), fileName, pageCount: document.getPageCount(), sourceIds: [] }
+}
+
+const metadataKeys: Array<[keyof PdfMetadata, string]> = [
+  ["title", "Title"], ["author", "Author"], ["subject", "Subject"], ["keywords", "Keywords"], ["creator", "Creator"], ["producer", "Producer"],
+]
+
+function infoDictionary(document: PDFDocument) {
+  const info = document.context.lookup(document.context.trailerInfo.Info)
+  return info instanceof PDFDict ? info : null
+}
+
+/** The document information fields, as plain strings (empty when unset). */
+export async function readMetadata(source: PdfSource) {
+  const document = await openSource(source)
+  const info = infoDictionary(document)
+  const metadata = Object.fromEntries(metadataKeys.map(([key, name]) => {
+    const value = info?.lookup(PDFName.of(name))
+    return [key, value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : ""]
+  })) as PdfMetadata
+  return { metadata, pageCount: document.getPageCount() }
+}
+
+/**
+ * Writes the information fields, or with `clear` removes every field and date. XMP metadata is removed in
+ * both cases, so viewers can't show older values from it instead of the ones written here.
+ */
+export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, clear: boolean, report: Report): Promise<PdfArtifact> {
+  const document = await openSource(source)
+  document.catalog.delete(PDFName.of("Metadata"))
+  const info = infoDictionary(document)
+  if (clear) {
+    if (info) for (const key of info.keys()) info.delete(key)
+  } else {
+    // Setting the date makes sure there is an Info dictionary to write into.
+    document.setModificationDate(new Date())
+    const fields = infoDictionary(document)!
+    for (const [key, name] of metadataKeys) {
+      const value = metadata[key].trim()
+      // Hex text strings are UTF-16 when needed, so any language survives; empty fields are removed.
+      if (value) fields.set(PDFName.of(name), PDFHexString.fromText(value))
+      else fields.delete(PDFName.of(name))
+    }
+  }
+  report("saving")
+  // updateMetadata: false keeps pdf-lib from putting its own producer and dates back.
+  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false })
+  const check = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null)
+  if (!check || check.getPageCount() !== document.getPageCount()) throw new DocumentJobError("INVALID_OUTPUT", "The updated PDF could not be verified. Your original is unchanged.")
+  return {
+    blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), fileName: `${outputBaseName(source.file.name)}${clear ? "-no-metadata" : ""}.pdf`,
+    pageCount: document.getPageCount(), sourceIds: [source.id],
+  }
+}

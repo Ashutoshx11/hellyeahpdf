@@ -73,11 +73,21 @@ test("watermark, header and Bates text land on every page", async ({ page }) => 
   expect(bates.getPages().map((item) => shownText(item).at(-1))).toEqual(["ACME-000120", "ACME-000121"])
 })
 
-test("text the built-in fonts can't draw is explained instead of failing", async ({ page }) => {
+test("₹ is drawn with DejaVu Sans from this site; Hindi and scripts it lacks are explained", async ({ page }) => {
+  const fonts: string[] = []
+  page.on("request", (request) => { if (request.url().includes("/fonts/")) fonts.push(new URL(request.url()).pathname) })
   await open(page, "/tools/add-watermark", await fixture("bill", 1), 1)
   await page.getByLabel("Watermark text").fill("₹ PAID")
+  const output = await runTool(page, "Add watermark")
+  expect(output.bytes.length).toBeGreaterThan(1000)
+  expect(fonts).toEqual(["/fonts/dejavu/2.37.3/DejaVuSans-Bold.ttf"])
+
+  await page.getByLabel("Watermark text").fill("भुगतान")
   await page.getByRole("button", { name: "Add watermark", exact: true }).click()
-  await expect(page.getByText(/“₹ PAID” uses characters the built-in PDF fonts can’t show/)).toBeVisible()
+  await expect(page.getByText(/Hindi and other Indian scripts can’t be drawn correctly yet/)).toBeVisible()
+  await page.getByLabel("Watermark text").fill("合同")
+  await page.getByRole("button", { name: "Add watermark", exact: true }).click()
+  await expect(page.getByText("“合” can’t be drawn yet. Latin, Greek, Cyrillic and ₹ are supported.")).toBeVisible()
 })
 
 test("delete, extract and reverse pages", async ({ page }) => {

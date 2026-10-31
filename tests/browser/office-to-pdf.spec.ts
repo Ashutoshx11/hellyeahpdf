@@ -22,7 +22,8 @@ async function pdfText(bytes: Uint8Array) {
 }
 
 test("a Word document becomes a PDF with LibreOffice in the browser", async ({ page }) => {
-  test.setTimeout(240_000)
+  // A normal run takes seconds; the budget allows for one engine restart after a hang (75 s + reload + retry).
+  test.setTimeout(420_000)
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   // Arrive the way users do, through an in-app link: the page reloads once to turn on isolation.
@@ -33,7 +34,7 @@ test("a Word document becomes a PDF with LibreOffice in the browser", async ({ p
 
   await page.getByLabel("Choose documents to convert").setInputFiles(await wordFile())
   await page.getByRole("button", { name: "Convert to PDF" }).click()
-  await expect(page.locator('[data-office-status="done"]')).toHaveCount(1, { timeout: 200_000 })
+  await expect(page.locator('[data-office-status="done"]')).toHaveCount(1, { timeout: 360_000 })
   await expect(page.locator('[data-office-status="done"]')).toContainText("1 page")
 
   const pending = page.waitForEvent("download")
