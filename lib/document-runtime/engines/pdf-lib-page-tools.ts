@@ -6,7 +6,7 @@ import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-l
 import { compressPdf } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
-type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" }>
+type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" | "pdf.recolor" }>
 
 const a4: [number, number] = [595.28, 841.89]
 const letter: [number, number] = [612, 792]
