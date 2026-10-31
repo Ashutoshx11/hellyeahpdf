@@ -22,9 +22,11 @@ The `pdf.extract-images` worker job (our own; BentoPDF's uses PyMuPDF) saves JPE
 
 ## Tools remember their work
 
-`useToolMemory` (`lib/workspace/tool-memory.ts`) works like `useState` but keeps the value in memory after a tool unmounts, so leaving a tool and coming back finds its files, settings and last result where they were. It is memory only: a reload or a new tab starts every tool fresh, and nothing is written to storage. Each key belongs to one tool (page tools are keyed by path), and a `keep` function drops anything that can't resume, such as a job whose worker went away with the page. Passwords typed into Protect PDF aren't remembered. Files still being read when you leave are dropped, and the Edit PDF file reopens without edits that weren't saved.
+`useToolMemory` (`lib/workspace/tool-memory.ts`) works like `useState` but keeps each tool's files, settings and last result after the tool unmounts (in memory) and across reloads (in this browser's IndexedDB, database `hell-yeah-pdf-tools`; nothing is uploaded). Keys belong to one tool (page tools are keyed by path). Nothing is written until the kept value has been read, so an empty first render can't overwrite it. `keep` drops what can't resume, such as a job whose worker went away with the page; `revive` rebuilds what a reload loses, such as thumbnail object URLs. Protect PDF never keeps passwords. Files still being read when you leave are dropped, and Edit PDF reopens its file without edits that weren't saved.
 
-The Workflow Builder also keeps its open graph as a draft in localStorage (`hell-yeah-pdf-workflow-draft`, with passwords blanked), so a reload brings the canvas back; the input files have to be chosen again.
+"Keep files after reload" in workspace settings (on by default) turns the IndexedDB part off and deletes everything kept; moving between tools still keeps work for the session.
+
+The Workflow Builder's graph is kept as a draft in localStorage (`hell-yeah-pdf-workflow-draft`, passwords blanked); its files and results go through `useToolMemory` like every other tool.
 
 ## About, Technical Blog, Sponsor and Donate
 

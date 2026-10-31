@@ -16,6 +16,7 @@ import { documentError, validateImageSources, validatePdfSources } from "@/lib/d
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { parseRecipes } from "../model/pdf-recipe"
 import {
@@ -37,12 +38,13 @@ type StatusMap = Record<string, { status: NodeStatus; detail?: string; error?: s
 export const workspaceHeader = "relative z-20 flex min-h-12 flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2 dark:border-white/[0.07] md:px-4"
 const paneBorder = "border-black/10 dark:border-white/[0.07]"
 
-// The open workflow, its files and its last results stay in memory while moving between tools in this tab.
-// The graph (with passwords blanked) is also kept as a draft, so a reload brings the canvas back without the files.
+// The open graph stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
+// Its files, results and selection are kept like any other tool's (see useToolMemory).
 const DRAFT_KEY = "hell-yeah-pdf-workflow-draft"
-const session: { graph: WorkflowGraph | null; files: FileMap; statuses: StatusMap; outputs: WorkflowOutput[]; selectedId: string | null } = {
-  graph: null, files: {}, statuses: {}, outputs: [], selectedId: null,
-}
+const session: { graph: WorkflowGraph | null } = { graph: null }
+// A run left behind by navigating away was cancelled with its worker, so it isn't shown as still running.
+const settledStatuses = (statuses: StatusMap): StatusMap => Object.fromEntries(Object.entries(statuses)
+  .map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
 
 function readDraft() {
   try { return parseGraph(JSON.parse(readStore(DRAFT_KEY) ?? "null")) } catch { return null }
@@ -123,10 +125,10 @@ function Canvas({ title }: { title: React.ReactNode }) {
   const flow = useReactFlow()
   const wrapperRef = React.useRef<HTMLDivElement>(null)
   const [graph, setGraph] = React.useState<WorkflowGraph>(() => session.graph ?? starterGraph())
-  const [files, setFiles] = React.useState<FileMap>(() => session.files)
-  const [selectedId, setSelectedId] = React.useState<string | null>(() => session.selectedId)
-  const [statuses, setStatuses] = React.useState<StatusMap>(() => session.statuses)
-  const [outputs, setOutputs] = React.useState<WorkflowOutput[]>(() => session.outputs)
+  const [files, setFiles] = useToolMemory<FileMap>("workflow-builder:files", {})
+  const [selectedId, setSelectedId] = useToolMemory<string | null>("workflow-builder:selected", null)
+  const [statuses, setStatuses] = useToolMemory<StatusMap>("workflow-builder:statuses", {}, { keep: settledStatuses })
+  const [outputs, setOutputs] = useToolMemory<WorkflowOutput[]>("workflow-builder:outputs", [])
   const [running, setRunning] = React.useState(false)
   const [reading, setReading] = React.useState(false)
   const [showProblems, setShowProblems] = React.useState(false)
@@ -159,13 +161,6 @@ function Canvas({ title }: { title: React.ReactNode }) {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [graph])
-  React.useEffect(() => { session.files = files }, [files])
-  React.useEffect(() => { session.selectedId = selectedId }, [selectedId])
-  React.useEffect(() => { session.outputs = outputs }, [outputs])
-  // A run left behind by navigating away was cancelled with its worker, so it isn't shown as still running.
-  React.useEffect(() => {
-    session.statuses = Object.fromEntries(Object.entries(statuses).map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
-  }, [statuses])
 
   const problems = graphProblems(graph, files)
   const problemByNode = new Map<string, string>()

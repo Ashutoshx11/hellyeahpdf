@@ -101,7 +101,7 @@ async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) 
 }
 
 export function ScanDocumentPage() {
-  const [pages, setPages] = useToolMemory<ScanPage[]>("scan-document:pages", [])
+  const [pages, setPages] = useToolMemory<ScanPage[]>("scan-document:pages", [], { revive: (list) => list.map((page) => ({ ...page, previewUrl: URL.createObjectURL(page.file) })) })
   const [selectedColorMode, setSelectedColorMode] = useToolMemory<ColorMode | null>("scan-document:color-mode", null)
   const [isExporting, setIsExporting] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)

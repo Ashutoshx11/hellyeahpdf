@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import { PDFDocument } from "pdf-lib"
@@ -67,10 +68,62 @@ test("protect keeps the file and limits but never the passwords", async ({ page 
   await expect(page.getByLabel("Password to open")).toHaveValue("")
 })
 
-test("a reload starts every tool fresh", async ({ page }) => {
+/** How many files a tool has kept in IndexedDB under `key` (0 when nothing is kept yet). */
+function keptCount(page: Page, key: string) {
+  return page.evaluate(async (key) => {
+    // Never create the database from here: the app creates it with its store on first use.
+    if (!(await indexedDB.databases()).some((database) => database.name === "hell-yeah-pdf-tools")) return 0
+    return new Promise<number>((resolve) => {
+      const open = indexedDB.open("hell-yeah-pdf-tools")
+      open.onerror = () => resolve(0)
+      open.onsuccess = () => {
+        const request = open.result.transaction("state").objectStore("state").get(key)
+        request.onerror = () => resolve(0)
+        request.onsuccess = () => {
+          const value = request.result
+          open.result.close()
+          resolve(Array.isArray(value) ? value.length : value?.sources?.length ?? 0)
+        }
+      }
+    })
+  }, key)
+}
+
+test("a reload brings each tool's files back", async ({ page }) => {
   await page.goto("/tools/merge-pdfs")
-  await page.locator('input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 1)])
-  await expect(page.getByText("second.pdf").first()).toBeVisible()
+  await page.locator('input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 2)])
+  await expect(page.getByText(/2 files · 3 pages/)).toBeVisible()
+  await expect.poll(() => keptCount(page, "merge-pdfs")).toBe(2)
   await page.reload()
-  await expect(page.getByText("second.pdf")).toHaveCount(0)
+  await expect(page.getByText(/2 files · 3 pages/)).toBeVisible()
+  const merged = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Merge & download", exact: true }).click()
+  expect((await PDFDocument.load(await readFile((await (await merged).path())!))).getPageCount()).toBe(3)
+
+  await page.goto("/tools/images-to-pdf")
+  await page.locator('input[type="file"]').setInputFiles(["photo.jpg", "logo.png"].map((name) => join(process.cwd(), "tests/fixtures/images", name)))
+  await expect.poll(() => keptCount(page, "images-to-pdf:images")).toBe(2)
+  await page.reload()
+  await expect(page.getByRole("button", { name: "Move logo.png earlier" })).toBeVisible()
+  // Thumbnails get fresh object URLs after the reload.
+  await expect.poll(() => page.locator("img[src^='blob:']").evaluateAll((images) => images.length > 0 && images.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
+})
+
+test("switching off Keep files after reload deletes what was kept", async ({ page }) => {
+  await page.goto("/tools/split-pdf")
+  await page.locator('input[type="file"]').setInputFiles(await pdf("report.pdf", 3))
+  await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
+  await expect.poll(() => keptCount(page, "/tools/split-pdf:files")).toBe(1)
+
+  await page.getByRole("button", { name: "Workspace settings" }).click()
+  const setting = page.getByRole("switch", { name: "Keep files after reload" })
+  await expect(setting).toHaveAttribute("aria-checked", "true")
+  await setting.click()
+  await expect(setting).toHaveAttribute("aria-checked", "false")
+  await expect.poll(() => keptCount(page, "/tools/split-pdf:files")).toBe(0)
+  await page.keyboard.press("Escape")
+
+  await page.reload()
+  await expect(page.locator('input[type="file"]')).toBeAttached()
+  await expect(page.getByText(/1 file · 3 pages/)).toHaveCount(0)
 })
