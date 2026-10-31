@@ -32,6 +32,10 @@ export type PdfRotation = 90 | 180 | 270
 /** lossless: structure only. balanced/strong: also re-encode photos and scans as smaller JPEGs. */
 export type CompressionLevel = "lossless" | "balanced" | "strong"
 export type FilingLabel = { label: string; pages: string }
+export type StampPosition = "top-left" | "top-center" | "top-right" | "center" | "bottom-left" | "bottom-center" | "bottom-right" | "tile"
+export type StampFont = "sans" | "serif" | "mono"
+/** Text drawn on pages; {n}, {n:6}, {page}, {total}, {date} and {file} are filled in per page. */
+export type TextStamp = { text: string; position: StampPosition; fontSize: number; color: string; opacity: number; rotation: number; font: StampFont; bold: boolean }
 export type PdfOperationOptions =
   | { operation: "pdf.inspect" }
   | { operation: "pdf.merge" }
@@ -50,6 +54,13 @@ export type PdfOperationOptions =
   | { operation: "pdf.scrub-text"; terms: string[] }
   /** Saves embedded pictures; images narrower or shorter than minimumSize pixels (icons, dots) are left out. */
   | { operation: "pdf.extract-images"; minimumSize: number }
+  | { operation: "pdf.stamp-text"; stamps: TextStamp[]; pages: string; startNumber: number }
+  | { operation: "pdf.extract-pages"; pages: string }
+  | { operation: "pdf.delete-pages"; pages: string }
+  | { operation: "pdf.reverse" }
+  | { operation: "pdf.flatten" }
+  | { operation: "pdf.remove-annotations"; keepLinks: boolean }
+  | { operation: "pdf.repair" }
   /** Passwords are used once in the worker and never stored. Limits need a separate owner password. */
   | { operation: "pdf.protect"; password: string; ownerPassword: string; allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
   | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
@@ -81,6 +92,10 @@ export type PdfArtifact = {
   compression?: { images: number; recompressed: number }
   /** Set by unlock: false when the PDF wasn't encrypted, so the original bytes came back unchanged. */
   wasLocked?: boolean
+  /** Set by flatten and remove-annotations: how many fields and annotations were changed. */
+  changed?: number
+  /** Set by repair: whether qpdf found (and fixed) problems, rather than just rewriting a healthy file. */
+  problemsFound?: boolean
 }
 
 export type ZipArtifact = {
@@ -105,8 +120,8 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.repair">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number; compression?: { images: number; recompressed: number } }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -152,8 +167,9 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
+  "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
 ])
-const singleSourceOperations = new Set<string>(["pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
@@ -196,6 +212,28 @@ function validateOperationOptions(value: Record<string, unknown>) {
       break
     case "pdf.extract-images":
       if (!Number.isSafeInteger(value.minimumSize) || Number(value.minimumSize) < 0 || Number(value.minimumSize) > 2_000) invalidRequest("Choose a minimum image size.")
+      break
+    case "pdf.stamp-text": {
+      const positions = ["top-left", "top-center", "top-right", "center", "bottom-left", "bottom-center", "bottom-right", "tile"]
+      const valid = Array.isArray(value.stamps) && value.stamps.length > 0 && value.stamps.length <= 12 && value.stamps.every((stamp: unknown) => isRecord(stamp)
+        && typeof stamp.text === "string" && stamp.text.length <= 500 && positions.includes(String(stamp.position))
+        && typeof stamp.fontSize === "number" && stamp.fontSize >= 4 && stamp.fontSize <= 200
+        && typeof stamp.color === "string" && /^#[0-9a-f]{6}$/i.test(stamp.color)
+        && typeof stamp.opacity === "number" && stamp.opacity >= 0.05 && stamp.opacity <= 1
+        && typeof stamp.rotation === "number" && stamp.rotation >= -360 && stamp.rotation <= 360
+        && (stamp.font === "sans" || stamp.font === "serif" || stamp.font === "mono") && typeof stamp.bold === "boolean")
+      if (Array.isArray(value.stamps) && value.stamps.length === 0) invalidRequest("Enter some text to add.")
+      if (!valid || !isPageList(value.pages) || !Number.isSafeInteger(value.startNumber) || Number(value.startNumber) < 0 || Number(value.startNumber) > 999_999_999) {
+        invalidRequest("Check the text, size, colour and pages, then try again.")
+      }
+      break
+    }
+    case "pdf.extract-pages":
+    case "pdf.delete-pages":
+      if (!isPageList(value.pages) || !String(value.pages).trim()) invalidRequest("Enter the pages, such as 2, 5-7.")
+      break
+    case "pdf.remove-annotations":
+      if (typeof value.keepLinks !== "boolean") invalidRequest("Choose whether to keep links.")
       break
     case "pdf.scrub-text":
       if (!Array.isArray(value.terms) || value.terms.length > 500 || !value.terms.every((term: unknown) => typeof term === "string" && term.length <= 2_000)) invalidRequest("The redacted text list is not valid. Please try again.")

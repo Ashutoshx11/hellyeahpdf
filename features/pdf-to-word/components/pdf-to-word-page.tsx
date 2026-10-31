@@ -13,18 +13,20 @@ import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { blocksOf, bodyFontSize } from "../model/text-layout"
+import { blocksOf, bodyFontSize, plainText } from "../model/text-layout"
 
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
 }
 
-export function PdfToWordPage({ route }: { route: WorkspaceRoute }) {
-  const [source, setSource] = useToolMemory<InspectedSource | null>("pdf-to-word:source", null)
+/** PDF to Word and PDF to Text share the reading and layout steps; only the file written differs. */
+export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRoute; format?: "docx" | "txt" }) {
+  const memory = format === "txt" ? "pdf-to-text" : "pdf-to-word"
+  const [source, setSource] = useToolMemory<InspectedSource | null>(`${memory}:source`, null)
   const [busy, setBusy] = React.useState<"reading" | "converting" | null>(null)
   const [progress, setProgress] = React.useState({ done: 0, total: 0 })
   const [error, setError] = React.useState<string | null>(null)
-  const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; paragraphs: number } | null>("pdf-to-word:output", null)
+  const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; paragraphs: number } | null>(`${memory}:output`, null)
   const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
@@ -73,10 +75,14 @@ export function PdfToWordPage({ route }: { route: WorkspaceRoute }) {
       if (characters < 20) throw new Error("This PDF has no selectable text (it looks scanned), so there's nothing to convert. Text recognition (OCR) isn't available yet.")
       const body = bodyFontSize(pages)
       const blocks = pages.map((page) => blocksOf(page, body))
-      // The Word writer is loaded only when someone converts.
-      const { writeDocx } = await import("../model/docx-writer")
-      const blob = await writeDocx(blocks, source.file.name.replace(/\.pdf$/i, ""))
-      const result = { blob, fileName: `${stem(source.file.name)}.docx`, paragraphs: blocks.flat().length }
+      let blob: Blob
+      if (format === "txt") blob = new Blob([plainText(blocks)], { type: "text/plain;charset=utf-8" })
+      else {
+        // The Word writer is loaded only when someone converts.
+        const { writeDocx } = await import("../model/docx-writer")
+        blob = await writeDocx(blocks, source.file.name.replace(/\.pdf$/i, ""))
+      }
+      const result = { blob, fileName: `${stem(source.file.name)}.${format}`, paragraphs: blocks.flat().length }
       setOutput(result)
       downloadPdfArtifact(result.blob, result.fileName)
     } catch (caught) {
@@ -137,9 +143,15 @@ export function PdfToWordPage({ route }: { route: WorkspaceRoute }) {
         <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
           <h2 className="text-base font-semibold">What you get</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted-foreground">
-            <li>An editable Word file with your text, paragraphs, headings and lists.</li>
-            <li>Each PDF page starts on a new page.</li>
-            <li>Exact layout, tables, columns and pictures aren’t reproduced. For an exact copy, use PDF to Images.</li>
+            {format === "txt" ? <>
+              <li>A UTF-8 .txt file with the text in reading order, one paragraph per block.</li>
+              <li>Pages are separated by a page break (form feed).</li>
+              <li>Formatting, tables and pictures are left out.</li>
+            </> : <>
+              <li>An editable Word file with your text, paragraphs, headings and lists.</li>
+              <li>Each PDF page starts on a new page.</li>
+              <li>Exact layout, tables, columns and pictures aren’t reproduced. For an exact copy, use PDF to Images.</li>
+            </>}
           </ul>
           {busy === "converting" && (
             <div className="mt-5" aria-live="polite">
@@ -151,7 +163,7 @@ export function PdfToWordPage({ route }: { route: WorkspaceRoute }) {
             <button type="button" onClick={() => { cancelledRef.current = true }} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-accent"><Square className="size-3.5" aria-hidden="true" /> Cancel</button>
           ) : (
             <button type="button" onClick={() => void convert()} disabled={!source || Boolean(busy)} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
-              <Download className="size-4" aria-hidden="true" /> Convert to Word
+              <Download className="size-4" aria-hidden="true" /> {format === "txt" ? "Save as text" : "Convert to Word"}
             </button>
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}

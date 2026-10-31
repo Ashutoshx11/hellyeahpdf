@@ -6,7 +6,7 @@ import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
-type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" }>
+type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" }>
 
 const a4: [number, number] = [595.28, 841.89]
 const letter: [number, number] = [612, 792]
@@ -178,7 +178,7 @@ async function flip(source: PdfSource, direction: "horizontal" | "vertical", rep
   return pdfArtifact(await saveVerified(output, total, verifyFailure("flipped"), report), `${outputBaseName(source.file.name)}-${direction}-flip.pdf`, total, [source])
 }
 
-async function organize(source: PdfSource, order: string, report: Report) {
+async function organize(source: PdfSource, order: string, report: Report, suffix = "organized") {
   const document = await openSource(source)
   const indices = parsePageGroups(order, document.getPageCount()).flat()
   if (!indices.length) invalid("Keep at least one page in the output.")
@@ -186,7 +186,25 @@ async function organize(source: PdfSource, order: string, report: Report) {
   const copied = await output.copyPages(document, indices)
   copied.forEach((page) => output.addPage(page))
   report("transforming", indices.length, indices.length)
-  return pdfArtifact(await saveVerified(output, indices.length, verifyFailure("organized"), report), `${outputBaseName(source.file.name)}-organized.pdf`, indices.length, [source])
+  return pdfArtifact(await saveVerified(output, indices.length, verifyFailure(suffix), report), `${outputBaseName(source.file.name)}-${suffix}.pdf`, indices.length, [source])
+}
+
+/** Removes pages in place, so forms, links and bookmarks on the remaining pages are kept. */
+async function deletePages(source: PdfSource, pages: string, report: Report) {
+  const document = await openSource(source)
+  const total = document.getPageCount()
+  const removed = [...new Set(parsePageGroups(pages, total).flat())].sort((first, second) => second - first)
+  if (removed.length >= total) invalid("That would delete every page. Keep at least one.")
+  removed.forEach((index) => document.removePage(index))
+  report("transforming", removed.length, removed.length)
+  const left = total - removed.length
+  return pdfArtifact(await saveVerified(document, left, verifyFailure("trimmed"), report), `${outputBaseName(source.file.name)}-trimmed.pdf`, left, [source])
+}
+
+async function reverse(source: PdfSource, report: Report) {
+  const document = await openSource(source)
+  const total = document.getPageCount()
+  return organize(source, `${total}-1`, report, "reversed")
 }
 
 async function crop(source: PdfSource, marginMm: number, pageSize: "original" | "a4" | "letter", report: Report) {
@@ -255,6 +273,9 @@ export function runPageTool(request: PageToolRequest, report: Report): Promise<D
     case "pdf.pages-per-sheet": return pagesPerSheet(source, request.perSheet, report)
     case "pdf.flip": return flip(source, request.direction, report)
     case "pdf.organize": return organize(source, request.order, report)
+    case "pdf.extract-pages": return organize(source, request.pages, report, "extracted")
+    case "pdf.delete-pages": return deletePages(source, request.pages, report)
+    case "pdf.reverse": return reverse(source, report)
     case "pdf.crop": return crop(source, request.marginMm, request.pageSize, report)
     case "pdf.zip": return packageZip(request.sources, request.mode, report)
   }

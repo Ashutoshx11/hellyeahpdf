@@ -10,14 +10,25 @@ import { ToolCardGraphic } from "./graphics/tool-card-graphics"
 import type { IconType } from "react-icons"
 import {
   PiArrowClockwise,
+  PiArrowsDownUp,
   PiArrowsInSimple,
   PiArrowUpRight,
   PiBriefcase,
   PiCamera,
   PiChatCircleText,
+  PiDrop,
+  PiEraser,
+  PiExport,
   PiEyeSlash,
+  PiFileMinus,
   PiFiles,
   PiFileText,
+  PiFileTxt,
+  PiHash,
+  PiRows,
+  PiStackSimple,
+  PiStamp,
+  PiWrench,
   PiImage,
   PiListChecks,
   PiLock,
@@ -94,11 +105,21 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/split-pdf", icon: PiScissors },
   { name: "Organize Pages", description: "Reorder, duplicate, or delete specific pages easily.", category: "Page Management", href: "/tools/organize-pages", icon: PiFiles },
   { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: PiArrowClockwise },
+  { name: "Delete Pages", description: "Remove the pages you list and keep the rest.", category: "Page Management", href: "/tools/delete-pages", icon: PiFileMinus },
+  { name: "Extract Pages", description: "Save just the pages you choose as a new PDF.", category: "Page Management", href: "/tools/extract-pages", icon: PiExport },
+  { name: "Reverse Pages", description: "Put the pages in the opposite order.", category: "Page Management", href: "/tools/reverse-pages", icon: PiArrowsDownUp },
+  { name: "Repair PDF", description: "Recover a damaged PDF that won’t open properly.", category: "Page Management", href: "/tools/repair-pdf", icon: PiWrench },
 
   // Edit & Annotate
   { name: "Edit PDF", description: "Annotate, highlight, add text boxes, shapes and images.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiPencilSimpleLine },
   { name: "Add Signature", description: "Sign documents directly in your browser.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiSignature },
   { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiListChecks },
+  { name: "Add Watermark", description: "Write DRAFT or CONFIDENTIAL across your pages.", category: "Edit & Annotate", href: "/tools/add-watermark", icon: PiDrop },
+  { name: "Page Numbers", description: "Number pages in the corner and style you choose.", category: "Edit & Annotate", href: "/tools/page-numbers", icon: PiHash },
+  { name: "Header & Footer", description: "Add running text, dates and page numbers.", category: "Edit & Annotate", href: "/tools/header-footer", icon: PiRows },
+  { name: "Bates Numbering", description: "Unique, zero-padded page numbers for legal review.", category: "Edit & Annotate", href: "/tools/bates-numbering", icon: PiStamp },
+  { name: "Flatten PDF", description: "Make filled forms and comments permanent.", category: "Edit & Annotate", href: "/tools/flatten-pdf", icon: PiStackSimple },
+  { name: "Remove Annotations", description: "Strip comments, highlights and drawings.", category: "Edit & Annotate", href: "/tools/remove-annotations", icon: PiEraser },
 
   // Convert → PDF
   { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
@@ -108,6 +129,7 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
   { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/pdf-to-word", icon: PiFileText },
   { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/extract-images", icon: PiImage },
+  { name: "PDF to Text", description: "Save the text as a plain .txt file.", category: "Convert → Other", href: "/tools/pdf-to-text", icon: PiFileTxt },
 
   // Security & Privacy
   { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
