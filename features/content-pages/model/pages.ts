@@ -1,0 +1,49 @@
+// Copy for the About, Blog, Sponsor and Donate pages. Replace each PLACEHOLDER with your own words;
+// until then the page shows a clearly marked "coming soon" box in its place.
+export const PLACEHOLDER = null
+type Text = string | typeof PLACEHOLDER
+type Link = { label: string; href: string | typeof PLACEHOLDER }
+type Section = { heading: string; body: Text; links?: Link[] }
+export type ContentPage = { intro: Text; sections: Section[] }
+
+export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donate", ContentPage> = {
+  "/about": {
+    intro: PLACEHOLDER,
+    sections: [
+      { heading: "Why we built it", body: PLACEHOLDER },
+      { heading: "Who we are", body: PLACEHOLDER },
+      { heading: "Contact", body: PLACEHOLDER, links: [{ label: "Email", href: PLACEHOLDER }, { label: "GitHub", href: "https://github.com/Ashutoshx7/hellyeahpdf" }] },
+    ],
+  },
+  "/technical-blog": {
+    intro: PLACEHOLDER,
+    // Each post: { heading: title, body: summary, links: [{ label: "Read", href: url }] }
+    sections: [],
+  },
+  "/sponsor": {
+    intro: PLACEHOLDER,
+    sections: [
+      { heading: "What a sponsored slot includes", body: PLACEHOLDER },
+      { heading: "Get in touch", body: PLACEHOLDER, links: [{ label: "Email us", href: PLACEHOLDER }] },
+    ],
+  },
+  "/donate": {
+    intro: PLACEHOLDER,
+    sections: [
+      { heading: "Ways to give", body: PLACEHOLDER, links: [{ label: "GitHub Sponsors", href: PLACEHOLDER }, { label: "UPI", href: PLACEHOLDER }] },
+    ],
+  },
+}
+
+/** Third-party engines bundled with the app, with their licences (shown on About for attribution). */
+export const CREDITS: Array<{ name: string; use: string; license: string; href: string }> = [
+  { name: "pdf.js", use: "Previews, PDF to Images, PDF to Word", license: "Apache-2.0", href: "https://github.com/mozilla/pdf.js" },
+  { name: "pdf-lib", use: "Page tools, merging, compression, filing", license: "MIT", href: "https://github.com/Hopding/pdf-lib" },
+  { name: "qpdf (qpdf-wasm)", use: "Unlock and Protect", license: "Apache-2.0 (wrapper ISC)", href: "https://github.com/qpdf/qpdf" },
+  { name: "EmbedPDF and PDFium", use: "Edit & Annotate", license: "MIT (PDFium: BSD-3-Clause/Apache-2.0)", href: "https://github.com/embedpdf/embed-pdf-viewer" },
+  { name: "LibreOffice (libreoffice-converter)", use: "Office to PDF", license: "MPL-2.0", href: "https://www.libreoffice.org/" },
+  { name: "Noto Sans", use: "Editor text font", license: "SIL Open Font License 1.1", href: "https://fonts.google.com/noto" },
+  { name: "docx", use: "PDF to Word", license: "MIT", href: "https://github.com/dolanmiu/docx" },
+  { name: "React Flow", use: "Workflow Builder canvas", license: "MIT", href: "https://github.com/xyflow/xyflow" },
+  { name: "JSZip", use: "ZIP downloads", license: "MIT or GPL-3.0 (used under MIT)", href: "https://github.com/Stuk/jszip" },
+]

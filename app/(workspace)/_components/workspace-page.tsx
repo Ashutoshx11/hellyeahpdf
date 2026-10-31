@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowUpRight, Hourglass } from "lucide-react"
 
+import { ContentPage } from "@/features/content-pages/components/content-page"
 import { DashboardContent } from "@/features/dashboard/components/dashboard-page"
 import { EditPdfPage } from "@/features/edit-pdf/components/edit-pdf-page"
 import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
@@ -12,6 +13,7 @@ import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-imag
 import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
 import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
 import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
+import { RecentFilesPage, StarredPage } from "@/features/library/components/library-pages"
 import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
 import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
 import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
@@ -33,6 +35,9 @@ const pageManagementPaths = new Set([
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
+  if (route.path === "/recent-files") return <RecentFilesPage route={route} />
+  if (route.path === "/starred") return <StarredPage route={route} />
+  if (["/about", "/technical-blog", "/sponsor", "/donate"].includes(route.path)) return <ContentPage route={route} />
   if (route.path === "/tools/scan-document") return <ScanDocumentPage />
   if (route.path === "/tools/workflow-builder") return <WorkflowBuilderPage />
   if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
