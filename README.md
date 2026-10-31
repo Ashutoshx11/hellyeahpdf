@@ -92,7 +92,7 @@ git switch -c improve/describe-your-change
 | `npm test` | Run architecture-boundary, merge operation, state and worker-client tests with Node's built-in test runner. |
 | `npm run test:architecture` | Check local imports, layer/feature boundaries and dependency cycles. |
 | `npm run test:fixtures` | Generate synthetic PDFs and a deliberately malformed input in a new temporary directory. |
-| `npm run test:browser` | Run Playwright preview/download checks against a running server. See the preview guide for browser setup. |
+| `npm run test:browser` | Run the Playwright browser suite against the production build (run `npm run build` first). See the preview guide for browser setup. |
 | `npm run assets:pdfjs` | Copy the installed PDF.js worker, fonts, maps and decoders into ignored public assets; no network download. |
 | `npm run build` | Prepare PDF.js assets and create the production Webpack build. |
 | `npm start` | Serve an existing production build. |
@@ -331,7 +331,7 @@ npm run build
 
 These are available commands, not a statement that every baseline check is currently passing. If a check fails, distinguish existing failures from regressions and include the exact outcome in your PR.
 
-`npm test` checks import boundaries/cycles, real merge contents/order/geometry, input validation, revisions, cancellation/retry, worker failures and preview resource/selection rules. `npm run test:browser` exercises actual page rendering, downloads, long-document navigation, failure recovery and mobile themes. There is still no committed CI workflow. Type checking and a production build do not replace browser/download checks. See the [merge](docs/merge-worker-milestone.md) and [preview](docs/pdf-preview-milestone.md) guides for scope and setup.
+`npm test` checks import boundaries/cycles, real merge contents/order/geometry, input validation, revisions, cancellation/retry, worker failures and preview resource/selection rules. `npm run test:browser` exercises actual page rendering, downloads, long-document navigation, failure recovery and mobile themes. [GitHub Actions](.github/workflows/tests.yml) runs `npm run check` and the production build plus browser suite on every push and pull request. Type checking and a production build do not replace browser/download checks. See the [merge](docs/merge-worker-milestone.md) and [preview](docs/pdf-preview-milestone.md) guides for scope and setup.
 
 ### Manual acceptance checks
 
