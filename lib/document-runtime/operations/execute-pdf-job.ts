@@ -8,6 +8,7 @@ import { scrubDocumentText } from "../engines/pdf-lib-scrub.ts"
 import { extractImages } from "../engines/pdf-lib-extract-images.ts"
 import { flattenPdf, removeAnnotations, stampText } from "../engines/pdf-lib-annotate.ts"
 import { readMetadata, textToPdf, writeMetadata } from "../engines/pdf-lib-text.ts"
+import { addTextLayer } from "../engines/pdf-lib-ocr.ts"
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -49,6 +50,9 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   if (request.operation === "pdf.protect") {
     const { password, ownerPassword, allowPrinting, allowCopying, allowEditing } = request
     return { ...identity, kind: "complete", operation: "pdf.protect", artifact: await protectPdf(request.sources[0], { password, ownerPassword, allowPrinting, allowCopying, allowEditing }) }
+  }
+  if (request.operation === "pdf.add-text-layer") {
+    return { ...identity, kind: "complete", operation: "pdf.add-text-layer", artifact: await addTextLayer(request.sources[0], request.pages, onProgress) }
   }
   if (request.operation === "pdf.from-text") {
     const { text, fontSize, pageSize, font, title } = request
