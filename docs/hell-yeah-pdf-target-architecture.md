@@ -541,7 +541,7 @@ Extract image preparation/PDF assembly where appropriate. A worker implementatio
 
 ### GST filing prep
 
-Today, [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) provides merge/select, numbering, manual annexure labeling, size-based page grouping and downloads. [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
+Done: filing prep now runs as one `pdf.prepare-filing` worker job in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts), reusing the shared open/verify helpers; the ZIP download reuses `pdf.zip`. Portal presets stay in [gst-filing.ts](../features/gst-filing-prep/model/gst-filing.ts). [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) owns setup, status and results.
 
 The target sequence is:
 
@@ -723,7 +723,7 @@ Use unit tests for pure contracts/calculations, adapter integration tests for ac
 | [workspace-page.tsx](../app/(workspace)/_components/workspace-page.tsx) | Current working route/component mapping. | Connect migrated tools; distinguish unavailable placeholder capabilities. |
 | `pdf-page-tools.ts` (removed; now worker operations) | Tested page transformation semantics. | Extract operations/adapters; stop requiring UI-held live engine instances. |
 | [page-management-tool-page.tsx](../features/page-management/components/page-management-tool-page.tsx) | Upload/options/results interaction. | Register sources, submit jobs and consume artifacts/progress through the runtime. |
-| [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) | Reviewed labels, page grouping and oversize results. | Compose shared operations; move browser download effects to export helpers. |
+| `gst-filing-tools.ts` (removed; now a worker operation) | Reviewed labels, page grouping and oversize results. | Compose shared operations; move browser download effects to export helpers. |
 | [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) | Minimal setup/review/results workflow and theme. | Track one filing run with explicit per-step/input results. |
 | [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) | Typed invoice model and calculation authority. | Add snapshot/revision integration without changing tax policy. |
 | [gst-invoice-page.tsx](../features/gst-invoice/components/gst-invoice-page.tsx) | Guided editing and direct preview interactions. | Extract writer; route exports through snapshot-aware controller; preserve drafts. |

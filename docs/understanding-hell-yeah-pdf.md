@@ -299,7 +299,7 @@ Also remember the memory cost: a compressed image file can expand dramatically w
 
 ## 11. What GST filing prep does and does not do
 
-**Today:** [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) handles the workflow UI, and [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts) performs the current processing.
+**Today:** [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) handles the workflow UI, and the worker runs the processing in [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts).
 
 The modes have distinct purposes:
 
@@ -987,7 +987,7 @@ For uploaded PDFs, read [page-management-tool-page.tsx](../features/page-managem
 
 For business documents, start with [gst-invoice.ts](../features/gst-invoice/model/gst-invoice.ts) or [pos-billing.ts](../features/pos-billing/model/pos-billing.ts), then follow the corresponding [invoice](../features/gst-invoice/components/gst-invoice-page.tsx) or [POS](../features/pos-billing/components/pos-billing-page.tsx) screen from state update to preview to export.
 
-For image preparation, read [scan-document-page.tsx](../features/scan/components/scan-document-page.tsx). For composed filing behavior, read [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) with [gst-filing-tools.ts](../features/gst-filing-prep/lib/gst-filing-tools.ts).
+For image preparation, read [scan-document-page.tsx](../features/scan/components/scan-document-page.tsx). For composed filing behavior, read [gst-filing-prep-page.tsx](../features/gst-filing-prep/components/gst-filing-prep-page.tsx) with [pdf-lib-filing.ts](../lib/document-runtime/engines/pdf-lib-filing.ts).
 
 ### Then move into the architectural plan
 

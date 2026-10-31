@@ -36,7 +36,7 @@ features/                              Tool-specific code, grouped by ownership
     model/pos-billing.ts              Catalog, cart, receipt types and calculations
   gst-filing-prep/
     components/                       Filing setup, review and results
-    lib/gst-filing-tools.ts           Existing preparation/export helpers
+    model/gst-filing.ts               Portal presets, worker options and result summaries
   scan/components/                    Image/camera-to-PDF experience
   workflows/components/               Locally stored scan recipes
 

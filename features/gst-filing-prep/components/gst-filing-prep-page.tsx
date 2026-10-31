@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   PiArrowDown,
   PiArrowUp,
@@ -24,16 +24,20 @@ import {
 import { toast } from "sonner"
 
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
+import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import {
   GST_PORTAL_PRESETS,
-  downloadGstOutputs,
+  filingOperation,
+  filingOutputs,
   type AnnexureMapping,
   type GstPortalPreset,
   type GstPrepInput,
   type GstPrepMode,
   type GstPrepOptions,
   type GstPrepOutput,
-} from "../lib/gst-filing-tools"
+} from "../model/gst-filing"
 
 const modeOptions: Array<{ value: GstPrepMode; label: string; helper: string; icon: typeof PiFilePdf }> = [
   { value: "single", label: "Single filing", helper: "Merge, select pages and fit one filing set to portal limits.", icon: PiFilePdf },
@@ -55,8 +59,18 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`
 }
 
-function downloadOne(output: GstPrepOutput) {
-  void downloadGstOutputs([output])
+function jobRequest(operation: PdfOperationOptions, sources: Array<{ id: string; file: File }>): PdfJobRequest {
+  return { version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, ...operation, sources }
+}
+
+function workerProgress(event: PdfProgress) {
+  if (event.stage === "saving") return 72
+  if (event.stage === "validating") return 92
+  return event.total ? 6 + Math.round(((event.completed ?? 0) / event.total) * 60) : 10
+}
+
+function errorMessage(caught: unknown) {
+  return caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message
 }
 
 function Toggle({ checked, onChange, label, helper }: { checked: boolean; onChange: (checked: boolean) => void; label: string; helper: string }) {
@@ -80,6 +94,14 @@ export function GstFilingPrepPage() {
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const clientRef = useRef<PdfWorkerClient | null>(null)
+
+  useEffect(() => () => clientRef.current?.dispose(), [])
+
+  function client() {
+    if (!clientRef.current) clientRef.current = new PdfWorkerClient()
+    return clientRef.current
+  }
 
   const selectedMode = modeOptions.find((item) => item.value === mode) ?? modeOptions[0]
   const portal = GST_PORTAL_PRESETS[options.portal]
@@ -121,24 +143,20 @@ export function GstFilingPrepPage() {
     try {
       const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
       if (pdfFiles.length !== incoming.length) throw new Error("Only PDF documents can be added here.")
-      if (pdfFiles.some((file) => file.size > 250 * 1024 * 1024)) throw new Error("Keep each source PDF below 250 MB.")
-      const { PDFDocument } = await import("pdf-lib")
+      const request = jobRequest({ operation: "pdf.inspect" }, pdfFiles.map((file) => ({ id: crypto.randomUUID(), file })))
+      // Check count and size limits before the worker reads any bytes.
+      validatePdfSources([...files, ...request.sources])
+      const result = await client().run(request)
+      if (result.operation !== "pdf.inspect") throw new Error("The PDF worker returned an unexpected result. Please retry.")
       const inspected: GstPrepInput[] = []
-      for (const file of pdfFiles) {
-        try {
-          const bytes = new Uint8Array(await file.arrayBuffer())
-          const document = await PDFDocument.load(bytes, { updateMetadata: false })
-          inspected.push({ id: crypto.randomUUID(), file, bytes, pageCount: document.getPageCount() })
-        } catch {
-          throw new Error(`“${file.name}” is locked, damaged, or not a valid PDF.`)
-        }
+      for (const [index, item] of result.inspections.entries()) {
+        if (item.status === "error") throw new Error(item.error.message)
+        inspected.push({ ...request.sources[index], pageCount: item.pageCount })
       }
-      const next = [...files, ...inspected].slice(0, 30)
-      if (next.reduce((sum, item) => sum + item.file.size, 0) > 500 * 1024 * 1024) throw new Error("Keep the combined working set below 500 MB.")
+      const next = [...files, ...inspected]
       setFiles(next)
-      if (files.length + inspected.length > 30) toast.info("The workspace accepts up to 30 source PDFs at once")
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Those PDFs could not be opened.")
+      setError(errorMessage(caught))
     } finally {
       setIsReading(false)
     }
@@ -168,17 +186,39 @@ export function GstFilingPrepPage() {
     setOutputs([])
     setError(null)
     try {
-      const { processGstFiling } = await import("../lib/gst-filing-tools")
-      const prepared = await processGstFiling(mode, files, options, mappings, setProgress)
+      const request = jobRequest(filingOperation(mode, options, mappings), files.map(({ id, file }) => ({ id, file })))
+      const result = await client().run(request, (event) => setProgress(workerProgress(event)))
+      if (result.operation !== "pdf.prepare-filing") throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      const prepared = filingOutputs(mode, result.artifacts, result.labelledPages)
+      setProgress(100)
       setOutputs(prepared)
       const allReady = prepared.every((output) => output.withinLimit) && prepared.length <= portal.fileLimit
       if (allReady) toast.success(`${prepared.length} portal-ready file${prepared.length === 1 ? "" : "s"} created`)
       else toast.warning("Prepared files need a quick limit review")
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The filing set could not be prepared.")
+      setError(errorMessage(caught))
       setProgress(0)
     } finally {
       setIsProcessing(false)
+    }
+  }
+
+  function downloadOne(output: GstPrepOutput) {
+    try { downloadPdfArtifact(output.blob, output.fileName) } catch {
+      setError("The download could not start. Please try again.")
+    }
+  }
+
+  async function downloadAll() {
+    if (outputs.length === 1) return downloadOne(outputs[0])
+    try {
+      // Packaging reuses the shared ZIP operation, which also keeps same-named parts apart.
+      const sources = outputs.map((output) => ({ id: output.id, file: new File([output.blob], output.fileName, { type: "application/pdf" }) }))
+      const result = await client().run(jobRequest({ operation: "pdf.zip", mode: "originals" }, sources))
+      if (!("artifact" in result)) throw new Error("The PDF worker returned an unexpected result. Please retry.")
+      downloadPdfArtifact(result.artifact.blob, "gst-filing-ready.zip")
+    } catch (caught) {
+      setError(errorMessage(caught))
     }
   }
 
@@ -232,7 +272,7 @@ export function GstFilingPrepPage() {
 
               {outputs.length ? (
                 <section className="mt-7" aria-labelledby="filing-results-heading">
-                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadGstOutputs(outputs)}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
+                  <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadAll()}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
                   <div className="divide-y divide-border/70">
                     {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
