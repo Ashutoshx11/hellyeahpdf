@@ -4,8 +4,14 @@ export const PDF_LIMITS = {
   maximumTotalBytes: 500 * 1024 * 1024,
 } as const
 
+export const IMAGE_LIMITS = {
+  maximumFiles: 100,
+  maximumFileBytes: 50 * 1024 * 1024,
+  maximumTotalBytes: 500 * 1024 * 1024,
+} as const
+
 export type DocumentErrorCode =
-  | "INVALID_REQUEST" | "INVALID_PDF" | "PASSWORD_PROTECTED" | "LIMIT_EXCEEDED"
+  | "INVALID_REQUEST" | "INVALID_PDF" | "INVALID_IMAGE" | "PASSWORD_PROTECTED" | "LIMIT_EXCEEDED"
   | "INVALID_OUTPUT" | "WORKER_UNAVAILABLE" | "WORKER_FAILED" | "TIMEOUT" | "CANCELLED" | "BUSY"
 
 export type DocumentError = { code: DocumentErrorCode; message: string }
@@ -36,6 +42,7 @@ export type PdfOperationOptions =
   | { operation: "pdf.pages-per-sheet"; perSheet: 2 | 4 }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
+  | { operation: "pdf.from-images"; pageSize: "image" | "a4" | "letter"; margin: "none" | "small" | "large" }
   | {
     operation: "pdf.prepare-filing"
     mode: "single" | "batch" | "annexure"
@@ -80,8 +87,8 @@ export type PdfProgress = JobIdentity & {
 }
 export type PdfJobResult = JobIdentity & (
   | { kind: "complete"; operation: "pdf.inspect"; inspections: PdfInspection[] }
-  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate"; artifact: PdfArtifact }
-  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing">; artifact: DocumentArtifact }
+  | { kind: "complete"; operation: "pdf.merge" | "pdf.rotate" | "pdf.from-images"; artifact: PdfArtifact }
+  | { kind: "complete"; operation: Exclude<PdfOperation, "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images">; artifact: DocumentArtifact }
   | { kind: "complete"; operation: "pdf.prepare-filing"; artifacts: FilingArtifact[]; labelledPages: number }
 )
 export type PdfJobFailure = JobIdentity & { kind: "error"; error: DocumentError }
@@ -126,7 +133,7 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
 
 const operations = new Set<string>([
   "pdf.inspect", "pdf.merge", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize",
-  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing",
+  "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images",
 ])
 const singleSourceOperations = new Set<string>(["pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
@@ -166,6 +173,10 @@ function validateOperationOptions(value: Record<string, unknown>) {
     case "pdf.zip":
       if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
       break
+    case "pdf.from-images":
+      if ((value.pageSize !== "image" && value.pageSize !== "a4" && value.pageSize !== "letter")
+        || (value.margin !== "none" && value.margin !== "small" && value.margin !== "large")) invalidRequest("Choose a page size and margin.")
+      break
     case "pdf.prepare-filing":
       if ((value.mode !== "single" && value.mode !== "batch" && value.mode !== "annexure") || !isPageList(value.pageRange)
         || !Number.isSafeInteger(value.maxBytes) || Number(value.maxBytes) <= 0
@@ -180,18 +191,49 @@ function validateOperationOptions(value: Record<string, unknown>) {
   }
 }
 
+const imageExtensions = /\.(jpe?g|png|webp|gif|bmp|avif)$/i
+
+export function validateImageSources(sources: PdfSource[]) {
+  if (sources.length < 1) throw new DocumentJobError("INVALID_REQUEST", "Add at least 1 image to continue.")
+  if (sources.length > IMAGE_LIMITS.maximumFiles) throw new DocumentJobError("LIMIT_EXCEEDED", "Choose no more than 100 images.")
+  const ids = new Set<string>()
+  let total = 0
+  for (const source of sources) {
+    if (!isRecord(source) || typeof source.id !== "string" || !source.id || ids.has(source.id)
+      || !(source.file instanceof Blob) || typeof source.file.name !== "string") {
+      throw new DocumentJobError("INVALID_REQUEST", "The selected images could not be read. Please select them again.")
+    }
+    ids.add(source.id)
+    const file = source.file
+    if (/\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/.test(file.type)) {
+      throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is a HEIC photo, which browsers can’t read. Export it as JPG first (on iPhone: Settings → Camera → Formats → Most Compatible).`)
+    }
+    if (!file.type.startsWith("image/") && !imageExtensions.test(file.name)) {
+      throw new DocumentJobError("INVALID_IMAGE", "Only JPG, PNG, WebP, GIF, BMP or AVIF images can be added here.")
+    }
+    if (file.size === 0) throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is empty.`)
+    if (file.size > IMAGE_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep each image at or below 50 MB.")
+    total += file.size
+  }
+  if (total > IMAGE_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
+}
+
 export function validatePdfJobRequest(value: unknown): PdfJobRequest {
   if (!hasJobIdentity(value) || !isRecord(value) || value.version !== 1
     || !operations.has(String(value.operation)) || !Array.isArray(value.sources)) {
     invalidRequest("This document request is not supported. Reload the tool and try again.")
   }
   validateOperationOptions(value)
+  if (value.operation === "pdf.from-images") {
+    validateImageSources(value.sources)
+    return value as PdfJobRequest
+  }
   validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" ? 2 : 1)
   return value as PdfJobRequest
 }
 
 const errorCodes = new Set<DocumentErrorCode>([
-  "INVALID_REQUEST", "INVALID_PDF", "PASSWORD_PROTECTED", "LIMIT_EXCEEDED", "INVALID_OUTPUT",
+  "INVALID_REQUEST", "INVALID_PDF", "INVALID_IMAGE", "PASSWORD_PROTECTED", "LIMIT_EXCEEDED", "INVALID_OUTPUT",
   "WORKER_UNAVAILABLE", "WORKER_FAILED", "TIMEOUT", "CANCELLED", "BUSY",
 ])
 
