@@ -8,6 +8,8 @@ import {
 import "regenerator-runtime/runtime.js"
 import fontkit from "@pdf-lib/fontkit"
 
+import { HARFBUZZ_VERSION, HarfBuzz, type HarfBuzzBinaries } from "../shaping/harfbuzz.ts"
+import { ShapedFont, type DrawOptions } from "../shaping/shaped-font.ts"
 import { DocumentJobError, type PdfArtifact, type PdfProgress, type PdfSource, type StampFont, type StampPosition, type TextStamp } from "../contracts.ts"
 import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 
@@ -20,13 +22,43 @@ type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) 
 // DejaVu, not Noto: @pdf-lib/fontkit's subsetter drops glyphs from the Noto Sans build we tried, and
 // DejaVu subsets cleanly while covering ₹, Cyrillic, Greek and extended Latin.
 export const DEJAVU_VERSION = "2.37.3"
-/** DejaVu Sans bytes, regular or bold. */
-export type FontLoader = (bold: boolean) => Promise<Uint8Array>
+// Must match the pinned @expo-google-fonts/noto-sans-devanagari version that the same script copies.
+export const NOTO_DEVANAGARI_VERSION = "0.4.2"
 
-export const browserFonts: FontLoader = async (bold) => {
-  const response = await fetch(new URL(`/fonts/dejavu/${DEJAVU_VERSION}/DejaVuSans${bold ? "-Bold" : ""}.ttf`, self.location.origin))
+/** Where the text tools get their fonts and the HarfBuzz shaper: from this site, or from disk in tests. */
+export type FontLoader = {
+  /** DejaVu Sans, regular or bold: ₹, Greek, Cyrillic and extended Latin. */
+  dejavu: (bold: boolean) => Promise<Uint8Array>
+  /** Noto Sans Devanagari, regular or bold: Hindi and other Devanagari text, with Latin, digits and ₹. */
+  devanagari: (bold: boolean) => Promise<Uint8Array>
+  harfbuzz: () => Promise<HarfBuzzBinaries>
+}
+
+async function fromSite(path: string) {
+  const response = await fetch(new URL(path, self.location.origin))
   if (!response.ok) throw new DocumentJobError("WORKER_UNAVAILABLE", "The font for this text could not load. Check your connection to this site and try again.")
   return new Uint8Array(await response.arrayBuffer())
+}
+
+export const browserFonts: FontLoader = {
+  dejavu: (bold) => fromSite(`/fonts/dejavu/${DEJAVU_VERSION}/DejaVuSans${bold ? "-Bold" : ""}.ttf`),
+  devanagari: (bold) => fromSite(`/fonts/noto-devanagari/${NOTO_DEVANAGARI_VERSION}/NotoSansDevanagari-${bold ? "Bold" : "Regular"}.ttf`),
+  harfbuzz: async () => ({
+    shaper: await fromSite(`/harfbuzz/${HARFBUZZ_VERSION}/harfbuzz.wasm`),
+    subsetter: await fromSite(`/harfbuzz/${HARFBUZZ_VERSION}/harfbuzz-subset.wasm`),
+  }),
+}
+
+// One HarfBuzz per worker (or test run) and loader.
+const harfbuzzes = new WeakMap<FontLoader, Promise<HarfBuzz>>()
+function harfbuzzFor(loader: FontLoader) {
+  let loading = harfbuzzes.get(loader)
+  if (!loading) {
+    loading = loader.harfbuzz().then((binaries) => HarfBuzz.load(binaries))
+    loading.catch(() => harfbuzzes.delete(loader))
+    harfbuzzes.set(loader, loading)
+  }
+  return loading
 }
 
 function artifact(bytes: Uint8Array, fileName: string, pageCount: number, source: PdfSource): PdfArtifact {
@@ -101,13 +133,24 @@ function measure(font: PDFFont, text: string, size: number) {
   }
 }
 
+/** A typeface chosen for some text: its width at the size asked for, and how to draw it. */
+export type TextFace = { typeface: string; width: number; draw: (page: PDFPage, text: string, options: DrawOptions) => void }
+
+const DEVANAGARI = /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/
+// Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam and Sinhala.
+const OTHER_INDIC = /[\u0980-\u0DFF]/
+
 /**
- * Chooses a font per piece of text. The standard fonts add nothing to the file; when they can't show the
- * text, DejaVu Sans is embedded with only the glyphs used. Missing glyphs would draw as empty boxes, so
- * coverage is checked first and unsupported scripts get a clear error. Indic scripts are refused even
- * where glyphs exist: they need shaping (reordering vowel signs, half forms) that pdf-lib can't do.
+ * Chooses a typeface per piece of text:
+ * - Latin text uses the standard PDF fonts, which add nothing to the file.
+ * - ₹, Greek, Cyrillic and extended Latin use DejaVu Sans, embedded with only the glyphs used.
+ * - Hindi and other Devanagari text use Noto Sans Devanagari, shaped by HarfBuzz so vowel signs, half
+ *   forms and conjuncts come out right (see shaping/shaped-font.ts).
+ * Missing glyphs would draw as empty boxes, so coverage is checked first and anything else gets a clear
+ * error. `prefer` keeps a document in one typeface: "unicode" uses DejaVu even where a standard font would
+ * do, and "devanagari" uses Noto for every line it can show. Call `finish` before saving.
  */
-export function fontPicker(document: PDFDocument, loadFont: FontLoader) {
+export function fontPicker(document: PDFDocument, loader: FontLoader) {
   const fonts = new Map<string, Promise<PDFFont>>()
   const covers = new Map<boolean, Promise<(codePoint: number) => boolean>>()
   const embed = (key: string, load: () => Promise<PDFFont>) => {
@@ -116,30 +159,59 @@ export function fontPicker(document: PDFDocument, loadFont: FontLoader) {
   }
   const unicodeBytes = new Map<boolean, Promise<Uint8Array>>()
   const bytesFor = (bold: boolean) => {
-    if (!unicodeBytes.has(bold)) unicodeBytes.set(bold, loadFont(bold))
+    if (!unicodeBytes.has(bold)) unicodeBytes.set(bold, loader.dejavu(bold))
     return unicodeBytes.get(bold)!
   }
-  /** With `unicode`, DejaVu is used even where a standard font would do, so a document can stay in one typeface. */
-  return async (stamp: Pick<TextStamp, "font" | "bold" | "fontSize">, text: string, unicode = false) => {
+  const shaped = new Map<boolean, Promise<ShapedFont>>()
+  const shapedFont = (bold: boolean) => {
+    if (!shaped.has(bold)) {
+      shaped.set(bold, Promise.all([harfbuzzFor(loader), loader.devanagari(bold)])
+        .then(([harfbuzz, bytes]) => new ShapedFont(document, harfbuzz, bytes, bold ? "NotoSansDevanagari-Bold" : "NotoSansDevanagari-Regular")))
+    }
+    return shaped.get(bold)!
+  }
+  const plain = (font: PDFFont, typeface: string, text: string, size: number): TextFace => ({
+    typeface,
+    width: measure(font, text, size) ?? 0,
+    draw: (page, value, options) => page.drawText(value, { ...options, font }),
+  })
+
+  const pick = async (stamp: Pick<TextStamp, "font" | "bold" | "fontSize">, text: string, prefer: "standard" | "unicode" | "devanagari" = "standard"): Promise<TextFace> => {
+    const devanagari = DEVANAGARI.test(text)
+    if (devanagari || prefer === "devanagari") {
+      const font = await shapedFont(stamp.bold)
+      if (font.covers(text)) {
+        return { typeface: "devanagari", width: font.width(text, stamp.fontSize), draw: (page, value, options) => font.draw(page, value, options) }
+      }
+      if (devanagari) {
+        const missing = [...text].find((character) => character.trim() && !font.covers(character))
+        throw new DocumentJobError("INVALID_REQUEST", `“${missing}” can’t be drawn together with Hindi text yet. Hindi, Latin, digits and ₹ work together.`)
+      }
+    }
+    if (OTHER_INDIC.test(text)) {
+      throw new DocumentJobError("INVALID_REQUEST", "Bengali, Tamil, Telugu and other Indian scripts besides Hindi (Devanagari) can’t be drawn yet. Hindi, Latin, Greek, Cyrillic and ₹ work.")
+    }
     const standardName = fontNames[stamp.font][stamp.bold ? 1 : 0]
     const standard = await embed(standardName, () => document.embedFont(standardName))
-    const width = unicode ? null : measure(standard, text, stamp.fontSize)
-    if (width !== null) return { font: standard, width }
+    if (prefer === "standard" && measure(standard, text, stamp.fontSize) !== null) return plain(standard, standardName, text, stamp.fontSize)
     if (!covers.has(stamp.bold)) covers.set(stamp.bold, bytesFor(stamp.bold).then((bytes) => {
       const parsed = fontkit.create(bytes)
       return (codePoint: number) => parsed.hasGlyphForCodePoint(codePoint)
     }))
     const hasGlyph = await covers.get(stamp.bold)!
-    const indic = [...text].find((character) => /[\u0900-\u0DFF]/.test(character))
-    if (indic) throw new DocumentJobError("INVALID_REQUEST", "Hindi and other Indian scripts can’t be drawn correctly yet: their letters need joining and reordering that this PDF writer doesn’t do. Latin, Greek, Cyrillic and ₹ work.")
     const missing = [...text].find((character) => character.trim() && !hasGlyph(character.codePointAt(0)!))
-    if (missing) throw new DocumentJobError("INVALID_REQUEST", `“${missing}” can’t be drawn yet. Latin, Greek, Cyrillic and ₹ are supported.`)
+    if (missing) throw new DocumentJobError("INVALID_REQUEST", `“${missing}” can’t be drawn yet. Latin, Greek, Cyrillic, Hindi and ₹ are supported.`)
     const dejavu = await embed(stamp.bold ? "dejavu-bold" : "dejavu", async () => {
       document.registerFontkit(fontkit)
       return document.embedFont(await bytesFor(stamp.bold), { subset: true })
     })
-    return { font: dejavu, width: measure(dejavu, text, stamp.fontSize) ?? 0 }
+    return plain(dejavu, stamp.bold ? "dejavu-bold" : "dejavu", text, stamp.fontSize)
   }
+  /** Writes the shaped fonts' glyphs into the document. */
+  const finish = async () => {
+    for (const font of shaped.values()) (await font).finish()
+  }
+  return Object.assign(pick, { finish })
 }
 
 /** Watermarks, page numbers, headers and footers, and Bates numbers: text drawn onto chosen pages. */
@@ -157,14 +229,15 @@ export async function stampText(source: PdfSource, stamps: TextStamp[], pages: s
     for (const stamp of stamps) {
       const text = fillStampText(stamp.text, { n: startNumber + index, page: pageIndex + 1, total, date, file })
       if (!text.trim()) continue
-      const { font, width } = await fontFor(stamp, text)
-      for (const at of placements(page, stamp.position, width, stamp.fontSize, stamp.rotation)) {
-        page.drawText(text, { x: at.x, y: at.y, size: stamp.fontSize, font, color: hexColor(stamp.color), opacity: stamp.opacity, rotate: degrees(at.angle) })
+      const face = await fontFor(stamp, text)
+      for (const at of placements(page, stamp.position, face.width, stamp.fontSize, stamp.rotation)) {
+        face.draw(page, text, { x: at.x, y: at.y, size: stamp.fontSize, color: hexColor(stamp.color), opacity: stamp.opacity, rotate: degrees(at.angle) })
       }
     }
     report("transforming", index + 1, chosen.length)
   }
 
+  await fontFor.finish()
   report("saving")
   return artifact(await saveVerified(document, total, "The stamped PDF could not be verified. Your original is unchanged."), `${file}-stamped.pdf`, total, source)
 }

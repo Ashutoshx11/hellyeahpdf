@@ -24,12 +24,17 @@ export async function textToPdf(options: TextToPdfOptions, report: Report, loadF
   const [width, height] = sizes[options.pageSize]
   const usable = width - MARGIN * 2
   const lineHeight = options.fontSize * 1.4
-  // One typeface for the whole document: if any line needs DejaVu (for ₹ and the like), every line uses it.
-  let unicode = false
-  for (const line of text.split(/[\n\f]/)) {
-    if (line.trim() && (await pick(style, line)).font.name !== (await pick(style, "a")).font.name) { unicode = true; break }
+  // One typeface for the whole document where possible: with any Hindi, every line uses Noto Sans
+  // Devanagari (which also has Latin, digits and ₹); otherwise, if any line needs DejaVu, every line uses it.
+  const lines = text.split(/[\n\f]/).filter((line) => line.trim())
+  const plainFace = (await pick(style, "a")).typeface
+  let prefer: "standard" | "unicode" | "devanagari" = "standard"
+  for (const line of lines) {
+    const face = await pick(style, line)
+    if (face.typeface === "devanagari") { prefer = "devanagari"; break }
+    if (face.typeface !== plainFace) prefer = "unicode"
   }
-  const measure = async (line: string) => (await pick(style, line, unicode)).width
+  const measure = async (line: string) => (await pick(style, line, prefer)).width
 
   // Wrap each source line into lines that fit the usable width.
   const wrap = async (line: string) => {
@@ -69,8 +74,7 @@ export async function textToPdf(options: TextToPdfOptions, report: Report, loadF
       for (const piece of await wrap(line)) {
         if (y < MARGIN) { page = document.addPage([width, height]); y = height - MARGIN - options.fontSize }
         if (piece) {
-          const { font } = await pick(style, piece, unicode)
-          page.drawText(piece, { x: MARGIN, y, size: options.fontSize, font, color: rgb(0, 0, 0) })
+          ;(await pick(style, piece, prefer)).draw(page, piece, { x: MARGIN, y, size: options.fontSize, color: rgb(0, 0, 0) })
         }
         y -= lineHeight
       }
@@ -81,6 +85,7 @@ export async function textToPdf(options: TextToPdfOptions, report: Report, loadF
   const title = options.title.trim() || "Text"
   document.setTitle(title)
   document.setCreator("Hell Yeah PDF")
+  await pick.finish()
   report("saving")
   const bytes = await saveVerified(document, document.getPageCount(), "The PDF could not be verified. Please try again.")
   const fileName = `${title.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "text"}.pdf`

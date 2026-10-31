@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises"
+import { dirname } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, type PDFPage } from "pdf-lib"
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
 
 async function fixture(name: string, pages: number, build?: (document: PDFDocument) => void) {
   const pdf = await PDFDocument.create()
@@ -23,6 +25,15 @@ function shownText(page: PDFPage) {
   const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => page.doc.context.lookup(ref)) : [contents]
   const operators = streams.map((stream) => stream instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1") : "").join("\n")
   return [...operators.matchAll(/<([0-9A-F]+)> Tj/g)].map((match) => Buffer.from(match[1], "hex").toString("latin1"))
+}
+
+/** The text pdf.js reads from page 1, joined as it comes. */
+async function readText(bytes: Buffer) {
+  const loading = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: `${dirname(require.resolve("pdfjs-dist/package.json"))}/standard_fonts/` })
+  const document = await loading.promise
+  const content = await (await document.getPage(1)).getTextContent()
+  await loading.destroy()
+  return content.items.map((item) => ("str" in item ? item.str : "")).join("")
 }
 
 async function open(page: Page, path: string, file: Awaited<ReturnType<typeof fixture>>, pages: number) {
@@ -73,21 +84,27 @@ test("watermark, header and Bates text land on every page", async ({ page }) => 
   expect(bates.getPages().map((item) => shownText(item).at(-1))).toEqual(["ACME-000120", "ACME-000121"])
 })
 
-test("₹ is drawn with DejaVu Sans from this site; Hindi and scripts it lacks are explained", async ({ page }) => {
-  const fonts: string[] = []
-  page.on("request", (request) => { if (request.url().includes("/fonts/")) fonts.push(new URL(request.url()).pathname) })
+test("₹ is drawn with DejaVu Sans and Hindi is shaped with HarfBuzz, all from this site; scripts without a font are explained", async ({ page }) => {
+  const assets: string[] = []
+  page.on("request", (request) => { if (/\/(fonts|harfbuzz)\//.test(request.url())) assets.push(new URL(request.url()).pathname) })
   await open(page, "/tools/add-watermark", await fixture("bill", 1), 1)
   await page.getByLabel("Watermark text").fill("₹ PAID")
   const output = await runTool(page, "Add watermark")
   expect(output.bytes.length).toBeGreaterThan(1000)
-  expect(fonts).toEqual(["/fonts/dejavu/2.37.3/DejaVuSans-Bold.ttf"])
+  expect(assets).toEqual(["/fonts/dejavu/2.37.3/DejaVuSans-Bold.ttf"])
 
-  await page.getByLabel("Watermark text").fill("भुगतान")
+  assets.length = 0
+  await page.getByLabel("Watermark text").fill("भुगतान ₹ 45")
+  const hindi = await runTool(page, "Add watermark")
+  expect(assets.sort()).toEqual(["/fonts/noto-devanagari/0.4.2/NotoSansDevanagari-Bold.ttf", "/harfbuzz/1.6.4/harfbuzz-subset.wasm", "/harfbuzz/1.6.4/harfbuzz.wasm"])
+  expect(await readText(hindi.bytes)).toContain("भुगतान ₹ 45")
+
+  await page.getByLabel("Watermark text").fill("বাংলা")
   await page.getByRole("button", { name: "Add watermark", exact: true }).click()
-  await expect(page.getByText(/Hindi and other Indian scripts can’t be drawn correctly yet/)).toBeVisible()
+  await expect(page.getByText(/Bengali, Tamil, Telugu and other Indian scripts besides Hindi/)).toBeVisible()
   await page.getByLabel("Watermark text").fill("合同")
   await page.getByRole("button", { name: "Add watermark", exact: true }).click()
-  await expect(page.getByText("“合” can’t be drawn yet. Latin, Greek, Cyrillic and ₹ are supported.")).toBeVisible()
+  await expect(page.getByText("“合” can’t be drawn yet. Latin, Greek, Cyrillic, Hindi and ₹ are supported.")).toBeVisible()
 })
 
 test("delete, extract and reverse pages", async ({ page }) => {

@@ -3,12 +3,11 @@ import { test } from "node:test"
 import { PDFDocument, degrees } from "pdf-lib"
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
 
-import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 
 import { validatePdfJobRequest, type OcrPage } from "../../lib/document-runtime/contracts.ts"
-import type { FontLoader } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { nodeFonts } from "./node-fonts.ts"
 import { addTextLayer } from "../../lib/document-runtime/engines/pdf-lib-ocr.ts"
 import { hasText, ocrPageText } from "../../lib/document-runtime/ocr/ocr-text.ts"
 import { blocksOf } from "../../lib/document-runtime/text/layout.ts"
@@ -29,8 +28,6 @@ async function scan(rotate = 0) {
 }
 
 const require = createRequire(import.meta.url)
-const dejavu = dirname(require.resolve("dejavu-fonts-ttf/package.json"))
-const nodeFonts: FontLoader = async (bold) => new Uint8Array(await readFile(join(dejavu, "ttf", bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf")))
 
 async function layer(file: File, pages: OcrPage[]) {
   // The request is validated exactly as the worker would, then run with fonts read from disk.
@@ -70,11 +67,12 @@ test("on a page shown rotated, the words still land where they appear", async ()
   assert.ok(Math.abs(x - 72) < 1 && Math.abs(y - 122.4) < 1, `Invoice at ${x}, ${y}`)
 })
 
-test("Hindi words are left out of the layer instead of being written wrongly; nothing at all is an error", async () => {
-  const mixed: OcrPage = { ...ocr, lines: [line([["नमस्ते", 200], ["Hello", 400]], 300)] }
+test("Hindi words go into the layer too; words no font can show are left out, and nothing at all is an error", async () => {
+  const mixed: OcrPage = { ...ocr, lines: [line([["नमस्ते", 200], ["Hello", 400], ["合同", 600]], 300)] }
   const artifact = await layer(await scan(), [mixed])
-  assert.equal(artifact.changed, 1)
-  await assert.rejects(layer(await scan(), [{ ...ocr, lines: [line([["नमस्ते", 200]], 300)] }]), /No text was recognised/)
+  assert.equal(artifact.changed, 2)
+  assert.deepEqual((await extracted(artifact.blob)).runs.map((run) => run.text), ["नमस्ते", "Hello"])
+  await assert.rejects(layer(await scan(), [{ ...ocr, lines: [line([["合同", 200]], 300)] }]), /No text was recognised/)
 })
 
 test("OCR lines become paragraphs for PDF to Word and Text; pages with real text are recognised", () => {

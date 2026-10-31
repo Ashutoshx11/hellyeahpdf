@@ -101,7 +101,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
           {seg("Font", font, [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]], setFont)}
           {seg("Size", fontSize, [[10, "10 pt"], [11, "11 pt"], [12, "12 pt"], [14, "14 pt"]], setFontSize)}
           {seg("Page", pageSize, [["a4", "A4"], ["letter", "US Letter"]], setPageSize)}
-          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[10px] leading-4 text-muted-foreground">Long lines wrap; blank lines are kept. ₹, Greek and Cyrillic switch to DejaVu Sans automatically. Hindi and other Indian scripts aren’t supported yet.</p>
+          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[10px] leading-4 text-muted-foreground">Long lines wrap; blank lines are kept. ₹, Greek and Cyrillic switch to DejaVu Sans automatically, and Hindi to Noto Sans Devanagari, with its letters joined properly. Other Indian scripts aren’t supported yet.</p>
           <button type="button" onClick={() => void create()} disabled={!text.trim() || busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
             {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} {busy ? "Creating…" : "Create PDF"}
           </button>

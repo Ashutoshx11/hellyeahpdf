@@ -9,8 +9,8 @@ type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) 
 /**
  * Makes scanned pages searchable: every recognised word is written, invisibly, over the place it appears
  * in the image, sized to the word's width so selecting and searching line up with the scan. The pages
- * themselves are untouched. Words the available fonts can't encode (such as Hindi) are left out of the
- * layer rather than added as wrong text.
+ * themselves are untouched. Hindi words are shaped like any other Hindi text; words in scripts the fonts
+ * can't show are left out of the layer rather than added as wrong text.
  */
 export async function addTextLayer(source: PdfSource, pages: OcrPage[], report: Report, loadFont: FontLoader = browserFonts): Promise<PdfArtifact> {
   const document = await openSource(source)
@@ -37,13 +37,14 @@ export async function addTextLayer(source: PdfSource, pages: OcrPage[], report: 
         const size = width / picked.width
         const baseline = Math.min(Math.max(line.baseline, y0), y1)
         const at = shown.toPage(x0 * scale, shown.height - baseline * scale)
-        page.drawText(text, { x: at.x, y: at.y, size, font: picked.font, opacity: 0, rotate: degrees(at.angle) })
+        picked.draw(page, text, { x: at.x, y: at.y, size, opacity: 0, rotate: degrees(at.angle) })
         written += 1
       }
     }
     report("transforming", index + 1, pages.length)
   }
   if (!written) throw new DocumentJobError("INVALID_REQUEST", "No text was recognised on these pages, so nothing was added.")
+  await pick.finish()
   report("saving")
   const bytes = await saveVerified(document, all.length, "The searchable PDF could not be verified. Your original is unchanged.")
   return {
