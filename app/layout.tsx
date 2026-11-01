@@ -34,7 +34,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             }}
           />
         </ThemeProvider>
-        <Analytics />
+        {/* In development the analytics script comes from Vercel's CDN and records nothing; keep every page same-origin. */}
+        {process.env.NODE_ENV === "production" && <Analytics />}
       </body>
     </html>
   );
