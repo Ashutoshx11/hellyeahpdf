@@ -134,9 +134,9 @@ function KeepFilesSetting() {
   )
 }
 
-/** Off by default: downloads keep the tool's suggested name. On, each download asks for a name first. */
+/** On by default: each download asks for a name first. Off, downloads keep the tool's suggested name. */
 function AskFileNameSetting() {
-  const enabled = React.useSyncExternalStore(subscribeToAskFileName, asksForFileName, () => false)
+  const enabled = React.useSyncExternalStore(subscribeToAskFileName, asksForFileName, () => true)
   return (
     <button
       type="button"

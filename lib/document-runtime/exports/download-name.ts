@@ -2,8 +2,9 @@ const ASK_KEY = "hell-yeah-pdf-ask-file-name"
 const CHANGED = "hell-yeah-pdf-ask-file-name-changed"
 const MAX_STEM = 150
 
+/** On unless switched off, so people can name a file without first finding the setting. */
 export function asksForFileName() {
-  try { return window.localStorage.getItem(ASK_KEY) === "1" } catch { return false }
+  try { return window.localStorage.getItem(ASK_KEY) !== "0" } catch { return true }
 }
 
 export function subscribeToAskFileName(callback: () => void) {
@@ -17,8 +18,8 @@ export function subscribeToAskFileName(callback: () => void) {
 
 export function setAsksForFileName(enabled: boolean) {
   try {
-    if (enabled) window.localStorage.setItem(ASK_KEY, "1")
-    else window.localStorage.removeItem(ASK_KEY)
+    if (enabled) window.localStorage.removeItem(ASK_KEY)
+    else window.localStorage.setItem(ASK_KEY, "0")
   } catch { /* storage blocked */ }
   window.dispatchEvent(new Event(CHANGED))
 }
