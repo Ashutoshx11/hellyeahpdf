@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { EyeOff, HardDrive, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
+import { EyeOff, FilePen, HardDrive, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import {
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { OfflineSetting } from "@/components/workspace/offline-support"
+import { asksForFileName, setAsksForFileName, subscribeToAskFileName } from "@/lib/document-runtime/exports/download-name"
 import { keepsFilesAfterReload, setKeepFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
 const BORING_MODE_KEY = "hell-yeah-pdf-boring-mode"
@@ -101,6 +102,7 @@ export function WorkspaceSettings() {
           </span>
         </button>
         <KeepFilesSetting />
+        <AskFileNameSetting />
         <OfflineSetting />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -126,6 +128,31 @@ function KeepFilesSetting() {
       <HardDrive className="size-4 text-muted-foreground" aria-hidden="true" />
       <span className="flex-1">Keep files after reload</span>
       <span className={`relative h-5 w-9 rounded-full border transition-colors ${enabled ? "border-transparent bg-foreground" : "border-border bg-muted"}`} aria-hidden="true">
+        <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${enabled ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
+      </span>
+    </button>
+  )
+}
+
+/** Off by default: downloads keep the tool's suggested name. On, each download asks for a name first. */
+function AskFileNameSetting() {
+  const enabled = React.useSyncExternalStore(subscribeToAskFileName, asksForFileName, () => false)
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      title="Name each file as it downloads. Escape keeps the suggested name."
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setAsksForFileName(!enabled)
+      }}
+      className="mt-1 flex h-9 w-full items-center gap-2 rounded-lg px-1.5 text-left text-[13px] transition-colors hover:bg-muted/70 hover:text-foreground"
+    >
+      <FilePen className="size-4 text-muted-foreground" aria-hidden="true" />
+      <span className="flex-1">Ask for a file name when downloading</span>
+      <span className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${enabled ? "border-transparent bg-foreground" : "border-border bg-muted"}`} aria-hidden="true">
         <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${enabled ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
       </span>
     </button>
