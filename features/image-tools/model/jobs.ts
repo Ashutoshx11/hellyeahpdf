@@ -4,7 +4,7 @@ import { keepFormat, type OutputFormat, type SniffedFormat } from "./formats.ts"
 import { centeredCrop, planResize, toPixels, type RelativeRect, type RenderPlan, type ResizeOptions, type Size } from "./geometry.ts"
 import type { MetadataKind } from "./metadata.ts"
 
-export type ToolKind = "compress" | "convert" | "resize" | "crop" | "strip"
+export type ToolKind = "compress" | "convert" | "resize" | "crop" | "strip" | "remove-background" | "upscale"
 
 /** "Same as original" or a fixed format. */
 export type FormatChoice = OutputFormat | "keep"
@@ -39,6 +39,8 @@ export type JobResult = {
   /** Remove metadata: what the file had, and what's left. */
   before?: MetadataKind[]
   after?: MetadataKind[]
+  /** AI tools: what the model ran on. */
+  backend?: "webgpu" | "wasm"
 }
 
 export type Stage = "reading" | "decoding" | "drawing" | "encoding" | "done"
@@ -74,7 +76,7 @@ export function backgroundFor(job: ImageJob) {
   return job.kind === "convert" && /^#[0-9a-f]{6}$/i.test(job.background) ? job.background : "#ffffff"
 }
 
-const SUFFIX: Record<ToolKind, string> = { compress: "compressed", convert: "converted", resize: "resized", crop: "cropped", strip: "clean" }
+const SUFFIX: Record<ToolKind, string> = { compress: "compressed", convert: "converted", resize: "resized", crop: "cropped", strip: "clean", "remove-background": "no-bg", upscale: "upscaled" }
 
 /**
  * The output's name suffix. A conversion to a new format just changes the extension (photo.png → photo.jpg);

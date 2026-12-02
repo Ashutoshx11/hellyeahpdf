@@ -62,4 +62,5 @@ next-env.d.ts
 /.codex/
 /public/fonts/
 /public/tesseract/
+/public/onnxruntime/
 /public/harfbuzz/

@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
       // Engine files are copied into folders named after their pinned package version (scripts/sync-*-assets.mjs),
       // so a URL never changes content: browsers may keep them for a year without asking again.
       // Bumping a package (including @tesseract.js-data, which lives under the tesseract.js version) must change the folder.
-      source: "/:engine(pdfjs|qpdf|embedpdf|libreoffice|harfbuzz|tesseract)/:version(\\d+\\.\\d+\\.\\d+)/:path*",
+      source: "/:engine(pdfjs|qpdf|embedpdf|libreoffice|harfbuzz|tesseract|onnxruntime)/:version(\\d+\\.\\d+\\.\\d+)/:path*",
       headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     },
     {

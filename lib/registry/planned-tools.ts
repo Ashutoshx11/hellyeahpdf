@@ -10,9 +10,6 @@ const VID: FileFormat[] = ["video"]
 const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
-  planned("image", "image-edit", "remove-background", "Remove Background", "Cut out the subject of a photo.", "PiSelectionBackground", IMG, ["png"], ["onnx"], ["transparent", "cutout"]),
-  planned("image", "image-edit", "upscale-image", "Upscale Image", "Enlarge images while keeping them sharp.", "PiArrowsOut", IMG, IMG, ["onnx"], ["enlarge", "super resolution"]),
-  planned("image", "image-edit", "remove-object", "Remove Objects", "Erase unwanted things from a photo.", "PiEraser", IMG, IMG, ["onnx"], ["inpaint", "erase"]),
 
   planned("video", "video-convert", "compress-video", "Compress Video", "Make videos smaller to share.", "PiArrowsIn", VID, VID, ["webcodecs", "ffmpeg"], ["reduce size", "mp4"]),
   planned("video", "video-convert", "convert-video", "Convert Video", "Change videos between MP4, WebM and MOV.", "PiArrowsClockwise", VID, VID, ["ffmpeg"], ["mp4", "webm", "mov"]),

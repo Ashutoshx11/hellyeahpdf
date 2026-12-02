@@ -58,7 +58,7 @@ export async function decode(file: Blob, format: SniffedFormat) {
   }
 }
 
-function release(canvas: AnyCanvas) {
+export function release(canvas: AnyCanvas) {
   // Shrinking the canvas frees its pixels now instead of whenever garbage collection runs.
   canvas.width = 0
   canvas.height = 0

@@ -31,8 +31,10 @@ import {
   PosBillingPage,
   ProtectPdfPage,
   RecentFilesPage,
+  RemoveBackgroundPage,
   RemoveBlankPagesPage,
   RemoveImageMetadataPage,
+  RemoveObjectPage,
   ResizeImagePage,
   RotatePdfPage,
   ScanDocumentPage,
@@ -40,6 +42,7 @@ import {
   StarredPage,
   TextToPdfPage,
   UnlockPdfPage,
+  UpscaleImagePage,
   WorkflowBuilderPage,
 } from "./tool-pages"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -117,6 +120,9 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/collage") return <CollagePage route={route} />
   if (route.path === "/tools/image-to-svg") return <ImageToSvgPage route={route} />
   if (route.path === "/tools/image-editor") return <ImageEditorPage route={route} />
+  if (route.path === "/tools/remove-background") return <RemoveBackgroundPage route={route} />
+  if (route.path === "/tools/upscale-image") return <UpscaleImagePage route={route} />
+  if (route.path === "/tools/remove-object") return <RemoveObjectPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 

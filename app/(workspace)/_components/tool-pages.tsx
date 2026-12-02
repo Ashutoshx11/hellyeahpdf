@@ -40,3 +40,6 @@ export const PassportPhotoPage = dynamic(() => import("@/features/image-tools/co
 export const CollagePage = dynamic(() => import("@/features/image-tools/components/collage-page").then((m) => m.CollagePage))
 export const ImageToSvgPage = dynamic(() => import("@/features/image-tools/components/image-to-svg-page").then((m) => m.ImageToSvgPage))
 export const ImageEditorPage = dynamic(() => import("@/features/image-editor/components/image-editor-page").then((m) => m.ImageEditorPage))
+export const RemoveBackgroundPage = dynamic(() => import("@/features/image-tools/components/remove-background-page").then((m) => m.RemoveBackgroundPage))
+export const UpscaleImagePage = dynamic(() => import("@/features/image-tools/components/upscale-image-page").then((m) => m.UpscaleImagePage))
+export const RemoveObjectPage = dynamic(() => import("@/features/image-tools/components/remove-object-page").then((m) => m.RemoveObjectPage))

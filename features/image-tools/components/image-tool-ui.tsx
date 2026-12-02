@@ -114,11 +114,13 @@ type PanelProps = {
   /** Makes rows selectable (the crop tool edits the selected image). */
   selectedId?: string
   onSelect?: (id: string) => void
+  /** The selectable row's accessible name. */
+  selectLabel?: (item: ImageItem) => string
   workingLabel: string
 }
 
 /** The drop zone, then the list of images with their progress, results and errors. */
-export function ImageFilesPanel({ batch, heading, above, detail, pending, selectedId, onSelect, workingLabel }: PanelProps) {
+export function ImageFilesPanel({ batch, heading, above, detail, pending, selectedId, onSelect, selectLabel, workingLabel }: PanelProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   const { items, running } = batch
   const total = items.reduce((sum, item) => sum + item.file.size, 0)
@@ -167,7 +169,7 @@ export function ImageFilesPanel({ batch, heading, above, detail, pending, select
               return (
                 <li key={item.id} data-image-status={item.status} data-image-name={item.file.name} className={cn("flex items-center gap-2 rounded-2xl border bg-card p-2.5 shadow-sm sm:gap-3 sm:p-3", selected ? "border-primary/50 ring-1 ring-primary/30" : "border-border")}>
                   {selectable
-                    ? <button type="button" aria-pressed={selected} aria-label={`Edit crop for ${item.file.name}`} onClick={() => onSelect!(item.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">{main}</button>
+                    ? <button type="button" aria-pressed={selected} aria-label={selectLabel ? selectLabel(item) : `Edit crop for ${item.file.name}`} onClick={() => onSelect!(item.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">{main}</button>
                     : <span className="flex min-w-0 flex-1 items-center gap-3">{main}</span>}
                   {item.status === "done" && item.output && (
                     <button type="button" aria-label={`Download ${item.output.name}`} title={`Download ${item.output.name}`} onClick={() => batch.download(item)} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"><Download className="size-3.5" aria-hidden="true" /></button>

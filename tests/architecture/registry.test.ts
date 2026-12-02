@@ -52,9 +52,10 @@ test("a studio is marked available exactly when it has a working tool", () => {
   assert.deepEqual(studioTools("workflow").map((tool) => tool.id), ["workflow-builder"])
 })
 
-test("the first Image Studio tools work, each with its own page, and the studio is open", () => {
+test("the Image Studio tools work, each with its own page, and the studio is open", () => {
   const batchIds = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
-  const ids = [...batchIds, "image-editor"]
+  const aiIds = ["remove-background", "upscale-image", "remove-object"]
+  const ids = [...batchIds, "image-editor", ...aiIds]
   const image = studioTools("image").filter((tool) => tool.category === "image-optimize" || tool.category === "image-edit")
   assert.deepEqual(image.map((tool) => tool.id), ids)
   for (const tool of image) {
@@ -67,11 +68,19 @@ test("the first Image Studio tools work, each with its own page, and the studio 
   assert.equal(editor.category, "image-edit")
   assert.equal(searchTools("layers")[0].id, "image-editor")
   assert.ok(!tools.some((tool) => tool.id === "image-editor" && tool.status === "planned"), "no longer planned")
+  // The AI tools run their models on this device too; nothing about them is planned any more.
+  for (const tool of image.filter((item) => aiIds.includes(item.id))) {
+    assert.deepEqual(tool.engine, ["onnx"], tool.id)
+    assert.ok(tool.batch === (tool.id !== "remove-object") && tool.requires.includes("web-workers"), tool.id)
+  }
+  assert.equal(searchTools("remove bg")[0].id, "remove-background")
+  assert.equal(searchTools("upscale")[0].id, "upscale-image")
+  assert.equal(searchTools("inpaint")[0].id, "remove-object")
   assert.equal(studios.find((studio) => studio.id === "image")?.status, "available")
   assert.equal(searchTools("exif")[0].id, "remove-image-metadata")
   assert.equal(searchTools("resize")[0].id, "resize-image")
   const forPhotos = toolsForFiles([{ name: "a.png", type: "image/png" }, { name: "b.webp", type: "image/webp" }]).map((tool) => tool.id)
-  for (const id of batchIds) assert.ok(forPhotos.includes(id), id)
+  for (const id of [...batchIds, "remove-background", "upscale-image"]) assert.ok(forPhotos.includes(id), id)
   assert.equal(getWorkspaceRoute("/image")?.planned, undefined)
 })
 

@@ -6,8 +6,8 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { CancelledError, detectEncoders, ImageEngine } from "../lib/engine"
-import { outputName, uniqueNames, type OutputFormat } from "../model/formats"
-import type { RelativeRect } from "../model/geometry"
+import { outputName, uniqueNames, type OutputFormat, type SniffedFormat } from "../model/formats"
+import type { RelativeRect, Size } from "../model/geometry"
 import { STAGE_PROGRESS, suffixFor, type ImageJob, type JobResult, type ToolKind } from "../model/jobs"
 import type { MetadataReport } from "../model/metadata"
 
@@ -26,18 +26,34 @@ export type ImageItem = {
   metadata?: MetadataReport
   /** Crop: a box placed by hand, as fractions of the image. */
   crop?: RelativeRect
+  /** AI tools: the image's size and real format, read when it's added. */
+  size?: Size
+  format?: SniffedFormat
 }
 
-export type BatchOptions = {
+/** Runs one job on one file; `dispose` stops it at once. The image engine by default, an AI engine for AI tools. */
+export type BatchRunner<J> = {
+  run: (file: Blob, job: J, onProgress: (value: number) => void) => Promise<JobResult>
+  dispose: () => void
+}
+
+export type BatchOptions<J> = {
   /** Looks at a file as it's added, such as reading its metadata. */
   prepare?: (file: File) => Promise<Partial<ImageItem>>
+  /** Supplies the runner for a batch. AI tools keep theirs between batches (loading a model takes seconds). */
+  runner?: () => BatchRunner<J>
+}
+
+function imageRunner(): BatchRunner<ImageJob> {
+  const engine = new ImageEngine()
+  return { run: (file, job, onProgress) => engine.run(file, job, (stage) => onProgress(STAGE_PROGRESS[stage])), dispose: () => engine.dispose() }
 }
 
 /** What a finished batch says, for the aside's status line. */
 export type BatchNotice = { tone: "info" | "error"; text: string }
 
 /** Files, the run over them, cancel and downloads, shared by every image tool. */
-export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
+export function useImageBatch<J = ImageJob>(tool: ToolKind, { prepare, runner }: BatchOptions<J> = {}) {
   // An image interrupted by leaving the page is ready to run again on return.
   const [items, setItems] = useToolMemory<ImageItem[]>(`image-${tool}:items`, [], {
     keep: (list) => list.map((item) => (item.status === "working" ? { ...item, status: "ready", progress: 0 } : item)),
@@ -49,7 +65,7 @@ export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
   const [notice, setNotice] = React.useState<BatchNotice | null>(null)
   const [encodable, setEncodable] = React.useState<ReadonlySet<OutputFormat>>(() => new Set(["jpeg", "png", "webp"]))
   const [encodersKnown, setEncodersKnown] = React.useState(false)
-  const engine = React.useRef<ImageEngine | null>(null)
+  const engine = React.useRef<BatchRunner<J> | null>(null)
   const cancelled = React.useRef(false)
   const latest = React.useRef(items)
   React.useEffect(() => { latest.current = items })
@@ -99,14 +115,15 @@ export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
   }, [setItems])
 
   /** Runs every image that isn't done yet, one at a time. */
-  async function run(jobFor: (item: ImageItem) => ImageJob) {
+  async function run(jobFor: (item: ImageItem) => J) {
     if (running) return
     const queue = latest.current.filter((item) => item.status !== "done")
     if (!queue.length) return
     cancelled.current = false
     setRunning(true)
     setNotice(null)
-    const worker = (engine.current ??= new ImageEngine())
+    const worker = runner ? runner() : (engine.current ??= imageRunner() as unknown as BatchRunner<J>)
+    engine.current = worker
     let done = 0
     let failed = 0
     try {
@@ -114,7 +131,7 @@ export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
         if (cancelled.current) break
         patch(item.id, { status: "working", progress: 0.02, error: undefined, output: undefined, result: undefined })
         try {
-          const { blob, ...result } = await worker.run(item.file, jobFor(item), (stage) => patch(item.id, { progress: STAGE_PROGRESS[stage] }))
+          const { blob, ...result } = await worker.run(item.file, jobFor(item), (progress) => patch(item.id, { progress: Math.max(0.02, progress) }))
           const name = result.keptOriginal || result.format === "unknown" || !isOutput(result.format)
             ? item.file.name
             : outputName(item.file.name, suffixFor(tool, result.input, result.format), result.format)
@@ -130,8 +147,9 @@ export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
         }
       }
     } finally {
-      // No worker is left running once a batch ends, however it ended.
-      worker.dispose()
+      // No image worker is left running once a batch ends, however it ended. An AI engine stays until the
+      // tool is left (its owner disposes it then), so the next batch doesn't load the model again.
+      if (!runner) worker.dispose()
       setRunning(false)
     }
     if (cancelled.current) setNotice({ tone: "info", text: `Stopped. ${done} of ${queue.length} image${queue.length === 1 ? "" : "s"} finished; the rest are untouched.` })
@@ -171,6 +189,7 @@ export function useImageBatch(tool: ToolKind, { prepare }: BatchOptions = {}) {
   return { items, setItems, patch, add, remove, clear, reset, run, cancel, running, zipping, notice, encodable, encodersKnown, finished, download, downloadAll }
 }
 
-export type ImageBatch = ReturnType<typeof useImageBatch>
+/** What the shared panels use; `run` stays with the page, which knows its job type. */
+export type ImageBatch = Omit<ReturnType<typeof useImageBatch>, "run">
 
 const isOutput = (format: string): format is OutputFormat => format === "jpeg" || format === "png" || format === "webp" || format === "avif"
