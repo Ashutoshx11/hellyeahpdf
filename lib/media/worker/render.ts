@@ -286,7 +286,7 @@ async function copyCut(file: Blob, job: EditJob, probe: MediaProbe, report: Repo
     if (!track) throw new MediaJobError("This file has no video track.")
     const packets = new EncodedPacketSink(track)
     const key = (await packets.getKeyPacket(start, { verifyKeyPackets: true })) ?? (await packets.getFirstKeyPacket({ verifyKeyPackets: true }))
-    const from = Math.max(0, Math.min(start, key?.timestamp ?? start))
+    const from = Math.round(Math.max(0, Math.min(start, key?.timestamp ?? start)) * 1000) / 1000
     const conversion = await Conversion.init({
       input,
       output,

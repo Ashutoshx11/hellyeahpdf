@@ -4,7 +4,9 @@
  * MediaResult.
  */
 
-import type { AudioCodecId, MediaPath, TimeRange, VideoCodecId } from "./types.ts"
+// Written out rather than imported: types.ts imports this file, and the two mustn't import each other.
+type MediaPath = "webcodecs" | "ffmpeg"
+type TimeRange = { start?: number; end?: number }
 
 /** A rectangle in pixels of the upright picture (after the file's own rotation), as the player shows it. */
 export type Rect = { x: number; y: number; width: number; height: number }
@@ -35,8 +37,9 @@ export type FrameLayout = {
   pad?: FramePad
 }
 
-export type EditVideoSettings = { codec: VideoCodecId; bitrate?: number; quality?: number }
-export type EditAudioSettings = { codec: AudioCodecId; bitrate?: number }
+/** Edits are written as MP4 (H.264/AAC) or WebM (VP9/Opus). */
+export type EditVideoSettings = { codec: "avc" | "vp9"; bitrate?: number; quality?: number }
+export type EditAudioSettings = { codec: "aac" | "opus"; bitrate?: number }
 
 /**
  * One file, edited. "keyframe" cuts copy the original packets (fast, no quality loss) and so can only start on a

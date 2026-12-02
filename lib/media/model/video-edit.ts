@@ -4,10 +4,9 @@
  * Pure and unit tested.
  */
 
-import type { ConcatJob, EditJob, FrameLayout } from "./edit-types.ts"
+import type { ConcatJob, EditAudioSettings, EditJob, FrameLayout } from "./edit-types.ts"
 import { codecLabel } from "./formats.ts"
 import { isIdentityLayout, planFrame, type FramePlan, type Size } from "./geometry.ts"
-import { canEncodeAudio } from "./paths.ts"
 import { clampRange } from "./timing.ts"
 import type { MediaCapabilities, MediaPath, MediaProbe, TimeRange } from "./types.ts"
 
@@ -172,6 +171,13 @@ export function keyframeCut(probe: MediaProbe, container: "mp4" | "webm", layout
 
 export type EditPathChoice = { path: MediaPath; reason: string } | { path: null; reason: string }
 
+/**
+ * Whether WebCodecs can make this sound. The same rule as canEncodeAudio in paths.ts, repeated here so paths.ts can
+ * hand editing jobs to this module without an import cycle.
+ */
+const encodesAudio = (codec: EditAudioSettings["codec"], caps: MediaCapabilities) =>
+  codec === "aac" ? caps.audioEncode.includes("aac") || caps.aacFallback : caps.audioEncode.includes(codec)
+
 const viaFfmpeg = (reason: string, caps: MediaCapabilities): EditPathChoice =>
   caps.webassembly ? { path: "ffmpeg", reason } : { path: null, reason: `${reason}, and this browser can’t run the WebAssembly fallback.` }
 
@@ -202,7 +208,7 @@ export function chooseEditPath(job: EditJob | ConcatJob, probes: MediaProbe[], c
     const needsDecode = probes.filter((probe) => probe.audio && !(copying && probe.audio.codec === job.audio!.codec))
     const silent = needsDecode.find((probe) => !probe.audio!.decodable)
     if (silent) return viaFfmpeg(`This browser can’t decode ${codecLabel(silent.audio!.codec)} audio`, caps)
-    if (needsDecode.length && !canEncodeAudio(job.audio.codec, caps)) return viaFfmpeg(`This browser can’t encode ${codecLabel(job.audio.codec)} audio`, caps)
+    if (needsDecode.length && !encodesAudio(job.audio.codec, caps)) return viaFfmpeg(`This browser can’t encode ${codecLabel(job.audio.codec)} audio`, caps)
   }
   return { path: "webcodecs", reason: "" }
 }
