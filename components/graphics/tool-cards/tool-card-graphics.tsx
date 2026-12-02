@@ -1,16 +1,23 @@
 "use client"
 
 import { SignatureCardGraphic } from "./signature-card-graphic"
+import { StudioCardGraphic } from "./studio-card-graphics"
 import type { IconType } from "react-icons"
+
+import { tools, type StudioId } from "@/lib/registry"
+
+const studioByName = new Map(tools.map((tool) => [tool.name, tool.studio]))
 
 type ToolGraphicProps = {
   toolName: string
   isFeature?: boolean
   className?: string
   icon?: IconType
+  /** The tool's studio; looked up from the registry by name when not given. Picks the art for tools without their own. */
+  studio?: StudioId
 }
 
-export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: ToolGraphicProps) {
+export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon, studio = studioByName.get(toolName) }: ToolGraphicProps) {
   if (toolName === "Edit PDF & Add Signature" || toolName === "Edit PDF" || (isFeature && toolName === "Sign PDF")) {
     return <SignatureCardGraphic className={className} />
   }
@@ -33,6 +40,7 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: 
     case "Scan Document":
       return <ScanDocumentGraphic className={className} />
     case "PDF Workflow Builder":
+    case "Workflow Builder":
       return <WorkflowBuilderGraphic className={className} />
     case "Document to PDF":
       return <DocToPdfGraphic className={className} />
@@ -50,6 +58,8 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: 
     case "Collab Whiteboard":
       return <WhiteboardGraphic className={className} />
     default:
+      // Image, video, audio and the other studios get art of their own kind, not a document page.
+      if (studio && studio !== "pdf") return <StudioCardGraphic studio={studio} className={className} />
       if (Icon) {
         return <UniversalToolGraphic icon={Icon} className={className} />
       }
