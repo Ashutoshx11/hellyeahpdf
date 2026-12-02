@@ -63,6 +63,10 @@ next-env.d.ts
 /public/fonts/
 /public/tesseract/
 /public/onnxruntime/
+# ONNX Runtime Web for the speech tools, copied by scripts/sync-ort-assets.mjs.
+/public/ort/
+# Whisper model files cached by the speech browser tests.
+/tests/.cache/
 /public/harfbuzz/
 # Generated from the pinned @ffmpeg/core by predev/prebuild (~31 MB).
 /public/ffmpeg/

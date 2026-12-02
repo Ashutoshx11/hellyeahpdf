@@ -7,6 +7,7 @@ import { PageContainer, PageHeader, toolGridClassName } from "@/components/works
 import { ContentPage } from "@/features/content-pages/components/content-page"
 import { StudioPage } from "@/features/studios/components/studio-page"
 import {
+  AutoSubtitlesPage,
   CollagePage,
   ComparePdfsPage,
   CompressImagePage,
@@ -25,6 +26,7 @@ import {
   ImageToSvgPage,
   ImagesToPdfPage,
   MergePdfsPage,
+  NoiseReductionPage,
   OcrPdfPage,
   OfficeToPdfPage,
   P2pSharePage,
@@ -43,6 +45,7 @@ import {
   RotatePdfPage,
   ScanDocumentPage,
   SignPdfPage,
+  SpeechToTextPage,
   StarredPage,
   TextToPdfPage,
   UnlockPdfPage,
@@ -133,6 +136,9 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/video-to-gif") return <VideoToGifPage route={route} />
   if (route.path === "/tools/extract-audio") return <ExtractAudioPage route={route} />
   if (route.path === "/tools/extract-frames") return <ExtractFramesPage route={route} />
+  if (route.path === "/tools/speech-to-text") return <SpeechToTextPage route={route} />
+  if (route.path === "/tools/auto-subtitles") return <AutoSubtitlesPage route={route} />
+  if (route.path === "/tools/noise-reduction") return <NoiseReductionPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 

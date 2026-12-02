@@ -7,7 +7,7 @@ export const studios: Studio[] = [
     description: "Image tools that run in your browser: compression, format conversion, resizing, cropping and cleanup." },
   { id: "video", name: "Video Studio", route: "/video", icon: "PiFilmSlate", status: "available", tagline: "Trim, convert, compress and caption video.",
     description: "Video tools for everyday edits: compress and convert, trim and merge, captions, GIFs and social formats." },
-  { id: "audio", name: "Audio Studio", route: "/audio", icon: "PiWaveform", status: "planned", tagline: "Clean up, convert and transcribe audio.",
+  { id: "audio", name: "Audio Studio", route: "/audio", icon: "PiWaveform", status: "available", tagline: "Clean up, convert and transcribe audio.",
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },
   { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "planned", tagline: "Launch videos, screen recordings and mockups.",
     description: "Make product launch videos and demos: screen recordings with automatic zoom, smooth cursors, device mockups and trailers." },

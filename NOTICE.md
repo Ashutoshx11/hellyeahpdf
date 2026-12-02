@@ -27,3 +27,12 @@ When WebCodecs can't handle a file they fall back to [ffmpeg.wasm](https://githu
 (`@ffmpeg/core` 0.12.10, GPL-2.0-or-later, built from FFmpeg with libx264, LAME, Opus and others). It is served unmodified
 from `public/ffmpeg/<version>/`, whose `NOTICE.txt` points to its source and build scripts. GPL-2.0-or-later is
 compatible with this project's AGPL-3.0.
+
+## Speech tools
+
+- transformers.js (`@huggingface/transformers`, Apache-2.0) and ONNX Runtime Web (`onnxruntime-web`, MIT).
+  ONNX Runtime's WebAssembly is copied to `public/ort/<version>/` with a NOTICE file.
+- RNNoise (BSD-3-Clause, © Xiph.Org, Mozilla, Jean-Marc Valin), built to WebAssembly by `@shiguredo/rnnoise-wasm` (Apache-2.0).
+- Whisper models are not shipped. They're downloaded from Hugging Face (`onnx-community/whisper-tiny`, `whisper-base`) only
+  after the person agrees: OpenAI Whisper weights (MIT; Apache-2.0 on the model cards).
+- `tests/fixtures/speech/jfk.*`: John F. Kennedy's inaugural address (1961), a US government work in the public domain.
