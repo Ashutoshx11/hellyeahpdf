@@ -29,7 +29,9 @@ const sectionHeaderClassName =
 const childLinkClassName =
   "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
 
-const headingClassName = "mt-4 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]"
+const headingClassName = "mt-3 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]"
+// Divides one section of the list from the next.
+const dividerClassName = "mx-1.5 mt-3 h-px bg-border/70"
 
 const workspaceLinks = [
   { title: "Home", href: "/dashboard", icon: PiHouse },
@@ -162,7 +164,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
           </div>
         </div>
 
-        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-20px),transparent)]">
           <nav aria-label={studio ? `${studio.name} navigation` : "Workspace navigation"} className="relative flex w-full min-w-0 flex-col p-2">
             {studio ? (
               <>
@@ -243,6 +245,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
               </>
             )}
 
+            <div className={dividerClassName} aria-hidden="true" />
             <div className={headingClassName}>Resources</div>
             <ul className="flex w-full min-w-0 flex-col gap-1">
               {resources.map((item) => (
@@ -254,20 +257,26 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                 </li>
               ))}
             </ul>
+            <div className={dividerClassName} aria-hidden="true" />
+            <div className={headingClassName}>Support</div>
+            <ul className="flex w-full min-w-0 flex-col gap-1">
+              <li>
+                <Link href="/sponsor" onClick={handleNavigate} data-active={pathname === "/sponsor"} aria-current={pathname === "/sponsor" ? "page" : undefined} className={linkClassName}>
+                  <Megaphone className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Sponsor a slot</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/donate" onClick={handleNavigate} data-active={pathname === "/donate"} aria-current={pathname === "/donate" ? "page" : undefined} className={`${linkClassName} text-destructive hover:bg-destructive/10 hover:text-destructive`}>
+                  <HandHeart className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Donate</span>
+                </Link>
+              </li>
+            </ul>
+            <p className="px-1.5 pt-4 pb-3 text-[10px] leading-4 text-muted-foreground/70">{tools.filter((tool) => tool.status === "available").length} tools that work today, all open source.</p>
           </nav>
         </div>
 
-        <div className="mx-1 flex shrink-0 flex-col gap-1 border-t border-border/70 p-2 pt-2">
-          <p className="px-2 pb-1 text-[10px] text-muted-foreground/70">{tools.filter((tool) => tool.status === "available").length} tools that work today, all open source.</p>
-          <Link href="/sponsor" onClick={handleNavigate} data-active={pathname === "/sponsor"} className={linkClassName}>
-            <Megaphone className="size-4" aria-hidden="true" />
-            <span>Sponsor a slot</span>
-          </Link>
-          <Link href="/donate" onClick={handleNavigate} data-active={pathname === "/donate"} className={`${linkClassName} text-destructive hover:bg-destructive/10 hover:text-destructive`}>
-            <HandHeart className="size-4" aria-hidden="true" />
-            <span>Donate</span>
-          </Link>
-        </div>
       </div>
     </aside>
   )

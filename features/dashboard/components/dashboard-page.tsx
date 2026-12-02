@@ -6,7 +6,9 @@ import { isPlannedPath } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
-import { ToolCardGraphic } from "./graphics/tool-card-graphics"
+import { ToolCardGraphic } from "@/components/graphics/tool-cards/tool-card-graphics"
+import { ToolCard } from "@/components/registry/tool-card"
+import { toolGridClassName } from "@/components/workspace/page-layout"
 import type { IconType } from "react-icons"
 import {
   PiArrowClockwise,
@@ -384,53 +386,9 @@ export function DashboardContent() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    <div className={toolGridClassName}>
                       {group.tools.map((tool) => (
-                        <SoftPillButton
-                          key={tool.name}
-                          as={Link}
-                          href={tool.href}
-                          variant="secondary"
-                          roundedClassName="rounded-2xl"
-                          contentClassName="flex h-full flex-col justify-between"
-                          className="text-left p-5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:-translate-y-0.5 min-h-[148px] relative overflow-hidden"
-                        >
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
-                          >
-                            <ToolCardGraphic
-                              toolName={tool.name}
-                              icon={tool.icon}
-                              className="h-full w-full text-neutral-950 dark:text-white"
-                            />
-                          </div>
-
-                          <div className="flex items-start justify-between w-full relative z-10">
-                            <span
-                              className="size-10 flex items-center justify-center rounded-xl border border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14] transition-colors"
-                            >
-                              <tool.icon className="size-[18px]" aria-hidden="true" />
-                            </span>
-                            {tool.planned || isPlannedPath(tool.href) ? <SoonTag /> : (
-                            <PiArrowUpRight
-                              className="size-4 text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                              aria-hidden="true"
-                            />
-                            )}
-                          </div>
-
-                          <div className="mt-auto pt-5 relative z-10">
-                            <span className="block text-[15px] font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white">
-                              {tool.name}
-                            </span>
-                            {tool.description && (
-                              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground line-clamp-2">
-                                {tool.description}
-                              </p>
-                            )}
-                          </div>
-                        </SoftPillButton>
+                        <ToolCard key={tool.name} name={tool.name} description={tool.description} icon={tool.icon} href={tool.href} planned={Boolean(tool.planned || isPlannedPath(tool.href))} />
                       ))}
                     </div>
                   </section>
