@@ -13,8 +13,9 @@ import { formatBytes, IMAGE_ACCEPT } from "../model/formats"
 /** The page frame every image tool shares: heading, privacy note, files on the left and settings on the right. */
 export function ImageToolLayout({ route, children, aside }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
+    // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
+    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
+      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
           <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
@@ -24,7 +25,7 @@ export function ImageToolLayout({ route, children, aside }: { route: WorkspaceRo
           <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Images never leave this device
         </span>
       </header>
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>
@@ -63,12 +64,41 @@ function Thumb({ file }: { file: Blob }) {
   )
 }
 
-function ProgressBar({ value, label, className }: { value: number; label: string; className?: string }) {
+export function ProgressBar({ value, label, className }: { value: number; label: string; className?: string }) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <div className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
       <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>
+  )
+}
+
+/** The big dashed drop target shown before any file is added. */
+export function DropZone({ title, hint, action, onChoose, onFiles, className }: {
+  title: string
+  hint: string
+  /** The pill label, such as "Choose images". */
+  action: string
+  onChoose: () => void
+  onFiles: (files: FileList) => void
+  className?: string
+}) {
+  const [dragging, setDragging] = React.useState(false)
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
+      className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]", className)}
+    >
+      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
+      <span className="mt-5 text-base font-medium text-foreground">{title}</span>
+      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <ActionLabel className="mt-5">{action}</ActionLabel>
+    </button>
   )
 }
 
@@ -90,13 +120,11 @@ type PanelProps = {
 /** The drop zone, then the list of images with their progress, results and errors. */
 export function ImageFilesPanel({ batch, heading, above, detail, pending, selectedId, onSelect, workingLabel }: PanelProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = React.useState(false)
   const { items, running } = batch
   const total = items.reduce((sum, item) => sum + item.file.size, 0)
   const choose = () => inputRef.current?.click()
   const drop = (event: React.DragEvent) => {
     event.preventDefault()
-    setDragging(false)
     if (!running) void batch.add(event.dataTransfer.files)
   }
 
@@ -118,20 +146,7 @@ export function ImageFilesPanel({ batch, heading, above, detail, pending, select
 
       {items.length === 0 ? (
         <div className="p-4 sm:p-5">
-          <button
-            type="button"
-            onClick={choose}
-            onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
-            onDragOver={(event) => event.preventDefault()}
-            onDragLeave={() => setDragging(false)}
-            onDrop={drop}
-            className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
-          >
-            <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
-            <span className="mt-5 text-base font-medium text-foreground">Drop images here</span>
-            <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose them from this device. They’re processed in this tab, one at a time.</span>
-            <ActionLabel className="mt-5">Choose images</ActionLabel>
-          </button>
+          <DropZone title="Drop images here" hint="or choose them from this device. They’re processed in this tab, one at a time." action="Choose images" onChoose={choose} onFiles={(files) => { if (!running) void batch.add(files) }} />
         </div>
       ) : (
         <div className="p-3 sm:p-5">

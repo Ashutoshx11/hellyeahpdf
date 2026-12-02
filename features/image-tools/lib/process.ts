@@ -39,7 +39,7 @@ export class ImageJobError extends Error {
   }
 }
 
-function cannotOpen(format: SniffedFormat) {
+export function cannotOpen(format: SniffedFormat) {
   if (format === "heic") return "This browser can’t open HEIC photos. Try Safari, or save the photo as JPG on your device first."
   if (format === "svg") return "SVG files are drawings, not photos, and aren’t supported here yet."
   if (format === "tiff") return "This browser can’t open TIFF images."
@@ -47,7 +47,8 @@ function cannotOpen(format: SniffedFormat) {
   return `This ${FORMAT_LABEL[format]} couldn’t be read. It may be damaged or incomplete.`
 }
 
-async function decode(file: Blob, format: SniffedFormat) {
+/** Decodes an image the right way up, with a message people understand when it can’t be opened. */
+export async function decode(file: Blob, format: SniffedFormat) {
   if (format === "svg" || format === "unknown") throw new ImageJobError("decode", cannotOpen(format))
   try {
     // "from-image" applies the EXIF orientation, so sideways phone photos come out upright.

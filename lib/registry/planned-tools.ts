@@ -14,9 +14,6 @@ export const plannedTools: Tool[] = [
   planned("image", "image-edit", "upscale-image", "Upscale Image", "Enlarge images while keeping them sharp.", "PiArrowsOut", IMG, IMG, ["onnx"], ["enlarge", "super resolution"]),
   planned("image", "image-edit", "remove-object", "Remove Objects", "Erase unwanted things from a photo.", "PiEraser", IMG, IMG, ["onnx"], ["inpaint", "erase"]),
   planned("image", "image-edit", "image-editor", "Image Editor", "Edit images in layers.", "PiPaintBrush", IMG, IMG, ["canvas"], ["layers", "photo editor"]),
-  planned("image", "image-create", "passport-photo", "Passport Photo", "Make passport and ID photos to official sizes.", "PiUserSquare", IMG, ["jpg", "pdf"], ["canvas"], ["id photo", "visa photo"]),
-  planned("image", "image-create", "collage", "Collage Maker", "Arrange photos into a collage.", "PiSquaresFour", IMG, IMG, ["canvas"], ["grid", "photo layout"]),
-  planned("image", "image-create", "image-to-svg", "Image to SVG", "Trace images into scalable vectors.", "PiBezierCurve", IMG, ["svg"], ["canvas"], ["vectorize", "trace"]),
 
   planned("video", "video-convert", "compress-video", "Compress Video", "Make videos smaller to share.", "PiArrowsIn", VID, VID, ["webcodecs", "ffmpeg"], ["reduce size", "mp4"]),
   planned("video", "video-convert", "convert-video", "Convert Video", "Change videos between MP4, WebM and MOV.", "PiArrowsClockwise", VID, VID, ["ffmpeg"], ["mp4", "webm", "mov"]),
