@@ -9,6 +9,7 @@ import { BackgroundGradient } from "@/components/graphics/background-gradient"
 import { CornerDecorator } from "@/components/graphics/corner-decorator"
 import { ThemeToggle } from "@/components/theme/theme-toggle"
 import { StarTool } from "@/components/workspace/star-tool"
+import { DownloadNamePrompt } from "@/components/workspace/download-name-prompt"
 import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { useIsMobile } from "@/hooks/use-mobile"
 
@@ -163,6 +164,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <WorkspaceSettings />
         </div>
       </div>
+      <DownloadNamePrompt />
 
       <button
         type="button"
