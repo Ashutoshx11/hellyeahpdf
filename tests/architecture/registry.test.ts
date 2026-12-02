@@ -52,10 +52,28 @@ test("a studio is marked available exactly when it has a working tool", () => {
   assert.deepEqual(studioTools("workflow").map((tool) => tool.id), ["workflow-builder"])
 })
 
+test("the first Image Studio tools work, each with its own page, and the studio is open", () => {
+  const ids = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
+  const image = studioTools("image")
+  assert.deepEqual(image.map((tool) => tool.id), ids)
+  for (const tool of image) {
+    assert.equal(tool.route, `/tools/${tool.id}`)
+    assert.equal(getWorkspaceRoute(tool.route!)?.studio, "image")
+    assert.ok(tool.batch && tool.execution === "local" && tool.requires.includes("web-workers"), tool.id)
+  }
+  assert.equal(studios.find((studio) => studio.id === "image")?.status, "available")
+  assert.equal(searchTools("exif")[0].id, "remove-image-metadata")
+  assert.equal(searchTools("resize")[0].id, "resize-image")
+  const forPhotos = toolsForFiles([{ name: "a.png", type: "image/png" }, { name: "b.webp", type: "image/webp" }]).map((tool) => tool.id)
+  for (const id of ids) assert.ok(forPhotos.includes(id), id)
+  assert.equal(getWorkspaceRoute("/image")?.planned, undefined)
+})
+
 test("pages know their studio", () => {
   assert.equal(studioForPath("/tools/merge-pdfs"), "pdf")
   assert.equal(studioForPath("/tools/page-management"), "pdf")
   assert.equal(studioForPath("/image"), "image")
+  assert.equal(studioForPath("/tools/crop-image"), "image")
   assert.equal(studioForPath("/tools/p2p-share"), "files")
   assert.equal(studioForPath("/dashboard"), null)
 })

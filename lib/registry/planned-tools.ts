@@ -10,11 +10,6 @@ const VID: FileFormat[] = ["video"]
 const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
-  planned("image", "image-optimize", "compress-image", "Compress Images", "Make photos smaller with little visible change.", "PiArrowsIn", IMG, IMG, ["canvas"], ["reduce size", "jpg", "png", "webp"]),
-  planned("image", "image-optimize", "convert-image", "Convert Images", "Change images between JPG, PNG, WebP and AVIF.", "PiArrowsClockwise", IMG, IMG, ["canvas"], ["jpg to png", "png to jpg", "webp", "avif", "heic"]),
-  planned("image", "image-optimize", "resize-image", "Resize Images", "Resize many images at once to exact sizes.", "PiResize", IMG, IMG, ["canvas"], ["scale", "dimensions", "batch resize"]),
-  planned("image", "image-optimize", "crop-image", "Crop Images", "Cut images to a shape or aspect ratio.", "PiCrop", IMG, IMG, ["canvas"], ["trim", "aspect ratio"]),
-  planned("image", "image-optimize", "remove-image-metadata", "Remove Image Metadata", "Strip location, camera and other hidden details from photos.", "PiFingerprint", IMG, IMG, ["canvas"], ["exif", "gps", "privacy"]),
   planned("image", "image-edit", "remove-background", "Remove Background", "Cut out the subject of a photo.", "PiSelectionBackground", IMG, ["png"], ["onnx"], ["transparent", "cutout"]),
   planned("image", "image-edit", "upscale-image", "Upscale Image", "Enlarge images while keeping them sharp.", "PiArrowsOut", IMG, IMG, ["onnx"], ["enlarge", "super resolution"]),
   planned("image", "image-edit", "remove-object", "Remove Objects", "Erase unwanted things from a photo.", "PiEraser", IMG, IMG, ["onnx"], ["inpaint", "erase"]),

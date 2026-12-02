@@ -3,7 +3,7 @@ import type { Category, Studio } from "./types.ts"
 export const studios: Studio[] = [
   { id: "pdf", name: "PDF Studio", route: "/pdf", icon: "PiFilePdf", status: "available", tagline: "Merge, split, edit, sign, convert and secure PDFs.",
     description: "Every PDF tool in one place: organise pages, edit and annotate, convert to and from PDF, and protect documents, all on this device." },
-  { id: "image", name: "Image Studio", route: "/image", icon: "PiImageBroken", status: "planned", tagline: "Compress, convert, resize and edit images.",
+  { id: "image", name: "Image Studio", route: "/image", icon: "PiImageBroken", status: "available", tagline: "Compress, convert, resize and edit images.",
     description: "Image tools that run in your browser: compression, format conversion, resizing, cropping and cleanup." },
   { id: "video", name: "Video Studio", route: "/video", icon: "PiFilmSlate", status: "planned", tagline: "Trim, convert, compress and caption video.",
     description: "Video tools for everyday edits: compress and convert, trim and merge, captions, GIFs and social formats." },

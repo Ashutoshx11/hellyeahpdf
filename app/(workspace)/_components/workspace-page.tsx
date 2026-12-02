@@ -5,6 +5,9 @@ import { ContentPage } from "@/features/content-pages/components/content-page"
 import { StudioPage } from "@/features/studios/components/studio-page"
 import {
   ComparePdfsPage,
+  CompressImagePage,
+  ConvertImagePage,
+  CropImagePage,
   DashboardContent,
   EditMetadataPage,
   EditPdfPage,
@@ -22,6 +25,8 @@ import {
   ProtectPdfPage,
   RecentFilesPage,
   RemoveBlankPagesPage,
+  RemoveImageMetadataPage,
+  ResizeImagePage,
   RotatePdfPage,
   ScanDocumentPage,
   SignPdfPage,
@@ -95,6 +100,11 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
   if (route.path === "/tools/p2p-share") return <P2pSharePage route={route} />
+  if (route.path === "/tools/compress-image") return <CompressImagePage route={route} />
+  if (route.path === "/tools/convert-image") return <ConvertImagePage route={route} />
+  if (route.path === "/tools/resize-image") return <ResizeImagePage route={route} />
+  if (route.path === "/tools/crop-image") return <CropImagePage route={route} />
+  if (route.path === "/tools/remove-image-metadata") return <RemoveImageMetadataPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
