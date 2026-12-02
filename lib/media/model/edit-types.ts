@@ -4,6 +4,8 @@
  * MediaResult.
  */
 
+import type { CaptionOverlay } from "./captions.ts"
+
 // Written out rather than imported: types.ts imports this file, and the two mustn't import each other.
 type MediaPath = "webcodecs" | "ffmpeg"
 type TimeRange = { start?: number; end?: number }
@@ -59,6 +61,8 @@ export type EditJob = {
   /** Output frames per second; the source's (up to 60) when absent. */
   fps?: number
   cut: "exact" | "keyframe"
+  /** Drawn over every frame (captions burned in). Needs an exact cut on the WebCodecs path. */
+  overlay?: CaptionOverlay
 }
 
 export type ConcatClip = { file: Blob & { name?: string }; range?: TimeRange }

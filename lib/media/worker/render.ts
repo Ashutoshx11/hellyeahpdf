@@ -11,6 +11,7 @@ import {
   VideoSampleSource, WebMOutputFormat,
 } from "mediabunny"
 
+import { paintCaption, type CaptionOverlay } from "../model/captions.ts"
 import type { ConcatJob, EditAudioSettings, EditJob, EditVideoSettings } from "../model/edit-types.ts"
 import { MediaJobError } from "../model/errors.ts"
 import { CONTAINER } from "../model/formats.ts"
@@ -166,7 +167,7 @@ async function pumpSegmentAudio(input: Input | null, segment: Segment, emit: (pl
 }
 
 /** Renders segments of these clips (in order) into one file. */
-async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "mp4" | "webm"; video: EditVideoSettings; audio: EditAudioSettings | null }, report: Report) {
+async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "mp4" | "webm"; video: EditVideoSettings; audio: EditAudioSettings | null; overlay?: CaptionOverlay }, report: Report) {
   if (plan.hasAudio && settings.audio?.codec === "aac") await ensureAac()
   const inputs = clips.map((clip) => openInput(clip.file))
   const { output, blob } = makeOutput(settings.container)
@@ -182,6 +183,7 @@ async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "
     if (audioSource) pacer.open("audio")
     const canvas = new OffscreenCanvas(plan.width, plan.height)
     const painter = new FramePainter(canvas)
+    const overlay = settings.overlay ? { data: settings.overlay, context: canvas.getContext("2d")! } : null
     let done = 0
 
     const video = async () => {
@@ -194,6 +196,8 @@ async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "
         for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
           try {
             painter.paint(sample, segment.frame)
+            // Captions are timed in the source, so a frame shows the cue at the source time it came from.
+            if (sample && overlay) paintCaption(overlay.context, overlay.data, segment.start + (frame / plan.fps) * segment.speed, plan)
           } finally {
             sample?.close()
           }

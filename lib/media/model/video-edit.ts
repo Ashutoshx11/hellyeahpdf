@@ -187,6 +187,12 @@ const viaFfmpeg = (reason: string, caps: MediaCapabilities): EditPathChoice =>
  * filters take over when the browser can't read, decode or encode something.
  */
 export function chooseEditPath(job: EditJob | ConcatJob, probes: MediaProbe[], caps: MediaCapabilities): EditPathChoice {
+  // Burned-in captions are drawn on the canvas renderer, so only WebCodecs can make them.
+  if (job.kind === "edit" && job.overlay) {
+    if (job.cut === "keyframe") return { path: null, reason: "Burning captions in needs re-encoding. Choose an exact cut." }
+    const choice = chooseEditPath({ ...job, overlay: undefined }, probes, caps)
+    return choice.path === "ffmpeg" ? { path: null, reason: `${choice.reason}. Burning captions in needs WebCodecs, so try a recent Chrome, Edge or Safari, or an MP4 or WebM file.` } : choice
+  }
   if (!probes.length) return { path: null, reason: "Add at least one video." }
   const noVideo = probes.findIndex((probe) => !probe.video)
   if (noVideo >= 0) return { path: null, reason: probes.length > 1 ? `Clip ${noVideo + 1} has no video track.` : "This file has no video track." }

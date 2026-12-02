@@ -124,8 +124,8 @@ async function handle({ id, file, job }: MediaRequest) {
     return await runOn(choice.path, file, job, info, report)
   } catch (error) {
     // WebCodecs turned the job down part-way (a codec it couldn't configure, a stream it couldn't decode):
-    // ffmpeg gets a go before the file is reported as failed.
-    const retry = choice.path === "webcodecs" && caps.webassembly && !(error instanceof MediaJobError) && !(file && sizeLimitError(file.size, "ffmpeg"))
+    // ffmpeg gets a go before the file is reported as failed (not for burned-in captions, which ffmpeg can't draw).
+    const retry = choice.path === "webcodecs" && caps.webassembly && !(job.kind === "edit" && job.overlay) && !(error instanceof MediaJobError) && !(file && sizeLimitError(file.size, "ffmpeg"))
     if (!retry) throw error
     return runOn("ffmpeg", file, job, info, report)
   }
