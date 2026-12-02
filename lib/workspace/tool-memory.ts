@@ -61,6 +61,11 @@ type MemoryOptions<T> = {
   keep?: (value: T) => T
   /** Rebuilds what doesn't survive a reload, such as object URLs for thumbnails. */
   revive?: (value: T) => T
+  /**
+   * Whether this value is worth writing to IndexedDB now. Tools that update often while working (progress on
+   * a batch of large files) save once they settle instead of copying every file on every update.
+   */
+  persist?: (value: T) => boolean
 }
 
 /** `useState` that survives the tool unmounting and, unless switched off, the page reloading. */
@@ -89,7 +94,7 @@ export function useToolMemory<T>(key: string, initial: T | (() => T), options: M
   React.useEffect(() => {
     const kept = optionsRef.current.keep ? optionsRef.current.keep(value) : value
     memory.set(key, kept)
-    if ((settled.current || touched.current) && keepsFilesAfterReload()) {
+    if ((settled.current || touched.current) && keepsFilesAfterReload() && (optionsRef.current.persist?.(kept) ?? true)) {
       void withStore("readwrite", (store) => store.put(kept, key)).catch(() => undefined)
     }
   }, [key, value])
