@@ -15,6 +15,17 @@ async function download(page: Page, action: string) {
   return { name: file.suggestedFilename(), buffer: await readFile((await file.path())!) }
 }
 
+/** What tool memory has written to IndexedDB for a key; a reload only brings back what has landed there. */
+function kept(page: Page, key: string) {
+  return page.evaluate((key) => new Promise<unknown>((resolve) => {
+    const open = indexedDB.open("hell-yeah-pdf-tools")
+    open.onsuccess = () => {
+      const request = open.result.transaction("state").objectStore("state").get(key)
+      request.onsuccess = () => { open.result.close(); resolve(request.result) }
+    }
+  }), key)
+}
+
 /** The colour at (x, y) of page 1, as this app's pdf.js draws it (through PDF to Images, at 72 DPI). */
 async function renderedColour(page: Page, pdf: Upload, x: number, y: number) {
   await page.goto("/tools/pdf-to-images")
@@ -98,6 +109,7 @@ test("blank pages are found, can be changed by hand, and are removed", async ({ 
   await expect(page.getByText(/blank pages? to remove: 2$/)).toBeVisible()
 
   // After a reload the file and sensitivity come back and the pages are looked at again.
+  await expect.poll(() => kept(page, "remove-blank-pages:sensitivity")).toBe("strict")
   await page.reload()
   await expect(page.getByText(/blank pages? to remove: 2$/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Strict" })).toHaveAttribute("aria-pressed", "true")
