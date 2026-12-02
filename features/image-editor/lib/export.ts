@@ -13,7 +13,10 @@ export function encodableFormats() {
   formats ??= (async () => {
     const found = new Set<ExportFormat>(["png", "jpeg"])
     try {
-      const blob = await encode(makeCanvas(2, 2), "image/webp", 0.8)
+      // A canvas needs a context before it can be encoded.
+      const canvas = makeCanvas(2, 2)
+      ;(canvas.getContext("2d") as Context2D | null)?.fillRect(0, 0, 1, 1)
+      const blob = await encode(canvas, "image/webp", 0.8)
       if (blob.type === "image/webp") found.add("webp")
     } catch { /* not supported */ }
     return found

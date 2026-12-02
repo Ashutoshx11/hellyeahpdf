@@ -192,6 +192,14 @@ test("compose layers, reorder, hide, fade and blend, undo and redo, export exact
   expectColor(lossy.pixels[1], [255, 0, 0], 16)
   expectColor(lossy.pixels[2], [0, 0, 128], 16)
 
+  const webp = await exportImage(page, "WebP", "1×")
+  expect(webp.name).toBe("Untitled-design.webp")
+  expect(Buffer.from(webp.bytes.subarray(8, 12)).toString()).toBe("WEBP")
+  const webpPixels = await decode(page, webp.bytes, [[110, 150], [200, 95]])
+  expect([webpPixels.width, webpPixels.height]).toEqual([400, 300])
+  expectColor(webpPixels.pixels[0], [255, 0, 0], 16)
+  expectColor(webpPixels.pixels[1], [128, 255, 128], 16)
+
   // Autosave: reload and the whole design is back, image included.
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
   await page.reload()
@@ -285,4 +293,54 @@ test("start from an image, move, scale and nudge layers, Delete only on the canv
   // A file that isn't a project is refused with a reason.
   await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "broken.hyimage", mimeType: "application/zip", buffer: Buffer.from("not a zip") })
   await expect(page.getByRole("alert").filter({ hasText: "isn’t an Image Editor project" })).toBeVisible()
+})
+
+test("stays responsive with 20 layers on a 4000×3000 photo, exports it at full size, and adjustments export as previewed", async ({ page }) => {
+  await page.goto("/tools/image-editor")
+  await hydrated(page, "Choose an image to start from")
+  await page.locator('input[aria-label="Choose an image to start from"]').setInputFiles({ name: "big.png", mimeType: "image/png", buffer: await splitImage(page, 4000, 3000) })
+  await expect(page.getByTestId("document-summary")).toHaveText("big · 4000 × 3000")
+  await hydrated(page, "Choose images to add")
+
+  const add = ["Rectangle", "Ellipse", "Line", "Text"]
+  for (let index = 0; index < 19; index++) await page.getByRole("button", { name: add[index % add.length], exact: true }).click()
+  await expect(rows(page)).toHaveCount(20)
+
+  // Grayscale on the photo: red becomes 21% grey and blue 7% grey, on screen and in the file.
+  await row(page, "big").locator("button[data-layer-select]").click()
+  await setRange(properties(page).getByLabel("Grayscale"), 100)
+  await row(page, "big").getByRole("button", { name: "Lock big" }).click()
+  for (const name of await layerNames(page)) if (name !== "big") await row(page, name).getByRole("button", { name: `Hide ${name}` }).click()
+  expectColor(await previewPixel(page, [500, 1500]), [54, 54, 54], 6)
+  expectColor(await previewPixel(page, [3500, 1500]), [18, 18, 18], 6)
+
+  // Dragging a layer over the big photo keeps up: no frame longer than a quarter second.
+  await row(page, "Rectangle").getByRole("button", { name: "Show Rectangle" }).click()
+  await row(page, "Rectangle").locator("button[data-layer-select]").click()
+  await page.evaluate(() => {
+    const frames: number[] = []
+    ;(window as unknown as { __frames: number[] }).__frames = frames
+    if (PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")) {
+      new PerformanceObserver((list) => list.getEntries().forEach((entry) => frames.push(entry.duration))).observe({ type: "long-animation-frame" })
+    }
+  })
+  const canvas = page.locator('[data-testid="editor-canvas"] canvas')
+  const box = (await page.getByTestId("editor-canvas").boundingBox())!
+  const zoom = Number(await canvas.getAttribute("data-zoom"))
+  const at = { x: box.x + Number(await canvas.getAttribute("data-pan-x")) + 2000 * zoom, y: box.y + Number(await canvas.getAttribute("data-pan-y")) + 1500 * zoom }
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  for (let step = 1; step <= 30; step++) await page.mouse.move(at.x + step * 4, at.y + step * 2)
+  await page.mouse.up()
+  await expect(properties(page).getByLabel("X", { exact: true })).not.toHaveValue("1400")
+  const frames = await page.evaluate(() => (window as unknown as { __frames: number[] }).__frames)
+  expect(Math.max(0, ...frames)).toBeLessThan(250)
+
+  await row(page, "Rectangle").getByRole("button", { name: "Hide Rectangle" }).click()
+  const png = await exportImage(page, "PNG", "1×")
+  const decoded = await decode(page, png.bytes, [[500, 1500], [3500, 1500], [10, 10]])
+  expect([decoded.width, decoded.height]).toEqual([4000, 3000])
+  expectColor(decoded.pixels[0], [54, 54, 54])
+  expectColor(decoded.pixels[1], [18, 18, 18])
+  expectColor(decoded.pixels[2], [54, 54, 54])
 })

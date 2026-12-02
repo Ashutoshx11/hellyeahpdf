@@ -38,6 +38,8 @@ type Drag =
   | { kind: "pinch"; view: View; distance: number; middle: Point }
 
 const SNAP_PX = 6
+/** Room kept for the zoom controls when fitting. */
+const ZOOM_BAR = 44
 const ROTATE_OFFSET = 28
 const HANDLE_ANGLE: Record<Handle, number> = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135, n: -90, ne: -45 }
 const CURSORS = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"]
@@ -92,7 +94,8 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
   // While "fit" is on, the design stays fitted as the box or the document size changes. Any zoom or pan
   // switches to a view of its own, starting from what's shown.
   const view = React.useMemo(
-    () => (fitted && size.width > 0 && size.height > 0 ? fitView(size, doc, size.width < 500 ? 16 : 40) : manualView),
+    // The fitted design stays clear of the zoom bar along the bottom.
+    () => (fitted && size.width > 0 && size.height > 0 ? fitView({ width: size.width, height: Math.max(1, size.height - ZOOM_BAR) }, doc, size.width < 500 ? 16 : 32) : manualView),
     [fitted, size, doc, manualView],
   )
   const viewRef = React.useRef(view)
@@ -368,7 +371,7 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       </div>
 
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2">
-        <p className="pointer-events-auto hidden rounded-lg border border-border bg-card/85 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur @xl:block">
+        <p className="pointer-events-auto hidden rounded-lg border border-border bg-card/85 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur @5xl:block">
           Drag empty space or hold Space to pan · Ctrl + wheel to zoom · Alt while moving turns off snapping
         </p>
         <div className="pointer-events-auto ml-auto flex items-center gap-0.5 rounded-xl border border-border bg-card/90 p-0.5 shadow-sm backdrop-blur" role="group" aria-label="Zoom">

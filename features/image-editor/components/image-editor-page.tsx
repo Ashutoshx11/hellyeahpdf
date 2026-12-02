@@ -264,11 +264,11 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col @3xl:flex-row">
-        <div className="flex h-[58svh] min-h-[300px] shrink-0 @3xl:h-auto @3xl:min-h-0 @3xl:flex-1 @3xl:shrink">
+      <div className="flex min-h-0 flex-1 flex-col @2xl:flex-row">
+        <div className="flex h-[58svh] min-h-[300px] shrink-0 @2xl:h-auto @2xl:min-h-0 @2xl:flex-1 @2xl:shrink">
           <EditorCanvas editor={editor} doc={doc} assets={editor.assets} onEditText={editText} />
         </div>
-        <aside className="flex min-h-0 flex-col border-border bg-card/40 @3xl:w-[288px] @3xl:shrink-0 @3xl:overflow-y-auto @3xl:border-l" aria-label="Layers and properties">
+        <aside className="flex min-h-0 flex-col border-border bg-card/40 @2xl:w-[256px] @2xl:shrink-0 @2xl:overflow-y-auto @2xl:border-l @5xl:w-[288px]" aria-label="Layers and properties">
           <div className="border-b border-border"><LayersPanel editor={editor} /></div>
           <PropertiesPanel editor={editor} textRef={textRef} />
         </aside>
