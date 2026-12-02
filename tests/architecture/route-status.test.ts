@@ -9,7 +9,8 @@ const dispatcher = readFileSync(new URL("../../app/(workspace)/_components/works
 const builtPaths = new Set([...dispatcher.matchAll(/"(\/[a-z0-9/-]+)"/g)].map((match) => match[1]))
 
 test("a route is marked planned exactly when no page is built for it", () => {
-  const wrong = workspaceRoutes.filter((route) => {
+  // Studio pages are always built (a planned studio lists its roadmap); everything else is checked below.
+  const wrong = workspaceRoutes.filter((route) => route.kind !== "studio").filter((route) => {
     const hasPage = builtPaths.has(route.path) || hubTools(route).length > 0
     return hasPage === Boolean(route.planned)
   })

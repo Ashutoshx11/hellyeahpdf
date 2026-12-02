@@ -4,12 +4,18 @@ import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { SITE_URL } from "@/lib/navigation/site";
+import { BRAND } from "@/lib/registry";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Hell Yeah PDF",
-  description: "Your complete PDF workspace.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: BRAND.name,
+  title: { default: `${BRAND.name}: ${BRAND.tagline}`, template: `%s · ${BRAND.name}` },
+  description: BRAND.description,
+  openGraph: { siteName: BRAND.name, type: "website", title: BRAND.name, description: BRAND.description },
+  twitter: { card: "summary", title: BRAND.name, description: BRAND.description },
   icons: {
     icon: [{ url: "/icon.svg?v=brand-mark", type: "image/svg+xml" }],
     shortcut: "/icon.svg?v=brand-mark",

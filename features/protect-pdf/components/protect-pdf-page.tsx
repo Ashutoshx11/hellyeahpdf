@@ -188,7 +188,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
           <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Hell Yeah PDF never keeps your password. If you forget it, the protected file can’t be opened.
+            HellYeah never keeps your password. If you forget it, the protected file can’t be opened.
           </div>
         </aside>
       </div>

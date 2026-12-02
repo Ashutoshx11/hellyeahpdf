@@ -75,6 +75,6 @@ export async function buildReceiptPdf(receipt: PosReceipt) {
   y -= 18
   center(receipt.shop.footer, 8, true)
   y -= 14
-  center("Generated locally by Hell Yeah PDF", 6, false, muted)
+  center("Generated locally by HellYeah", 6, false, muted)
   return document.save()
 }

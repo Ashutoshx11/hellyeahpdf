@@ -11,6 +11,6 @@ export async function writeDocx(pages: Block[][], title: string) {
     pageBreakBefore: pageIndex > 0 && index === 0,
     spacing: { after: 120 },
   })))
-  const document = new Document({ title, creator: "Hell Yeah PDF", sections: [{ children: paragraphs.length ? paragraphs : [new Paragraph("")] }] })
+  const document = new Document({ title, creator: "HellYeah", sections: [{ children: paragraphs.length ? paragraphs : [new Paragraph("")] }] })
   return Packer.toBlob(document)
 }

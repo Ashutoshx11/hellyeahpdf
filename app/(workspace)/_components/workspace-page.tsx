@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowUpRight, Hourglass } from "lucide-react"
 
 import { ContentPage } from "@/features/content-pages/components/content-page"
+import { StudioPage } from "@/features/studios/components/studio-page"
 import {
   ComparePdfsPage,
   DashboardContent,
@@ -68,6 +69,7 @@ const pageManagementPaths = new Set([
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
+  if (route.kind === "studio") return <StudioPage route={route} />
   if (route.path === "/recent-files") return <RecentFilesPage route={route} />
   if (route.path === "/starred") return <StarredPage route={route} />
   if (["/about", "/technical-blog", "/sponsor", "/donate"].includes(route.path)) return <ContentPage route={route} />
@@ -126,7 +128,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
             <Hourglass className="size-4" aria-hidden="true" />
           </span>
           <h2 id="coming-soon-heading" className="mt-4 text-sm font-medium text-foreground">Coming soon</h2>
-          <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">This part of Hell Yeah PDF isn’t built yet, so there’s nothing to use here today.</p>
+          <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">This part of HellYeah isn’t built yet, so there’s nothing to use here today.</p>
           <Link href="/dashboard" className="mt-5 rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-accent">Browse working tools</Link>
         </section>
       )}

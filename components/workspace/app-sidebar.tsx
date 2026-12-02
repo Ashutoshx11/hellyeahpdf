@@ -5,76 +5,20 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  PiArrowClockwise as RotateCw,
-  PiCircleHalf,
-  PiDrop,
-  PiEraser,
-  PiFileDoc,
-  PiFileText,
-  PiFileTxt,
-  PiGitDiff,
-  PiHash,
-  PiImage,
-  PiImageSquare,
-  PiImages,
-  PiLock,
-  PiLockOpen,
-  PiPencilSimpleLine,
-  PiRows,
-  PiArrowArcRight,
-  PiArrowsInLineVertical,
-  PiArrowsOutSimple,
-  PiCards,
-  PiListNumbers,
-  PiPaintBucket,
-  PiSquaresFour,
-  PiStackPlus,
-  PiSignature,
-  PiStackSimple,
-  PiStamp,
-  PiSwap,
-  PiTag,
-  PiTextAa,
-  PiArrowsDownUp as ArrowsDownUp,
-  PiExport as ExportIcon,
-  PiFileMinus as FileMinus,
-  PiTextT as TextRecognition,
-  PiWrench as Wrench,
-  PiArrowsIn as Minimize2,
-  PiArrowsLeftRight as ArrowLeftRight,
   PiBookOpen as BookOpen,
-  PiBookOpenText as BookOpenText,
-  PiFileDashed as FileDashed,
-  PiSquareSplitHorizontal as SplitHalves,
-  PiBriefcase as BriefcaseBusiness,
-  PiCalculator,
-  PiCamera as Camera,
   PiCaretDown as ChevronDown,
-  PiClipboardText,
-  PiShareNetwork,
   PiClockCounterClockwise as Clock3,
-  PiCopySimple as CopyPlus,
-  PiCrop as Crop,
-  PiFilePlus as FilePlus2,
-  PiFiles as Files,
-  PiFileZip as Archive,
-  PiFlipHorizontal as FlipHorizontal2,
-  PiFlowArrow as Workflow,
-  PiGridFour as Grid2X2,
+  PiFileText,
   PiHandHeart as HandHeart,
   PiInfo as Info,
   PiMagnifyingGlass as Search,
   PiMegaphone as Megaphone,
-  PiPencilLine as PenLine,
-  PiReceipt,
-  PiScan as ScanLine,
-  PiScissors as Scissors,
-  PiShieldCheck as ShieldCheck,
-  PiSquaresFour as LayoutGrid,
-  PiStack as Layers3,
   PiStar as Star,
-  PiUsersThree as Users,
 } from "react-icons/pi"
+import type { IconType } from "react-icons"
+
+import { registryIcons } from "@/components/registry/registry-icon"
+import { BRAND, categories, toolForRoute } from "@/lib/registry"
 
 import { getWorkspaceRoute, hubTools, isPlannedPath } from "@/lib/navigation/workspace-routes"
 
@@ -83,91 +27,26 @@ const navigation = [
   { title: "Starred", href: "/starred", icon: Star },
 ]
 
-type Icon = typeof Files
-type ToolGroup = { id: string; title: string; hub: string; icon: Icon }
+type ToolGroup = { id: string; title: string; hub: string; icon: IconType }
 
 /**
- * The tool categories, each opening into its tools like Business does. A category's tools are the working
- * routes listed under its hub, in the same order as the hub page, so new tools appear here by themselves.
+ * The tool categories, each opening into its tools. Categories and their tools come from the registry, in
+ * the same order as their hub pages, so new tools appear here by themselves.
  */
-const toolGroups: ToolGroup[] = [
-  { id: "scan-workflow", title: "Scan & Workflow", hub: "/tools/scan-workflow", icon: ScanLine },
-  { id: "page-management", title: "Page Management", hub: "/tools/page-management", icon: Files },
-  { id: "edit-annotate", title: "Edit & Annotate", hub: "/tools/edit-annotate", icon: PenLine },
-  { id: "create-convert-pdf", title: "Create & Convert → PDF", hub: "/tools/create-convert-pdf", icon: FilePlus2 },
-  { id: "convert-other", title: "Convert → Other", hub: "/tools/convert-other", icon: ArrowLeftRight },
-  { id: "security-privacy", title: "Security & Privacy", hub: "/tools/security-privacy", icon: ShieldCheck },
-  { id: "business", title: "Business", hub: "/tools/business", icon: BriefcaseBusiness },
-  { id: "collaborate-share", title: "Collaborate & Share", hub: "/tools/collaborate-share", icon: Users },
-]
-
-const toolIcons: Record<string, Icon> = {
-  "/tools/scan-document": Camera,
-  "/tools/ocr-pdf": TextRecognition,
-  "/tools/workflow-builder": Workflow,
-  "/tools/merge-pdfs": CopyPlus,
-  "/tools/compress-pdf": Minimize2,
-  "/tools/split-pdf": Scissors,
-  "/tools/alternate-mix": Layers3,
-  "/tools/pages-per-sheet": Grid2X2,
-  "/tools/booklet": BookOpenText,
-  "/tools/add-blank-pages": FilePlus2,
-  "/tools/remove-blank-pages": FileDashed,
-  "/tools/split-pages-in-half": SplitHalves,
-  "/tools/flip-mirror": FlipHorizontal2,
-  "/tools/organize-pages": LayoutGrid,
-  "/tools/rotate-pdf": RotateCw,
-  "/tools/crop-resize": Crop,
-  "/tools/pdf-to-zip": Archive,
-  "/tools/delete-pages": FileMinus,
-  "/tools/extract-pages": ExportIcon,
-  "/tools/reverse-pages": ArrowsDownUp,
-  "/tools/repair-pdf": Wrench,
-  "/tools/duplex-collate": PiCards,
-  "/tools/combine-one-page": PiArrowsInLineVertical,
-  "/tools/fix-page-size": PiArrowsOutSimple,
-  "/tools/rotate-custom": PiArrowArcRight,
-  "/tools/overlay-pdf": PiStackPlus,
-  "/tools/posterize-pdf": PiSquaresFour,
-  "/tools/background-color": PiPaintBucket,
-  "/tools/page-labels": PiListNumbers,
-  "/tools/edit-pdf": PiPencilSimpleLine,
-  "/tools/add-watermark": PiDrop,
-  "/tools/page-numbers": PiHash,
-  "/tools/header-footer": PiRows,
-  "/tools/bates-numbering": PiStamp,
-  "/tools/sign-pdf": PiSignature,
-  "/tools/compare-pdfs": PiGitDiff,
-  "/tools/grayscale-pdf": PiCircleHalf,
-  "/tools/invert-colors": PiSwap,
-  "/tools/flatten-pdf": PiStackSimple,
-  "/tools/remove-annotations": PiEraser,
-  "/tools/text-to-pdf": PiTextAa,
-  "/tools/office-to-pdf": PiFileDoc,
-  "/tools/images-to-pdf": PiImage,
-  "/tools/extract-images": PiImageSquare,
-  "/tools/pdf-to-text": PiFileTxt,
-  "/tools/pdf-to-word": PiFileDoc,
-  "/tools/pdf-to-images": PiImages,
-  "/tools/protect-pdf": PiLock,
-  "/tools/edit-metadata": PiTag,
-  "/tools/unlock-pdf": PiLockOpen,
-  "/tools/gst-invoice": PiReceipt,
-  "/tools/pos-billing": PiCalculator,
-  "/tools/gst-filing-prep": PiClipboardText,
-  "/tools/p2p-share": PiShareNetwork,
-}
+const toolGroups: ToolGroup[] = categories.filter((category) => category.route).map((category) => ({
+  id: category.id, title: category.shortName ?? category.name, hub: category.route!, icon: registryIcons[category.icon],
+}))
 
 function groupTools(group: ToolGroup) {
   const hub = getWorkspaceRoute(group.hub)
-  return hub ? hubTools(hub).map((route) => ({ title: route.title, href: route.path, icon: toolIcons[route.path] ?? PiFileText })) : []
+  return hub ? hubTools(hub).map((route) => ({ title: route.title, href: route.path, icon: registryIcons[toolForRoute(route.path)?.icon ?? "PiFileText"] ?? PiFileText })) : []
 }
 
 const groupItems = new Map(toolGroups.map((group) => [group.id, groupTools(group)]))
 
 const resources = [
   { title: "Technical Blog", href: "/technical-blog", icon: BookOpen },
-  { title: "About Hell Yeah PDF", href: "/about", icon: Info },
+  { title: `About ${BRAND.name}`, href: "/about", icon: Info },
 ]
 
 const linkClassName =
@@ -273,12 +152,12 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
               className="group/brand flex items-center gap-2 pt-2 transition-none hover:opacity-85"
             >
               <span className="text-[15px] font-semibold tracking-tight text-foreground">
-                Hell Yeah <span className="font-medium text-muted-foreground">PDF</span>
+                {BRAND.name}
               </span>
               <div className="relative flex size-[22px] shrink-0 items-center justify-center">
                 <Image
                   src="/images/hellyeahpdf-icon-light.svg"
-                  alt="Hell Yeah PDF logo"
+                  alt=""
                   width={22}
                   height={22}
                   className="size-[22px] object-contain dark:hidden"
@@ -286,7 +165,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, onRequestOpen, s
                 />
                 <Image
                   src="/images/hellyeahpdf-icon.svg"
-                  alt="Hell Yeah PDF logo"
+                  alt=""
                   width={22}
                   height={22}
                   className="hidden size-[22px] object-contain dark:block"

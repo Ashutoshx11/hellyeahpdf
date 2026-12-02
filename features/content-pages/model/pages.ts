@@ -15,7 +15,7 @@ export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donat
       { heading: "Contact", body: PLACEHOLDER, links: [{ label: "Email", href: PLACEHOLDER }, { label: "GitHub", href: "https://github.com/Ashutoshx7/hellyeahpdf" }] },
       {
         heading: "Licence and source code",
-        body: "Hell Yeah PDF is free software under the GNU Affero General Public License v3.0. You can read, run, change and share its source code.",
+        body: "HellYeah is free software under the GNU Affero General Public License v3.0. You can read, run, change and share its source code.",
         links: [{ label: "Source code", href: "https://github.com/Ashutoshx7/hellyeahpdf" }, { label: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }],
       },
     ],
