@@ -1,0 +1,89 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { test } from "node:test"
+
+import { getWorkspaceRoute, workspaceRoutes } from "../../lib/navigation/workspace-routes.ts"
+import { categories, formatsOf, searchTools, studioForPath, studioTools, studios, tools, toolsForFiles } from "../../lib/registry/index.ts"
+
+// Every URL that existed before the registry; search engines and bookmarks point at these.
+const LEGACY_PATHS = [
+  "/dashboard", "/recent-files", "/starred", "/tools/scan-workflow", "/tools/scan-document", "/tools/ocr-pdf", "/tools/workflow-builder",
+  "/tools/page-management", "/tools/merge-pdfs", "/tools/compress-pdf", "/tools/split-pdf", "/tools/alternate-mix", "/tools/pages-per-sheet",
+  "/tools/booklet", "/tools/add-blank-pages", "/tools/split-pages-in-half", "/tools/remove-blank-pages", "/tools/flip-mirror", "/tools/organize-pages",
+  "/tools/rotate-pdf", "/tools/crop-resize", "/tools/pdf-to-zip", "/tools/delete-pages", "/tools/extract-pages", "/tools/reverse-pages",
+  "/tools/duplex-collate", "/tools/combine-one-page", "/tools/fix-page-size", "/tools/rotate-custom", "/tools/overlay-pdf", "/tools/posterize-pdf",
+  "/tools/repair-pdf", "/tools/edit-annotate", "/tools/edit-pdf", "/tools/add-watermark", "/tools/page-numbers", "/tools/header-footer",
+  "/tools/bates-numbering", "/tools/sign-pdf", "/tools/compare-pdfs", "/tools/grayscale-pdf", "/tools/invert-colors", "/tools/flatten-pdf",
+  "/tools/background-color", "/tools/page-labels", "/tools/remove-annotations", "/tools/create-convert-pdf", "/tools/text-to-pdf",
+  "/tools/office-to-pdf", "/tools/images-to-pdf", "/tools/convert-other", "/tools/extract-images", "/tools/pdf-to-text", "/tools/pdf-to-word",
+  "/tools/pdf-to-images", "/tools/security-privacy", "/tools/protect-pdf", "/tools/edit-metadata", "/tools/unlock-pdf", "/tools/business",
+  "/tools/gst-invoice", "/tools/pos-billing", "/tools/gst-filing-prep", "/tools/collaborate-share", "/tools/p2p-share", "/technical-blog",
+  "/about", "/sponsor", "/donate",
+]
+
+test("every URL from before the registry still has a working page", () => {
+  assert.deepEqual(LEGACY_PATHS.filter((path) => !getWorkspaceRoute(path) || getWorkspaceRoute(path)!.planned), [])
+})
+
+test("ids and routes are unique, and every reference points at something real", () => {
+  const ids = tools.map((tool) => tool.id)
+  assert.equal(new Set(ids).size, ids.length, "tool ids")
+  assert.equal(new Set(workspaceRoutes.map((route) => route.path)).size, workspaceRoutes.length, "paths")
+  assert.equal(new Set(categories.map((category) => category.id)).size, categories.length, "category ids")
+  const studioIds = new Set(studios.map((studio) => studio.id))
+  for (const tool of tools) {
+    assert.ok(studioIds.has(tool.studio), tool.id)
+    const category = categories.find((item) => item.id === tool.category)
+    assert.ok(category, `${tool.id} category`)
+    assert.equal(category.studio, tool.studio, `${tool.id} is in its category's studio`)
+    assert.ok(tool.keywords.length && tool.inputs.length && tool.outputs.length && tool.engine.length, tool.id)
+  }
+})
+
+test("working tools have their own page and planned ones never do", () => {
+  for (const tool of tools) {
+    if (tool.status === "available") assert.ok(tool.route && getWorkspaceRoute(tool.route)?.kind === "tool", tool.id)
+    else assert.equal(tool.route, undefined, tool.id)
+  }
+})
+
+test("a studio is marked available exactly when it has a working tool", () => {
+  for (const studio of studios) assert.equal(studio.status === "available", studioTools(studio.id).length > 0, studio.id)
+  assert.deepEqual(studioTools("workflow").map((tool) => tool.id), ["workflow-builder"])
+})
+
+test("pages know their studio", () => {
+  assert.equal(studioForPath("/tools/merge-pdfs"), "pdf")
+  assert.equal(studioForPath("/tools/page-management"), "pdf")
+  assert.equal(studioForPath("/image"), "image")
+  assert.equal(studioForPath("/tools/p2p-share"), "files")
+  assert.equal(studioForPath("/dashboard"), null)
+})
+
+test("dropped files are recognised and matched to tools that can open them", () => {
+  assert.deepEqual(formatsOf({ name: "Scan.PDF", type: "" }), ["pdf"])
+  assert.deepEqual(formatsOf({ name: "photo.jpeg", type: "image/jpeg" }), ["image", "jpg"])
+  assert.deepEqual(formatsOf({ name: "noext", type: "image/heic" }), ["image"])
+  assert.deepEqual(formatsOf({ name: "report.docx", type: "" }), ["office", "docx"])
+  const forPdf = toolsForFiles([{ name: "a.pdf", type: "application/pdf" }]).map((tool) => tool.id)
+  assert.ok(forPdf.includes("merge-pdfs") && forPdf.includes("ocr-pdf"))
+  assert.equal(forPdf.at(-1), "p2p-share", "tools that take any file come last")
+  const forTwoPhotos = toolsForFiles([{ name: "a.png", type: "image/png" }, { name: "b.jpg", type: "image/jpeg" }]).map((tool) => tool.id)
+  assert.ok(forTwoPhotos.includes("images-to-pdf"))
+  assert.ok(!forTwoPhotos.includes("merge-pdfs"))
+  assert.ok(toolsForFiles([{ name: "slides.pptx", type: "" }]).some((tool) => tool.id === "office-to-pdf"))
+})
+
+test("search finds tools by name, keyword and description, best match first", () => {
+  assert.equal(searchTools("merge")[0].id, "merge-pdfs")
+  assert.equal(searchTools("jpg to pdf")[0].id, "images-to-pdf")
+  assert.ok(searchTools("password").some((tool) => tool.id === "protect-pdf"))
+  assert.equal(searchTools("nothing like this").length, 0)
+  assert.ok(!searchTools("background").some((tool) => tool.status === "planned"), "planned tools aren't search results")
+})
+
+test("the old product name is gone from what people see", () => {
+  for (const file of ["app/layout.tsx", "components/workspace/app-sidebar.tsx", "lib/navigation/workspace-routes.ts", "features/content-pages/model/pages.ts"]) {
+    assert.ok(!readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").includes("Hell Yeah PDF"), file)
+  }
+})

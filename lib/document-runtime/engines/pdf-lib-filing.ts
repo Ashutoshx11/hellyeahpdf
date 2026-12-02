@@ -71,7 +71,7 @@ async function addLabels(document: PDFDocument, labels: FilingLabel[], position:
 }
 
 async function saveFiling(document: PDFDocument) {
-  document.setProducer("Hell Yeah PDF · GST Filing Prep")
+  document.setProducer("HellYeah · GST Filing Prep")
   document.setModificationDate(new Date())
   return document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })
 }

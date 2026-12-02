@@ -84,7 +84,7 @@ export async function textToPdf(options: TextToPdfOptions, report: Report, loadF
   }
   const title = options.title.trim() || "Text"
   document.setTitle(title)
-  document.setCreator("Hell Yeah PDF")
+  document.setCreator("HellYeah")
   await pick.finish()
   report("saving")
   const bytes = await saveVerified(document, document.getPageCount(), "The PDF could not be verified. Please try again.")

@@ -374,10 +374,10 @@ function Canvas({ title }: { title: React.ReactNode }) {
     if (!file) return
     try {
       const parsed = parseGraph(JSON.parse(await file.text()))
-      if (!parsed) return setError("That file isn’t a Hell Yeah PDF workflow.")
+      if (!parsed) return setError("That file isn’t a HellYeah workflow.")
       load({ ...parsed, id: crypto.randomUUID() })
     } catch {
-      setError("That file isn’t a Hell Yeah PDF workflow.")
+      setError("That file isn’t a HellYeah workflow.")
     }
   }
 

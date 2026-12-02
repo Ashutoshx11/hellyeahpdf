@@ -30,7 +30,7 @@ function highlight(page: PDFPage, rects: Rect[], note: string) {
   return context.obj({
     Type: "Annot", Subtype: "Highlight", Rect: rect, F: 4, C: ADDED, CA: 0.45,
     QuadPoints: rects.flatMap(([x0, y0, x1, y1]) => [x0, y1, x1, y1, x0, y0, x1, y0]),
-    Contents: PDFHexString.fromText(note), T: PDFHexString.fromText("Hell Yeah PDF compare"),
+    Contents: PDFHexString.fromText(note), T: PDFHexString.fromText("HellYeah compare"),
     AP: { N: appearance },
   })
 }
@@ -40,7 +40,7 @@ function stickyNote(page: PDFPage, rect: Rect, note: string) {
   const [, , x, y] = rect
   return page.doc.context.obj({
     Type: "Annot", Subtype: "Text", Rect: [x + 1, y, x + 19, y + 18], F: 4, C: REMOVED, Name: "Comment", Open: false,
-    Contents: PDFHexString.fromText(note), T: PDFHexString.fromText("Hell Yeah PDF compare"),
+    Contents: PDFHexString.fromText(note), T: PDFHexString.fromText("HellYeah compare"),
   })
 }
 

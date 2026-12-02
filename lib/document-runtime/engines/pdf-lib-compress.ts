@@ -206,7 +206,7 @@ export function browserImageCodec(): ImageCodec | null {
 
 export async function compressPdf(source: PdfSource, goal: CompressionGoal, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<PdfArtifact & { compression: CompressionStats }> {
   const document = await openSource(source)
-  document.setProducer("Hell Yeah PDF")
+  document.setProducer("HellYeah")
   const save = () => {
     report("saving")
     return document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })
