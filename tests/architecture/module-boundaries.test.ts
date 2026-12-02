@@ -81,7 +81,9 @@ test("features own their internals and do not import another feature's implement
     const owner = path.split("/")[1]
     for (const { target } of imports) {
       if (!target) continue
-      const crossesFeature = target.startsWith("features/") && target.split("/")[1] !== owner
+      // Workflow Studio chains the other tools, so it may use their engines and models (never their screens).
+      const composesTool = owner === "workflows" && /^features\/[^/]+\/(model|lib)\//.test(target)
+      const crossesFeature = target.startsWith("features/") && target.split("/")[1] !== owner && !composesTool
       const bypassesRuntime = /^(app|workers)\//.test(target) || /^lib\/document-runtime\/(engines|operations)\//.test(target)
       if (crossesFeature || bypassesRuntime) failures.push(`${path} → ${target}`)
     }
