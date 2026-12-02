@@ -459,6 +459,57 @@ test("Noise Reduction lowers the noise, keeps the length, and the strength blend
   expect([...traffic.hf, ...traffic.probes]).toEqual([])
 })
 
+test("Noise Reduction keeps stereo, cleaning each channel on its own, and saves WAV, FLAC, M4A, MP3 and OGG", async ({ page, context, baseURL }) => {
+  test.setTimeout(180_000)
+  await serveMediabunny(context)
+  const traffic = await watchNetwork(context)
+  const rate = 48_000
+  // Left: the voice over hiss. Right: hiss only, at another seed, so a copied channel would show.
+  const left = noisyVoice(rate)
+  const right = new Float32Array(left.length)
+  let seed = 99
+  for (let index = 0; index < right.length; index++) right[index] = (((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648) - 0.5) * 0.1
+  await page.goto("/tools/noise-reduction")
+  await expect(page.locator("main")).not.toContainText("planned")
+  await page.getByLabel("Choose a recording").setInputFiles({ name: "duet.wav", mimeType: "audio/wav", buffer: Buffer.from(encodeWav([left, right], rate)) })
+  await expect(page.getByLabel("Save as")).toHaveValue("source")
+  await expect(page.getByLabel("Save as").locator("option").first()).toHaveText("Same as the original (WAV)")
+  await page.getByRole("button", { name: "Reduce noise" }).click()
+  await expect(page.getByTestId("noise-stats")).toContainText("stereo", { timeout: 60_000 })
+
+  const wav = await downloadFrom(page, () => page.getByRole("button", { name: "Download WAV" }).click())
+  expect(wav.name).toBe("duet-clean.wav")
+  const decoded = decodeWav(wav.bytes)
+  expect(decoded.sampleRate).toBe(rate)
+  expect(decoded.channels.length).toBe(2)
+  for (const channel of decoded.channels) expect(channel.length).toBe(left.length)
+  const [outLeft, outRight] = decoded.channels
+  // Both channels lose their hiss; the voice stays on the left only.
+  expect(20 * Math.log10(rms(outLeft, Math.round(rate * 0.1), rate) / rms(left, 0, rate))).toBeLessThan(-10)
+  expect(20 * Math.log10(rms(outRight, rate, 3 * rate) / rms(right, rate, 3 * rate))).toBeLessThan(-10)
+  expect(rms(outLeft, rate, 3 * rate)).toBeGreaterThan(rms(outRight, rate, 3 * rate) * 5)
+
+  const formats = [
+    { value: "flac", button: "Download FLAC", name: "duet-clean.flac", magic: (bytes: Buffer) => bytes.subarray(0, 4).toString("latin1") === "fLaC", codec: "flac" },
+    { value: "m4a", button: "Download M4A", name: "duet-clean.m4a", magic: (bytes: Buffer) => bytes.subarray(4, 8).toString("latin1") === "ftyp", codec: "aac" },
+    { value: "mp3", button: "Download MP3", name: "duet-clean.mp3", magic: (bytes: Buffer) => bytes.subarray(0, 3).toString("latin1") === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0), codec: "mp3" },
+    { value: "ogg", button: "Download OGG", name: "duet-clean.ogg", magic: (bytes: Buffer) => bytes.subarray(0, 4).toString("latin1") === "OggS", codec: "opus" },
+    { value: "wav", button: "Download WAV", name: "duet-clean.wav", magic: (bytes: Buffer) => bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WAVE", codec: "pcm-s16" },
+  ]
+  for (const format of formats) {
+    await page.getByLabel("Save as").selectOption(format.value)
+    const file = await downloadFrom(page, () => page.getByRole("button", { name: format.button }).click())
+    expect(file.name).toBe(format.name)
+    expect(format.magic(file.bytes), `${format.value} magic bytes: ${file.bytes.subarray(0, 12).toString("hex")}`).toBe(true)
+    const info = await probe(page, file.bytes)
+    expect(info.audio, format.value).toMatchObject({ codec: format.codec, channels: 2, sampleRate: rate })
+    expect(info.duration, format.value).toBeGreaterThan(2.9)
+    expect(info.duration, format.value).toBeLessThan(3.1)
+  }
+  await expect(alert(page)).toHaveCount(0)
+  expectNoUploads(traffic, baseURL!)
+})
+
 test("the speech pages fit a phone screen without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const path of ["/tools/speech-to-text", "/tools/auto-subtitles", "/tools/noise-reduction", "/audio", "/video"]) {

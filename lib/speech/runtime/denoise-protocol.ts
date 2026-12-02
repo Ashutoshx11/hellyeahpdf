@@ -1,10 +1,11 @@
 /** Messages between the Noise Reduction page and its worker. */
 
-export type DenoiseRequest = { samples: Float32Array }
+/** 48 kHz samples, one array per channel; each channel is cleaned on its own. */
+export type DenoiseRequest = { channels: Float32Array[] }
 
 export type DenoiseReply =
   | { type: "progress"; value: number }
-  | { type: "done"; wet: Float32Array }
+  | { type: "done"; wet: Float32Array[] }
   | { type: "error"; message: string }
 
 /**

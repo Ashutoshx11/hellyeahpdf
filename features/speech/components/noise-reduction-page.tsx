@@ -8,31 +8,53 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { detectMediaCapabilities } from "@/lib/media/capabilities"
+import { MediaEngine } from "@/lib/media/engine"
+import { CONTAINER } from "@/lib/media/model/formats"
+import { MediaCancelledError } from "@/lib/media/model/errors"
+import { canEncodeAudio } from "@/lib/media/model/paths"
+import type { MediaCapabilities } from "@/lib/media/model/types"
 
-import { mixDryWet, noiseFloor, RNNOISE_RATE, toDb } from "@/lib/speech/model/audio"
+import { downmix, mixDryWet, noiseFloor, RNNOISE_RATE, toDb } from "@/lib/speech/model/audio"
 import { formatClock } from "@/lib/speech/model/cues"
+import {
+  DENOISE_FORMAT_LABEL, DENOISE_FORMATS, DENOISE_MAX_SECONDS, denoiseBitrate, denoisedName, denoiseMaxSeconds, keptChannels, resolveFormat, sourceFormat, type DenoiseFormat, type DenoiseFormatChoice,
+} from "@/lib/speech/model/denoise-output"
 import { encodeWav } from "@/lib/speech/model/wav"
-import { decodeAudio } from "@/lib/speech/runtime/decode"
+import { decodeChannels } from "@/lib/speech/runtime/decode"
 import { Denoiser } from "@/lib/speech/runtime/denoiser"
 import { CancelledError } from "@/lib/speech/runtime/transcriber"
-import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, ProgressBar, SettingsPanel, Slider, SpeechToolLayout, stemOf, useBlobSource, useFilePicker } from "./speech-ui"
+import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, ProgressBar, SelectField, SettingsPanel, Slider, SpeechToolLayout, useBlobSource, useFilePicker } from "./speech-ui"
 
-/** 48 kHz mono floats: two copies (original and cleaned) of 20 minutes are about 460 MB. */
-const MAX_SECONDS = 20 * 60
+/** The original and the cleaned audio, one 48 kHz array per kept channel; `channels` is how many the file had. */
+type Result = { source: string; dry: Float32Array[]; wet: Float32Array[]; channels: number }
 
-type Result = { source: string; dry: Float32Array; wet: Float32Array; channels: number }
+/** Whether this browser can write a format: WAV always; the rest with its own encoder or the WebAssembly fallback. */
+const canWrite = (format: DenoiseFormat, caps: MediaCapabilities | null) => !caps || format === "wav" || caps.webassembly || canEncodeAudio(CONTAINER[format].audio[0], caps)
 
 export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
   const [file, setFile] = useToolMemory<File | null>("noise-reduction:file", null)
   const [strength, setStrength] = useToolMemory<number>("noise-reduction:strength", 100)
+  const [choice, setChoice] = useToolMemory<DenoiseFormatChoice>("noise-reduction:format", "source")
   // The samples are large: kept while moving between tools, never written to this browser's storage.
   const [result, setResult] = useToolMemory<Result | null>("noise-reduction:result", null, { persist: () => false })
   const [run, setRun] = React.useState<{ label: string; value: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState<{ label: string; value: number } | null>(null)
+  const [caps, setCaps] = React.useState<MediaCapabilities | null>(null)
   const denoiser = React.useRef<Denoiser | null>(null)
-  React.useEffect(() => () => denoiser.current?.cancel(), [])
-  const running = run !== null
+  const engine = React.useRef<MediaEngine | null>(null)
+  React.useEffect(() => () => {
+    denoiser.current?.cancel()
+    engine.current?.dispose()
+  }, [])
+  React.useEffect(() => {
+    let live = true
+    void detectMediaCapabilities().then((found) => live && setCaps(found))
+    return () => { live = false }
+  }, [])
+  const running = run !== null || saving !== null
 
   const picker = useFilePicker(AUDIO_ACCEPT, "Choose a recording", (next) => {
     if (running) return
@@ -50,10 +72,10 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
     setRun({ label: "Reading the audio", value: 0.01 })
     const worker = (denoiser.current ??= new Denoiser())
     try {
-      const audio = await decodeAudio(file, RNNOISE_RATE, { maxSeconds: MAX_SECONDS })
+      const audio = await decodeChannels(file, RNNOISE_RATE, { maxSeconds: denoiseMaxSeconds, keep: keptChannels })
       setRun({ label: "Removing noise", value: 0.05 })
-      const wet = await worker.run(audio.samples, (value) => setRun({ label: "Removing noise", value: 0.05 + value * 0.95 }))
-      setResult({ source: file.name, dry: audio.samples, wet, channels: audio.channels })
+      const wet = await worker.run(audio.planes, (value) => setRun({ label: "Removing noise", value: 0.05 + value * 0.95 }))
+      setResult({ source: file.name, dry: audio.planes, wet, channels: audio.channels })
     } catch (failure) {
       if (failure instanceof CancelledError) setNotice("Stopped. Nothing was changed.")
       else setError(failure instanceof Error && failure.name === "SpeechError" ? failure.message : "Noise reduction failed. Try again, or try a shorter recording.")
@@ -65,10 +87,47 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
   // The mix is redone (cheaply) when the strength changes; the cleaned audio itself is reused.
   const mixed = useDeferredMix(result, strength)
 
+  const dryFloor = React.useMemo(() => (result ? toDb(noiseFloor(downmix(result.dry), RNNOISE_RATE)) : null), [result])
   const stats = React.useMemo(() => {
-    if (!result || !mixed) return null
-    return { before: toDb(noiseFloor(result.dry, RNNOISE_RATE)), after: toDb(noiseFloor(mixed.samples, RNNOISE_RATE)) }
-  }, [result, mixed])
+    if (dryFloor === null || !mixed) return null
+    return { before: dryFloor, after: toDb(noiseFloor(downmix(mixed.planes), RNNOISE_RATE)) }
+  }, [dryFloor, mixed])
+
+  const original = file ? sourceFormat(file.name, file.type) : null
+  const format = file ? resolveFormat(choice, file.name, file.type) : "wav"
+  const writable = canWrite(format, caps)
+
+  /** Encodes the cleaned audio at the chosen strength in the chosen format, through the media engine. */
+  async function save() {
+    if (!result || !mixed || saving) return
+    setError(null)
+    setNotice(null)
+    setSaving({ label: "Encoding", value: 0 })
+    const media = (engine.current ??= new MediaEngine())
+    try {
+      const { blob } = await media.run(null, { kind: "encode-audio", pcm: { sampleRate: RNNOISE_RATE, channels: mixed.planes }, container: format, bitrate: denoiseBitrate(format, mixed.planes.length) }, {
+        onProgress: ({ stage, value }) => setSaving(stage === "loading-engine" ? { label: "Loading the encoder", value: 0 } : { label: "Encoding", value: stage === "processing" ? value : 0 }),
+      })
+      downloadPdfArtifact(blob, denoisedName(result.source, format))
+    } catch (failure) {
+      if (failure instanceof MediaCancelledError) setNotice("Stopped. Nothing was saved.")
+      else setError(failure instanceof Error && failure.message ? failure.message : "The cleaned audio couldn’t be saved in this format. Try WAV.")
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  function cancel() {
+    denoiser.current?.cancel()
+    engine.current?.dispose()
+    engine.current = null
+  }
+
+  const progress = run ?? saving
+  const formatOptions = [
+    { value: "source", label: original ? `Same as the original (${CONTAINER[original].label})` : "Same as the original (WAV)" },
+    ...DENOISE_FORMATS.map((value) => ({ value, label: canWrite(value, caps) ? DENOISE_FORMAT_LABEL[value] : `${DENOISE_FORMAT_LABEL[value]} (not in this browser)` })),
+  ]
 
   return (
     <SpeechToolLayout
@@ -77,18 +136,23 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
         <SettingsPanel icon={<AudioLines className="size-5" aria-hidden="true" />} title="Noise reduction">
           <Slider label="Strength" value={strength} min={0} max={100} step={5} suffix="%" onChange={setStrength}
             hint="100% is fully cleaned. Lower blends some of the original back in, which can sound more natural on music or soft voices." />
-          <Note>Made for speech: RNNoise removes steady background sounds such as fans, hum, traffic and keyboard noise. The result is a mono 48 kHz WAV; saving in the original format is planned. Up to {MAX_SECONDS / 60} minutes per file.</Note>
+          <SelectField label="Save as" value={choice} options={formatOptions} disabled={running} onChange={(value) => setChoice(value as DenoiseFormatChoice)} />
+          <Note>
+            Made for speech: RNNoise removes steady background sounds such as fans, hum, traffic and keyboard noise. Each channel is cleaned on its own, so stereo stays stereo; the result is 48 kHz.
+            {(format === "mp3" || format === "flac") && " MP3 and FLAC are made with ffmpeg, loaded from this site the first time (about 10 MB)."}
+            {" "}Up to {DENOISE_MAX_SECONDS / 60} minutes of mono or {DENOISE_MAX_SECONDS / 120} of stereo per file.
+          </Note>
           <div className="mt-6 space-y-3 border-t border-border pt-5">
-            {running ? (
+            {progress ? (
               <>
                 <div className="space-y-2" aria-live="polite">
-                  <p className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground"><span className="truncate">{run.label}</span><span className="tabular-nums">{Math.round(run.value * 100)}%</span></p>
-                  <ProgressBar value={run.value} label={run.label} />
+                  <p className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground"><span className="truncate">{progress.label}</span><span className="tabular-nums">{Math.round(progress.value * 100)}%</span></p>
+                  <ProgressBar value={progress.value} label={progress.label} />
                 </div>
-                <ActionButton tone="secondary" onClick={() => denoiser.current?.cancel()} className="w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
+                <ActionButton tone="secondary" onClick={cancel} className="w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
               </>
             ) : result && mixed ? (
-              <ActionButton onClick={() => downloadPdfArtifact(mixed.blob, `${stemOf(result.source)}-clean.wav`)} className="w-full"><Download className="size-4" aria-hidden="true" /> Download WAV</ActionButton>
+              <ActionButton onClick={() => void save()} disabled={!writable} className="w-full"><Download className="size-4" aria-hidden="true" /> Download {CONTAINER[format].label}</ActionButton>
             ) : (
               <ActionButton onClick={() => void reduce()} disabled={!file} className="w-full">Reduce noise</ActionButton>
             )}
@@ -111,7 +175,7 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
             <Compare original={file} cleaned={mixed.blob} />
             {stats && (
               <p className="text-[11px] leading-5 text-muted-foreground" data-testid="noise-stats">
-                Background level {formatDb(stats.before)} → {formatDb(stats.after)} ({formatDb(stats.after - stats.before, true)}) · {formatClock(result.dry.length / RNNOISE_RATE)} · {result.channels > 1 ? `${result.channels} channels mixed to mono` : "mono"} · {formatBytes(mixed.blob.size)} WAV
+                Background level {formatDb(stats.before)} → {formatDb(stats.after)} ({formatDb(stats.after - stats.before, true)}) · {formatClock(result.dry[0].length / RNNOISE_RATE)} · {layoutLabel(result)} · saves as {DENOISE_FORMAT_LABEL[format]}
               </p>
             )}
           </div>
@@ -126,16 +190,23 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
   )
 }
 
+function layoutLabel(result: Result) {
+  const kept = result.wet.length
+  if (kept === result.channels) return kept === 1 ? "mono" : "stereo"
+  return `${result.channels} channels mixed to ${kept === 1 ? "mono" : "stereo"}`
+}
+
 const formatDb = (value: number, signed = false) => (Number.isFinite(value) ? `${signed && value > 0 ? "+" : ""}${value.toFixed(0)} dB` : "silent")
 
 /** The cleaned audio at the chosen strength, re-mixed a moment after the slider stops moving. */
 function useDeferredMix(result: Result | null, strength: number) {
-  const [mixed, setMixed] = React.useState<{ samples: Float32Array; blob: Blob; of: Result } | null>(null)
+  const [mixed, setMixed] = React.useState<{ planes: Float32Array[]; blob: Blob; of: Result } | null>(null)
   React.useEffect(() => {
     if (!result) return
     const timer = window.setTimeout(() => {
-      const samples = strength >= 100 ? result.wet : mixDryWet(result.dry, result.wet, strength / 100)
-      setMixed({ samples, blob: new Blob([encodeWav([samples], RNNOISE_RATE)], { type: "audio/wav" }), of: result })
+      const planes = strength >= 100 ? result.wet : result.wet.map((wet, channel) => mixDryWet(result.dry[channel], wet, strength / 100))
+      // A WAV for the "After" player; the download is encoded in the chosen format when it's asked for.
+      setMixed({ planes, blob: new Blob([encodeWav(planes, RNNOISE_RATE)], { type: "audio/wav" }), of: result })
     }, 120)
     return () => window.clearTimeout(timer)
   }, [result, strength])

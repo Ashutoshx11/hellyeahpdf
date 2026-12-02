@@ -7,11 +7,11 @@ export class Denoiser {
   private worker: Worker | null = null
   private reject: ((error: Error) => void) | null = null
 
-  /** Cleans 48 kHz mono samples. The samples are copied, so the page keeps its original. */
-  run(samples: Float32Array, onProgress: (value: number) => void): Promise<Float32Array> {
+  /** Cleans 48 kHz samples, each channel on its own. The samples are copied, so the page keeps its original. */
+  run(channels: Float32Array[], onProgress: (value: number) => void): Promise<Float32Array[]> {
     this.cancel()
     const worker = this.worker = new Worker(new URL("./denoise.worker.ts", import.meta.url), { type: "module", name: "hellyeah-denoise" })
-    return new Promise<Float32Array>((resolve, reject) => {
+    return new Promise<Float32Array[]>((resolve, reject) => {
       this.reject = reject
       const finish = () => {
         if (this.worker === worker) {
@@ -32,8 +32,8 @@ export class Denoiser {
         finish()
         reject(new SpeechError("The browser stopped noise reduction, probably because it ran out of memory. Try a shorter recording."))
       }
-      const copy = samples.slice()
-      worker.postMessage({ samples: copy } satisfies DenoiseRequest, [copy.buffer])
+      const copies = channels.map((channel) => channel.slice())
+      worker.postMessage({ channels: copies } satisfies DenoiseRequest, copies.map((copy) => copy.buffer))
     })
   }
 

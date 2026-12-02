@@ -132,7 +132,7 @@ captions, so it's never used for this.
 
 RNNoise ([`@shiguredo/rnnoise-wasm`](https://github.com/shiguredo/rnnoise-wasm), Apache-2.0, built from
 [xiph/rnnoise](https://github.com/xiph/rnnoise), BSD-3-Clause) runs at 48 kHz in a worker, on 480-sample
-frames at 16-bit scale. Its output lags its input by one frame. The worker shifts the output back
+frames at 16-bit scale, once per channel with its own state. Its output lags its input by one frame. The worker shifts the output back
 ([`processInFrames`](../lib/speech/model/audio.ts)), so the cleaned audio lines up with the original
 sample for sample and has exactly its length.
 
@@ -140,13 +140,19 @@ sample for sample and has exactly its length.
   cleaned audio is not recomputed.
 - **A/B**: two players, and a switch that jumps between them at the same moment.
 - The page shows the background level before and after: the 10th-percentile RMS of 20 ms frames.
-- **Output: mono 48 kHz 16-bit WAV** ([`model/wav.ts`](../lib/speech/model/wav.ts)). Stereo files are
-  mixed to mono. Saving in the original format is planned, not built.
+- **Channels**: mono and stereo are kept as they are. Files with more channels are mixed to stereo by the Web
+  Audio speaker rules (quad, 5.1) or to mono for other layouts
+  ([`keptChannels`](../lib/speech/model/denoise-output.ts)).
+- **Save as**: *Same as the original* (the default: the source's format when it's one below, WAV otherwise), WAV,
+  FLAC, M4A (AAC), MP3 or OGG (Opus), at 48 kHz, encoded by the media engine's `encode-audio` job when Download
+  is pressed, with progress and cancel. Lossy formats use 128 kb/s mono or 192 kb/s stereo (Opus: 96 or
+  128 kb/s). MP3 and FLAC are made by the engine's ffmpeg path, loaded from this site the first time. The
+  "After" player plays a WAV made on the page.
 
 ## Limits
 
 - Speech tools: up to 60 minutes per file (16 kHz mono floats: about 230 MB). Noise Reduction: up to 20 minutes
-  (two 48 kHz copies: about 460 MB). Files over 1 GB are refused before reading, because decoding needs the
+  of mono or 10 of stereo (two 48 kHz copies: about 460 MB). Files over 1 GB are refused before reading, because decoding needs the
   whole file in memory.
 - transformers.js prepares the features for every 30-second window before decoding. Memory grows with length
   (about 1 MB per window) on top of the audio itself.
@@ -161,6 +167,7 @@ sample for sample and has exactly its length.
 
 - `tests/features/speech/speech-model.test.ts` (`npm test`): SRT/VTT/TXT/JSON, opening subtitle files, cue
   edits, the WAV writer/reader, resampling, dry/wet mixing, frame delay compensation, noise floor and model sizes.
+- `tests/features/speech/denoise-output.test.ts`: kept channels, length limits, formats, bitrates and names.
 - `tests/features/speech/burn.test.ts` and `tests/media/captions.test.ts`: the burn job, caption timing, wrapping,
   layout and painting, and that burned-in captions only run on WebCodecs.
 - `tests/browser/speech.spec.ts` (Playwright) covers:
@@ -175,6 +182,8 @@ sample for sample and has exactly its length.
     time the box and the text colour are where the layout says, and between cues the frame is untouched.
     Cancel, and the message for a browser without WebCodecs.
   - Denoise on generated audio: noise down more than 10 dB, length kept, 0% strength equals the original.
+  - Stereo denoise: both channels cleaned on their own (the voice stays on its side), and WAV, FLAC, M4A, MP3 and
+    OGG downloads with the right magic bytes, two channels, 48 kHz and the same length.
   - The phone layout.
 
   Hugging Face responses are kept in `tests/.cache/huggingface/` (gitignored). The first run needs a
