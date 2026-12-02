@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Page, type Route } from "./support/test"
 
 import { backgroundModel, inpaintModel, served, upscaleModel } from "../features/image-tools/onnx-fixtures"
 
