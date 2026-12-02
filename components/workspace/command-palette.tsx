@@ -58,6 +58,9 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
   React.useEffect(() => {
     if (!open) return
     restoreFocus.current = document.activeElement as HTMLElement | null
+    // Focus the search at once so a key pressed straight after opening (ArrowDown, typing) lands in the palette,
+    // and again on the next frame in case the opening click moves focus back to the button.
+    inputRef.current?.focus()
     requestAnimationFrame(() => inputRef.current?.focus())
     return () => restoreFocus.current?.focus?.()
   }, [open])
