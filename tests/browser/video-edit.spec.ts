@@ -361,6 +361,16 @@ test("tool memory: crops, ranges and settings survive leaving the page and a rel
   // Social Formats keeps its preset and focus too.
   await open(page, "/tools/social-resize-video")
   await page.getByRole("button", { name: /^YouTube/ }).click()
+  // The setting is written to IndexedDB straight away; wait for that write to land before reloading.
+  await expect.poll(() => page.evaluate(() => new Promise<string>((resolve) => {
+    const open = indexedDB.open("hell-yeah-pdf-tools")
+    open.onsuccess = () => {
+      const read = open.result.transaction("state").objectStore("state").get("video-social:options")
+      read.onsuccess = () => { resolve(JSON.stringify(read.result ?? null)); open.result.close() }
+      read.onerror = () => { resolve("null"); open.result.close() }
+    }
+    open.onerror = () => resolve("null")
+  }))).toMatch(/youtube/i)
   await page.reload()
   await expect(page.getByRole("button", { name: /^YouTube/ })).toHaveAttribute("aria-pressed", "true")
 })
