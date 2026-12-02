@@ -157,7 +157,6 @@ test("the speech tools work, each with its own page, and open the Audio and Vide
   const forVideo = toolsForFiles([{ name: "clip.mp4", type: "video/mp4" }]).map((tool) => tool.id)
   assert.ok(forVideo.includes("auto-subtitles") && forVideo.includes("speech-to-text"))
   // What isn't built stays planned.
-  for (const id of ["podcast-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
 })
 
 test("the Audio Studio's first tools work on the media engine, each with its own page, and the studio is open", () => {
@@ -171,8 +170,6 @@ test("the Audio Studio's first tools work on the media engine, each with its own
     assert.ok(tool.execution === "local" && tool.engine.includes("webcodecs") && tool.engine.includes("ffmpeg") && tool.requires.includes("web-workers"), tool.id)
   }
   assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, 3, "listed once, not also as planned")
-  // The rest of the studio is still on the roadmap, with no page.
-  for (const id of ["podcast-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
   assert.equal(studios.find((studio) => studio.id === "audio")?.status, "available")
   assert.equal(getWorkspaceRoute("/audio")?.planned, undefined)
   assert.equal(searchTools("convert audio")[0].id, "compress-audio")
@@ -204,6 +201,24 @@ test("the Video Editor is a working timeline tool with its own page, in the Vide
   assert.equal(searchTools("video editor")[0].id, "video-editor")
   const forMix = toolsForFiles([{ name: "a.mp4", type: "video/mp4" }, { name: "song.mp3", type: "audio/mpeg" }, { name: "logo.png", type: "image/png" }]).map((item) => item.id)
   assert.ok(forMix.includes("video-editor"))
+})
+
+test("the Podcast Editor works, with its own page in the Audio Studio, and is no longer planned", () => {
+  const matches = tools.filter((tool) => tool.id === "podcast-editor")
+  assert.equal(matches.length, 1, "listed once, not also as planned")
+  const tool = matches[0]
+  assert.equal(tool.status, "available")
+  assert.equal(tool.studio, "audio")
+  assert.equal(tool.route, "/tools/podcast-editor")
+  assert.equal(getWorkspaceRoute("/tools/podcast-editor")?.kind, "tool")
+  assert.equal(getWorkspaceRoute("/tools/podcast-editor")?.planned, undefined)
+  assert.equal(getWorkspaceRoute("/tools/podcast-editor")?.studio, "audio")
+  assert.equal(studioForPath("/tools/podcast-editor"), "audio")
+  assert.ok(studioTools("audio").some((item) => item.id === "podcast-editor"))
+  assert.ok(tool.execution === "local" && tool.requires.includes("web-workers") && tool.engine.includes("webcodecs"))
+  assert.equal(searchTools("podcast")[0].id, "podcast-editor")
+  assert.equal(searchTools("audiogram")[0].id, "podcast-editor")
+  assert.ok(toolsForFiles([{ name: "interview.wav", type: "audio/wav" }]).some((item) => item.id === "podcast-editor"))
 })
 
 test("pages know their studio", () => {
