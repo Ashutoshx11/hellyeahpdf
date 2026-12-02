@@ -9,7 +9,8 @@ import { MediaCancelledError } from "@/lib/media/model/errors"
 import type { MediaPath, MediaProbe, MediaStage, PcmAudio } from "@/lib/media/model/types"
 
 import type { Analysis } from "@/lib/audio/analysis"
-import { CHUNK_SECONDS, type AudioFormat } from "../model/jobs"
+import { alignedChunks } from "@/lib/audio/chunks"
+import type { AudioFormat } from "../model/jobs"
 import type { Placement } from "@/lib/audio/render"
 import type { AudioWorkerReply, AudioWorkerRequest } from "./audio-protocol"
 
@@ -83,20 +84,9 @@ export class AudioJob {
   }
 }
 
-const buffers = (pcm: PcmAudio) => pcm.channels.map((channel) => channel.buffer as ArrayBuffer)
+export { alignedChunks }
 
-/**
- * Back-to-back ranges from `start` to `end`, each starting on a whole sample at `rate`, so pieces decoded
- * separately join without a sample lost or doubled.
- */
-export function alignedChunks(start: number, end: number, rate: number, chunk = CHUNK_SECONDS) {
-  const first = Math.floor(start * rate)
-  const last = Math.ceil(end * rate)
-  const step = Math.round(chunk * rate)
-  const ranges: { start: number; end: number; frame: number }[] = []
-  for (let frame = first; frame < last; frame += step) ranges.push({ start: frame / rate, end: Math.min(last, frame + step) / rate, frame })
-  return ranges.length ? ranges : [{ start: first / rate, end: last / rate, frame: first }]
-}
+const buffers = (pcm: PcmAudio) => pcm.channels.map((channel) => channel.buffer as ArrayBuffer)
 
 /** Waveform peaks, the RMS envelope and loudness of a whole file, read a minute at a time. */
 export async function analyseFile(job: AudioJob, file: File, probe: MediaProbe, report: Report): Promise<Analysis> {
