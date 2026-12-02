@@ -4,9 +4,10 @@ import { PDFDocument, PDFName, degrees, rgb, type PDFEmbeddedPage, type PDFPage 
 import { DocumentJobError, type DocumentArtifact, type PagesPerSheet, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource, type SheetSize } from "../contracts.ts"
 import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
+import type { PageExtrasRequest } from "./pdf-lib-page-extras.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
-type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" | "pdf.recolor" | "pdf.mark-changes" | "pdf.place-images" }>
+type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" | "pdf.recolor" | "pdf.mark-changes" | "pdf.place-images" | PageExtrasRequest["operation"] }>
 
 const a4: [number, number] = [595.28, 841.89]
 const letter: [number, number] = [612, 792]
