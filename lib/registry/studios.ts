@@ -26,7 +26,7 @@ export const studios: Studio[] = [
  * gets a hub page once it has tools that work.
  */
 export const categories: Category[] = [
-  { id: "scan-workflow", studio: "pdf", name: "Scan & Workflow", description: "Capture documents, run OCR, and automate repeatable PDF workflows.", icon: "PiScan", route: "/tools/scan-workflow" },
+  { id: "scan-workflow", studio: "pdf", name: "Scan & Workflow", description: "Capture paper documents and make scans searchable with OCR.", icon: "PiScan", route: "/tools/scan-workflow" },
   { id: "page-management", studio: "pdf", name: "Page Management", description: "Merge, split, reorder, rotate, and organize pages with precision.", icon: "PiFiles", route: "/tools/page-management" },
   { id: "edit-annotate", studio: "pdf", name: "Edit & Annotate", description: "Edit PDF content, add notes, highlight text, and collect feedback.", icon: "PiPencilLine", route: "/tools/edit-annotate" },
   { id: "create-convert-pdf", studio: "pdf", name: "Create & Convert to PDF", shortName: "Create & Convert → PDF", description: "Build PDFs from documents, images, spreadsheets, and presentations.", icon: "PiFilePlus", route: "/tools/create-convert-pdf" },
@@ -54,6 +54,8 @@ export const categories: Category[] = [
 
   { id: "motion-animate", studio: "motion", name: "Animate", description: "Keyframes, animated text, logos and SVGs.", icon: "PiSparkle" },
   { id: "motion-templates", studio: "motion", name: "Templates & Lottie", description: "Lottie editing, backgrounds and reusable motion.", icon: "PiPath" },
+
+  { id: "workflow-build", studio: "workflow", name: "Build & Run", description: "Chain tools into workflows and run them on many files.", icon: "PiTreeStructure" },
 
   { id: "collaborate-share", studio: "files", name: "Collaborate & Share", description: "Send documents to other people and devices, privately.", icon: "PiUsersThree", route: "/tools/collaborate-share" },
 ]

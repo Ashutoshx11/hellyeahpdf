@@ -52,6 +52,20 @@ test("a studio is marked available exactly when it has a working tool", () => {
   assert.deepEqual(studioTools("workflow").map((tool) => tool.id), ["workflow-builder"])
 })
 
+test("the Workflow Builder belongs to Workflow Studio, not PDF Studio", () => {
+  const builder = tools.find((tool) => tool.id === "workflow-builder")!
+  assert.equal(builder.studio, "workflow")
+  assert.equal(builder.category, "workflow-build")
+  assert.equal(categories.find((category) => category.id === builder.category)?.studio, "workflow")
+  assert.equal(builder.route, "/tools/workflow-builder")
+  assert.equal(studioForPath("/tools/workflow-builder"), "workflow")
+  assert.equal(studioForPath("/workflow"), "workflow")
+  assert.equal(getWorkspaceRoute("/tools/workflow-builder")?.studio, "workflow")
+  assert.equal(getWorkspaceRoute("/workflow")?.planned, undefined)
+  assert.ok(!studioTools("pdf").some((tool) => tool.id === "workflow-builder"), "not listed in PDF Studio")
+  assert.equal(searchTools("workflow")[0].id, "workflow-builder")
+})
+
 test("the Image Studio tools work, each with its own page, and the studio is open", () => {
   const batchIds = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
   const aiIds = ["remove-background", "upscale-image", "remove-object"]
