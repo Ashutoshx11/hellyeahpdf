@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { expect, test, type Download, type Page } from "@playwright/test"
+import { expect, test, type Download, type Page } from "./support/test"
 import JSZip from "jszip"
 
 import { makeVideo, probe, serveMediabunny, type VideoSpec } from "./support/media"
