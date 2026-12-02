@@ -324,7 +324,7 @@ test("save and reopen a .hyvideo project; damaged projects are refused with the 
   await expect(page.getByTestId("editor-notice")).toContainText("isn’t a Video Editor project")
   // A clip sped past what the engine allows.
   const json = JSON.parse(await zip.file("project.json")!.async("string"))
-  json.project.tracks.find((track: { kind: string }) => track.kind === "video" && (track as { clips: unknown[] }).clips.length > 1).clips[0].speed = 10
+  json.project.tracks.find((track: { kind: string; clips: { speed: number }[] }) => track.kind === "video" && track.clips.length > 1).clips[0].speed = 10
   zip.file("project.json", JSON.stringify(json))
   const damaged = await zip.generateAsync({ type: "nodebuffer" })
   await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "damaged.hyvideo", mimeType: "application/zip", buffer: damaged })
