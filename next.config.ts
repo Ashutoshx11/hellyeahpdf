@@ -21,6 +21,17 @@ const nextConfig: NextConfig = {
   // Scoped to the converter page and its engine files so pop-ups and other pages are unaffected.
   headers: async () => [
     {
+      // Engine files are copied into folders named after their pinned package version (scripts/sync-*-assets.mjs),
+      // so a URL never changes content: browsers may keep them for a year without asking again.
+      // Bumping a package (including @tesseract.js-data, which lives under the tesseract.js version) must change the folder.
+      source: "/:engine(pdfjs|qpdf|embedpdf|libreoffice|harfbuzz|tesseract)/:version(\\d+\\.\\d+\\.\\d+)/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    },
+    {
+      source: "/fonts/:family/:version(\\d+\\.\\d+\\.\\d+)/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    },
+    {
       source: "/tools/office-to-pdf",
       headers: [
         { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
