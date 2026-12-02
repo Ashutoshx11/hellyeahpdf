@@ -149,7 +149,7 @@ test("leaving the route releases the preview and transform workers", async ({ pa
   await renderedPage(page)
   await downloadedPdf(page, () => page.getByRole("button", { name: "Rotate & download", exact: true }).click())
   await renderedPage(page)
-  await page.getByRole("link", { name: "Dashboard", exact: true }).first().click()
+  await page.getByRole("navigation", { name: "Studios" }).getByRole("link", { name: "Home", exact: true }).click()
   await expect.poll(() => page.evaluate(() => Object.values(window.__workers).reduce((sum, count) => sum + count, 0))).toBe(0)
 })
 

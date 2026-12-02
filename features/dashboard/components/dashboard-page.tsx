@@ -186,18 +186,6 @@ export function DashboardContent() {
   const [activeCategory, setActiveCategory] = React.useState<Category>("All")
   const searchRef = React.useRef<HTMLInputElement>(null)
 
-  React.useEffect(() => {
-    function focusSearch(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        searchRef.current?.focus()
-      }
-    }
-
-    window.addEventListener("keydown", focusSearch)
-    return () => window.removeEventListener("keydown", focusSearch)
-  }, [])
-
   const normalizedQuery = query.trim().toLowerCase()
   const visibleTools = professionalTools.filter((tool) => {
     const isInCategory = activeCategory === "All" || tool.category === activeCategory

@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test"
+
+test("the studio rail marks the current studio and the sidebar follows it", async ({ page }) => {
+  await page.goto("/tools/merge-pdfs")
+  const rail = page.getByRole("navigation", { name: "Studios" })
+  await expect(rail.getByRole("link", { name: "PDF Studio", exact: true })).toHaveAttribute("data-active", "true")
+  await expect(page.getByRole("complementary", { name: "PDF Studio tools" })).toBeVisible()
+
+  // A planned studio is reachable, says so, and lists nothing as working.
+  await rail.getByRole("link", { name: "Video Studio (planned)" }).click()
+  await expect(page).toHaveURL(/\/video$/)
+  await expect(rail.getByRole("link", { name: "Video Studio (planned)" })).toHaveAttribute("data-active", "true")
+  await expect(page.getByRole("complementary", { name: "Video Studio tools" }).getByText("Planned").first()).toBeVisible()
+
+  // Home shows every studio in the sidebar.
+  await rail.getByRole("link", { name: "Home", exact: true }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole("complementary", { name: "Workspace" }).getByRole("link", { name: /PDF Studio/ })).toBeVisible()
+})
+
+test("Ctrl+K searches every tool and opens the one you pick with the keyboard", async ({ page }) => {
+  await page.goto("/dashboard")
+  await expect(page.getByRole("navigation", { name: "Studios" })).toBeVisible()
+  await page.keyboard.press("Control+k")
+  const palette = page.getByRole("dialog", { name: "Search everything" })
+  await expect(palette).toBeVisible()
+  // Empty search offers studios and actions.
+  await expect(palette.getByRole("option", { name: /Image Studio/ })).toBeVisible()
+
+  const input = palette.getByRole("combobox")
+  await expect(input).toBeFocused()
+  await input.fill("split")
+  await expect(palette.getByRole("option").first()).toContainText("Split PDF")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/tools\/split-pdf$/)
+  await expect(palette).toHaveCount(0)
+
+  // Arrow keys move the selection, Escape closes, and nothing matches nonsense.
+  await page.keyboard.press("Control+k")
+  await input.fill("zzzz-nothing")
+  await expect(palette.getByText(/Nothing matches/)).toBeVisible()
+  await input.fill("theme")
+  await expect(palette.getByRole("option", { name: /Switch to (dark|light) theme/ })).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("Escape")
+  await expect(palette).toHaveCount(0)
+
+  // The rail's search button opens it too.
+  await page.getByRole("navigation", { name: "Studios" }).getByRole("button", { name: "Search everything" }).click()
+  await expect(palette).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  await expect(palette.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true")
+})
+
+test("Ctrl+B hides the sidebar and Ctrl+Shift+B hides all navigation", async ({ page }) => {
+  await page.goto("/tools/merge-pdfs")
+  const rail = page.getByRole("navigation", { name: "Studios" })
+  const toggle = rail.getByRole("button", { name: /sidebar/ })
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+
+  await page.keyboard.press("Control+b")
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(page.locator("aside[inert]")).toHaveCount(1)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+
+  await page.keyboard.press("Control+Shift+B")
+  const restore = page.getByRole("button", { name: "Show navigation" })
+  await expect(restore).toBeVisible()
+  await expect(rail).not.toBeInViewport()
+  await restore.click()
+  await expect(restore).toHaveCount(0)
+  await expect(rail).toBeInViewport()
+})
+
+test("on a phone the rail and sidebar open together as a drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/tools/merge-pdfs")
+  await page.getByRole("button", { name: "Open navigation" }).click()
+  const rail = page.getByRole("navigation", { name: "Studios" })
+  await expect(rail).toBeInViewport()
+  await expect(page.getByRole("complementary", { name: "PDF Studio tools" })).toBeInViewport()
+
+  await rail.getByRole("link", { name: "File Utilities" }).click()
+  await expect(page).toHaveURL(/\/files$/)
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible()
+  await expect(rail).not.toBeInViewport()
+})

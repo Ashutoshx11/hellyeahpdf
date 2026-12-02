@@ -11,7 +11,7 @@ async function pdf(name: string, pages: number) {
 
 /** Leaves for the dashboard inside the app, then comes back the way a user would, with Back. */
 async function stepAwayAndBack(page: Page, path: string) {
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click()
+  await page.getByRole("navigation", { name: "Studios" }).getByRole("link", { name: "Home", exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`${path}$`))
