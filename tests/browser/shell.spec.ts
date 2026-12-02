@@ -20,10 +20,12 @@ test("the studio rail marks the current studio and the sidebar follows it", asyn
 
 test("Ctrl+K searches every tool and opens the one you pick with the keyboard", async ({ page }) => {
   await page.goto("/dashboard")
-  await expect(page.getByRole("navigation", { name: "Studios" })).toBeVisible()
-  await page.keyboard.press("Control+k")
   const palette = page.getByRole("dialog", { name: "Search everything" })
-  await expect(palette).toBeVisible()
+  // The rail is server-rendered, so it shows before the shortcut is listening: retry until it opens.
+  await expect(async () => {
+    if (!(await palette.isVisible())) await page.keyboard.press("Control+k")
+    await expect(palette).toBeVisible({ timeout: 1000 })
+  }).toPass()
   // Empty search offers studios and actions.
   await expect(palette.getByRole("option", { name: /Image Studio/ })).toBeVisible()
 
@@ -56,6 +58,11 @@ test("Ctrl+B hides the sidebar and Ctrl+Shift+B hides all navigation", async ({ 
   const rail = page.getByRole("navigation", { name: "Studios" })
   const toggle = rail.getByRole("button", { name: /sidebar/ })
   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  // Wait for React to attach the shortcut before pressing it.
+  await page.waitForFunction(() => {
+    const button = document.querySelector('nav[aria-label="Studios"] button')
+    return Boolean(button && Object.keys(button).some((key) => key.startsWith("__reactProps")))
+  })
 
   await page.keyboard.press("Control+b")
   await expect(toggle).toHaveAttribute("aria-pressed", "false")

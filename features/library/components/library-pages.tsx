@@ -4,6 +4,9 @@ import { useSyncExternalStore } from "react"
 import Link from "next/link"
 import { PiArrowUpRight, PiClockCounterClockwise, PiStar, PiTrash } from "react-icons/pi"
 
+import { ToolCard } from "@/components/registry/tool-card"
+import { toolGridClassName } from "@/components/workspace/page-layout"
+import { toolForRoute } from "@/lib/registry"
 import { getWorkspaceRoute, type WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import {
   clearHistory, historyEnabledSnapshot, historySnapshot, parseHistory, parseStarred, setHistoryEnabled, starredSnapshot, subscribeToLibrary, toggleStarred,
@@ -38,16 +41,21 @@ export function StarredPage({ route }: { route: WorkspaceRoute }) {
     <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
       <Header route={route} />
       {tools.length ? (
-        <ul className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {tools.map((tool) => (
-            <li key={tool.path} className="placeholder-panel group relative flex flex-col rounded-2xl p-5">
-              <Link href={tool.path} className="flex items-start justify-between gap-3 text-sm font-medium after:absolute after:inset-0">
-                {tool.title}<PiArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
-              </Link>
-              <span className="mt-2 text-xs leading-5 text-muted-foreground">{tool.description}</span>
-              <button type="button" onClick={() => toggleStarred(tool.path)} aria-label={`Remove ${tool.title} from Starred`} className="relative z-10 mt-4 w-fit text-[11px] font-medium text-muted-foreground hover:text-foreground">Remove</button>
-            </li>
-          ))}
+        <ul className={`mt-10 ${toolGridClassName}`}>
+          {tools.map((tool) => {
+            const registered = toolForRoute(tool.path)
+            return (
+              <li key={tool.path}>
+                <ToolCard
+                  name={tool.title}
+                  description={tool.description}
+                  icon={registered?.icon ?? PiStar}
+                  href={tool.path}
+                  action={<button type="button" onClick={() => toggleStarred(tool.path)} aria-label={`Remove ${tool.title} from Starred`} className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur hover:text-foreground">Remove</button>}
+                />
+              </li>
+            )
+          })}
         </ul>
       ) : (
         <Empty icon={PiStar} title="No starred tools yet" text="Open a tool and press the star in the top bar to keep it here." />
