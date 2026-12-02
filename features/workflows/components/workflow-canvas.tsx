@@ -23,6 +23,7 @@ import {
   NODE_KINDS, NODE_SPECS, canConnect, createNode, forStorage, fromListRecipe, graphProblems, parseGraph, runWorkflow, starterGraph,
   type GraphProblem, type NodeCategory, type NodeKind, type NodeStatus, type WorkflowGraph, type WorkflowNode, type WorkflowOutput,
 } from "../model/workflow-graph"
+import { ActionButton } from "@/components/ui/action-button"
 
 const STORAGE_KEY = "hell-yeah-pdf-workflow-graphs"
 const LEGACY_KEY = "hell-yeah-pdf-pdf-recipes"
@@ -511,9 +512,9 @@ function Canvas({ title }: { title: React.ReactNode }) {
 
 function ToolbarButton({ icon: Icon, label, onClick, disabled = false, primary = false }: { icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; primary?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold disabled:opacity-40 ${primary ? "bg-primary text-primary-foreground hover:opacity-90" : "border border-border/80 hover:bg-accent dark:border-white/10"}`}>
+    <ActionButton tone={primary ? "primary" : "secondary"} size="sm" onClick={onClick} disabled={disabled} contentClassName="gap-1.5 px-2.5">
       <Icon className="size-3.5" aria-hidden="true" /> {label}
-    </button>
+    </ActionButton>
   )
 }
 
@@ -535,11 +536,11 @@ function Overview({ problems, outputs, onDownload, statuses, graph }: { problems
         <div className="space-y-2 border-t border-border pt-3" role="status">
           <p className="font-medium">Results</p>
           {outputs.map((output) => (
-            <button key={output.nodeId} type="button" onClick={() => onDownload(output)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-background/40 px-3 py-2 text-left hover:bg-accent">
+            <ActionButton key={output.nodeId} tone="secondary" size="md" onClick={() => onDownload(output)} className="w-full" contentClassName="justify-start text-left">
               <Download className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">Download {output.fileName}.{output.files.length === 1 ? "pdf" : "zip"}</span>
               <span className="text-[10px] text-muted-foreground">{output.files.length} file{output.files.length === 1 ? "" : "s"}</span>
-            </button>
+            </ActionButton>
           ))}
         </div>
       )}
@@ -635,9 +636,9 @@ function NodeSettings({ node, files, disabled, reading, status, problem, output,
       {problem && <p className="flex gap-1.5 text-[11px] leading-4 text-amber-700 dark:text-amber-300"><CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{problem}</p>}
       {status && <p className="text-[11px] text-muted-foreground" role="status">{statusLabel[status.status]}{status.detail ? ` · ${status.detail}` : ""}{status.error ? ` — ${status.error}` : ""}</p>}
       {output && (
-        <button type="button" onClick={() => onDownload(output)} className="flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-primary text-xs font-semibold text-primary-foreground">
+        <ActionButton size="md" onClick={() => onDownload(output)} className="w-full">
           <Download className="size-3.5" aria-hidden="true" /> Download {output.files.length === 1 ? "PDF" : `${output.files.length} files (ZIP)`}
-        </button>
+        </ActionButton>
       )}
     </div>
   )

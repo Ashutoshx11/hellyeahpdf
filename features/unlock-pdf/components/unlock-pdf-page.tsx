@@ -10,6 +10,7 @@ import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 
 type Status = "waiting" | "working" | "unlocked" | "not-locked" | "skipped" | "failed"
 type Item = { id: string; file: File; status: Status; output?: File; pageCount?: number; error?: string }
@@ -115,9 +116,9 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
               <p className="mt-1 text-xs text-muted-foreground">{items.length ? `${items.length} PDF${items.length === 1 ? "" : "s"}` : "Add PDFs; you’ll be asked for a password only if one is needed."}</p>
             </div>
             {items.length > 0 && (
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={running} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-40">
+              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}>
                 <Upload className="size-4" aria-hidden="true" /> Add PDFs
-              </button>
+              </ActionButton>
             )}
           </div>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
@@ -136,7 +137,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
                 <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><LockKeyholeOpen className="size-6" aria-hidden="true" /></span>
                 <span className="mt-5 text-base font-medium text-foreground">Drop locked PDFs here</span>
                 <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose up to 30 from this device</span>
-                <span className="mt-5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Choose PDFs</span>
+                <ActionLabel className="mt-5">Choose PDFs</ActionLabel>
               </button>
             </div>
           ) : (
@@ -169,9 +170,9 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
             <li>For password-protected PDFs, you’ll be asked for the password. It’s used once and never saved.</li>
             <li>Other tools unlock files the same way, so you only need this page to keep an unlocked copy.</li>
           </ul>
-          <button type="button" onClick={() => void downloadAll()} disabled={!unlocked.length || running} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+          <ActionButton onClick={() => void downloadAll()} disabled={!unlocked.length || running} className="mt-6 w-full">
             <Download className="size-4" aria-hidden="true" /> {unlocked.length > 1 ? `Download ${unlocked.length} PDFs (ZIP)` : "Download unlocked PDF"}
-          </button>
+          </ActionButton>
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />

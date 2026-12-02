@@ -15,6 +15,7 @@ import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
 import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Side = "original" | "revised"
 type Rect = [number, number, number, number]
@@ -213,9 +214,9 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
                 </ol>
               )}
               <div className="grid gap-2">
-                <button type="button" onClick={() => void downloadMarked()} disabled={!exportMarks.length || exporting} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+                <ActionButton size="md" onClick={() => void downloadMarked()} disabled={!exportMarks.length || exporting}>
                   {exporting ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />} Download marked-up copy
-                </button>
+                </ActionButton>
                 <button type="button" onClick={downloadReport} disabled={!list.length} className="h-9 rounded-xl border border-border text-xs font-medium hover:bg-accent disabled:opacity-35">Download list of changes (.txt)</button>
               </div>
               <p className="text-[10px] leading-4 text-muted-foreground">The marked-up copy is the revised PDF with new words highlighted and notes where words were removed, as comments any PDF reader can show or delete.</p>

@@ -8,6 +8,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 
 type SelectedImage = { id: string; file: File; previewUrl: string }
 type PageSize = Extract<PdfJobRequest, { operation: "pdf.from-images" }>["pageSize"]
@@ -134,9 +135,9 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
               </p>
             </div>
             {images.length > 0 && (
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={isProcessing} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-40">
+              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={isProcessing}>
                 <Plus className="size-4" aria-hidden="true" /> Add images
-              </button>
+              </ActionButton>
             )}
           </div>
 
@@ -165,7 +166,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
                 </span>
                 <span className="mt-5 text-base font-medium text-foreground">Drop images here</span>
                 <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose up to {IMAGE_LIMITS.maximumFiles} from this device</span>
-                <span className="mt-5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Choose images</span>
+                <ActionLabel className="mt-5">Choose images</ActionLabel>
                 <span className="mt-4 text-[10px] text-muted-foreground">Maximum 50 MB per image · phone photos keep their orientation</span>
               </button>
             </div>
@@ -210,15 +211,14 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
 
-          <button
-            type="button"
+          <ActionButton
             onClick={() => void convert()}
             disabled={!images.length || isProcessing}
-            className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+            className="mt-6 w-full"
           >
             {isProcessing ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
             {isProcessing ? "Working…" : "Create PDF"}
-          </button>
+          </ActionButton>
 
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {output && !error && (

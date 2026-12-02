@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -223,12 +224,12 @@ export function ScanDocumentPage() {
               <p className="mt-1 text-xs text-muted-foreground">{pages.length ? `${pages.length} page${pages.length === 1 ? "" : "s"} ready` : "JPG, PNG, or WebP"}</p>
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => cameraInputRef.current?.click()} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-accent">
+              <ActionButton tone="secondary" size="md" onClick={() => cameraInputRef.current?.click()}>
                 <Camera className="size-4" aria-hidden="true" /> Capture
-              </button>
-              <button type="button" onClick={() => uploadInputRef.current?.click()} className="flex h-9 items-center gap-2 rounded-xl bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90">
+              </ActionButton>
+              <ActionButton size="md" onClick={() => uploadInputRef.current?.click()}>
                 <Plus className="size-4" aria-hidden="true" /> Add pages
-              </button>
+              </ActionButton>
             </div>
           </div>
 
@@ -310,15 +311,14 @@ export function ScanDocumentPage() {
             <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground">{pages.length}</span></p>
           </div>
 
-          <button
-            type="button"
+          <ActionButton
             onClick={exportPdf}
             disabled={!pages.length || isExporting}
-            className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+            className="mt-6 w-full"
           >
             {isExporting ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
             {isExporting ? "Creating PDF…" : "Download PDF"}
-          </button>
+          </ActionButton>
           {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
         </aside>
       </div>

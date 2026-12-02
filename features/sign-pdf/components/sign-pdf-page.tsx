@@ -16,6 +16,7 @@ import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import { INK_COLOURS, SIGNATURE_FONTS, trimmedPng, typedSignature, uploadedSignature, type SignatureFont, type SignaturePicture } from "@/lib/document-runtime/sign/signature-image"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Signature = SignaturePicture & { id: string }
 /** A signature on a page; the box is left, top, width, height as fractions of the page as shown. */
@@ -240,9 +241,9 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 
           <div className="space-y-2 border-t border-border pt-4">
             <p className="text-xs" role="status">{placements.length ? `${placements.length} signature${placements.length === 1 ? "" : "s"} on ${pagesSigned} page${pagesSigned === 1 ? "" : "s"}` : "No signatures placed yet."}</p>
-            <button type="button" onClick={() => void sign()} disabled={!source || !placements.length || Boolean(busy)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+            <ActionButton onClick={() => void sign()} disabled={!source || !placements.length || Boolean(busy)} className="w-full">
               {busy === "signing" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Sign & download
-            </button>
+            </ActionButton>
             {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
             {result && !error && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5 text-[11px]" role="status">
@@ -336,7 +337,7 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
         <>
           <DrawPad ref={pad} colour={colour} />
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button type="button" onClick={() => pad.current?.clear()} className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs hover:bg-accent"><Eraser className="size-3.5" aria-hidden="true" /> Clear</button>
+            <ActionButton tone="secondary" size="md" onClick={() => pad.current?.clear()}><Eraser className="size-3.5" aria-hidden="true" /> Clear</ActionButton>
             <button type="button" disabled={working} onClick={() => void create(async () => pad.current ? trimmedPng(pad.current.canvas()) : null, "Draw your signature in the box first.")} className="h-9 rounded-xl border border-border text-xs font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
           </div>
         </>

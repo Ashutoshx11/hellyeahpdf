@@ -15,6 +15,7 @@ import { takeHandedOffFile } from "@/lib/workspace/open-file"
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
 import { createRedactionTracker } from "../model/redaction-tracker"
+import { ActionButton } from "@/components/ui/action-button"
 
 
 // Minimal views of the EmbedPDF plugins this screen calls.
@@ -239,10 +240,10 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background/40 px-3 text-xs font-semibold hover:bg-accent disabled:opacity-40">
             <RefreshCw className="size-3.5" aria-hidden="true" /> Open another PDF
           </button>
-          <button type="button" onClick={() => void save()} disabled={status !== "ready"} className="flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+          <ActionButton size="md" onClick={() => void save()} disabled={status !== "ready"}>
             {status === "saving" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
             {status === "saving" ? "Saving…" : pendingCount > 0 ? "Apply redactions & download" : "Download edited PDF"}
-          </button>
+          </ActionButton>
         </div>
       ) : null}
 
