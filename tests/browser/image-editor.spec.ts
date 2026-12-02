@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Download, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Download, type Locator, type Page } from "./support/test"
 
 // The Image Editor end to end: a design made of a generated image, text and shapes is reordered, hidden,
 // faded and blended, undone and redone, then exported and checked pixel by pixel against the composition

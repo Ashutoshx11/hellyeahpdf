@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "./support/test"
 import { PDFDocument } from "pdf-lib"
 
 async function pdf(name: string, pages: number, width = 200) {

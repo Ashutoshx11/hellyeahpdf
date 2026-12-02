@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./support/test"
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib"
 
 declare global {

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./support/test"
 import { Document, HeadingLevel, Packer, Paragraph } from "docx"
 
 async function wordFile() {

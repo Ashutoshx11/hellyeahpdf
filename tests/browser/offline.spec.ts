@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join } from "node:path"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./support/test"
 import { PDFDocument } from "pdf-lib"
 
 const load = createRequire(join(process.cwd(), "package.json"))

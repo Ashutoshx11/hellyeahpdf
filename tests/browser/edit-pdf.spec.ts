@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./support/test"
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from "pdf-lib"
 
 /** A two-page PDF that names "Asha Traders" on page 1, in its title and in a comment. */

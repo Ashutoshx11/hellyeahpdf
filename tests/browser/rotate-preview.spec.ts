@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join } from "node:path"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./support/test"
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib"
 
 declare global {
@@ -124,12 +124,12 @@ test("a malformed PDF stays attached to its row and a replacement recovers", asy
 })
 
 test("cancel stops an active rotation, keeps the file and a retry succeeds", async ({ page }) => {
-  await picker(page).setInputFiles({ name: "long.pdf", mimeType: "application/pdf", buffer: await fixture(Array.from({ length: 4000 }, () => 0)) })
-  await expect(page.getByText("4000 pages · ", { exact: false }).first()).toBeVisible()
+  await picker(page).setInputFiles({ name: "long.pdf", mimeType: "application/pdf", buffer: await fixture(Array.from({ length: 20000 }, () => 0)) })
+  await expect(page.getByText("20000 pages · ", { exact: false }).first()).toBeVisible()
   let downloads = 0
   page.on("download", () => { downloads++ })
   await page.getByRole("button", { name: "Rotate & download", exact: true }).click()
-  await expect(page.getByRole("status").filter({ hasText: /Rotated \d+ of 4000 pages|Writing rotated PDF|Checking rotated PDF/ })).toBeVisible()
+  await expect(page.getByRole("status").filter({ hasText: /Rotated \d+ of 20000 pages|Writing rotated PDF|Checking rotated PDF/ })).toBeVisible()
   await page.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(page.getByRole("status").filter({ hasText: "Cancelled. Your file is still selected." })).toBeVisible()
   await expect(page.getByRole("button", { name: /^Download again/ })).toHaveCount(0)
