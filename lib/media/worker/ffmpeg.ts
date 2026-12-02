@@ -34,7 +34,7 @@ type Core = {
 let core: Promise<Core> | null = null
 
 /** Downloads the 31 MB core once per worker, reporting progress, then compiles it. */
-function loadCore(report: Report) {
+export function loadCore(report: Report) {
   core ??= (async () => {
     const urls = ffmpegCoreUrls(self.location.origin)
     const response = await fetch(urls.wasm)
@@ -63,7 +63,7 @@ function loadCore(report: Report) {
   return core
 }
 
-const extensionOf = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? ""
+export const extensionOf = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? ""
 
 /** Runs ffmpeg with the file mounted at /in/<name>, collecting its log and turning `time=` into progress. */
 async function run(file: Blob & { name?: string }, args: (input: string) => string[], options: { report: Report; duration: number; loading: Report }) {
@@ -89,7 +89,7 @@ async function run(file: Blob & { name?: string }, args: (input: string) => stri
   }
 }
 
-async function take(path: string) {
+export async function take(path: string) {
   const ffmpeg = await core!
   try {
     return ffmpeg.FS.readFile(path)
@@ -98,7 +98,7 @@ async function take(path: string) {
   }
 }
 
-function failed(log: string): never {
+export function failed(log: string): never {
   if (/Invalid data found|could not find codec parameters|moov atom not found|EBML header parsing failed/i.test(log)) throw new MediaReadError()
   throw new MediaJobError("This file couldn’t be converted. It may be damaged or use a codec the compatibility engine doesn’t have.")
 }

@@ -27,7 +27,7 @@ export class NeedsFallback extends Error {
   }
 }
 
-const openInput = (file: Blob) => new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+export const openInput = (file: Blob) => new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
 
 const FORMAT_NAMES: Record<string, string> = {
   mp4: "mp4", "quicktime file format": "mov", webm: "webm", matroska: "mkv", mp3: "mp3", wave: "wav", ogg: "ogg", adts: "aac", flac: "flac", "mpeg-ts": "ts", "mpeg transport stream": "ts",
@@ -90,7 +90,7 @@ export async function probeWithMediabunny(file: Blob): Promise<MediaProbe | null
 }
 
 /** A streaming target whose writes become blob parts, so the result never needs one big buffer. */
-function blobTarget() {
+export function blobTarget() {
   const writer = new ChunkWriter()
   const target = new StreamTarget(new WritableStream<StreamTargetChunk>({ write: (chunk) => writer.write(chunk.position, chunk.data) }), { chunked: true })
   return { target, blob: (type: string) => new Blob(writer.take(), { type }) }
@@ -107,7 +107,7 @@ function outputFormat(container: OutputContainer): OutputFormat {
 let aacRegistered: Promise<void> | null = null
 
 /** Browsers without an AAC encoder (Firefox, Chromium on Linux) get Mediabunny's WebAssembly one. */
-function ensureAac() {
+export function ensureAac() {
   aacRegistered ??= (async () => {
     if (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48_000, bitrate: 128_000 })) return
     const { registerAacEncoder } = await import("@mediabunny/aac-encoder")
