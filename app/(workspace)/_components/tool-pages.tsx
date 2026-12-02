@@ -55,3 +55,6 @@ export const TrimVideoPage = dynamic(() => import("@/features/video-tools/compon
 export const MergeVideosPage = dynamic(() => import("@/features/video-tools/components/merge-videos-page").then((m) => m.MergeVideosPage))
 export const VideoSpeedPage = dynamic(() => import("@/features/video-tools/components/video-speed-page").then((m) => m.VideoSpeedPage))
 export const SocialResizePage = dynamic(() => import("@/features/video-tools/components/social-resize-page").then((m) => m.SocialResizePage))
+export const CompressAudioPage = dynamic(() => import("@/features/audio-tools/components/compress-audio-page").then((m) => m.CompressAudioPage))
+export const TrimAudioPage = dynamic(() => import("@/features/audio-tools/components/trim-audio-page").then((m) => m.TrimAudioPage))
+export const RemoveSilencePage = dynamic(() => import("@/features/audio-tools/components/remove-silence-page").then((m) => m.RemoveSilencePage))

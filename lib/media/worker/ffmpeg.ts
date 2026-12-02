@@ -7,8 +7,8 @@
 import { ffmpegCoreUrls } from "../assets.ts"
 import { MediaJobError, MediaReadError } from "../model/errors.ts"
 import { CONTAINER } from "../model/formats.ts"
-import { frameArgs, gifArgs, outputFile, parseProbeLog, parseProgressTime, transcodeArgs } from "../model/ffmpeg-args.ts"
-import type { FrameFormat, GifPlan, MediaJob, MediaProbe, PcmAudio, TimeRange } from "../model/types.ts"
+import { audioEncoderArgs, frameArgs, gifArgs, outputFile, parseProbeLog, parseProgressTime, transcodeArgs } from "../model/ffmpeg-args.ts"
+import type { AudioOutputContainer, FrameFormat, GifPlan, MediaJob, MediaProbe, PcmAudio, TimeRange } from "../model/types.ts"
 import { clampRange } from "../model/timing.ts"
 import type { Report } from "./webcodecs.ts"
 
@@ -187,16 +187,15 @@ export async function decodeAudio(file: Blob, range: TimeRange | undefined, prob
   return { sampleRate, channels: planes }
 }
 
-export async function encodeAudio(pcm: PcmAudio, container: "wav" | "m4a" | "weba" | "mp3", bitrate: number | undefined, report: Report, loading: Report) {
+export async function encodeAudio(pcm: PcmAudio, container: AudioOutputContainer, bitrate: number | undefined, report: Report, loading: Report) {
   const channels = pcm.channels.length
   const frames = pcm.channels[0]?.length ?? 0
   const interleaved = new Float32Array(frames * channels)
   for (let frame = 0; frame < frames; frame++) for (let channel = 0; channel < channels; channel++) interleaved[frame * channels + channel] = pcm.channels[channel][frame]
   const raw = new File([interleaved], "input.raw")
-  const codec = { wav: ["-c:a", "pcm_s16le"], m4a: ["-c:a", "aac"], weba: ["-c:a", "libopus"], mp3: ["-c:a", "libmp3lame"] }[container]
-  const rate = container === "wav" ? [] : ["-b:a", `${Math.round((bitrate ?? 128_000) / 1000)}k`]
+  const codec = audioEncoderArgs(CONTAINER[container].audio[0], bitrate)
   const output = outputFile(container)
-  const { code, log } = await run(raw, (input) => ["-f", "f32le", "-ar", String(pcm.sampleRate), "-ac", String(channels), "-i", input, ...codec, ...rate, output], { report, duration: frames / pcm.sampleRate, loading })
+  const { code, log } = await run(raw, (input) => ["-f", "f32le", "-ar", String(pcm.sampleRate), "-ac", String(channels), "-i", input, ...codec, output], { report, duration: frames / pcm.sampleRate, loading })
   if (code !== 0) failed(log)
   return new Blob([(await take(output)).slice()], { type: CONTAINER[container].mime })
 }

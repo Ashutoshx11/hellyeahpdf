@@ -5,7 +5,7 @@
  */
 
 import { CONTAINER, codecLabel } from "./formats.ts"
-import type { AudioCodecId, MediaCapabilities, MediaJob, MediaPath, MediaProbe } from "./types.ts"
+import type { AudioCodecId, AudioSettings, MediaCapabilities, MediaJob, MediaPath, MediaProbe } from "./types.ts"
 import { chooseEditPath } from "./video-edit.ts"
 
 export type PathChoice = { path: MediaPath; reason: string } | { path: null; reason: string }
@@ -23,6 +23,11 @@ export const SIZE_LIMIT: Record<MediaPath, number> = { webcodecs: 2 * GiB, ffmpe
 /** Encoding these needs the audio encoder; copying the original packets doesn't. */
 export function canCopyAudio(probe: MediaProbe, codec: AudioCodecId) {
   return Boolean(probe.audio) && probe.audio!.codec === codec
+}
+
+/** A new rate, channel count or level means decoding and re-encoding, even into the same codec. */
+export function reshapesAudio(settings: Pick<AudioSettings, "sampleRate" | "channels" | "gain">) {
+  return Boolean(settings.sampleRate || settings.channels || settings.gain)
 }
 
 /** Whether this browser can make this audio codec on the WebCodecs path. */
@@ -67,7 +72,7 @@ export function choosePath(job: MediaJob, probe: MediaProbe, caps: MediaCapabili
   if (job.kind === "transcode") {
     if (job.video && video && !caps.videoEncode.includes(job.video.codec)) return ffmpeg(`This browser can’t encode ${codecLabel(job.video.codec)} video`, caps)
     if (job.audio && audio) {
-      const copy = job.audio.copy && canCopyAudio(probe, job.audio.codec)
+      const copy = job.audio.copy && canCopyAudio(probe, job.audio.codec) && !reshapesAudio(job.audio)
       if (!copy && !audio.decodable) return ffmpeg(`This browser can’t decode ${codecLabel(audio.codec)} audio`, caps)
       if (!copy && !canEncodeAudio(job.audio.codec, caps)) return ffmpeg(`This browser can’t encode ${codecLabel(job.audio.codec)} audio`, caps)
     }

@@ -17,6 +17,11 @@ export type RunOptions = {
   onProgress?: (progress: MediaProgress) => void
   /** Aborting disposes the engine, like `dispose()`. */
   signal?: AbortSignal
+  /**
+   * Buffers handed to the worker instead of copied, such as an encode-audio job's PCM channels. They're unusable
+   * on the page afterwards; for long audio this saves a second copy of everything.
+   */
+  transfer?: Transferable[]
 }
 
 type ResultOf<K extends MediaJob["kind"]> = Extract<MediaResult, { kind: K }>
@@ -28,14 +33,14 @@ export class MediaEngine {
   private pending: Pending | null = null
 
   /** Runs one job. `file` is null only for encode-audio, which takes PCM instead. */
-  run<J extends MediaJob>(file: (Blob & { name?: string }) | null, job: J, { onProgress, signal }: RunOptions = {}): Promise<ResultOf<J["kind"]>> {
+  run<J extends MediaJob>(file: (Blob & { name?: string }) | null, job: J, { onProgress, signal, transfer = [] }: RunOptions = {}): Promise<ResultOf<J["kind"]>> {
     if (this.pending) return Promise.reject(new Error("The media engine is busy."))
     if (signal?.aborted) return Promise.reject(new MediaCancelledError())
     const worker = (this.worker ??= this.start())
     const promise = new Promise<MediaResult>((resolve, reject) => {
       const id = crypto.randomUUID()
       this.pending = { id, resolve, reject, onProgress }
-      worker.postMessage({ id, file, job } satisfies MediaRequest)
+      worker.postMessage({ id, file, job } satisfies MediaRequest, transfer)
     })
     if (signal) {
       const abort = () => this.dispose()
