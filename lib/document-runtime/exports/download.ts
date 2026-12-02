@@ -1,6 +1,11 @@
 import { recordDownload } from "../../workspace/library.ts"
+import { nameDownload } from "./download-name.ts"
 
-export function downloadPdfArtifact(blob: Blob, fileName: string) {
+export function downloadPdfArtifact(blob: Blob, suggestedName: string) {
+  nameDownload(suggestedName, (fileName) => save(blob, fileName))
+}
+
+function save(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement("a")
   try {

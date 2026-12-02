@@ -48,7 +48,9 @@ export type PageToolOptions = {
   pageSize: "original" | "a4" | "letter"
   cropMargin: number
   zipMode: "originals" | "pages"
-  compression: CompressionLevel
+  compression: CompressionLevel | "target"
+  /** Used when compression is "target". */
+  compressionTargetMb: number
   minimumImageSize: number
   /** Which pages text tools write on: "all" or a list such as 2-10. */
   stampPages: string
@@ -107,7 +109,7 @@ export type PageToolOutput = {
 /** Translates the screen's options into the worker operation for a tool. */
 export function toolOperation(tool: PageToolSlug, options: PageToolOptions): PdfOperationOptions {
   switch (tool) {
-    case "compress-pdf": return { operation: "pdf.optimize", level: options.compression }
+    case "compress-pdf": return { operation: "pdf.optimize", level: options.compression === "target" ? { maxBytes: Math.round(options.compressionTargetMb * 1024 * 1024) } : options.compression }
     case "split-pdf": return { operation: "pdf.split", mode: options.splitMode === "every" ? "every" : "ranges", ranges: options.pageRange }
     case "alternate-mix": return { operation: "pdf.alternate", reverseSecond: options.reverseSecond }
     case "pages-per-sheet": return { operation: "pdf.pages-per-sheet", perSheet: options.pagesPerSheet, sheet: options.sheetSize, border: options.sheetBorder }
@@ -138,6 +140,11 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
   }
 }
 
+export function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(bytes > 10 * 1024 * 1024 ? 0 : 1)} MB`
+}
+
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`
 }
@@ -158,6 +165,12 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
       const original = files[0]?.file.size ?? 0
       const reduction = original ? Math.round((Math.max(0, original - artifact.blob.size) / original) * 100) : 0
       const images = artifact.compression
+      if (images?.target) {
+        const size = formatBytes(artifact.blob.size)
+        const target = formatBytes(images.target.maxBytes)
+        if (!images.target.fits) return `Smallest readable size is ${size}, still over ${target}. Text, fonts and drawings can’t shrink further.`
+        return `${size} · under ${target}${images.recompressed && images.quality ? ` · images at ${Math.round(images.quality * 100)}% quality` : ""}`
+      }
       const imageNote = images?.recompressed ? ` · ${plural(images.recompressed, "image")} re-encoded` : ""
       if (reduction > 0) return `${reduction}% smaller${imageNote}`
       return options.compression === "lossless" || !images?.images

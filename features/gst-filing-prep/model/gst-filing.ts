@@ -17,7 +17,7 @@ export type GstPrepOptions = {
   splitOversized: boolean
   addPageNumbers: boolean
   labelPosition: "top-left" | "top-right"
-  compression: CompressionLevel
+  compression: CompressionLevel | "fit"
 }
 
 export type GstPrepOutput = {
@@ -50,14 +50,25 @@ export function filingOperation(mode: GstPrepMode, options: GstPrepOptions, mapp
   }
 }
 
-function limitDetail(artifact: FilingArtifact) {
+export function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`
+}
+
+function limitDetail(artifact: FilingArtifact, compression: GstPrepOptions["compression"]) {
   if (artifact.withinLimit) return "Ready for portal upload"
+  if (compression === "fit") {
+    return artifact.pageCount === 1
+      ? `Page ${artifact.firstPage} is ${formatBytes(artifact.blob.size)} even at the lowest readable quality. Rescan it at a lower resolution, or in black and white.`
+      : "Over the limit. Turn on “Split oversized result”."
+  }
   return artifact.pageCount === 1 ? "Single page exceeds the selected portal limit" : "Exceeds the selected portal limit"
 }
 
-export function filingOutputs(mode: GstPrepMode, artifacts: FilingArtifact[], labelledPages: number): GstPrepOutput[] {
+export function filingOutputs(mode: GstPrepMode, artifacts: FilingArtifact[], labelledPages: number, compression: GstPrepOptions["compression"]): GstPrepOutput[] {
   return artifacts.map((artifact) => {
-    const detail = limitDetail(artifact)
+    const detail = limitDetail(artifact, compression)
     return {
       id: crypto.randomUUID(),
       blob: artifact.blob,
@@ -65,7 +76,7 @@ export function filingOutputs(mode: GstPrepMode, artifacts: FilingArtifact[], la
       pageCount: artifact.pageCount,
       size: artifact.blob.size,
       withinLimit: artifact.withinLimit,
-      detail: mode === "annexure" ? `${labelledPages} labelled page${labelledPages === 1 ? "" : "s"} · ${detail.toLowerCase()}` : detail,
+      detail: mode === "annexure" ? `${labelledPages} labelled page${labelledPages === 1 ? "" : "s"} · ${detail[0].toLowerCase()}${detail.slice(1)}` : detail,
     }
   })
 }

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
+import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { deflateSync } from "node:zlib"
 import { test } from "node:test"
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, type PDFRef } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
-import { compressPdf, recompressImages, stripExif, unpredictPng, type DecodedImage, type ImageCodec } from "../../lib/document-runtime/engines/pdf-lib-compress.ts"
+import { COMPRESSION_PRESETS, LADDER, compressPdf, fitToBytes, measureImages, stripExif, unpredictPng, type DecodedImage, type ImageCodec, type ImageLadder } from "../../lib/document-runtime/engines/pdf-lib-compress.ts"
 import { jpegOrientation } from "../../lib/document-runtime/engines/pdf-lib-images.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 
@@ -39,6 +40,9 @@ function addImage(document: PDFDocument, entries: Record<string, unknown>, conte
 }
 
 const streamAt = (document: PDFDocument, ref: PDFRef) => document.context.lookup(ref) as PDFRawStream
+
+/** What a fixed level does: one preset rung, applied. */
+const recompressImages = async (document: PDFDocument, level: keyof typeof COMPRESSION_PRESETS, codec: ImageCodec) => (await measureImages(document, [COMPRESSION_PRESETS[level]], codec)).apply(1)
 const dictNumber = (stream: PDFRawStream, key: string) => (stream.dict.lookup(PDFName.of(key)) as PDFNumber).asNumber()
 
 test("Flate RGB images are decoded exactly and re-encoded as JPEG", async () => {
@@ -48,9 +52,9 @@ test("Flate RGB images are decoded exactly and re-encoded as JPEG", async () => 
   const codec = await stubCodec()
 
   const stats = await recompressImages(document, "balanced", codec)
-  assert.deepEqual(stats, { images: 1, recompressed: 1 })
+  assert.deepEqual(stats, { images: 1, recompressed: 1, ...COMPRESSION_PRESETS.balanced })
   const [call] = codec.calls
-  assert.deepEqual([call.width, call.height, call.quality], [300, 200, 0.75])
+  assert.deepEqual([call.width, call.height, call.quality], [300, 200, COMPRESSION_PRESETS.balanced.quality])
   assert.deepEqual([...call.image.rgba.subarray(0, 8)], [pixels[0], pixels[1], pixels[2], 255, pixels[3], pixels[4], pixels[5], 255])
   const replaced = streamAt(document, ref)
   assert.equal(replaced.dict.lookup(PDFName.of("Filter")), PDFName.of("DCTDecode"))
@@ -59,12 +63,13 @@ test("Flate RGB images are decoded exactly and re-encoded as JPEG", async () => 
 })
 
 test("levels cap the longest side and lower quality, like BentoPDF's presets", async () => {
-  for (const [level, expected] of [["balanced", [2500, 833, 0.75]], ["strong", [1500, 500, 0.5]]] as const) {
+  for (const level of ["balanced", "strong"] as const) {
+    const { quality, maxDimension } = COMPRESSION_PRESETS[level]
     const document = await PDFDocument.create()
     addImage(document, { Width: 3000, Height: 1000, BitsPerComponent: 8, ColorSpace: "DeviceGray", Filter: "FlateDecode" }, deflateSync(noise(3000 * 1000)))
     const codec = await stubCodec()
     await recompressImages(document, level, codec)
-    assert.deepEqual([codec.calls[0].width, codec.calls[0].height, codec.calls[0].quality], expected)
+    assert.deepEqual(codec.calls.map((call) => [call.width, call.height, call.quality]), [[maxDimension, Math.round(maxDimension / 3), quality]])
   }
 })
 
@@ -117,7 +122,7 @@ test("JPEGs, masks, odd colour models and tiny images are handled conservatively
   ]
   const before = untouched.map((ref) => streamAt(document, ref).contents)
   const stats = await recompressImages(document, "strong", await stubCodec())
-  assert.deepEqual(stats, { images: 6, recompressed: 1 })
+  assert.deepEqual(stats, { images: 6, recompressed: 1, ...COMPRESSION_PRESETS.strong })
   // Within the 1500 px cap, so the JPEG keeps its 400 × 300 size; only quality changes.
   assert.equal(streamAt(document, jpeg).dict.lookup(PDFName.of("Filter")), PDFName.of("DCTDecode"))
   assert.deepEqual([dictNumber(streamAt(document, jpeg), "Width"), dictNumber(streamAt(document, jpeg), "Height")], [400, 300])
@@ -141,7 +146,7 @@ test("the compressed PDF is never larger than the original and keeps every page"
 
   const result = await compressPdf({ id: "A", file }, "balanced", () => {}, await stubCodec())
   assert.equal(result.fileName, "scan-compressed.pdf")
-  assert.deepEqual(result.compression, { images: 1, recompressed: 1 })
+  assert.deepEqual(result.compression, { images: 1, recompressed: 1, ...COMPRESSION_PRESETS.balanced })
   assert.ok(result.blob.size < file.size / 10)
   assert.equal((await PDFDocument.load(await result.blob.arrayBuffer())).getPageCount(), 2)
 
@@ -180,4 +185,161 @@ test("every progress event is valid, including for a PDF with no images", async 
   const result = await compressPdf({ id: "A", file }, "balanced", progress as never, await stubCodec())
   assert.deepEqual(result.compression, { images: 0, recompressed: 0 })
   assert.ok(events.length > 0 && events.every(isPdfJobEvent), JSON.stringify(events))
+})
+
+/** Encoded size depends only on pixel count and quality, so every rung's bytes are predictable. */
+function sizedCodec(bytesPerPixel = 0.1): ImageCodec & { calls: Calls } {
+  const calls: Calls = []
+  return {
+    calls,
+    async decodeJpeg() { throw new Error("no JPEGs here") },
+    async encodeJpeg(image, width, height, quality) {
+      calls.push({ image, width, height, quality })
+      return new Uint8Array(Math.round(width * height * quality * bytesPerPixel))
+    },
+  }
+}
+
+async function scanDocument(width: number, height: number) {
+  const document = await PDFDocument.create()
+  // Random pixels don't compress, so the image stream is as big as a real scan's.
+  const ref = addImage(document, { Width: width, Height: height, BitsPerComponent: 8, ColorSpace: "DeviceGray", Filter: "FlateDecode" }, deflateSync(randomBytes(width * height)))
+  document.addPage().drawText("Invoice 0042")
+  return { document, ref }
+}
+
+function fakeLadder(sizes: number[]) {
+  const state = { step: -1, renders: [] as number[] }
+  const ladder: ImageLadder = { steps: sizes.length - 1, apply(step) { state.step = step; return { images: 1, recompressed: step ? 1 : 0 } } }
+  const render = async () => { state.renders.push(state.step); return new Uint8Array(sizes[state.step]) }
+  return { ladder, render, state }
+}
+
+test("fitToBytes picks the mildest step that fits and leaves the ladder there", async () => {
+  const { ladder, render, state } = fakeLadder([1000, 800, 600, 400, 200, 100])
+  const fit = await fitToBytes(ladder, 500, render)
+  assert.deepEqual([fit.step, fit.fits, fit.bytes.byteLength, state.step], [3, true, 400, 3])
+  assert.deepEqual(state.renders, [0, 5, 2, 3])
+})
+
+test("fitToBytes returns the floor when nothing fits, and the original when it already fits", async () => {
+  const tooSmall = fakeLadder([1000, 800, 600, 400, 200, 100])
+  const floor = await fitToBytes(tooSmall.ladder, 50, tooSmall.render)
+  assert.deepEqual([floor.step, floor.fits, floor.bytes.byteLength, tooSmall.state.step], [5, false, 100, 5])
+
+  const roomy = fakeLadder([1000, 800, 600, 400, 200, 100])
+  const original = await fitToBytes(roomy.ladder, 5000, roomy.render)
+  assert.deepEqual([original.step, original.fits, original.bytes.byteLength, roomy.state.renders], [0, true, 1000, [0]])
+})
+
+test("fitToBytes on a real document: every milder step is over the target", async () => {
+  const { document } = await scanDocument(2000, 1500)
+  const ladder = await measureImages(document, LADDER, sizedCodec())
+  const save = () => document.save({ useObjectStreams: true })
+  const sizes: number[] = []
+  for (let step = 0; step <= ladder.steps; step += 1) { ladder.apply(step); sizes.push((await save()).byteLength) }
+  const maxBytes = Math.floor((sizes[2] + sizes[3]) / 2)
+
+  const fit = await fitToBytes(ladder, maxBytes, save)
+  assert.equal(fit.step, 3)
+  assert.equal(fit.bytes.byteLength, sizes[3])
+  assert.ok(sizes.slice(0, 3).every((size) => size > maxBytes), JSON.stringify(sizes))
+  assert.equal((await save()).byteLength, sizes[3], "the document is left at the returned step")
+})
+
+test("measured bytes never increase from one step to the next", async () => {
+  const { document, ref } = await scanDocument(2000, 1500)
+  const codec = sizedCodec()
+  // The third rung comes out bigger than the second; it must reuse the second rung's bytes instead.
+  const bloated = { ...codec, async encodeJpeg(image: DecodedImage, width: number, height: number, quality: number) {
+    return quality === LADDER[2].quality ? new Uint8Array(1_000_000) : codec.encodeJpeg(image, width, height, quality)
+  } }
+  const ladder = await measureImages(document, LADDER, bloated)
+  const lengths = Array.from({ length: ladder.steps + 1 }, (_, step) => { ladder.apply(step); return streamAt(document, ref).contents.length })
+  assert.equal(lengths[3], lengths[2])
+  assert.ok(lengths.every((length, step) => step === 0 || length <= lengths[step - 1]), JSON.stringify(lengths))
+  assert.ok(lengths[ladder.steps] < lengths[1])
+})
+
+test("apply is idempotent and order-free", async () => {
+  const { document } = await scanDocument(1600, 1200)
+  const ladder = await measureImages(document, LADDER, sizedCodec())
+  const saveAt = async (step: number) => { ladder.apply(step); return document.save({ useObjectStreams: true }) }
+  const first = await saveAt(3)
+  await saveAt(1)
+  assert.deepEqual(await saveAt(3), first)
+  assert.notDeepEqual(await saveAt(1), first)
+})
+
+test("an image that fails to decode stays original at every step; nothing is upscaled", async () => {
+  const document = await PDFDocument.create()
+  const jpegBytes = noise(60_000)
+  const jpeg = addImage(document, { Width: 400, Height: 300, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "DCTDecode" }, jpegBytes)
+  const small = addImage(document, { Width: 300, Height: 200, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "FlateDecode" }, deflateSync(noise(300 * 200 * 3)))
+  const codec = sizedCodec()
+  const ladder = await measureImages(document, LADDER, codec)
+  for (let step = 0; step <= ladder.steps; step += 1) {
+    const stats = ladder.apply(step)
+    assert.equal(streamAt(document, jpeg).contents, jpegBytes)
+    assert.equal(stats.recompressed, step ? 1 : 0)
+  }
+  assert.deepEqual([...new Set(codec.calls.map((call) => `${call.width}x${call.height}`))], ["300x200"])
+  ladder.apply(ladder.steps)
+  assert.deepEqual([dictNumber(streamAt(document, small), "Width"), dictNumber(streamAt(document, small), "Height")], [300, 200])
+})
+
+test("a reachable target fits and says which rung was used", async () => {
+  const { document } = await scanDocument(2000, 1500)
+  const file = new File([new Uint8Array(await document.save())], "scan.pdf", { type: "application/pdf" })
+  const maxBytes = 1_000_000
+
+  const result = await compressPdf({ id: "A", file }, { maxBytes }, () => {}, sizedCodec())
+  assert.ok(result.blob.size <= maxBytes, `${result.blob.size}`)
+  assert.deepEqual(result.compression, { images: 1, recompressed: 1, ...LADDER[0], target: { maxBytes, fits: true } })
+  assert.equal((await PDFDocument.load(await result.blob.arrayBuffer())).getPageCount(), 2)
+})
+
+test("an impossible target returns the smallest readable file and says it doesn't fit", async () => {
+  const { document } = await scanDocument(2000, 1500)
+  const file = new File([new Uint8Array(await document.save())], "scan.pdf", { type: "application/pdf" })
+
+  const result = await compressPdf({ id: "A", file }, { maxBytes: 10_000 }, () => {}, sizedCodec())
+  assert.ok(result.blob.size > 10_000 && result.blob.size < file.size / 10, `${result.blob.size}`)
+  assert.deepEqual(result.compression, { images: 1, recompressed: 1, ...LADDER[LADDER.length - 1], target: { maxBytes: 10_000, fits: false } })
+
+  const textOnly = await PDFDocument.create()
+  textOnly.addPage().drawText("Nothing to shrink")
+  const plain = new File([new Uint8Array(await textOnly.save({ useObjectStreams: true }))], "plain.pdf", { type: "application/pdf" })
+  const unchanged = await compressPdf({ id: "B", file: plain }, { maxBytes: 10_000 }, () => {}, sizedCodec())
+  assert.ok(unchanged.blob.size <= plain.size)
+  assert.deepEqual(unchanged.compression, { images: 0, recompressed: 0, target: { maxBytes: 10_000, fits: unchanged.blob.size <= 10_000 } })
+})
+
+test("target progress and results satisfy the worker contract", async () => {
+  const { document } = await scanDocument(1600, 1200)
+  const file = new File([new Uint8Array(await document.save())], "scan.pdf", { type: "application/pdf" })
+  const identity = { jobId: "J", sessionId: "S", revision: 0 }
+  const events: unknown[] = []
+  const progress = (stage: string, completed?: number, total?: number) => events.push({ ...identity, kind: "progress", stage, completed, total })
+  const artifact = await compressPdf({ id: "A", file }, { maxBytes: 200_000 }, progress as never, sizedCodec())
+  assert.ok(events.length > 0 && events.every(isPdfJobEvent), JSON.stringify(events))
+  const complete = { ...identity, kind: "complete", operation: "pdf.optimize" }
+  assert.equal(isPdfJobEvent({ ...complete, artifact }), true)
+  assert.equal(isPdfJobEvent({ ...complete, artifact: { ...artifact, compression: { ...artifact.compression, target: { maxBytes: 200_000, fits: "yes" } } } }), false)
+  assert.equal(isPdfJobEvent({ ...complete, artifact: { ...artifact, compression: { ...artifact.compression, quality: 85 } } }), false)
+})
+
+test("size targets are validated, and need a browser that can re-encode", async () => {
+  const document = await PDFDocument.create()
+  document.addPage()
+  const file = new File([new Uint8Array(await document.save())], "plain.pdf", { type: "application/pdf" })
+  const request = (level: unknown) => ({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.optimize", level, sources: [{ id: "A", file }] })
+
+  assert.doesNotThrow(() => validatePdfJobRequest(request({ maxBytes: 5 * 1024 * 1024 })))
+  for (const level of [{ maxBytes: 5 }, {}, { maxBytes: -1 }, { maxBytes: Number.NaN }, { maxBytes: 1.5e6 + 0.5 }]) {
+    assert.throws(() => validatePdfJobRequest(request(level)), /target size of at least 0\.01 MB/, JSON.stringify(level))
+  }
+  assert.throws(() => validatePdfJobRequest(request("small")), /compression level/)
+  await assert.rejects(executePdfJob(request({ maxBytes: 1_000_000 }), () => {}),
+    (error: unknown) => error instanceof DocumentJobError && error.code === "WORKER_UNAVAILABLE" && /target size/.test(error.message))
 })

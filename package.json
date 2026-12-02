@@ -2,6 +2,7 @@
   "name": "hellyeahpdf",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=22.13.0 <23 || >=24"
   },
@@ -54,7 +55,7 @@
     "harfbuzzjs": "1.6.4",
     "jszip": "^3.10.2",
     "lucide-react": "^1.49.0",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "next-themes": "^0.4.6",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.4.299",
@@ -75,7 +76,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.4.3",
+    "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

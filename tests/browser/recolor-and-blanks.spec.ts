@@ -15,10 +15,21 @@ async function download(page: Page, action: string) {
   return { name: file.suggestedFilename(), buffer: await readFile((await file.path())!) }
 }
 
+/** What tool memory has written to IndexedDB for a key; a reload only brings back what has landed there. */
+function kept(page: Page, key: string) {
+  return page.evaluate((key) => new Promise<unknown>((resolve) => {
+    const open = indexedDB.open("hell-yeah-pdf-tools")
+    open.onsuccess = () => {
+      const request = open.result.transaction("state").objectStore("state").get(key)
+      request.onsuccess = () => { open.result.close(); resolve(request.result) }
+    }
+  }), key)
+}
+
 /** The colour at (x, y) of page 1, as this app's pdf.js draws it (through PDF to Images, at 72 DPI). */
 async function renderedColour(page: Page, pdf: Upload, x: number, y: number) {
   await page.goto("/tools/pdf-to-images")
-  await page.locator('input[type="file"]').setInputFiles(pdf)
+  await page.locator('main input[type="file"]').setInputFiles(pdf)
   await expect(page.getByText("1 page", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "72 DPI" }).click()
   const png = await download(page, "Convert & download")
@@ -52,7 +63,7 @@ test("grayscale and invert change how pages look while keeping the text", async 
 
   for (const [path, action, name] of [["/tools/grayscale-pdf", "Convert to greyscale", "poster-grayscale.pdf"], ["/tools/invert-colors", "Invert & download", "poster-inverted.pdf"]]) {
     await page.goto(path)
-    await page.locator('input[type="file"]').setInputFiles(poster)
+    await page.locator('main input[type="file"]').setInputFiles(poster)
     await expect(page.getByText("1 file · 1 page")).toBeVisible()
     const output = await download(page, action)
     expect(output.name).toBe(name)
@@ -98,6 +109,7 @@ test("blank pages are found, can be changed by hand, and are removed", async ({ 
   await expect(page.getByText(/blank pages? to remove: 2$/)).toBeVisible()
 
   // After a reload the file and sensitivity come back and the pages are looked at again.
+  await expect.poll(() => kept(page, "remove-blank-pages:sensitivity")).toBe("strict")
   await page.reload()
   await expect(page.getByText(/blank pages? to remove: 2$/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Strict" })).toHaveAttribute("aria-pressed", "true")

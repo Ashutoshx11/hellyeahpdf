@@ -34,6 +34,7 @@ import {
   GST_PORTAL_PRESETS,
   filingOperation,
   filingOutputs,
+  formatBytes,
   type AnnexureMapping,
   type GstPortalPreset,
   type GstPrepInput,
@@ -54,14 +55,8 @@ const initialOptions: GstPrepOptions = {
   splitOversized: true,
   addPageNumbers: false,
   labelPosition: "top-right",
-  // Off by default so prepared files stay byte-identical to the sources unless the user opts in.
-  compression: "lossless",
-}
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`
+  // A file already within the limit stays byte-identical to its source; only oversized output is shrunk.
+  compression: "fit",
 }
 
 function jobRequest(operation: PdfOperationOptions, sources: Array<{ id: string; file: File }>): PdfJobRequest {
@@ -195,7 +190,7 @@ export function GstFilingPrepPage() {
       const request = jobRequest(filingOperation(mode, options, mappings), files.map(({ id, file }) => ({ id, file })))
       const result = await client().run(request, (event) => setProgress(workerProgress(event)))
       if (result.operation !== "pdf.prepare-filing") throw new Error("The PDF worker returned an unexpected result. Please retry.")
-      const prepared = filingOutputs(mode, result.artifacts, result.labelledPages)
+      const prepared = filingOutputs(mode, result.artifacts, result.labelledPages, options.compression)
       setProgress(100)
       setOutputs(prepared)
       const allReady = prepared.every((output) => output.withinLimit) && prepared.length <= portal.fileLimit
@@ -283,8 +278,8 @@ export function GstFilingPrepPage() {
                   <div className="divide-y divide-border/70">
                     {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
-                  {outputs.some((output) => !output.withinLimit) && options.compression !== "strong" ? (
-                    <p className="mt-3 flex gap-2 text-[10px] leading-4 text-amber-700 dark:text-amber-300"><PiWarningCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Still over the limit? Set image compression to {options.compression === "lossless" ? "Balanced" : "Strong"} and prepare again; scanned pages usually shrink a lot.</p>
+                  {outputs.some((output) => !output.withinLimit) && options.compression !== "fit" ? (
+                    <p className="mt-3 flex gap-2 text-[10px] leading-4 text-amber-700 dark:text-amber-300"><PiWarningCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Still over the limit? Set image compression to “Fit limit” and prepare again; it shrinks scanned pages only as much as each file needs.</p>
                   ) : null}
                 </section>
               ) : null}
@@ -332,6 +327,7 @@ function ReadinessRow({ good, label }: { good: boolean; label: string }) {
 
 function CompressionOption({ value, onChange }: { value: GstPrepOptions["compression"]; onChange: (value: GstPrepOptions["compression"]) => void }) {
   const notes = {
+    fit: "Shrinks images only when a file is over the limit, and only as much as needed.",
     lossless: "Pages stay exactly as they are.",
     balanced: "Scans and photos become JPEG (quality 75, ≤ 2500 px). Text stays sharp.",
     strong: "Smallest files (quality 50, ≤ 1500 px). Check that small print is still readable.",
@@ -341,8 +337,8 @@ function CompressionOption({ value, onChange }: { value: GstPrepOptions["compres
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-foreground">Image compression</p>
         <div className="flex rounded-lg border border-border/80 p-0.5 dark:border-white/10" role="group" aria-label="Image compression">
-          {(["lossless", "balanced", "strong"] as const).map((level) => (
-            <button type="button" key={level} aria-pressed={value === level} onClick={() => onChange(level)} className={`h-7 rounded-md px-2.5 text-[9px] font-medium transition-[background-color,color] duration-75 ${value === level ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`}>{level === "lossless" ? "Off" : level === "balanced" ? "Balanced" : "Strong"}</button>
+          {(["fit", "lossless", "balanced", "strong"] as const).map((level) => (
+            <button type="button" key={level} aria-pressed={value === level} onClick={() => onChange(level)} className={`h-7 rounded-md px-2.5 text-[9px] font-medium transition-[background-color,color] duration-75 ${value === level ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`}>{{ fit: "Fit limit", lossless: "Off", balanced: "Balanced", strong: "Strong" }[level]}</button>
           ))}
         </div>
       </div>

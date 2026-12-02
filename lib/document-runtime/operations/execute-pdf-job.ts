@@ -22,7 +22,7 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
     for (let index = 0; index < request.sources.length; index += 1) {
       const source = request.sources[index]
       try {
-        inspections.push({ id: source.id, status: "ready", pageCount: await inspectPdf(source) })
+        inspections.push({ id: source.id, status: "ready", ...(await inspectPdf(source)) })
       } catch (error) {
         inspections.push({ id: source.id, status: "error", error: documentError(error) })
       }

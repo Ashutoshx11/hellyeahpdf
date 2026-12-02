@@ -47,7 +47,7 @@ test("opting in saves the whole build; tools then work with no network", async (
   await context.setOffline(true)
   await page.goto("/tools/merge-pdfs")
   await expect(page.getByRole("heading", { name: "Merge PDFs" })).toBeVisible()
-  await page.locator('input[type="file"]').setInputFiles([await pdf("a.pdf", 1, 200), await pdf("b.pdf", 2, 300)])
+  await page.locator('main input[type="file"]').setInputFiles([await pdf("a.pdf", 1, 200), await pdf("b.pdf", 2, 300)])
   const merged = page.waitForEvent("download")
   await page.getByRole("button", { name: /^Merge/ }).first().click()
   const mergedPdf = await PDFDocument.load(await readFile((await (await merged).path())!))
@@ -55,7 +55,7 @@ test("opting in saves the whole build; tools then work with no network", async (
 
   // qpdf's WebAssembly comes from the offline cache too.
   await page.goto("/tools/unlock-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await lockedPdf("offline.pdf"))
+  await page.locator('main input[type="file"]').setInputFiles(await lockedPdf("offline.pdf"))
   const dialog = page.getByRole("dialog", { name: "Enter the password" })
   await dialog.getByPlaceholder("PDF password").fill("pw")
   await dialog.getByRole("button", { name: "Unlock" }).click()

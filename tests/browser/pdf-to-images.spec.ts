@@ -34,7 +34,7 @@ test("pages become PNGs at the chosen DPI, zipped when there are several", async
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/pdf-to-images")
-  await page.locator('input[type="file"]').setInputFiles(await fixture())
+  await page.locator('main input[type="file"]').setInputFiles(await fixture())
   await expect(page.getByText("3 pages", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "72 DPI" }).click()
 
@@ -50,7 +50,7 @@ test("pages become PNGs at the chosen DPI, zipped when there are several", async
 
 test("one selected page downloads as a single JPG; bad ranges are explained", async ({ page }) => {
   await page.goto("/tools/pdf-to-images")
-  await page.locator('input[type="file"]').setInputFiles(await fixture())
+  await page.locator('main input[type="file"]').setInputFiles(await fixture())
   await page.getByRole("button", { name: "JPG" }).click()
   await page.getByLabel("Pages").fill("9")
   await expect(page.getByText("Page selection must stay between 1 and 3.")).toBeVisible()

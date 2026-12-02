@@ -49,7 +49,7 @@ test.afterEach(async ({ page }) => {
 
 test("Unlock PDF opens restriction-only files silently and asks for real passwords", async ({ page }) => {
   await page.goto("/tools/unlock-pdf")
-  await page.locator('input[type="file"]').setInputFiles([await lockedPdf("bank.pdf", ""), await lockedPdf("salary.pdf", "s3cret", 3), await plainPdf("plain.pdf", 1)])
+  await page.locator('main input[type="file"]').setInputFiles([await lockedPdf("bank.pdf", ""), await lockedPdf("salary.pdf", "s3cret", 3), await plainPdf("plain.pdf", 1)])
 
   await expect(dialog(page)).toContainText("“salary.pdf” is password-protected.")
   await dialog(page).getByPlaceholder("PDF password").fill("wrong")
@@ -68,11 +68,11 @@ test("Unlock PDF opens restriction-only files silently and asks for real passwor
 
 test("page tools unlock on add, and skipping leaves the file out", async ({ page }) => {
   await page.goto("/tools/flip-mirror")
-  await page.locator('input[type="file"]').setInputFiles(await lockedPdf("notice.pdf", "pw"))
+  await page.locator('main input[type="file"]').setInputFiles(await lockedPdf("notice.pdf", "pw"))
   await dialog(page).getByRole("button", { name: "Skip this file" }).click()
   await expect(page.getByText("Left out “notice.pdf” (no password).")).toBeVisible()
 
-  await page.locator('input[type="file"]').setInputFiles(await lockedPdf("notice.pdf", "pw"))
+  await page.locator('main input[type="file"]').setInputFiles(await lockedPdf("notice.pdf", "pw"))
   await dialog(page).getByPlaceholder("PDF password").fill("pw")
   await dialog(page).getByPlaceholder("PDF password").press("Enter")
   await expect(page.getByText("Unlocked “notice.pdf”.")).toBeVisible()
@@ -84,7 +84,7 @@ test("page tools unlock on add, and skipping leaves the file out", async ({ page
 
 test("merge unlocks a locked source in place and merges it in order", async ({ page }) => {
   await page.goto("/tools/merge-pdfs")
-  await page.locator('input[type="file"]').setInputFiles([await plainPdf("first.pdf", 1), await lockedPdf("second.pdf", "pw", 2)])
+  await page.locator('main input[type="file"]').setInputFiles([await plainPdf("first.pdf", 1), await lockedPdf("second.pdf", "pw", 2)])
   await dialog(page).getByPlaceholder("PDF password").fill("pw")
   await dialog(page).getByRole("button", { name: "Unlock" }).click()
   await expect(page.getByText("Unlocked locally. Arrange the files, then merge.")).toBeVisible()
@@ -108,7 +108,7 @@ test("workflow inputs unlock files when they are added", async ({ page }) => {
 
 test("Protect PDF encrypts with a password and the chosen limits", async ({ page }) => {
   await page.goto("/tools/protect-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await plainPdf("contract.pdf", 2))
+  await page.locator('main input[type="file"]').setInputFiles(await plainPdf("contract.pdf", 2))
   await expect(page.getByText("2 pages")).toBeVisible()
   await page.getByLabel("Password to open").fill("correct horse")
   await page.getByLabel("Type it again").fill("correct hose")

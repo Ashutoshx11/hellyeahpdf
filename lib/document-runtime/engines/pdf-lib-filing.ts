@@ -1,9 +1,9 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
-import { DocumentJobError, type FilingArtifact, type FilingLabel, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
+import { DocumentJobError, type CompressionStats, type FilingArtifact, type FilingLabel, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { parsePageSelection } from "../page-ranges.ts"
 import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
-import { browserImageCodec, recompressImages, type CompressionStats, type ImageCodec } from "./pdf-lib-compress.ts"
+import { COMPRESSION_PRESETS, LADDER, browserImageCodec, fitToBytes, measureImages, type ImageCodec } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 type FilingRequest = Extract<PdfJobRequest, { operation: "pdf.prepare-filing" }>
@@ -76,27 +76,54 @@ async function saveFiling(document: PDFDocument) {
   return document.save({ useObjectStreams: true, updateFieldAppearances: false })
 }
 
-/** Halves page groups until each part fits the byte cap; a single page that cannot fit stays visible as oversized. */
-async function splitToLimit(document: PDFDocument, request: FilingRequest, baseName: string, sources: PdfSource[], report: Report): Promise<FilingArtifact[]> {
-  const pending: number[][] = [document.getPageIndices()]
-  const parts: Array<{ bytes: Uint8Array; pageCount: number }> = []
+type Part = { pages: number[]; bytes: Uint8Array }
 
-  report("saving")
+const noCodec = "This browser can’t compress images here. Turn image compression off, or try an up-to-date browser."
+
+const savePages = async (document: PDFDocument, pages: number[]) => saveFiling(await selectPages(document, pages))
+
+/** Halves page groups until each part fits the byte cap; a single page that cannot fit stays visible as oversized. */
+async function planParts(document: PDFDocument, request: FilingRequest): Promise<Part[]> {
+  const pending: number[][] = [document.getPageIndices()]
+  const parts: Part[] = []
   while (pending.length) {
-    const indices = pending.shift()!
-    const bytes = await saveFiling(await selectPages(document, indices))
-    if (request.splitOversized && bytes.byteLength > request.maxBytes && indices.length > 1) {
-      const middle = Math.ceil(indices.length / 2)
-      pending.unshift(indices.slice(0, middle), indices.slice(middle))
+    const pages = pending.shift()!
+    const bytes = await savePages(document, pages)
+    if (request.splitOversized && bytes.byteLength > request.maxBytes && pages.length > 1) {
+      const middle = Math.ceil(pages.length / 2)
+      pending.unshift(pages.slice(0, middle), pages.slice(middle))
     } else {
-      parts.push({ bytes, pageCount: indices.length })
+      parts.push({ pages, bytes })
     }
   }
+  return parts
+}
 
+/** Plans parts with every image at the floor, so there are as few as possible, then gives each part the mildest rung that fits it. */
+async function fitParts(document: PDFDocument, request: FilingRequest, codec: ImageCodec | null, report: Report): Promise<{ parts: Part[]; stats: CompressionStats }> {
+  const pages = document.getPageIndices()
+  const whole = await savePages(document, pages)
+  // Already within the cap: skip decoding every image for a search that would pick the original anyway.
+  if (whole.byteLength <= request.maxBytes) return { parts: [{ pages, bytes: whole }], stats: { images: 0, recompressed: 0 } }
+  if (!codec) throw new DocumentJobError("WORKER_UNAVAILABLE", noCodec)
+  const ladder = await measureImages(document, LADDER, codec, report)
+  ladder.apply(ladder.steps)
+  report("saving")
+  const parts: Part[] = []
+  let strongest = 0
+  for (const planned of await planParts(document, request)) {
+    const fit = await fitToBytes(ladder, request.maxBytes, () => savePages(document, planned.pages))
+    strongest = Math.max(strongest, fit.step)
+    parts.push({ pages: planned.pages, bytes: fit.bytes })
+  }
+  return { parts, stats: ladder.apply(strongest) }
+}
+
+async function toArtifacts(parts: Part[], request: FilingRequest, baseName: string, sources: PdfSource[], report: Report): Promise<FilingArtifact[]> {
   report("validating")
   for (const part of parts) {
     try {
-      if ((await PDFDocument.load(part.bytes, { updateMetadata: false })).getPageCount() !== part.pageCount) throw new Error("Unexpected page count")
+      if ((await PDFDocument.load(part.bytes, { updateMetadata: false })).getPageCount() !== part.pages.length) throw new Error("Unexpected page count")
     } catch {
       throw new DocumentJobError("INVALID_OUTPUT", "A prepared filing PDF could not be verified. Your source files are unchanged; please try again.")
     }
@@ -105,9 +132,10 @@ async function splitToLimit(document: PDFDocument, request: FilingRequest, baseN
   return parts.map((part, index) => ({
     blob: new Blob([new Uint8Array(part.bytes)], { type: "application/pdf" }),
     fileName: `${baseName}${parts.length > 1 ? `-part-${index + 1}` : "-prepared"}.pdf`,
-    pageCount: part.pageCount,
+    pageCount: part.pages.length,
     sourceIds: sources.map((source) => source.id),
     withinLimit: part.bytes.byteLength <= request.maxBytes,
+    firstPage: part.pages[0] + 1,
   }))
 }
 
@@ -120,15 +148,25 @@ type FilingResult = { artifacts: FilingArtifact[]; labelledPages: number; compre
 export async function prepareFiling(request: FilingRequest, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<FilingResult> {
   const { sources } = request
   const level = request.compression ?? "lossless"
-  if (level !== "lossless" && !codec) {
-    throw new DocumentJobError("WORKER_UNAVAILABLE", "This browser can’t compress images here. Turn image compression off, or try an up-to-date browser.")
-  }
+  if ((level === "balanced" || level === "strong") && !codec) throw new DocumentJobError("WORKER_UNAVAILABLE", noCodec)
   const compression: CompressionStats = { images: 0, recompressed: 0 }
-  const shrink = async (document: PDFDocument) => {
-    if (level === "lossless") return
-    const stats = await recompressImages(document, level, codec!)
+  const tally = (stats: CompressionStats) => {
     compression.images += stats.images
     compression.recompressed += stats.recompressed
+    if (stats.quality !== undefined && (compression.quality === undefined || stats.quality < compression.quality)) {
+      compression.quality = stats.quality
+      compression.maxDimension = stats.maxDimension
+    }
+  }
+  const file = async (document: PDFDocument, baseName: string, fileSources: PdfSource[], fileReport: Report) => {
+    if (level === "fit") {
+      const { parts, stats } = await fitParts(document, request, codec, fileReport)
+      tally(stats)
+      return toArtifacts(parts, request, baseName, fileSources, fileReport)
+    }
+    if (level !== "lossless") tally((await measureImages(document, [COMPRESSION_PRESETS[level]], codec!)).apply(1))
+    fileReport("saving")
+    return toArtifacts(await planParts(document, request), request, baseName, fileSources, fileReport)
   }
 
   if (request.mode === "batch") {
@@ -136,8 +174,7 @@ export async function prepareFiling(request: FilingRequest, report: Report, code
     for (let index = 0; index < sources.length; index += 1) {
       const document = await openSource(sources[index])
       if (request.addPageNumbers) await addPageNumbers(document)
-      await shrink(document)
-      artifacts.push(...await splitToLimit(document, request, outputBaseName(sources[index].file.name), [sources[index]], () => {}))
+      artifacts.push(...await file(document, outputBaseName(sources[index].file.name), [sources[index]], () => {}))
       report("transforming", index + 1, sources.length)
     }
     return { artifacts, labelledPages: 0, compression }
@@ -147,14 +184,12 @@ export async function prepareFiling(request: FilingRequest, report: Report, code
   if (request.mode === "single") {
     const document = await selectPages(combined, parsePageSelection(request.pageRange, combined.getPageCount()))
     if (request.addPageNumbers) await addPageNumbers(document)
-    await shrink(document)
     const baseName = sources.length > 1 ? "gst-filing-set" : outputBaseName(sources[0].file.name)
-    return { artifacts: await splitToLimit(document, request, baseName, sources, report), labelledPages: 0, compression }
+    return { artifacts: await file(document, baseName, sources, report), labelledPages: 0, compression }
   }
 
   report("transforming")
   const labelledPages = await addLabels(combined, request.labels, request.labelPosition)
   if (request.addPageNumbers) await addPageNumbers(combined)
-  await shrink(combined)
-  return { artifacts: await splitToLimit(combined, request, "gst-annexures", sources, report), labelledPages, compression }
+  return { artifacts: await file(combined, "gst-annexures", sources, report), labelledPages, compression }
 }

@@ -57,7 +57,7 @@ test("balanced and strong shrink photos in the worker; lossless leaves them alon
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/compress-pdf")
   const original = await scannedPdf(await photoJpeg(page))
-  await page.locator('input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
   await expect(page.getByText(/1 file · 2 pages/)).toBeVisible()
 
   const balanced = await compress(page, "Balanced")
@@ -75,5 +75,35 @@ test("balanced and strong shrink photos in the worker; lossless leaves them alon
   const lossless = await compress(page, "Lossless")
   expect(imageWidths(await PDFDocument.load(lossless))).toEqual([3000])
   expect(lossless.length).toBeLessThanOrEqual(original.length)
+  expect(errors).toEqual([])
+})
+
+test("a target size is reached, and an impossible one says so honestly", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  await page.goto("/tools/compress-pdf")
+  const original = await scannedPdf(await photoJpeg(page))
+  await page.locator('main input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
+  await expect(page.getByText(/1 file · 2 pages/)).toBeVisible()
+
+  await page.getByRole("button", { name: "Target size", exact: true }).click()
+  const targetMb = Math.round((original.length / 3 / (1024 * 1024)) * 100) / 100
+  await page.getByLabel("Target size (MB)").fill(String(targetMb))
+  const fitted = await compress(page, "Target size")
+  await expect(page.getByText(/ · under /)).toBeVisible()
+  expect(fitted.length).toBeLessThanOrEqual(Math.round(targetMb * 1024 * 1024))
+  expect((await PDFDocument.load(fitted)).getPageCount()).toBe(2)
+
+  await page.getByLabel("Target size (MB)").fill("0.01")
+  const smallest = await compress(page, "Target size")
+  await expect(page.getByText(/Smallest readable size is .*, still over 10 KB/)).toBeVisible()
+  expect(smallest.length).toBeLessThan(fitted.length)
+  expect(smallest.length).toBeGreaterThan(10 * 1024)
+
+  await page.getByLabel("Target size (MB)").fill("")
+  await expect(page.getByRole("button", { name: "Compress & download" })).toBeDisabled()
+  await page.getByLabel("Target size (MB)").pressSequentially("0.5")
+  await expect(page.getByLabel("Target size (MB)")).toHaveValue("0.5")
+  await expect(page.getByRole("button", { name: "Compress & download" })).toBeEnabled()
   expect(errors).toEqual([])
 })

@@ -27,7 +27,7 @@ function request(jobId = "job-1"): PdfJobRequest {
 }
 
 function complete(job: PdfJobRequest): PdfJobResult {
-  return { ...job, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 1 }] }
+  return { ...job, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 1, signatures: 0 }] }
 }
 
 const hasCode = (code: string) => (error: unknown) => error instanceof DocumentJobError && error.code === code
@@ -126,7 +126,7 @@ test("unexpected messages and mismatched source results fail safely", async () =
   workers[0].emit({ kind: "bad-data" })
   await assert.rejects(malformed, hasCode("WORKER_FAILED"))
   const mismatch = client.run(request())
-  workers[1].emit({ ...complete(request()), inspections: [{ id: "another-source", status: "ready", pageCount: 1 }] })
+  workers[1].emit({ ...complete(request()), inspections: [{ id: "another-source", status: "ready", pageCount: 1, signatures: 0 }] })
   await assert.rejects(mismatch, hasCode("INVALID_OUTPUT"))
 })
 

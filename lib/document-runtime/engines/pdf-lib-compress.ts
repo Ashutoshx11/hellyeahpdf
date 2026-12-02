@@ -1,6 +1,6 @@
 import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFObject, type PDFRef } from "pdf-lib"
 
-import { DocumentJobError, type CompressionLevel, type PdfArtifact, type PdfProgress, type PdfSource } from "../contracts.ts"
+import { DocumentJobError, type CompressionGoal, type CompressionLevel, type CompressionStats, type PdfArtifact, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
 import { channels, number, singleFilter, unpredictPng } from "./pdf-image-streams.ts"
 
@@ -15,11 +15,17 @@ export type ImageCodec = {
   encodeJpeg: (image: DecodedImage, width: number, height: number, quality: number) => Promise<Uint8Array>
 }
 
-// Same quality/size pairs BentoPDF uses for its image presets ("medium" and "low").
-export const COMPRESSION_PRESETS: Record<Exclude<CompressionLevel, "lossless">, { quality: number; maxDimension: number }> = {
-  balanced: { quality: 0.75, maxDimension: 2500 },
-  strong: { quality: 0.5, maxDimension: 1500 },
-}
+export type Rung = { quality: number; maxDimension: number }
+/** Every lossy setting, best to worst. The last rung is the readability floor (see docs/compression.md); a size search never goes below it. */
+export const LADDER: readonly Rung[] = [
+  { quality: 0.85, maxDimension: 3500 },
+  { quality: 0.75, maxDimension: 2500 },
+  { quality: 0.6, maxDimension: 2000 },
+  { quality: 0.5, maxDimension: 1500 },
+]
+export const LADDER_FLOOR = LADDER.length - 1
+// Balanced and strong are BentoPDF's "medium" and "low" image presets.
+export const COMPRESSION_PRESETS: Record<Exclude<CompressionLevel, "lossless">, Rung> = { balanced: LADDER[1], strong: LADDER[3] }
 // Keep a recompressed image only when it saves at least this much; otherwise the original stays.
 const minimumSaving = 0.9
 
@@ -66,17 +72,33 @@ async function pixelsOf(stream: PDFRawStream, filter: string, width: number, hei
   return { width, height, rgba }
 }
 
-export type CompressionStats = { images: number; recompressed: number }
+/** A document's images measured at every rung: step 0 is the original, step n is rung n. */
+export type ImageLadder = {
+  readonly steps: number
+  /** Points every image at its bytes for `step`; a plain assignment, so it can run any number of times in any order. */
+  apply(step: number): CompressionStats
+}
 
-/** Re-encodes photo-like images; text, vectors, fonts and anything we can't decode exactly are left untouched. */
-export async function recompressImages(document: PDFDocument, level: Exclude<CompressionLevel, "lossless">, codec: ImageCodec, report: Report = () => {}): Promise<CompressionStats> {
-  const { quality, maxDimension } = COMPRESSION_PRESETS[level]
+function jpegStream(document: PDFDocument, dict: PDFDict, keepColorSpace: boolean, jpeg: Uint8Array, width: number, height: number) {
+  const next = dict.clone(document.context)
+  for (const key of ["Filter", "DecodeParms", "Length", "Width", "Height", "BitsPerComponent"]) next.delete(PDFName.of(key))
+  next.set(PDFName.of("Filter"), PDFName.of("DCTDecode"))
+  next.set(PDFName.of("Width"), PDFNumber.of(width))
+  next.set(PDFName.of("Height"), PDFNumber.of(height))
+  next.set(PDFName.of("BitsPerComponent"), PDFNumber.of(8))
+  if (!keepColorSpace) next.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"))
+  // An /SMask keeps its own resolution; PDF viewers scale it to the image.
+  return PDFRawStream.of(next, jpeg)
+}
+
+/** Decodes each photo-like image once and encodes it at every rung; text, vectors, fonts and anything we can't decode exactly are left untouched. */
+export async function measureImages(document: PDFDocument, rungs: readonly Rung[], codec: ImageCodec, report: Report = () => {}): Promise<ImageLadder> {
   const images: Array<[PDFRef, PDFRawStream]> = []
   for (const [ref, object] of document.context.enumerateIndirectObjects() as Array<[PDFRef, PDFObject]>) {
     if (object instanceof PDFRawStream && object.dict.lookup(PDFName.of("Subtype")) === PDFName.of("Image")) images.push([ref, object])
   }
 
-  let recompressed = 0
+  const measured: Array<{ ref: PDFRef; perStep: PDFRawStream[] }> = []
   for (let index = 0; index < images.length; index += 1) {
     const [ref, stream] = images[index]
     report("transforming", index, images.length)
@@ -93,29 +115,65 @@ export async function recompressImages(document: PDFDocument, level: Exclude<Com
     try {
       const pixels = await pixelsOf(stream, filter, width, height, space.colors, codec)
       if (!pixels) continue
-      const scale = Math.min(1, maxDimension / Math.max(pixels.width, pixels.height))
-      const targetWidth = Math.max(1, Math.round(pixels.width * scale))
-      const targetHeight = Math.max(1, Math.round(pixels.height * scale))
-      const jpeg = await codec.encodeJpeg(pixels, targetWidth, targetHeight, quality)
-      if (jpeg.length > stream.contents.length * minimumSaving) continue
-
-      const next = dict.clone(document.context)
-      for (const key of ["Filter", "DecodeParms", "Length", "Width", "Height", "BitsPerComponent"]) next.delete(PDFName.of(key))
-      next.set(PDFName.of("Filter"), PDFName.of("DCTDecode"))
-      next.set(PDFName.of("Width"), PDFNumber.of(targetWidth))
-      next.set(PDFName.of("Height"), PDFNumber.of(targetHeight))
-      next.set(PDFName.of("BitsPerComponent"), PDFNumber.of(8))
-      if (!space.keepColorSpace) next.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"))
-      // An /SMask keeps its own resolution; PDF viewers scale it to the image.
-      document.context.assign(ref, PDFRawStream.of(next, jpeg))
-      recompressed += 1
+      const perStep = [stream]
+      for (const { quality, maxDimension } of rungs) {
+        const previous = perStep[perStep.length - 1]
+        const scale = Math.min(1, maxDimension / Math.max(pixels.width, pixels.height))
+        const targetWidth = Math.max(1, Math.round(pixels.width * scale))
+        const targetHeight = Math.max(1, Math.round(pixels.height * scale))
+        const jpeg = await codec.encodeJpeg(pixels, targetWidth, targetHeight, quality)
+        // Keeping the previous step when this one isn't smaller makes bytes non-increasing, which the size search relies on.
+        perStep.push(jpeg.length <= stream.contents.length * minimumSaving && jpeg.length < previous.contents.length
+          ? jpegStream(document, dict, space.keepColorSpace, jpeg, targetWidth, targetHeight) : previous)
+      }
+      measured.push({ ref, perStep })
     } catch {
       // One image we cannot decode should not cost the user the rest of the savings.
     }
   }
   // Progress needs a non-zero total, so a PDF without images reports nothing here.
   if (images.length) report("transforming", images.length, images.length)
-  return { images: images.length, recompressed }
+
+  return {
+    steps: rungs.length,
+    apply(step) {
+      let recompressed = 0
+      for (const { ref, perStep } of measured) {
+        document.context.assign(ref, perStep[step])
+        if (perStep[step] !== perStep[0]) recompressed += 1
+      }
+      if (!recompressed) return { images: images.length, recompressed }
+      const { quality, maxDimension } = rungs[step - 1]
+      return { images: images.length, recompressed, quality, maxDimension }
+    },
+  }
+}
+
+export type Fit = { bytes: Uint8Array; step: number; fits: boolean }
+
+/** The mildest step whose rendered bytes fit `maxBytes`, else the floor with `fits: false`. Leaves the ladder applied at the returned step. */
+export async function fitToBytes(ladder: ImageLadder, maxBytes: number, render: () => Promise<Uint8Array>): Promise<Fit> {
+  const attempt = (step: number) => {
+    ladder.apply(step)
+    return render()
+  }
+  const original = await attempt(0)
+  if (original.byteLength <= maxBytes) return { bytes: original, step: 0, fits: true }
+  let best = await attempt(ladder.steps)
+  if (best.byteLength > maxBytes) return { bytes: best, step: ladder.steps, fits: false }
+  // Invariant: step `over` renders above maxBytes, step `under` renders within it.
+  let over = 0
+  let under = ladder.steps
+  while (under - over > 1) {
+    const middle = (over + under) >> 1
+    const bytes = await attempt(middle)
+    if (bytes.byteLength <= maxBytes) {
+      under = middle
+      best = bytes
+    } else over = middle
+  }
+  ladder.apply(under)
+  return { bytes: best, step: under, fits: true }
 }
 
 /** Browser codec: decodes and resizes with ImageBitmap + OffscreenCanvas inside the worker. */
@@ -146,16 +204,29 @@ export function browserImageCodec(): ImageCodec | null {
   }
 }
 
-export async function compressPdf(source: PdfSource, level: CompressionLevel, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<PdfArtifact & { compression: CompressionStats }> {
+export async function compressPdf(source: PdfSource, goal: CompressionGoal, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<PdfArtifact & { compression: CompressionStats }> {
   const document = await openSource(source)
-  let stats: CompressionStats = { images: 0, recompressed: 0 }
-  if (level !== "lossless") {
-    if (!codec) throw new DocumentJobError("WORKER_UNAVAILABLE", "This browser can’t re-encode images here. Choose Lossless, or try an up-to-date browser.")
-    stats = await recompressImages(document, level, codec, report)
-  }
   document.setProducer("Hell Yeah PDF")
-  report("saving")
-  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false })
+  const save = () => {
+    report("saving")
+    return document.save({ useObjectStreams: true, updateFieldAppearances: false })
+  }
+  let stats: CompressionStats = { images: 0, recompressed: 0 }
+  let bytes: Uint8Array
+  if (goal === "lossless") bytes = await save()
+  else if (!codec) {
+    throw new DocumentJobError("WORKER_UNAVAILABLE", typeof goal === "string"
+      ? "This browser can’t re-encode images here. Choose Lossless, or try an up-to-date browser."
+      : "This browser can’t re-encode images to reach a target size here. Choose Lossless, or try an up-to-date browser.")
+  } else if (typeof goal === "string") {
+    stats = (await measureImages(document, [COMPRESSION_PRESETS[goal]], codec, report)).apply(1)
+    bytes = await save()
+  } else {
+    const ladder = await measureImages(document, LADDER, codec, report)
+    const fit = await fitToBytes(ladder, goal.maxBytes, save)
+    stats = ladder.apply(fit.step)
+    bytes = fit.bytes
+  }
   report("validating")
   try {
     if ((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount() !== document.getPageCount()) throw new Error("Unexpected page count")
@@ -164,8 +235,12 @@ export async function compressPdf(source: PdfSource, level: CompressionLevel, re
   }
   // Never hand back something bigger than what the user gave us.
   const smaller = bytes.byteLength < source.file.size
+  const blob = smaller ? new Blob([new Uint8Array(bytes)], { type: "application/pdf" }) : new Blob([await source.file.arrayBuffer()], { type: "application/pdf" })
+  if (typeof goal !== "string") {
+    stats = { ...(smaller ? stats : { images: stats.images, recompressed: 0 }), target: { maxBytes: goal.maxBytes, fits: blob.size <= goal.maxBytes } }
+  }
   return {
-    blob: smaller ? new Blob([new Uint8Array(bytes)], { type: "application/pdf" }) : new Blob([await source.file.arrayBuffer()], { type: "application/pdf" }),
+    blob,
     fileName: `${outputBaseName(source.file.name)}-compressed.pdf`,
     pageCount: document.getPageCount(),
     sourceIds: [source.id],

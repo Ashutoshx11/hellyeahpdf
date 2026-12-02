@@ -32,7 +32,7 @@ test.afterEach(async ({ page }) => {
 
 test("split reads the PDF in the worker and downloads a ZIP of single pages", async ({ page }) => {
   await page.goto("/tools/split-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await fixture("report", 3))
+  await page.locator('main input[type="file"]').setInputFiles(await fixture("report", 3))
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
   const output = await runTool(page, "Split & download")
   expect(output.name).toBe("report-split.zip")
@@ -42,7 +42,7 @@ test("split reads the PDF in the worker and downloads a ZIP of single pages", as
 
 test("an out-of-range split shows an actionable error and recovers", async ({ page }) => {
   await page.goto("/tools/split-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await fixture("report", 2))
+  await page.locator('main input[type="file"]').setInputFiles(await fixture("report", 2))
   await page.getByRole("button", { name: "Ranges", exact: true }).click()
   const range = page.getByRole("textbox").first()
   await range.fill("1-9")
@@ -56,7 +56,7 @@ test("an out-of-range split shows an actionable error and recovers", async ({ pa
 
 test("alternate mix interleaves two PDFs through the worker", async ({ page }) => {
   await page.goto("/tools/alternate-mix")
-  await page.locator('input[type="file"]').setInputFiles([await fixture("fronts", 2, 200), await fixture("backs", 2, 400)])
+  await page.locator('main input[type="file"]').setInputFiles([await fixture("fronts", 2, 200), await fixture("backs", 2, 400)])
   await expect(page.getByText(/2 files · 4 pages/)).toBeVisible()
   const output = await runTool(page, "Mix & download")
   expect(output.name).toBe("alternated-mix.pdf")
@@ -65,9 +65,9 @@ test("alternate mix interleaves two PDFs through the worker", async ({ page }) =
 
 test("a broken file is rejected when added, without a page crash", async ({ page }) => {
   await page.goto("/tools/organize-pages")
-  await page.locator('input[type="file"]').setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") })
   await expect(page.getByText(/“broken.pdf” could not be opened as a PDF/)).toBeVisible()
-  await page.locator('input[type="file"]').setInputFiles(await fixture("deck", 3))
+  await page.locator('main input[type="file"]').setInputFiles(await fixture("deck", 3))
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
   const output = await runTool(page, "Organize & download")
   expect((await PDFDocument.load(output.bytes)).getPageCount()).toBe(3)
@@ -78,7 +78,7 @@ test("export images saves the embedded JPEG exactly, in a ZIP", async ({ page })
   const pdf = await PDFDocument.create()
   pdf.addPage([300, 300]).drawImage(await pdf.embedJpg(photo), { x: 0, y: 0, width: 60, height: 40 })
   await page.goto("/tools/extract-images")
-  await page.locator('input[type="file"]').setInputFiles({ name: "flyer.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "flyer.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
   await expect(page.getByText(/1 file · 1 page/)).toBeVisible()
   const output = await runTool(page, "Save pictures")
   expect(output.name).toBe("flyer-images.zip")
@@ -92,7 +92,7 @@ test("downloads appear under Recent files and tools can be starred", async ({ pa
   await page.goto("/tools/split-pdf")
   await page.getByRole("button", { name: "Star Split PDF" }).click()
   await expect(page.getByRole("button", { name: "Remove Split PDF from Starred" })).toHaveAttribute("aria-pressed", "true")
-  await page.locator('input[type="file"]').setInputFiles(await fixture("minutes", 2))
+  await page.locator('main input[type="file"]').setInputFiles(await fixture("minutes", 2))
   await runTool(page, "Split & download")
 
   await page.goto("/recent-files")

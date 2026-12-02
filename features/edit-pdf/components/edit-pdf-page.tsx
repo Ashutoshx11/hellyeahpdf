@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePen, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, Upload } from "lucide-react"
+import { Download, FilePen, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, TriangleAlert, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -10,6 +10,7 @@ import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { takeHandedOffFile } from "@/lib/workspace/open-file"
 
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
@@ -43,6 +44,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   const [file, setFile] = useToolMemory<File | null>("edit-pdf:file", null)
   const [status, setStatus] = React.useState<"idle" | "reading" | "loading" | "ready" | "saving">("idle")
   const [pendingCount, setPendingCount] = React.useState(0)
+  const [signed, setSigned] = React.useState<{ file: File; count: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
@@ -54,9 +56,11 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   const documentIdRef = React.useRef<string | null>(null)
   const trackerRef = React.useRef(createRedactionTracker())
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
+  // Its own worker, so counting signatures can never collide with a download's scrub job on clientRef.
+  const signatureClientRef = React.useRef<PdfWorkerClient | null>(null)
   const { ask, dialog } = usePasswordPrompt()
 
-  React.useEffect(() => () => clientRef.current?.dispose(), [])
+  React.useEffect(() => () => { clientRef.current?.dispose(); signatureClientRef.current?.dispose() }, [])
   React.useEffect(() => { viewerRef.current?.setTheme({ preference: dark ? "dark" : "light", ...editorTheme }) }, [dark])
 
   // Mount EmbedPDF (PDFium in a worker) for the chosen file; removing the element tears it down.
@@ -129,6 +133,30 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
     }
   }, [file])
 
+  // The count is derived from the file itself, so it also holds for a file restored after a reload.
+  React.useEffect(() => {
+    if (!file) return
+    let stale = false
+    const client = (signatureClientRef.current ??= new PdfWorkerClient())
+    client.cancel()
+    client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, operation: "pdf.inspect", sources: [{ id: "edited", file }] })
+      .then((result) => {
+        const inspection = result.operation === "pdf.inspect" ? result.inspections[0] : null
+        if (!stale && inspection?.status === "ready") setSigned({ file, count: inspection.signatures })
+      })
+      .catch(() => {})
+    return () => { stale = true }
+  }, [file])
+
+  const signatures = signed?.file === file ? signed.count : 0
+
+  // A PDF picked from the toolbar's + button lands here.
+  React.useEffect(() => {
+    const handed = takeHandedOffFile()
+    if (handed) void choose([handed])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   async function choose(list: FileList | File[]) {
     const picked = Array.from(list).at(-1)
     if (!picked || status === "reading" || status === "saving") return
@@ -177,7 +205,8 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
         output = new File([result.artifact.blob], output.name, { type: "application/pdf" })
       }
       downloadPdfArtifact(output, output.name)
-      setNotice(terms.length ? "Downloaded. Redacted text was removed from the pages and from comments, metadata and bookmarks." : "Downloaded your edited PDF.")
+      const unsigned = signatures === 1 ? " Its digital signature doesn’t apply to this copy." : signatures > 1 ? " Its digital signatures don’t apply to this copy." : ""
+      setNotice((terms.length ? "Downloaded. Redacted text was removed from the pages and from comments, metadata and bookmarks." : "Downloaded your edited PDF.") + unsigned)
     } catch (caught) {
       setError(caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message)
     } finally {
@@ -216,6 +245,18 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           </button>
         </div>
       ) : null}
+
+      {file && signatures > 0 && (
+        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-5 text-amber-700 dark:text-amber-300" role="note">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">This PDF is digitally signed</p>
+            <p>{signatures === 1
+              ? "Any copy you download from here, even with no changes, no longer matches its digital signature, so PDF readers will show it as invalid. Keep the original file for anything that relies on the signature."
+              : `Any copy you download from here, even with no changes, no longer matches its ${signatures} digital signatures, so PDF readers will show them as invalid. Keep the original file for anything that relies on the signatures.`}</p>
+          </div>
+        </div>
+      )}
 
       {(error || notice) && <p className={`mt-3 rounded-xl border px-3 py-2 text-[11px] ${error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/[0.06] text-muted-foreground"}`} role={error ? "alert" : "status"}>{error ?? notice}</p>}
 

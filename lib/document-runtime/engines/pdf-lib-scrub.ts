@@ -2,6 +2,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PD
 
 import { type PdfArtifact, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { isSignature } from "./pdf-lib-signatures.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 
@@ -18,12 +19,6 @@ export function scrubText(text: string, terms: string[]) {
   const sorted = [...new Set(terms.map((term) => term.trim()).filter(Boolean))].sort((first, second) => second.length - first.length)
   if (!sorted.length) return text
   return text.replace(new RegExp(sorted.map(escapeRegExp).join("|"), "gi"), REDACTED)
-}
-
-function isSignature(dict: PDFDict) {
-  const type = dict.lookup(PDFName.of("Type"))
-  const fieldType = dict.lookup(PDFName.of("FT"))
-  return type === PDFName.of("Sig") || type === PDFName.of("DocTimeStamp") || fieldType === PDFName.of("Sig")
 }
 
 /** Rewrites strings held in a dictionary (and in arrays inside it). Returns how many values changed. */
