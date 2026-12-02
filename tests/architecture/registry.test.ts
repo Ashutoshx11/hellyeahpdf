@@ -162,6 +162,32 @@ test("the speech tools work, each with its own page, and open the Audio and Vide
   for (const id of ["compress-audio", "podcast-editor", "video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
 })
 
+test("the Audio Studio's first tools work on the media engine, each with its own page, and the studio is open", () => {
+  const ids = ["compress-audio", "trim-audio", "remove-silence"]
+  const audio = studioTools("audio")
+  assert.deepEqual(audio.map((tool) => tool.id), ids)
+  for (const tool of audio) {
+    assert.equal(tool.route, `/tools/${tool.id}`)
+    assert.equal(getWorkspaceRoute(tool.route!)?.kind, "tool")
+    assert.equal(getWorkspaceRoute(tool.route!)?.studio, "audio")
+    assert.ok(tool.execution === "local" && tool.engine.includes("webcodecs") && tool.engine.includes("ffmpeg") && tool.requires.includes("web-workers"), tool.id)
+  }
+  assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, 3, "listed once, not also as planned")
+  // The rest of the studio is still on the roadmap, with no page.
+  for (const id of ["noise-reduction", "speech-to-text", "podcast-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
+  assert.equal(studios.find((studio) => studio.id === "audio")?.status, "available")
+  assert.equal(getWorkspaceRoute("/audio")?.planned, undefined)
+  assert.equal(searchTools("convert audio")[0].id, "compress-audio")
+  assert.equal(searchTools("flac")[0].id, "compress-audio")
+  assert.equal(searchTools("crossfade")[0].id, "trim-audio")
+  assert.equal(searchTools("dead air")[0].id, "remove-silence")
+  const forRecordings = toolsForFiles([{ name: "a.mp3", type: "audio/mpeg" }, { name: "b.flac", type: "" }]).map((tool) => tool.id)
+  assert.ok(forRecordings.includes("compress-audio") && forRecordings.includes("trim-audio"))
+  assert.ok(!forRecordings.includes("remove-silence"), "one recording at a time")
+  assert.ok(toolsForFiles([{ name: "talk.mp4", type: "video/mp4" }]).some((tool) => tool.id === "remove-silence"), "a video's sound")
+  assert.equal(studioForPath("/tools/remove-silence"), "audio")
+})
+
 test("pages know their studio", () => {
   assert.equal(studioForPath("/tools/merge-pdfs"), "pdf")
   assert.equal(studioForPath("/tools/page-management"), "pdf")

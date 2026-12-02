@@ -10,6 +10,7 @@ import {
   AutoSubtitlesPage,
   CollagePage,
   ComparePdfsPage,
+  CompressAudioPage,
   CompressImagePage,
   CompressVideoPage,
   ConvertImagePage,
@@ -41,6 +42,7 @@ import {
   RemoveBlankPagesPage,
   RemoveImageMetadataPage,
   RemoveObjectPage,
+  RemoveSilencePage,
   ResizeImagePage,
   RotatePdfPage,
   ScanDocumentPage,
@@ -48,6 +50,7 @@ import {
   SpeechToTextPage,
   StarredPage,
   TextToPdfPage,
+  TrimAudioPage,
   UnlockPdfPage,
   UpscaleImagePage,
   VideoToGifPage,
@@ -147,6 +150,9 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/merge-videos") return <MergeVideosPage route={route} />
   if (route.path === "/tools/video-speed") return <VideoSpeedPage route={route} />
   if (route.path === "/tools/social-resize-video") return <SocialResizePage route={route} />
+  if (route.path === "/tools/compress-audio") return <CompressAudioPage route={route} />
+  if (route.path === "/tools/trim-audio") return <TrimAudioPage route={route} />
+  if (route.path === "/tools/remove-silence") return <RemoveSilencePage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
