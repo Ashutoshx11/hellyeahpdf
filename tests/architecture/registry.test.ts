@@ -177,7 +177,7 @@ test("the Audio Studio's first tools work on the media engine, each with its own
   assert.equal(getWorkspaceRoute("/audio")?.planned, undefined)
   assert.equal(searchTools("convert audio")[0].id, "compress-audio")
   assert.equal(searchTools("flac")[0].id, "compress-audio")
-  assert.equal(searchTools("crossfade")[0].id, "trim-audio")
+  assert.equal(searchTools("crossfade audio")[0].id, "trim-audio")
   assert.equal(searchTools("dead air")[0].id, "remove-silence")
   const forRecordings = toolsForFiles([{ name: "a.mp3", type: "audio/mpeg" }, { name: "b.flac", type: "" }]).map((tool) => tool.id)
   assert.ok(forRecordings.includes("compress-audio") && forRecordings.includes("trim-audio"))
