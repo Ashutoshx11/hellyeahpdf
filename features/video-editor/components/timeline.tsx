@@ -132,11 +132,14 @@ function Ruler({ zoom, from, to, onScrub }: { zoom: number; from: number; to: nu
 }
 
 function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
-  const button = "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
+  const button = "flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
   return (
-    <div className="flex items-center gap-0.5 border-b border-border px-1.5" style={{ height: LANE }} data-track-header={track.name}>
-      {track.kind === "video" ? <Film className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Music className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
-      <span className="ml-1 min-w-0 flex-1 truncate text-[10px] font-medium">{track.name}</span>
+    <div className="flex flex-col justify-center border-b border-border px-1.5" style={{ height: LANE }} data-track-header={track.name}>
+      <span className="flex min-w-0 items-center gap-1 px-0.5" title={track.name}>
+        {track.kind === "video" ? <Film className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Music className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        <span className="min-w-0 truncate text-[10px] font-medium">{track.name}</span>
+      </span>
+      <span className="flex items-center gap-0.5">
       <button type="button" className={button} aria-pressed={track.muted} aria-label={`${track.muted ? "Unmute" : "Mute"} ${track.name}`} title={track.muted ? "Unmute" : "Mute"} onClick={() => onChange({ muted: !track.muted })}>
         {track.muted ? <VolumeX className="size-3" aria-hidden="true" /> : <Volume2 className="size-3" aria-hidden="true" />}
       </button>
@@ -151,6 +154,7 @@ function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; c
       {canRemove && (
         <button type="button" className={button} aria-label={`Remove ${track.name}`} title="Remove track" onClick={onRemove}><X className="size-3" aria-hidden="true" /></button>
       )}
+      </span>
     </div>
   )
 }
