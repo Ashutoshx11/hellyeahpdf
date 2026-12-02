@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { expect, test, type BrowserContext, type Download, type Page, type Request } from "@playwright/test"
+import { expect, test, type BrowserContext, type Download, type Page, type Request } from "./support/test"
 
 import { noiseFloor, rms } from "../../features/speech/model/audio"
 import { parseSubtitles } from "../../features/speech/model/cues"

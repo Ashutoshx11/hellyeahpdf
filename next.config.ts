@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { NextConfig } from "next";
 
@@ -7,7 +8,10 @@ const nodeOnlyModules = ["fs", "path", "crypto"] as const;
 // transformers.js imports ONNX Runtime's "bundle" build, which makes the bundler copy its 27 MB WebAssembly into
 // every build's static files. The plain build loads that file from `wasmPaths` instead, which the speech worker
 // points at /ort/<version>/ (copied there by scripts/sync-ort-assets.mjs), outside the offline precache.
-const ortWebGpu = "./node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
+// It must be the copy transformers.js depends on, the one that script copies the WebAssembly from: the image AI tools
+// pin a different onnxruntime-web at the top level, and its JS doesn't match that WebAssembly.
+const transformersOrt = "./node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
+const ortWebGpu = existsSync(transformersOrt) ? transformersOrt : "./node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
