@@ -1,6 +1,7 @@
 import { EncryptedPDFError, PDFDocument, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
+import { countSignatures } from "./pdf-lib-signatures.ts"
 
 export type OutputStage = "merging" | "transforming" | "saving" | "validating"
 
@@ -37,7 +38,7 @@ export async function openSource(source: PdfSource) {
 
 export async function inspectPdf(source: PdfSource) {
   const document = await openSource(source)
-  return document.getPageCount()
+  return { pageCount: document.getPageCount(), signatures: countSignatures(document) }
 }
 
 export async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void = () => {}) {

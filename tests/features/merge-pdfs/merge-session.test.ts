@@ -70,7 +70,7 @@ test("cancelled inspection keeps files available for reading retry", () => {
   assert.equal(state.sources[0].pageCount, null)
   const retry = { ...job, jobId: "retry" }
   state = mergeSessionReducer(state, { type: "start", request: retry })
-  state = mergeSessionReducer(state, { type: "complete", event: { ...retry, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 2 }] } })
+  state = mergeSessionReducer(state, { type: "complete", event: { ...retry, kind: "complete", operation: "pdf.inspect", inspections: [{ id: "A", status: "ready", pageCount: 2, signatures: 0 }] } })
   assert.equal(state.sources[0].pageCount, 2)
   assert.equal(state.error, null)
 })
@@ -81,7 +81,7 @@ test("inspection errors stay attached to their source, not another same-named fi
   const state = mergeSessionReducer(mergeSessionReducer(initial, { type: "start", request: job }), {
     type: "complete", event: { ...job, kind: "complete", operation: "pdf.inspect", inspections: [
       { id: "A", status: "error", error: { code: "INVALID_PDF", message: "Bad input" } },
-      { id: "B", status: "ready", pageCount: 2 },
+      { id: "B", status: "ready", pageCount: 2, signatures: 0 },
     ] },
   })
   assert.equal(state.sources[0].pageCount, null)
