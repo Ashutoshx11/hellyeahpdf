@@ -91,7 +91,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   )
 }
 
-function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles: (files: FileList) => void }) {
+export function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles: (files: FileList) => void }) {
   const [dragging, setDragging] = React.useState(false)
   return (
     <button
@@ -138,10 +138,12 @@ type PanelProps = {
   workingLabel: string
   playerRef?: React.RefObject<HTMLVideoElement | null>
   onTime?: (time: number) => void
+  /** Replaces the plain player once the selected file has been read (the editing tools draw over the video). */
+  preview?: (item: VideoItem) => React.ReactNode
 }
 
 /** The drop zone, then the selected file's player and the list of files with their status. */
-export function VideoFilesPanel({ batch, heading, controls, result, detail, workingLabel, playerRef, onTime }: PanelProps) {
+export function VideoFilesPanel({ batch, heading, controls, result, detail, workingLabel, playerRef, onTime, preview }: PanelProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   const { items, running, selected } = batch
   const total = items.reduce((sum, item) => sum + item.file.size, 0)
@@ -176,7 +178,9 @@ export function VideoFilesPanel({ batch, heading, controls, result, detail, work
         <div className="space-y-4 p-3 sm:p-5">
           {selected && (
             <div className="space-y-3">
-              <VideoPlayer key={selected.id} file={selected.file} label={`Preview of ${selected.file.name}`} playerRef={playerRef} onTime={onTime} />
+              {preview && selected.probe?.video
+                ? <React.Fragment key={selected.id}>{preview(selected)}</React.Fragment>
+                : <VideoPlayer key={selected.id} file={selected.file} label={`Preview of ${selected.file.name}`} playerRef={playerRef} onTime={onTime} />}
               {selected.probe && controls?.(selected)}
               {selected.status === "done" && result?.(selected)}
             </div>

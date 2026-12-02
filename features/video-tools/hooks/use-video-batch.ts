@@ -7,7 +7,7 @@ import { detectMediaCapabilities } from "@/lib/media/capabilities"
 import { MediaEngine } from "@/lib/media/engine"
 import { MediaCancelledError } from "@/lib/media/model/errors"
 import { uniqueNames } from "@/lib/media/model/formats"
-import type { MediaCapabilities, MediaPath, MediaProbe, MediaProgress, MediaResult, TimeRange } from "@/lib/media/model/types"
+import type { MediaCapabilities, MediaPath, MediaProbe, MediaProgress, MediaResult, Rect, TimeRange } from "@/lib/media/model/types"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { frameName, type Planned, type VideoToolKind } from "../model/jobs"
@@ -39,6 +39,12 @@ export type VideoItem = {
   range?: TimeRange
   /** The scrubber's time, for a single frame. */
   at?: number
+  /** Trim & Crop: the crop box, in the upright picture's pixels. */
+  crop?: Rect
+  /** Social Formats: where the crop sits, 0–1 across and down. */
+  focus?: { x: number; y: number }
+  /** An edit's result: its size and length, and where a keyframe cut really started. */
+  edited?: { width: number; height: number; duration: number; start: number; cut: "exact" | "keyframe" }
 }
 
 export type BatchNotice = { tone: "info" | "error"; text: string }
@@ -138,6 +144,19 @@ export function useVideoBatch(tool: VideoToolKind) {
     if (selectedId === id) setSelectedId(null)
   }
 
+  /** Moves a file to another place in the list (Merge's order). */
+  function move(id: string, index: number) {
+    if (running) return
+    setItems((current) => {
+      const from = current.findIndex((item) => item.id === id)
+      if (from < 0) return current
+      const next = [...current]
+      const [item] = next.splice(from, 1)
+      next.splice(Math.min(next.length, Math.max(0, index)), 0, item)
+      return next
+    })
+  }
+
   function clear() {
     if (running) return
     prober.current?.dispose()
@@ -150,7 +169,7 @@ export function useVideoBatch(tool: VideoToolKind) {
   const reset = React.useCallback((id?: string) => {
     setNotice(null)
     setItems((current) => current.map((item) => (item.status === "done" || item.status === "failed") && item.probe && (!id || item.id === id)
-      ? { ...item, status: "ready", progress: 0, output: undefined, frames: undefined, path: undefined, keptOriginal: undefined, gif: undefined, error: undefined }
+      ? { ...item, status: "ready", progress: 0, output: undefined, frames: undefined, path: undefined, keptOriginal: undefined, gif: undefined, edited: undefined, error: undefined }
       : item))
   }, [setItems])
 
@@ -174,7 +193,7 @@ export function useVideoBatch(tool: VideoToolKind) {
           patch(item.id, { status: "failed", progress: 0, error: planned.error })
           continue
         }
-        patch(item.id, { status: "working", progress: 0, stage: "reading", error: undefined, output: undefined, frames: undefined, path: undefined, keptOriginal: undefined, gif: undefined })
+        patch(item.id, { status: "working", progress: 0, stage: "reading", error: undefined, output: undefined, frames: undefined, path: undefined, keptOriginal: undefined, gif: undefined, edited: undefined })
         try {
           const result = await worker.run(item.file, planned.job, { onProgress: (progress) => patch(item.id, { progress: progress.value, stage: progress.stage }) })
           patch(item.id, { status: "done", progress: 1, stage: undefined, path: result.path, ...(finish ? finish(item, result, planned.name) : defaultFinish(item, result, planned.name)) })
@@ -232,13 +251,14 @@ export function useVideoBatch(tool: VideoToolKind) {
 
   const selected = items.find((item) => item.id === selectedId) ?? items[0] ?? null
 
-  return { items, patch, add, remove, clear, reset, run, cancel, running, zipping, notice, caps, finished, outputs, download, downloadZip, selected, select: setSelectedId }
+  return { items, patch, add, remove, move, clear, reset, run, cancel, running, zipping, notice, caps, finished, outputs, download, downloadZip, selected, select: setSelectedId }
 }
 
 export type VideoBatch = ReturnType<typeof useVideoBatch>
 
 function defaultFinish(item: VideoItem, result: MediaResult, name: string): Partial<VideoItem> {
   if (result.kind === "transcode") return { output: new File([result.blob], name, { type: result.blob.type }) }
+  if (result.kind === "edit") return { output: new File([result.blob], name, { type: result.blob.type }), edited: { width: result.width, height: result.height, duration: result.duration, start: result.start, cut: result.cut } }
   if (result.kind === "gif") return { output: new File([result.blob], name, { type: "image/gif" }), gif: { frames: result.frames, width: result.width, height: result.height } }
   if (result.kind === "frames") {
     return { frames: result.frames.map((frame) => ({ time: frame.time, width: frame.width, height: frame.height, file: new File([frame.blob], frameName(item.file.name, frame.time, formatOf(frame.blob.type)), { type: frame.blob.type }) })) }
