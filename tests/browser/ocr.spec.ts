@@ -48,10 +48,12 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 
-test("OCR makes a scanned page searchable with the engine served from this site", async ({ page }) => {
+test("OCR makes a scanned page searchable with the engine served from this site", async ({ page, baseURL }) => {
   test.setTimeout(180_000)
   const external: string[] = []
-  page.on("request", (request) => { if (!request.url().startsWith("http://127.0.0.1") && !request.url().startsWith("http://localhost") && !request.url().startsWith("blob:") && !request.url().startsWith("data:")) external.push(request.url()) })
+  // Anything not from the site under test (local or deployed) counts as external.
+  const site = new URL(baseURL!).origin
+  page.on("request", (request) => { const url = request.url(); if (!url.startsWith(site) && !/^(blob|data):/.test(url)) external.push(url) })
   await page.goto("/tools/ocr-pdf")
   await page.getByLabel("Choose a scanned PDF").setInputFiles(await scannedPdf(page, ["Quarterly invoice summary", "Payment received in full"]))
   await expect(page.getByText("1 page")).toBeVisible()
