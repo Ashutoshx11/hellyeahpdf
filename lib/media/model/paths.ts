@@ -6,6 +6,7 @@
 
 import { CONTAINER, codecLabel } from "./formats.ts"
 import type { AudioCodecId, MediaCapabilities, MediaJob, MediaPath, MediaProbe } from "./types.ts"
+import { chooseEditPath } from "./video-edit.ts"
 
 export type PathChoice = { path: MediaPath; reason: string } | { path: null; reason: string }
 
@@ -38,6 +39,8 @@ const ffmpeg = (reason: string, caps: MediaCapabilities): PathChoice =>
 /** Picks the engine for one job on one file, with the reason in words. */
 export function choosePath(job: MediaJob, probe: MediaProbe, caps: MediaCapabilities): PathChoice {
   if (job.kind === "probe") return { path: probe.reader, reason: "" }
+  // Editing jobs have their own rules (video-edit.ts); a concat job asked about one clip answers for that clip.
+  if (job.kind === "edit" || job.kind === "concat") return chooseEditPath(job, [probe], caps)
 
   const wantsVideo = job.kind === "gif" || job.kind === "frames" || (job.kind === "transcode" && job.video !== null)
   const wantsAudio = job.kind === "decode-audio" || (job.kind === "transcode" && job.audio !== null)
