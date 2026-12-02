@@ -22,7 +22,7 @@ The code is in `features/image-editor/`.
 | Part | Files |
 | --- | --- |
 | Document model: plain, serialisable data and pure operations (add, update, reorder, duplicate, remove) | `model/document.ts` |
-| Undo and redo stack, merging bursts of edits | `model/history.ts` |
+| Undo and redo stack, merging bursts of edits (shared with the Video Editor) | `lib/editing/history.ts`, re-exported from `model/history.ts` |
 | Transform maths: layer frames, handles, scaling, rotation, snapping, hit testing, zoom and pan | `model/transform.ts` |
 | Text wrapping and the font list | `model/text.ts` |
 | Adjustments as canvas filters, plus a pixel fallback | `model/filters.ts` |
