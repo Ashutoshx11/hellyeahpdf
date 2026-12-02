@@ -23,6 +23,11 @@ export type VideoSpec = {
   fps: number
   /** Bits per second; high by default so compressing has something to remove. */
   bitrate?: number
+  /**
+   * "quadrants" paints four flat colours (red top left, green top right, blue bottom left, white bottom right) so
+   * crops and pads can be checked pixel by pixel; the default is moving shapes and noise.
+   */
+  pattern?: "noise" | "quadrants"
 }
 
 /** Makes a video in the page: moving shapes and noise (so it doesn't compress to nothing) and a 440 Hz tone. */
@@ -44,6 +49,16 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
     const frames = Math.round(spec.seconds * spec.fps)
     for (let index = 0; index < frames; index++) {
       const t = index / spec.fps
+      if (spec.pattern === "quadrants") {
+        const halfW = spec.width / 2
+        const halfH = spec.height / 2
+        context.fillStyle = "#ff0000"; context.fillRect(0, 0, halfW, halfH)
+        context.fillStyle = "#00ff00"; context.fillRect(halfW, 0, halfW, halfH)
+        context.fillStyle = "#0000ff"; context.fillRect(0, halfH, halfW, halfH)
+        context.fillStyle = "#ffffff"; context.fillRect(halfW, halfH, halfW, halfH)
+        await video.add(t, 1 / spec.fps)
+        continue
+      }
       const gradient = context.createLinearGradient(0, 0, spec.width, spec.height)
       gradient.addColorStop(0, `hsl(${(t * 90) % 360} 70% 40%)`)
       gradient.addColorStop(1, `hsl(${(t * 90 + 180) % 360} 70% 60%)`)
@@ -98,4 +113,64 @@ export async function probe(page: Page, bytes: Uint8Array): Promise<Probed> {
       audio: audio ? { codec: await audio.getCodec(), channels: await audio.getNumberOfChannels(), sampleRate: await audio.getSampleRate() } : null,
     }
   }, { base64: Buffer.from(bytes).toString("base64"), url: MEDIABUNNY_URL })
+}
+
+/** Colours at points of the frame shown at `time` in a result, read back with Mediabunny in the page. */
+export async function pixelsAt(page: Page, bytes: Uint8Array, time: number, points: [number, number][]): Promise<[number, number, number][]> {
+  return page.evaluate(async ({ base64, url, time, points }) => {
+    const M = await import(/* webpackIgnore: true */ url)
+    const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const input = new M.Input({ source: new M.BufferSource(data), formats: M.ALL_FORMATS })
+    const track = await input.getPrimaryVideoTrack()
+    const sink = new M.CanvasSink(track)
+    const wrapped = await sink.getCanvas(time)
+    const context = (wrapped.canvas as OffscreenCanvas).getContext("2d")!
+    return points.map(([x, y]) => {
+      const [r, g, b] = context.getImageData(x, y, 1, 1).data
+      return [r, g, b] as [number, number, number]
+    })
+  }, { base64: Buffer.from(bytes).toString("base64"), url: MEDIABUNNY_URL, time, points })
+}
+
+/** Which flat colour a pixel is, allowing for compression: "red", "green", "blue", "white", "black", or the raw value. */
+export function colourName([r, g, b]: [number, number, number]) {
+  const high = (value: number) => value > 170
+  const low = (value: number) => value < 90
+  if (high(r) && low(g) && low(b)) return "red"
+  if (low(r) && high(g) && low(b)) return "green"
+  if (low(r) && low(g) && high(b)) return "blue"
+  if (high(r) && low(g) && high(b)) return "magenta"
+  if (high(r) && high(g) && high(b)) return "white"
+  if (r < 40 && g < 40 && b < 40) return "black"
+  return `rgb(${r},${g},${b})`
+}
+
+/** Loudness (RMS) and pitch (from upward zero crossings) of a result's first channel between two times. */
+export async function audioStats(page: Page, bytes: Uint8Array, start: number, end: number): Promise<{ rms: number; frequency: number }> {
+  return page.evaluate(async ({ base64, url, start, end }) => {
+    const M = await import(/* webpackIgnore: true */ url)
+    const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const input = new M.Input({ source: new M.BufferSource(data), formats: M.ALL_FORMATS })
+    const track = await input.getPrimaryAudioTrack()
+    const values: number[] = []
+    let rate = 48_000
+    for await (const sample of new M.AudioSampleSink(track).samples(start, end)) {
+      rate = sample.sampleRate
+      const from = Math.max(0, Math.round((start - sample.timestamp) * rate))
+      const to = Math.min(sample.numberOfFrames, Math.round((end - sample.timestamp) * rate))
+      if (to > from) {
+        const plane = new Float32Array(to - from)
+        sample.copyTo(plane, { planeIndex: 0, format: "f32-planar", frameOffset: from, frameCount: to - from })
+        values.push(...plane)
+      }
+      sample.close()
+    }
+    let sum = 0
+    let crossings = 0
+    for (let index = 0; index < values.length; index++) {
+      sum += values[index] ** 2
+      if (index && values[index - 1] < 0 && values[index] >= 0) crossings++
+    }
+    return { rms: Math.sqrt(sum / Math.max(1, values.length)), frequency: crossings / (values.length / rate) }
+  }, { base64: Buffer.from(bytes).toString("base64"), url: MEDIABUNNY_URL, start, end })
 }
