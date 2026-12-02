@@ -38,7 +38,7 @@ async function readText(bytes: Buffer) {
 
 async function open(page: Page, path: string, file: Awaited<ReturnType<typeof fixture>>, pages: number) {
   await page.goto(path)
-  await page.locator('input[type="file"]').setInputFiles(file)
+  await page.locator('main input[type="file"]').setInputFiles(file)
   await expect(page.getByText(new RegExp(`1 file · ${pages} pages?`))).toBeVisible()
 }
 

@@ -29,7 +29,7 @@ function kept(page: Page, key: string) {
 /** The colour at (x, y) of page 1, as this app's pdf.js draws it (through PDF to Images, at 72 DPI). */
 async function renderedColour(page: Page, pdf: Upload, x: number, y: number) {
   await page.goto("/tools/pdf-to-images")
-  await page.locator('input[type="file"]').setInputFiles(pdf)
+  await page.locator('main input[type="file"]').setInputFiles(pdf)
   await expect(page.getByText("1 page", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "72 DPI" }).click()
   const png = await download(page, "Convert & download")
@@ -63,7 +63,7 @@ test("grayscale and invert change how pages look while keeping the text", async 
 
   for (const [path, action, name] of [["/tools/grayscale-pdf", "Convert to greyscale", "poster-grayscale.pdf"], ["/tools/invert-colors", "Invert & download", "poster-inverted.pdf"]]) {
     await page.goto(path)
-    await page.locator('input[type="file"]').setInputFiles(poster)
+    await page.locator('main input[type="file"]').setInputFiles(poster)
     await expect(page.getByText("1 file · 1 page")).toBeVisible()
     const output = await download(page, action)
     expect(output.name).toBe(name)

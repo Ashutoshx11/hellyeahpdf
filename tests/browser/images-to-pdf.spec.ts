@@ -16,7 +16,7 @@ test("converts every supported format in the worker, keeps order and EXIF rotati
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/images-to-pdf")
-  await page.locator('input[type="file"]').setInputFiles(["photo.jpg", "rotated-6.jpg", "logo.png", "photo.webp", "mirrored-2.jpg"].map(fixture))
+  await page.locator('main input[type="file"]').setInputFiles(["photo.jpg", "rotated-6.jpg", "logo.png", "photo.webp", "mirrored-2.jpg"].map(fixture))
   await expect(page.getByText(/5 images ·/)).toBeVisible()
   await page.getByRole("button", { name: "Move logo.png earlier" }).click()
   await page.getByRole("button", { name: "Fit image", exact: true }).click()
@@ -33,9 +33,9 @@ test("converts every supported format in the worker, keeps order and EXIF rotati
 
 test("HEIC photos get an explanation instead of a failed conversion", async ({ page }) => {
   await page.goto("/tools/images-to-pdf")
-  await page.locator('input[type="file"]').setInputFiles(fixture("photo.heic"))
+  await page.locator('main input[type="file"]').setInputFiles(fixture("photo.heic"))
   await expect(page.getByText(/“photo.heic” is a HEIC photo/)).toBeVisible()
-  await page.locator('input[type="file"]').setInputFiles(fixture("photo.jpg"))
+  await page.locator('main input[type="file"]').setInputFiles(fixture("photo.jpg"))
   const { name, document } = await createPdf(page)
   expect(name).toBe("photo.pdf")
   expect(document.getPageCount()).toBe(1)

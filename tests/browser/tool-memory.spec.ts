@@ -27,7 +27,7 @@ test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 
 test("merge keeps its files and order after visiting another page", async ({ page }) => {
   await page.goto("/tools/merge-pdfs")
-  await page.locator('input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 2)])
+  await page.locator('main input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 2)])
   await expect(page.getByText(/2 files · 3 pages/)).toBeVisible()
   await stepAwayAndBack(page, "/tools/merge-pdfs")
   await expect(page.getByText(/2 files · 3 pages/)).toBeVisible()
@@ -36,7 +36,7 @@ test("merge keeps its files and order after visiting another page", async ({ pag
 
 test("each page tool remembers its own files and settings", async ({ page }) => {
   await page.goto("/tools/split-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await pdf("report.pdf", 3))
+  await page.locator('main input[type="file"]').setInputFiles(await pdf("report.pdf", 3))
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
   await stepAwayAndBack(page, "/tools/split-pdf")
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
@@ -48,7 +48,7 @@ test("each page tool remembers its own files and settings", async ({ page }) => 
 
 test("images to PDF keeps its pictures and thumbnails", async ({ page }) => {
   await page.goto("/tools/images-to-pdf")
-  await page.locator('input[type="file"]').setInputFiles(["photo.jpg", "logo.png"].map((name) => join(process.cwd(), "tests/fixtures/images", name)))
+  await page.locator('main input[type="file"]').setInputFiles(["photo.jpg", "logo.png"].map((name) => join(process.cwd(), "tests/fixtures/images", name)))
   await expect(page.getByRole("button", { name: "Move logo.png earlier" })).toBeVisible()
   await stepAwayAndBack(page, "/tools/images-to-pdf")
   await expect(page.getByRole("button", { name: "Move logo.png earlier" })).toBeVisible()
@@ -60,7 +60,7 @@ test("images to PDF keeps its pictures and thumbnails", async ({ page }) => {
 
 test("protect keeps the file and limits but never the passwords", async ({ page }) => {
   await page.goto("/tools/protect-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await pdf("contract.pdf", 2))
+  await page.locator('main input[type="file"]').setInputFiles(await pdf("contract.pdf", 2))
   await expect(page.getByText("2 pages")).toBeVisible()
   await page.getByLabel("Password to open").fill("correct horse")
   await stepAwayAndBack(page, "/tools/protect-pdf")
@@ -91,7 +91,7 @@ function keptCount(page: Page, key: string) {
 
 test("a reload brings each tool's files back", async ({ page }) => {
   await page.goto("/tools/merge-pdfs")
-  await page.locator('input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 2)])
+  await page.locator('main input[type="file"]').setInputFiles([await pdf("first.pdf", 1), await pdf("second.pdf", 2)])
   await expect(page.getByText(/2 files · 3 pages/)).toBeVisible()
   await expect.poll(() => keptCount(page, "merge-pdfs")).toBe(2)
   await page.reload()
@@ -101,7 +101,7 @@ test("a reload brings each tool's files back", async ({ page }) => {
   expect((await PDFDocument.load(await readFile((await (await merged).path())!))).getPageCount()).toBe(3)
 
   await page.goto("/tools/images-to-pdf")
-  await page.locator('input[type="file"]').setInputFiles(["photo.jpg", "logo.png"].map((name) => join(process.cwd(), "tests/fixtures/images", name)))
+  await page.locator('main input[type="file"]').setInputFiles(["photo.jpg", "logo.png"].map((name) => join(process.cwd(), "tests/fixtures/images", name)))
   await expect.poll(() => keptCount(page, "images-to-pdf:images")).toBe(2)
   await page.reload()
   await expect(page.getByRole("button", { name: "Move logo.png earlier" })).toBeVisible()
@@ -111,7 +111,7 @@ test("a reload brings each tool's files back", async ({ page }) => {
 
 test("switching off Keep files after reload deletes what was kept", async ({ page }) => {
   await page.goto("/tools/split-pdf")
-  await page.locator('input[type="file"]').setInputFiles(await pdf("report.pdf", 3))
+  await page.locator('main input[type="file"]').setInputFiles(await pdf("report.pdf", 3))
   await expect(page.getByText(/1 file · 3 pages/)).toBeVisible()
   await expect.poll(() => keptCount(page, "/tools/split-pdf:files")).toBe(1)
 
@@ -124,6 +124,6 @@ test("switching off Keep files after reload deletes what was kept", async ({ pag
   await page.keyboard.press("Escape")
 
   await page.reload()
-  await expect(page.locator('input[type="file"]')).toBeAttached()
+  await expect(page.locator('main input[type="file"]')).toBeAttached()
   await expect(page.getByText(/1 file · 3 pages/)).toHaveCount(0)
 })

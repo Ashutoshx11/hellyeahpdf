@@ -57,7 +57,7 @@ test("balanced and strong shrink photos in the worker; lossless leaves them alon
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/compress-pdf")
   const original = await scannedPdf(await photoJpeg(page))
-  await page.locator('input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
   await expect(page.getByText(/1 file · 2 pages/)).toBeVisible()
 
   const balanced = await compress(page, "Balanced")
@@ -83,7 +83,7 @@ test("a target size is reached, and an impossible one says so honestly", async (
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/compress-pdf")
   const original = await scannedPdf(await photoJpeg(page))
-  await page.locator('input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: original })
   await expect(page.getByText(/1 file · 2 pages/)).toBeVisible()
 
   await page.getByRole("button", { name: "Target size", exact: true }).click()

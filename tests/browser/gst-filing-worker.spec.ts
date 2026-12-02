@@ -20,7 +20,7 @@ test("single filing prepares the chosen pages in the worker", async ({ page }) =
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/tools/gst-filing-prep")
-  await page.locator('input[type="file"]').setInputFiles([await fixture("reply.pdf", 2), await fixture("annex.pdf", 1)])
+  await page.locator('main input[type="file"]').setInputFiles([await fixture("reply.pdf", 2), await fixture("annex.pdf", 1)])
   await expect(page.getByText("2 sources ready")).toBeVisible()
   await page.getByLabel("Pages to include").fill("3, 1")
   await page.getByRole("button", { name: "Prepare filing set" }).click()
@@ -34,7 +34,7 @@ test("single filing prepares the chosen pages in the worker", async ({ page }) =
 test("batch output downloads as one ZIP and a bad range is reported", async ({ page }) => {
   await page.goto("/tools/gst-filing-prep")
   await page.getByRole("button", { name: "Single filing" }).click()
-  await page.locator('input[type="file"]').setInputFiles([await fixture("first.pdf", 1), await fixture("first.pdf", 2)])
+  await page.locator('main input[type="file"]').setInputFiles([await fixture("first.pdf", 1), await fixture("first.pdf", 2)])
   await page.getByLabel("Pages to include").fill("9")
   await page.getByRole("button", { name: "Prepare filing set" }).click()
   await expect(page.getByText("Page selection must stay between 1 and 3.")).toBeVisible()
@@ -71,7 +71,7 @@ test("image compression lets a large scanned filing fit in fewer portal parts", 
   }
   const buffer = Buffer.from(await pdf.save())
   expect(buffer.length).toBeGreaterThan(5 * 1024 * 1024)
-  await page.locator('input[type="file"]').setInputFiles({ name: "notice.pdf", mimeType: "application/pdf", buffer })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "notice.pdf", mimeType: "application/pdf", buffer })
   await expect(page.getByText("1 source ready")).toBeVisible()
   const compression = page.getByRole("group", { name: "Image compression" })
 
@@ -111,7 +111,7 @@ test("fit limit, the default, brings an oversized scan within the portal limit",
   }
   const buffer = Buffer.from(await pdf.save())
   expect(buffer.length).toBeGreaterThan(5 * 1024 * 1024)
-  await page.locator('input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer })
+  await page.locator('main input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer })
   await expect(page.getByText("1 source ready")).toBeVisible()
   await expect(page.getByRole("group", { name: "Image compression" }).getByRole("button", { name: "Fit limit" })).toHaveAttribute("aria-pressed", "true")
 

@@ -10,6 +10,7 @@ import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { takeHandedOffFile } from "@/lib/workspace/open-file"
 
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
@@ -148,6 +149,13 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   }, [file])
 
   const signatures = signed?.file === file ? signed.count : 0
+
+  // A PDF picked from the toolbar's + button lands here.
+  React.useEffect(() => {
+    const handed = takeHandedOffFile()
+    if (handed) void choose([handed])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function choose(list: FileList | File[]) {
     const picked = Array.from(list).at(-1)
