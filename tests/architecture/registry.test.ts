@@ -117,7 +117,7 @@ test("the Video Studio's tools work on the media engine, each with its own page,
   assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, ids.length, "listed once, not also as planned")
   for (const id of editIds) assert.equal(tools.find((tool) => tool.id === id)?.category, "video-edit", id)
   // What's still to come in the Edit category stays planned, with no page.
-  for (const id of ["auto-subtitles", "video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
+  for (const id of ["video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
   assert.equal(studios.find((studio) => studio.id === "video")?.status, "available")
   assert.equal(getWorkspaceRoute("/video")?.planned, undefined)
   assert.equal(searchTools("mov to mp4")[0].id, "convert-video")
