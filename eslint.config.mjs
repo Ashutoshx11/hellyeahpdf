@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "musicblocks-pr-8638/**",
     // Engine files copied from pinned packages by the assets:* scripts.
     "public/pdfjs/**",
+    "public/onnxruntime/**",
     "public/qpdf/**",
     "public/embedpdf/**",
     "public/libreoffice/**",

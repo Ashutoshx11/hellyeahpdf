@@ -18,8 +18,9 @@ const toUrl = (base, path) => `${base}/${relative(base === "" ? join(root, "publ
 const { routes } = JSON.parse(await readFile(join(root, ".next", "prerender-manifest.json"), "utf8"))
 const pages = Object.keys(routes).filter((route) => route !== "/" && !route.startsWith("/_"))
 const staticFiles = (await files(join(root, ".next", "static"))).map((path) => toUrl("/_next/static", path))
-// LibreOffice (~77 MB) and the OCR engine (~16 MB) are too large for the offline copy; they need a connection the first time.
-const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js" && !url.startsWith("/libreoffice/") && !url.startsWith("/tesseract/"))
+// LibreOffice (~77 MB), the OCR engine (~16 MB) and the AI runtime (15–29 MB) are too large for the offline copy;
+// they need a connection the first time. The AI tools keep their runtime and models in Cache Storage themselves.
+const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js" && !url.startsWith("/libreoffice/") && !url.startsWith("/tesseract/") && !url.startsWith("/onnxruntime/"))
 const precache = [...new Set([...pages, ...staticFiles, ...publicFiles])].sort()
 
 const template = await readFile(join(root, "scripts", "service-worker.template.js"), "utf8")
