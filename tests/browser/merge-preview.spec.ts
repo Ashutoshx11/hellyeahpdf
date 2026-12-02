@@ -101,7 +101,7 @@ test("renders real original pages, virtualizes long documents, and cleans up on 
   expect(await canvas.evaluate((element: HTMLCanvasElement) => element.width > element.height)).toBe(true)
   expect(await page.evaluate(() => window.__previewWorkers.active)).toBeLessThanOrEqual(2)
   expect(await page.evaluate(() => window.__previewWorkers.maximum)).toBeLessThanOrEqual(2)
-  await page.getByRole("link", { name: "Dashboard", exact: true }).first().click()
+  await page.getByRole("navigation", { name: "Studios" }).getByRole("link", { name: "Home", exact: true }).click()
   await expect.poll(() => page.evaluate(() => window.__previewWorkers.active)).toBe(0)
   expect(errors).toEqual([])
 })
