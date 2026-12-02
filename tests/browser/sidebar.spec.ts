@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 
 test("every tool category opens into its tools, the current page's category starts open, and search narrows them", async ({ page }) => {
   await page.goto("/tools/sign-pdf")
-  const sidebar = page.getByRole("navigation").filter({ has: page.getByText("Resources") })
+  const sidebar = page.getByRole("navigation", { name: "PDF Studio navigation" })
   // On a tool page its category is open, with the tool marked as the current page.
   await expect(sidebar.getByRole("button", { name: /Edit & Annotate/ })).toHaveAttribute("aria-expanded", "true")
   await expect(sidebar.getByRole("link", { name: "Sign PDF" })).toHaveAttribute("aria-current", "page")
