@@ -1,6 +1,9 @@
-import { createPdfJsPreview } from "../engines/pdfjs-renderer.ts"
+import { createPdfJsPreview, prefetchPdfJs } from "../engines/pdfjs-renderer.ts"
 import type { PreviewLoadTask } from "./contracts.ts"
 import { PreviewTaskQueue, previewCancelled } from "./task-queue.ts"
+
+// Only pages that show PDF previews import this module; warm PDF.js for them while they are idle.
+prefetchPdfJs()
 
 // Only one source-thumbnail document may be opened at a time, in addition to the viewer.
 const sourceThumbnails = new PreviewTaskQueue(1)
