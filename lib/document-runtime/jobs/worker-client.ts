@@ -31,7 +31,7 @@ export function prefetchPdfWorker() {
 // Only tool pages that run PDF jobs import this module, so this warms the worker exactly where it will be used.
 prefetchPdfWorker()
 
-type PendingJob ={ request: PdfJobRequest; reject: (error: DocumentJobError) => void; cleanup: () => void }
+type PendingJob = { request: PdfJobRequest; reject: (error: DocumentJobError) => void; cleanup: () => void }
 
 export class PdfWorkerClient {
   private pending: PendingJob | null = null
