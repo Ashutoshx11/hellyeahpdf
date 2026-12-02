@@ -17,6 +17,7 @@ import {
   EditPdfPage,
   GstFilingPrepPage,
   GstInvoicePage,
+  ImageEditorPage,
   ImageToSvgPage,
   ImagesToPdfPage,
   MergePdfsPage,
@@ -115,6 +116,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/passport-photo") return <PassportPhotoPage route={route} />
   if (route.path === "/tools/collage") return <CollagePage route={route} />
   if (route.path === "/tools/image-to-svg") return <ImageToSvgPage route={route} />
+  if (route.path === "/tools/image-editor") return <ImageEditorPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
