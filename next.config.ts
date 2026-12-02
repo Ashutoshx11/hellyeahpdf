@@ -1,19 +1,27 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 // qpdf-wasm's loader mentions these Node built-ins behind a Node-only branch; browser bundles get an empty module.
 const nodeOnlyModules = ["fs", "path", "crypto"] as const;
 
+// transformers.js imports ONNX Runtime's "bundle" build, which makes the bundler copy its 27 MB WebAssembly into
+// every build's static files. The plain build loads that file from `wasmPaths` instead, which the speech worker
+// points at /ort/<version>/ (copied there by scripts/sync-ort-assets.mjs), outside the offline precache.
+const ortWebGpu = "./node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   turbopack: {
     root: process.cwd(),
-    resolveAlias: Object.fromEntries(
-      nodeOnlyModules.map((name) => [name, { browser: "./lib/document-runtime/engines/empty-node-module.ts" }]),
-    ),
+    resolveAlias: {
+      ...Object.fromEntries(nodeOnlyModules.map((name) => [name, { browser: "./lib/document-runtime/engines/empty-node-module.ts" }])),
+      "onnxruntime-web/webgpu": ortWebGpu,
+    },
   },
   webpack: (config, { isServer }) => {
     if (!isServer) {
       config.resolve.fallback = { ...config.resolve.fallback, ...Object.fromEntries(nodeOnlyModules.map((name) => [name, false])) };
+      config.resolve.alias = { ...config.resolve.alias, "onnxruntime-web/webgpu$": join(process.cwd(), ortWebGpu) };
     }
     return config;
   },
@@ -27,6 +35,11 @@ const nextConfig: NextConfig = {
       // so a URL never changes content: browsers may keep them for a year without asking again.
       // Bumping a package (including @tesseract.js-data, which lives under the tesseract.js version) must change the folder.
       source: "/:engine(pdfjs|qpdf|embedpdf|libreoffice|harfbuzz|tesseract|onnxruntime|ffmpeg)/:version(\\d+\\.\\d+\\.\\d+)/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    },
+    {
+      // ONNX Runtime Web for the speech tools, in a folder named after its exact (pre-release) version.
+      source: "/ort/:version(\\d+\\.\\d+\\.\\d+[\\w.-]*)/:path*",
       headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     },
     {
