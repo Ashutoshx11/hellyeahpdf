@@ -11,10 +11,6 @@ const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
 
-  planned("video", "video-edit", "trim-video", "Trim & Crop Video", "Cut clips to length and frame.", "PiScissors", VID, VID, ["ffmpeg"], ["cut", "crop"]),
-  planned("video", "video-edit", "merge-videos", "Merge Videos", "Join clips into one video.", "PiCopySimple", VID, VID, ["ffmpeg"], ["combine", "join"]),
-  planned("video", "video-edit", "video-speed", "Change Speed", "Speed up or slow down a video.", "PiTimer", VID, VID, ["ffmpeg"], ["slow motion", "timelapse"]),
-  planned("video", "video-edit", "social-resize-video", "Social Formats", "Reframe videos for Reels, Shorts and posts.", "PiDeviceMobile", VID, VID, ["ffmpeg"], ["9:16", "aspect ratio", "reels"]),
   planned("video", "video-timeline", "video-editor", "Video Editor", "Multitrack timeline with transitions and keyframes.", "PiMonitorPlay", VID, VID, ["webcodecs"], ["timeline", "editor"]),
 
   planned("audio", "audio-convert", "compress-audio", "Compress & Convert Audio", "Smaller audio files in MP3, WAV, OGG or M4A.", "PiArrowsClockwise", AUD, AUD, ["ffmpeg"], ["mp3", "wav", "convert"]),
