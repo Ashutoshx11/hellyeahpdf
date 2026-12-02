@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { LoudnessMeter } from "../../../lib/audio/loudness.ts"
-import { createHistory, push, redo, undo } from "../../../lib/projects/history.ts"
+import { createHistory, push, redo, undo } from "../../../lib/editing/history.ts"
 import {
   addAsset, addClip, addTrack, audibleTrackIds, clipEnd, createDocument, crossfadeWithNext, cutFromClip, deleteClip, findClip, mixKey, moveClip, onGrid,
   PROJECT_RATE, remapAssets, replaceClipAsset, rippleDelete, setClip, setDucking, setTrack, snap, snapMove, snapTargets, splitAt, splitClip, timelineEnd, trimClip,

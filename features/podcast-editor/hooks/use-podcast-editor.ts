@@ -4,7 +4,7 @@ import * as React from "react"
 
 import { MediaEngine } from "@/lib/media/engine"
 import { isUserFacing, MediaCancelledError } from "@/lib/media/model/errors"
-import { canRedo, canUndo, createHistory, push, redo, undo, type History } from "@/lib/projects/history"
+import { canRedo, canUndo, createHistory, push, redo, undo, type History } from "@/lib/editing/history"
 import { keepsFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
 import { createDocument, newId, PROJECT_RATE, remapAssets, timelineEnd, usedAssets, type PodcastDocument } from "../model/document"

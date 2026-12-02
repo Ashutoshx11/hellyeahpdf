@@ -5,7 +5,7 @@ import * as React from "react"
 import { keepsFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
 import type { EditorDocument } from "../model/document"
-import { canRedo, canUndo, createHistory, push, redo, replacePresent, undo, type History } from "@/lib/projects/history"
+import { canRedo, canUndo, createHistory, push, redo, replacePresent, undo, type History } from "@/lib/editing/history"
 import { AssetStore } from "../lib/assets"
 import { fitTextHeights, fontsReady, loadFonts } from "../lib/fonts"
 import { clearSaved, loadSaved, save } from "../lib/storage"

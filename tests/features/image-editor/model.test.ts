@@ -21,7 +21,7 @@ import {
 } from "../../../features/image-editor/model/document.ts"
 import { exportName, exportSize, needsFlatten } from "../../../features/image-editor/model/export.ts"
 import { adjustPixels, blurPixels, canvasFilter, isNeutral } from "../../../features/image-editor/model/filters.ts"
-import { HISTORY_LIMIT, canRedo, canUndo, createHistory, push, redo, replacePresent, undo } from "../../../lib/projects/history.ts"
+import { HISTORY_LIMIT, canRedo, canUndo, createHistory, push, redo, replacePresent, undo } from "../../../lib/editing/history.ts"
 import { ProjectError, fileStem, parseDocument, parseProject, serializeProject, usedAssets } from "../../../features/image-editor/model/project.ts"
 import { DEJAVU_VERSION, NOTO_DEVANAGARI_VERSION, canvasFont, textHeight, wrapText } from "../../../features/image-editor/model/text.ts"
 import {
