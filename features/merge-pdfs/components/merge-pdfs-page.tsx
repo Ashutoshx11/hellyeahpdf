@@ -54,7 +54,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
             <div>
               <h2 id="merge-files-heading" className="text-sm font-medium">Your PDFs</h2>
               <p className="mt-1 text-xs text-muted-foreground">{state.sources.length
-                ? `${state.sources.length} files · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
+                ? `${state.sources.length} ${state.sources.length === 1 ? "file" : "files"} · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
                 : "Add two or more PDFs, then arrange them in the exact order you want."}</p>
             </div>
             {state.sources.length > 0 && <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</button>}
