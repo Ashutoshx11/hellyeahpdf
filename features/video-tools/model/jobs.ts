@@ -6,7 +6,7 @@ import { canEncodeAudio } from "../../../lib/media/model/paths.ts"
 import { clampRange, evenlySpaced, everyInterval, planGif } from "../../../lib/media/model/timing.ts"
 import type { FrameFormat, MediaCapabilities, MediaJob, MediaPath, MediaProbe, OutputContainer, TimeRange } from "../../../lib/media/model/types.ts"
 
-export type VideoToolKind = "compress" | "convert" | "gif" | "audio" | "frames"
+export type VideoToolKind = "compress" | "convert" | "gif" | "audio" | "frames" | "trim" | "speed" | "social" | "merge"
 
 export type Planned = { job: MediaJob; name: string } | { error: string }
 
