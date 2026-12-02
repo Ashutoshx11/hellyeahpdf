@@ -101,8 +101,12 @@ export function audiogramLayout(size: AudiogramSize, title: string, count = 48):
 /** The caption on screen at `time` (seconds of the episode), wrapped to at most two lines. */
 export function captionLines(cues: Cue[], time: number, maxChars: number) {
   const cue = cues.find((item) => item.start <= time && time < item.end)
-  if (!cue) return []
-  const lines = wrapText(cue.text, maxChars)
+  return cue ? wrapCaption(cue.text, maxChars) : []
+}
+
+/** A caption's text in at most two lines of `maxChars`; what doesn't fit ends in an ellipsis. */
+export function wrapCaption(text: string, maxChars: number) {
+  const lines = wrapText(text, maxChars)
   return lines.length > 2 ? [lines[0], `${lines.slice(1).join(" ").slice(0, maxChars - 1)}…`] : lines
 }
 

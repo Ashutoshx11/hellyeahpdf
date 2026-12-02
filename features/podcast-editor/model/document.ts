@@ -473,3 +473,13 @@ export function snapMove(start: number, duration: number, targets: number[], tol
   if (endMoved) return endSnap - duration
   return start
 }
+
+/** The same document with its recordings under new ids (`ids` maps old to new), so an opened project can't clash. */
+export function remapAssets(doc: PodcastDocument, ids: Map<string, string>): PodcastDocument {
+  const rename = (id: string) => ids.get(id) ?? id
+  return {
+    ...doc,
+    assets: Object.fromEntries(Object.entries(doc.assets).map(([id, info]) => [rename(id), info])),
+    clips: doc.clips.map((clip) => ({ ...clip, assetId: rename(clip.assetId) })),
+  }
+}

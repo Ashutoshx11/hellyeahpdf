@@ -5,7 +5,7 @@ import { LoudnessMeter } from "../../../lib/audio/loudness.ts"
 import { createHistory, push, redo, undo } from "../../../lib/projects/history.ts"
 import {
   addAsset, addClip, addTrack, audibleTrackIds, clipEnd, createDocument, crossfadeWithNext, cutFromClip, deleteClip, findClip, mixKey, moveClip, onGrid,
-  PROJECT_RATE, replaceClipAsset, rippleDelete, setClip, setDucking, setTrack, snap, snapMove, snapTargets, splitAt, splitClip, timelineEnd, trimClip,
+  PROJECT_RATE, remapAssets, replaceClipAsset, rippleDelete, setClip, setDucking, setTrack, snap, snapMove, snapTargets, splitAt, splitClip, timelineEnd, trimClip,
   type AssetInfo, type PodcastDocument,
 } from "../../../features/podcast-editor/model/document.ts"
 import { addChapter, chapterClock, chapterSpans, chaptersToJson, chaptersToText, removeChapter, setChapter } from "../../../features/podcast-editor/model/chapters.ts"
@@ -18,6 +18,8 @@ import {
   audiogramLayout, AUDIOGRAM_SIZES, bandEdges, barHeight, barLevels, captionLines, captionsForRange, clampAudiogramRange, fft, frameCount, MAX_AUDIOGRAM_SECONDS,
 } from "../../../features/podcast-editor/model/audiogram.ts"
 import { encodeJob, episodeName, estimateBytes } from "../../../features/podcast-editor/model/export.ts"
+import { peakSpan } from "../../../components/media-tools/waveform-peaks.ts"
+import { clipSilences, denoiseLimitError, MAX_DENOISE_SECONDS, PCM_BUDGET, pcmBudgetError, pcmBytes, totalSeconds } from "../../../features/podcast-editor/model/episode-tools.ts"
 
 const R = PROJECT_RATE
 const near = (actual: number, expected: number, tolerance: number, message = "") => assert.ok(Math.abs(actual - expected) <= tolerance, `${message} expected ${expected} ± ${tolerance}, got ${actual}`)
@@ -410,6 +412,11 @@ test("a project round-trips through project.json", () => {
   const back = parseProject(serializeProject(doc))
   assert.deepEqual(back, doc)
   assert.equal(mediaPath("a0"), "media/a0")
+  // Opened under new recording ids, it's the same episode.
+  const renamed = remapAssets(doc, new Map([["a0", "b0"], ["a1", "b1"]]))
+  assert.deepEqual(Object.keys(renamed.assets).sort(), ["b0", "b1"])
+  assert.deepEqual(renamed.clips.map((clip) => clip.assetId), ["b0", "b1"])
+  assert.deepEqual(parseDocument(JSON.parse(JSON.stringify(renamed))), renamed)
 })
 
 test("damaged projects are refused with a reason", () => {
@@ -525,4 +532,42 @@ test("captions: the cue on screen, wrapped, and the cues in a range shifted to i
   assert.ok(lines[1].endsWith("…") && lines.every((line) => line.length <= 30))
   assert.deepEqual(captionLines(cues, 6, 30), [])
   assert.deepEqual(captionsForRange(cues, 1, 4), [{ start: 0, end: 1, text: "Hello there" }, { start: 1, end: 3, text: cues[1].text }])
+})
+
+/* ------------------------------------------------------------ per-clip tools */
+
+test("silence in a clip: found in the part it plays, in seconds of the recording", () => {
+  // 10 s recording: sound, a 2 s pause at 3–5 s, sound, a 1 s pause at 8–9 s, sound.
+  const rms = new Float32Array(1000).fill(0.2)
+  rms.fill(0.0001, 300, 500)
+  rms.fill(0.0001, 800, 900)
+  const envelope = { rms, hop: 0.01 }
+  const options = { thresholdDb: -40, minSilence: 0.5, padding: 0.1 }
+  const all = clipSilences(envelope, { offset: 0, duration: 10 }, options)
+  assert.deepEqual(all.map((span) => [span.start, span.end].map((value) => Math.round(value * 100) / 100)), [[3.1, 4.9], [8.1, 8.9]])
+  near(totalSeconds(all), 2.6, 1e-6)
+  // A clip from 4 s to 8.5 s: the first pause starts the clip (cut to its edge), the second ends it.
+  const part = clipSilences(envelope, { offset: 4, duration: 4.5 }, options)
+  assert.deepEqual(part.map((span) => [span.start, span.end].map((value) => Math.round(value * 100) / 100)), [[4, 4.9], [8.1, 8.5]])
+  // Applied to the timeline, the clip shrinks by exactly what was found.
+  const { doc, ids } = withClips(10)
+  const cut = cutFromClip(doc, ids[0], all)
+  near(timelineEnd(cut.doc), 10 - totalSeconds(all), 2 / R)
+})
+
+test("memory limits for noise reduction and decoded recordings", () => {
+  assert.equal(denoiseLimitError(60), null)
+  assert.match(denoiseLimitError(MAX_DENOISE_SECONDS + 1)!, /up to 20 minutes/)
+  assert.equal(pcmBytes(1, 2), 192_000)
+  assert.equal(pcmBudgetError(0, 3600, 2), null)
+  assert.match(pcmBudgetError(PCM_BUDGET - pcmBytes(60, 2), 3600, 2)!, /room for about 1 more minute of stereo/)
+  assert.ok(pcmBudgetError(0, 6000, 2))
+})
+
+test("waveform columns at any zoom: the extremes of the peaks they cover", () => {
+  const peaks = { min: Float32Array.of(-0.1, -0.5, -0.2, 0, -0.9), max: Float32Array.of(0.1, 0.3, 0.8, 0, 0.2) }
+  assert.deepEqual(peakSpan(peaks, 100, 0, 0.02), [-0.5, 0.30000001192092896])
+  assert.deepEqual(peakSpan(peaks, 100, 0.021, 0.022), [-0.20000000298023224, 0.800000011920929])
+  assert.deepEqual(peakSpan(peaks, 100, 0, 1), [-0.8999999761581421, 0.800000011920929])
+  assert.deepEqual(peakSpan(peaks, 100, 2, 3), [0, 0], "past the end")
 })
