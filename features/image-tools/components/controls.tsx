@@ -64,15 +64,18 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", hint, on
 }
 
 /** A number box that can be left empty (`undefined`) and keeps what's typed until it's a valid number. */
-export function NumberField({ label, value, placeholder, suffix, min = 1, max = 100_000, onChange }: {
+export function NumberField({ label, value, placeholder, suffix, min = 1, max = 100_000, step = 1, onChange }: {
   label: string
   value: number | undefined
   placeholder?: string
   suffix?: string
   min?: number
   max?: number
+  /** Below 1 allows decimals (inches), rounded to two places. */
+  step?: number
   onChange: (value: number | undefined) => void
 }) {
+  const round = (number: number) => (step < 1 ? Math.round(number * 100) / 100 : Math.round(number))
   const [text, setText] = React.useState(value === undefined ? "" : String(value))
   const [shown, setShown] = React.useState(value)
   // A new value from outside (a preset, a reset) replaces what's typed; typing itself never fights the cursor.
@@ -86,17 +89,17 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
       <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
         <input
           type="number"
-          inputMode="numeric"
+          inputMode={step < 1 ? "decimal" : "numeric"}
           min={min}
           max={max}
-          step={1}
+          step={step}
           value={text}
           placeholder={placeholder}
           onChange={(event) => {
             setText(event.target.value)
             const number = Number(event.target.value)
             if (event.target.value === "") onChange(undefined)
-            else if (Number.isFinite(number) && number >= min) onChange(Math.min(max, Math.round(number)))
+            else if (Number.isFinite(number) && number >= min) onChange(Math.min(max, round(number)))
           }}
           className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/60 dark:[color-scheme:dark]"
         />
