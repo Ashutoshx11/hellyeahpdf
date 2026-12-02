@@ -13,6 +13,7 @@ import { chooseEditPath } from "./model/video-edit.ts"
 import * as ffmpeg from "./worker/ffmpeg.ts"
 import * as ffmpegEdit from "./worker/ffmpeg-edit.ts"
 import * as render from "./worker/render.ts"
+import { renderAudiogram } from "./worker/audiogram.ts"
 import * as webcodecs from "./worker/webcodecs.ts"
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<MediaRequest>) => void) | null; postMessage: (message: MediaReply, transfer?: Transferable[]) => void }
@@ -38,6 +39,7 @@ async function runOn(path: MediaPath, file: File | null, job: MediaJob, info: Me
     return { kind: "encode-audio", blob, path }
   }
   if (job.kind === "concat") throw new MediaJobError("Joining clips runs through runConcat.")
+  if (job.kind === "audiogram") throw new MediaJobError("Audiograms run through renderAudiogram.")
   if (!file || !info) throw new MediaJobError("No file was given.")
   switch (job.kind) {
     case "probe":
@@ -105,6 +107,12 @@ async function handle({ id, file, job }: MediaRequest) {
   report("reading", 0)
   const caps = await detectMediaCapabilities()
   if (job.kind === "concat") return runConcat(job, caps, report)
+  // Drawn and encoded with WebCodecs from PCM the page mixed; there's no file and no ffmpeg path.
+  if (job.kind === "audiogram") {
+    if (!caps.webcodecs) throw new MediaJobError("Audiograms need WebCodecs, which this browser doesn’t have. Try a recent Chrome or Edge.")
+    const made = await renderAudiogram(job, (value) => report("processing", value))
+    return { kind: "audiogram" as const, ...made, container: job.container, path: "webcodecs" as const } satisfies MediaResult
+  }
   const info = job.kind === "encode-audio" || !file ? null : await probe(file, (value) => report("loading-engine", value))
   if (job.kind === "probe") return runOn(info!.reader, file, job, info, report)
 

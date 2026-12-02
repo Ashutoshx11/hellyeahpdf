@@ -32,7 +32,7 @@ export class MediaEngine {
   private worker: Worker | null = null
   private pending: Pending | null = null
 
-  /** Runs one job. `file` is null only for encode-audio, which takes PCM instead. */
+  /** Runs one job. `file` is null only for encode-audio and audiogram, which take PCM instead. */
   run<J extends MediaJob>(file: (Blob & { name?: string }) | null, job: J, { onProgress, signal, transfer = [] }: RunOptions = {}): Promise<ResultOf<J["kind"]>> {
     if (this.pending) return Promise.reject(new Error("The media engine is busy."))
     if (signal?.aborted) return Promise.reject(new MediaCancelledError())

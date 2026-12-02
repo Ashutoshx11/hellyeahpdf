@@ -7,11 +7,9 @@ function planned(studio: StudioId, category: string, id: string, name: string, d
 
 const IMG: FileFormat[] = ["image"]
 const VID: FileFormat[] = ["video"]
-const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
 
-  planned("audio", "audio-enhance", "podcast-editor", "Podcast Editor", "Edit episodes and make audiograms.", "PiMicrophone", AUD, ["audio", "video"], ["webcodecs"], ["audiogram", "episode"]),
 
   planned("product", "product-video", "launch-video", "Launch Video", "Cinematic product launch videos and trailers from templates.", "PiRocketLaunch", ["image", "video"], VID, ["webcodecs"], ["trailer", "announcement"]),
   planned("product", "product-video", "animated-typography", "Animated Typography", "Feature announcements in moving type.", "PiTextAa", ["none"], VID, ["webcodecs"], ["kinetic type"]),

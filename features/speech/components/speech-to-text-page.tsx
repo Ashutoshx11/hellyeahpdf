@@ -8,9 +8,9 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { formatClock, toJson, toSrt, toText, toVtt } from "../model/cues"
-import { languageName } from "../model/whisper"
-import { useTranscription, type Transcript } from "../hooks/use-transcription"
+import { formatClock, toJson, toSrt, toText, toVtt } from "@/lib/speech/model/cues"
+import { languageName } from "@/lib/speech/model/whisper"
+import { useTranscription, type Transcript } from "@/components/media-tools/use-transcription"
 import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, SettingsPanel, SpeechToolLayout, stemOf, Toggle, useFilePicker, VIDEO_ACCEPT } from "./speech-ui"
 import { ConsentDialog, LENGTH_NOTE, LiveTranscript, RunControls, SpeechNotes, WhisperSettings } from "./whisper-controls"
 

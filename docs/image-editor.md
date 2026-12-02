@@ -22,14 +22,14 @@ The code is in `features/image-editor/`.
 | Part | Files |
 | --- | --- |
 | Document model: plain, serialisable data and pure operations (add, update, reorder, duplicate, remove) | `model/document.ts` |
-| Undo and redo stack, merging bursts of edits (shared with the Video Editor) | `lib/editing/history.ts`, re-exported from `model/history.ts` |
+| Undo and redo stack, merging bursts of edits (shared with the Video and Podcast editors) | [`lib/editing/history.ts`](../lib/editing/history.ts) |
 | Transform maths: layer frames, handles, scaling, rotation, snapping, hit testing, zoom and pan | `model/transform.ts` |
 | Text wrapping and the font list | `model/text.ts` |
 | Adjustments as canvas filters, plus a pixel fallback | `model/filters.ts` |
 | Reading and checking projects, the `.hyimage` format | `model/project.ts` |
 | Export sizes, names and limits | `model/export.ts` |
 | The renderer (Canvas 2D) | `lib/render.ts` |
-| Images, autosave, project files, export, fonts | `lib/assets.ts`, `lib/storage.ts`, `lib/project-file.ts`, `lib/export.ts`, `lib/fonts.ts` |
+| Images, autosave, project files, export, fonts | `lib/assets.ts`, `lib/storage.ts`, `lib/project-file.ts`, `lib/export.ts`, `lib/fonts.ts` (autosave and the ZIP are shared: [`lib/projects/`](../lib/projects)) |
 | State, autosave timing | `hooks/use-editor.ts` |
 | Screens and panels | `components/` |
 

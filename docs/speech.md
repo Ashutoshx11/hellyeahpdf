@@ -10,22 +10,24 @@ the person agrees to it.
 | Automatic Subtitles | `/tools/auto-subtitles` | Video | Whisper, same engine |
 | Noise Reduction | `/tools/noise-reduction` | Audio | RNNoise (WebAssembly) |
 
-Code lives in [`features/speech/`](../features/speech): `model/` is plain data and maths (tested in Node),
-`lib/` the workers and their page-side clients, `hooks/use-transcription.ts` the shared run logic, and
-`components/` the three pages. The registry entries are in [`lib/registry/audio-tools.ts`](../lib/registry/audio-tools.ts).
+The engine is shared with the Podcast Editor, so it lives in [`lib/speech/`](../lib/speech): `model/` is plain
+data and maths (tested in Node) and `runtime/` the workers and their page-side clients. The run logic and the
+download question are in [`components/media-tools/use-transcription.ts`](../components/media-tools/use-transcription.ts)
+and [`speech-consent.tsx`](../components/media-tools/speech-consent.tsx); [`features/speech/components/`](../features/speech/components)
+has the three pages. The registry entries are in [`lib/registry/audio-tools.ts`](../lib/registry/audio-tools.ts).
 
 ## What happens when you press Transcribe
 
-1. **Decode** ([`lib/decode.ts`](../features/speech/lib/decode.ts)). The file is read with Web Audio
+1. **Decode** ([`runtime/decode.ts`](../lib/speech/runtime/decode.ts)). The file is read with Web Audio
    (`OfflineAudioContext.decodeAudioData`) at the rate the tool needs, 16 kHz for Whisper and 48 kHz for
    RNNoise, and mixed down to mono. Chromium-based browsers also read the sound of MP4 and WebM videos this
    way. A file the browser can't decode fails here, before anything is downloaded, with a message that names
    the file and the formats that usually work.
-2. **Ask before downloading** ([`lib/model-cache.ts`](../features/speech/lib/model-cache.ts)). If the model's
+2. **Ask before downloading** ([`runtime/model-cache.ts`](../lib/speech/runtime/model-cache.ts)). If the model's
    files aren't in this browser's Cache API yet, a dialog shows the model, its exact size, the source
    (`huggingface.co/onnx-community/whisper-…`), where it runs and its licence. Nothing is fetched until
    **Download** is pressed. "Not now" or Escape cancels the run.
-3. **Transcribe** ([`lib/whisper.worker.ts`](../features/speech/lib/whisper.worker.ts)). The worker loads
+3. **Transcribe** ([`runtime/whisper.worker.ts`](../lib/speech/runtime/whisper.worker.ts)). The worker loads
    the model and runs it over the audio in 30-second windows that overlap by 5 seconds on each side
    (`chunk_length_s: 30`, `stride_length_s: 5`, `return_timestamps: true`). Progress is reported per window,
    and the text heard so far is shown live.
@@ -41,7 +43,7 @@ Code lives in [`features/speech/`](../features/speech): `model/` is plain data a
 
 - The weights are OpenAI's Whisper (MIT) in ONNX form; the Hugging Face model cards say Apache-2.0.
   Both licences are permissive.
-- Each repository is pinned to a commit ([`model/whisper.ts`](../features/speech/model/whisper.ts)), so
+- Each repository is pinned to a commit ([`model/whisper.ts`](../lib/speech/model/whisper.ts)), so
   the files and sizes the dialog shows don't change under us.
 - **Run on** defaults to the graphics card when WebGPU gives the page an adapter, and to the processor
   otherwise. If WebGPU fails to load the model, the error says so and the setting switches to Processor.
@@ -77,7 +79,7 @@ or "Not downloaded · N MB" otherwise. "Remove from this browser" deletes the mo
 
 ## Outputs
 
-[`model/cues.ts`](../features/speech/model/cues.ts) turns Whisper's chunks into cues and writes:
+[`model/cues.ts`](../lib/speech/model/cues.ts) turns Whisper's chunks into cues and writes:
 
 - **TXT**: one segment per line, optionally `[m:ss]` timestamps (also what **Copy text** copies)
 - **SRT**: numbered, `HH:MM:SS,mmm`
@@ -110,14 +112,14 @@ SRT/WebVTT alongside the video.
 RNNoise ([`@shiguredo/rnnoise-wasm`](https://github.com/shiguredo/rnnoise-wasm), Apache-2.0, built from
 [xiph/rnnoise](https://github.com/xiph/rnnoise), BSD-3-Clause) runs at 48 kHz in a worker, on 480-sample
 frames at 16-bit scale. Its output lags its input by one frame. The worker shifts the output back
-([`processInFrames`](../features/speech/model/audio.ts)), so the cleaned audio lines up with the original
+([`processInFrames`](../lib/speech/model/audio.ts)), so the cleaned audio lines up with the original
 sample for sample and has exactly its length.
 
 - **Strength** (0–100%) is a dry/wet mix with the original, redone on the page when the slider stops. The
   cleaned audio is not recomputed.
 - **A/B**: two players, and a switch that jumps between them at the same moment.
 - The page shows the background level before and after: the 10th-percentile RMS of 20 ms frames.
-- **Output: mono 48 kHz 16-bit WAV** ([`model/wav.ts`](../features/speech/model/wav.ts)). Stereo files are
+- **Output: mono 48 kHz 16-bit WAV** ([`model/wav.ts`](../lib/speech/model/wav.ts)). Stereo files are
   mixed to mono. Saving in the original format is planned, not built.
 
 ## Limits

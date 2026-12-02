@@ -27,10 +27,14 @@ engine.dispose() // cancels a running job and frees the worker
 | `frames` | Stills at given times as PNG, JPEG or WebP | `{ blob, time, width, height }[]` |
 | `decode-audio` | Audio (optionally a range) to 32-bit float PCM, one array per channel, at the file's own rate | `PcmAudio` |
 | `encode-audio` | PCM to WAV, M4A (AAC), WebM or OGG (Opus), MP3 or FLAC | `Blob` |
+| `audiogram` | Mixed PCM (up to 2 minutes), a background colour or image, bars with a height per frame, fixed text and timed captions, drawn on a canvas and encoded as MP4 (H.264/AAC) or WebM (VP9/Opus); WebCodecs only | `Blob`, size, duration, frame count |
 
 An audio `transcode` can also resample (`sampleRate`), mix to mono or stereo (`channels`) and change the level
 (`gain`, in dB); any of them re-encodes. Pass `transfer: pcm.channels.map((c) => c.buffer)` to `run` to hand an
 encode-audio job's PCM to the worker instead of copying it.
+
+The `audiogram` job draws what it's given and works nothing out itself: the Podcast Editor computes the layout
+and the bar heights from the real audio (`features/podcast-editor/model/audiogram.ts`).
 
 Every result says which `path` ran it. Errors meant for people are `MediaJobError` (or `MediaReadError` for a
 damaged or unreadable file); `dispose()` and aborting `signal` reject with `MediaCancelledError`.

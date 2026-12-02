@@ -27,3 +27,20 @@ export function peaksForWidth(peaks: WaveformPeaks, columns: number): { min: Flo
 
 /** Seconds to a fraction of the width, clamped. */
 export const fractionOf = (seconds: number, duration: number) => (duration > 0 ? Math.min(1, Math.max(0, seconds / duration)) : 0)
+
+/**
+ * The lowest and highest sample between `from` and `to` seconds, from peaks taken `perSecond` times a second (the
+ * Podcast Editor's timeline draws one pixel column at a time this way, at any zoom and scroll).
+ */
+export function peakSpan(peaks: WaveformPeaks, perSecond: number, from: number, to: number): [number, number] {
+  const count = peaks.min.length
+  const first = Math.max(0, Math.floor(from * perSecond))
+  const last = Math.min(count, Math.max(first + 1, Math.ceil(to * perSecond)))
+  let low = 0
+  let high = 0
+  for (let index = first; index < last; index++) {
+    if (peaks.min[index] < low) low = peaks.min[index]
+    if (peaks.max[index] > high) high = peaks.max[index]
+  }
+  return [low, high]
+}

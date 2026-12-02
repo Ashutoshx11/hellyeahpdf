@@ -10,7 +10,7 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import type { Notice } from "../components/audio-tool-ui"
 import { analyseFile, AudioJob, type Report } from "../lib/pipeline"
-import type { Analysis } from "../model/analysis"
+import type { Analysis } from "@/lib/audio/analysis"
 
 export type ClipStatus = "reading" | "ready" | "failed"
 

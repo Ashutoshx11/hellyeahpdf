@@ -1,7 +1,7 @@
 /** Trim & Merge: where each clip's kept part lands in the output, and how long the output is. */
 
 import type { AudioFormat } from "./jobs.ts"
-import { mergeFormat, sequence, toFrames, type Layout } from "./render.ts"
+import { mergeFormat, sequence, toFrames, type Layout } from "../../../lib/audio/render.ts"
 
 export type JoinMode = "none" | "crossfade" | "gap"
 

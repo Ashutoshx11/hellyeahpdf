@@ -9,12 +9,12 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { mixDryWet, noiseFloor, RNNOISE_RATE, toDb } from "../model/audio"
-import { formatClock } from "../model/cues"
-import { encodeWav } from "../model/wav"
-import { decodeAudio } from "../lib/decode"
-import { Denoiser } from "../lib/denoiser"
-import { CancelledError } from "../lib/transcriber"
+import { mixDryWet, noiseFloor, RNNOISE_RATE, toDb } from "@/lib/speech/model/audio"
+import { formatClock } from "@/lib/speech/model/cues"
+import { encodeWav } from "@/lib/speech/model/wav"
+import { decodeAudio } from "@/lib/speech/runtime/decode"
+import { Denoiser } from "@/lib/speech/runtime/denoiser"
+import { CancelledError } from "@/lib/speech/runtime/transcriber"
 import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, ProgressBar, SettingsPanel, Slider, SpeechToolLayout, stemOf, useBlobSource, useFilePicker } from "./speech-ui"
 
 /** 48 kHz mono floats: two copies (original and cleaned) of 20 minutes are about 460 MB. */

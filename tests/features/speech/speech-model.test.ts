@@ -1,15 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { downmix, mixDryWet, noiseFloor, peak, processInFrames, resampledLength, resampleLinear, rms, RNNOISE_RATE, toDb, WHISPER_RATE } from "../../../features/speech/model/audio.ts"
+import { downmix, mixDryWet, noiseFloor, peak, processInFrames, resampledLength, resampleLinear, rms, RNNOISE_RATE, toDb, WHISPER_RATE } from "../../../lib/speech/model/audio.ts"
 import {
   activeCueIndex, cuesFromChunks, fitCues, formatClock, formatTimestamp, mergeWithNext, MIN_CUE_SECONDS, nudgeCue, parseSubtitles, removeCue,
   setCueText, splitCue, toJson, toSrt, toText, toVtt, wrapText, type Cue,
-} from "../../../features/speech/model/cues.ts"
-import { decodeWav, encodeWav, floatToPcm16 } from "../../../features/speech/model/wav.ts"
+} from "../../../lib/speech/model/cues.ts"
+import { decodeWav, encodeWav, floatToPcm16 } from "../../../lib/speech/model/wav.ts"
 import {
   downloadBytes, fileUrl, formatMegabytes, getWhisperModel, LANGUAGES, modelFiles, overallDownload, resolveDevice, windowCount, WHISPER_MODELS,
-} from "../../../features/speech/model/whisper.ts"
+} from "../../../lib/speech/model/whisper.ts"
 
 const cues: Cue[] = [
   { start: 0, end: 2.5, text: "Hello there." },

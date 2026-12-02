@@ -17,6 +17,7 @@ Start with the question you have. These guides serve different purposes; you do 
 | How does the layer-based Image Editor work, and what is in a `.hyimage` project file? | [Image Editor](image-editor.md) |
 | How does the multitrack Video Editor work, and what is in a `.hyvideo` project file? | [Video Editor](video-editor.md) |
 | How do Speech to Text, Automatic Subtitles and Noise Reduction work, and what do they download? | [Speech tools](speech.md) |
+| How does the multitrack Podcast Editor mix, measure loudness and make audiograms, and what is in a `.hypodcast` file? | [Podcast Editor](podcast-editor.md) |
 | How does compressing to a size target work, and why does it stop where it does? | [Compression to a size target](compression.md) |
 | How did Rotate move onto the worker, and what does it preserve? | [Rotate milestone](rotate-worker-milestone.md) |
 | Where are we heading architecturally? | [Target architecture blueprint](hell-yeah-pdf-target-architecture.md) |
