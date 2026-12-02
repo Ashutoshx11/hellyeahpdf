@@ -353,7 +353,7 @@ test("cancel stops the batch at once and leaves no worker running", async ({ pag
 
 test("leaving the page mid-batch stops its worker", async ({ page }) => {
   await page.goto("/image")
-  await page.getByRole("link", { name: /Compress Images/ }).click()
+  await page.getByRole("main").getByRole("link", { name: /Compress Images/ }).click()
   await expect(page).toHaveURL(/\/tools\/compress-image$/)
   await page.waitForFunction(() => {
     const input = document.querySelector('input[aria-label="Choose images"]')
@@ -370,7 +370,7 @@ test("leaving the page mid-batch stops its worker", async ({ page }) => {
 test("the Image Studio lists its working tools", async ({ page }) => {
   await page.goto("/image")
   for (const name of ["Compress Images", "Convert Images", "Resize Images", "Crop Images", "Remove Image Metadata"]) {
-    await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", /\/tools\//)
+    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", /\/tools\//)
   }
   await expect(page.getByText(/5 working tools/)).toBeVisible()
 })
