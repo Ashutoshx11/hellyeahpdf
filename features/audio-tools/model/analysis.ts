@@ -21,6 +21,7 @@ export type Analysis = {
   /** Frames actually seen. */
   frames: number
   sampleRate: number
+  channels: number
 }
 
 /** Windows of 10 ms: fine enough to place a cut, small enough for hours of audio (360 000 numbers an hour). */
@@ -42,10 +43,12 @@ export class AudioAnalyser {
   private seen = 0
   private highest = 0
   readonly sampleRate: number
+  readonly channels: number
 
   /** `expectedFrames` comes from the probed duration; frames beyond it land in the last bucket and window. */
   constructor(sampleRate: number, channelCount: number, expectedFrames: number, buckets = PEAK_BUCKETS, hop = ENVELOPE_HOP) {
     this.sampleRate = sampleRate
+    this.channels = channelCount
     const total = Math.max(1, expectedFrames)
     const count = Math.max(1, Math.min(buckets, total))
     this.bucketOf = (frame) => Math.min(count - 1, Math.floor((frame * count) / total))
@@ -102,6 +105,7 @@ export class AudioAnalyser {
       peak: this.highest,
       frames,
       sampleRate: this.sampleRate,
+      channels: this.channels,
     }
   }
 }
@@ -111,28 +115,4 @@ export function analyse(channels: Float32Array[], sampleRate: number, buckets = 
   const analyser = new AudioAnalyser(sampleRate, channels.length, channels[0]?.length ?? 0, buckets)
   analyser.push(channels)
   return analyser.finish()
-}
-
-/**
- * Peaks re-bucketed to `columns` (one per pixel), for drawing. Taking the extremes of each group keeps short
- * spikes visible however far the view is zoomed out.
- */
-export function peaksForWidth(peaks: Peaks, columns: number): Peaks {
-  const source = peaks.min.length
-  const count = Math.max(1, Math.floor(columns))
-  const min = new Float32Array(count)
-  const max = new Float32Array(count)
-  for (let column = 0; column < count; column++) {
-    const from = Math.floor((column * source) / count)
-    const to = Math.max(from + 1, Math.floor(((column + 1) * source) / count))
-    let low = 0
-    let high = 0
-    for (let index = from; index < Math.min(to, source); index++) {
-      if (peaks.min[index] < low) low = peaks.min[index]
-      if (peaks.max[index] > high) high = peaks.max[index]
-    }
-    min[column] = low
-    max[column] = high
-  }
-  return { min, max }
 }

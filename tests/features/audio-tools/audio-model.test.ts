@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { analyse, AudioAnalyser, ENVELOPE_HOP, peaksForWidth } from "../../../features/audio-tools/model/analysis.ts"
+import { analyse, AudioAnalyser, ENVELOPE_HOP } from "../../../features/audio-tools/model/analysis.ts"
+import { peaksForWidth } from "../../../components/media-tools/waveform-peaks.ts"
 import { audioFormatPath, audioOutputName, chunkRanges, clampBitrate, COMPRESS_AUDIO_DEFAULTS, compressAudioJob, estimateAudioBytes, keepsOriginal, maxPcmSeconds, pcmLimitError, sameFormat } from "../../../features/audio-tools/model/jobs.ts"
 import { LoudnessMeter, normalisationGain } from "../../../features/audio-tools/model/loudness.ts"
 import { fadeCurve, mergeFormat, mixInto, render, resample, sequence, spansToParts } from "../../../features/audio-tools/model/render.ts"
@@ -300,4 +301,24 @@ test("memory limits are worded, and long files are read in back-to-back pieces",
   assert.match(pcmLimitError(7200, 44_100, 1)!, /mono audio at 44\.1 kHz/)
   assert.deepEqual(chunkRanges(130, 60), [{ start: 0, end: 60 }, { start: 60, end: 120 }, { start: 120, end: 130 }])
   assert.deepEqual(chunkRanges(0.5, 60), [{ start: 0, end: 0.5 }])
+})
+
+test("a merge plan: kept parts in order, joins, edge fades, and the output's length in seconds", async () => {
+  const { clipSpan, planMerge } = await import("../../../features/audio-tools/model/merge.ts")
+  const clips = [
+    { sampleRate: 44_100, channels: 1, duration: 10, range: { start: 2, end: 6 } },
+    { sampleRate: 48_000, channels: 2, duration: 3 },
+  ]
+  assert.deepEqual(clipSpan(clips[0]), { start: 2, end: 6 })
+  assert.deepEqual(clipSpan({ duration: 3, range: { start: 5 } }), { start: 3, end: 3 }, "clamped to the file")
+  const straight = planMerge(clips, { join: "none", joinSeconds: 1, fadeIn: 0, fadeOut: 0 })
+  assert.equal(straight.sampleRate, 48_000)
+  assert.equal(straight.channels, 2)
+  assert.equal(straight.seconds, 7)
+  assert.deepEqual(straight.layout.placements.map((p) => [p.source, p.from / 48_000, p.at / 48_000]), [[0, 2, 0], [1, 0, 4]])
+  assert.equal(planMerge(clips, { join: "crossfade", joinSeconds: 1, fadeIn: 0, fadeOut: 0 }).seconds, 6)
+  assert.equal(planMerge(clips, { join: "gap", joinSeconds: 0.5, fadeIn: 0, fadeOut: 0 }).seconds, 7.5)
+  const faded = planMerge(clips.slice(0, 1), { join: "none", joinSeconds: 0, fadeIn: 1, fadeOut: 2 })
+  assert.equal(faded.seconds, 4)
+  assert.deepEqual([faded.layout.placements[0].fadeIn, faded.layout.placements[0].fadeOut], [44_100, 88_200])
 })
