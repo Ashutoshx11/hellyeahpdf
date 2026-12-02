@@ -230,10 +230,10 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
           />
         </div>
         <aside className="flex min-h-0 flex-1 flex-col bg-card/40 @4xl:w-[340px] @4xl:flex-none @4xl:border-l @4xl:border-border" aria-label="Episode tools">
-          <div className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5" role="tablist" aria-label="Panels">
+          <div className="flex shrink-0 flex-wrap gap-0.5 border-b border-border px-2 py-1.5" role="tablist" aria-label="Panels">
             {TABS.map((item) => (
               <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}
-                className={cn("h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("h-7 shrink-0 rounded-lg px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {item.label}
               </button>
             ))}

@@ -113,8 +113,9 @@ export async function transcriptionWav(worker: PodcastWorker, key: string, frame
  * Cleans part of a recording with RNNoise (the Noise Reduction tool's engine), as a new mono 48 kHz WAV. RNNoise
  * works on one channel, so stereo is mixed down first.
  */
+/** `from` and `to` are seconds of the recording. */
 export async function denoisePart(worker: PodcastWorker, asset: string, from: number, to: number, onProgress: Progress, signal?: AbortSignal): Promise<Blob> {
-  const samples = await worker.call<Float32Array>({ type: "extract", asset, from, to })
+  const samples = await worker.call<Float32Array>({ type: "extract", asset, from: Math.round(from * PROJECT_RATE), to: Math.round(to * PROJECT_RATE) })
   check(signal)
   const denoiser = new Denoiser()
   const stop = () => denoiser.cancel()

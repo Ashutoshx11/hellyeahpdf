@@ -32,6 +32,7 @@ export type PodcastRequest = { id: number } & (
   | { type: "asset-end"; asset: string }
   | { type: "asset-drop"; asset: string }
   /** Mono 48 kHz float samples of a recording, frames `from` to `to`. */
+  /** Frames of the recording, mixed to mono. */
   | { type: "extract"; asset: string; from: number; to: number }
   | { type: "plan"; key: string; plan: MixPlan }
   | { type: "mix"; key: string; start: number; frames: number; channels: number; output: MixOutput; meter?: boolean }

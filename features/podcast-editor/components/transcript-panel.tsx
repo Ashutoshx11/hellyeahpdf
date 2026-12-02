@@ -99,7 +99,7 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
           <ol ref={list} className="max-h-[50svh] space-y-0.5 overflow-y-auto" data-testid="transcript">
             {transcript.cues.map((cue, index) => (
               <li key={`${cue.start}-${index}`}>
-                <button type="button" data-cue={index} onClick={() => editor.seek(cue.start + 1 / PROJECT_RATE)}
+                <button type="button" data-cue={index} data-start={cue.start} data-end={cue.end} onClick={() => editor.seek(cue.start + 1 / PROJECT_RATE)}
                   className={cn("flex w-full gap-2 rounded-lg px-2 py-1 text-left text-[11px] leading-4 hover:bg-accent", index === current && "bg-primary/10")}>
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">{formatTime(cue.start)}</span>
                   <span className="min-w-0">{cue.text}</span>
