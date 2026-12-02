@@ -51,6 +51,10 @@ import {
   UnlockPdfPage,
   UpscaleImagePage,
   VideoToGifPage,
+  TrimVideoPage,
+  MergeVideosPage,
+  VideoSpeedPage,
+  SocialResizePage,
   WorkflowBuilderPage,
 } from "./tool-pages"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -139,6 +143,10 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/speech-to-text") return <SpeechToTextPage route={route} />
   if (route.path === "/tools/auto-subtitles") return <AutoSubtitlesPage route={route} />
   if (route.path === "/tools/noise-reduction") return <NoiseReductionPage route={route} />
+  if (route.path === "/tools/trim-video") return <TrimVideoPage route={route} />
+  if (route.path === "/tools/merge-videos") return <MergeVideosPage route={route} />
+  if (route.path === "/tools/video-speed") return <VideoSpeedPage route={route} />
+  if (route.path === "/tools/social-resize-video") return <SocialResizePage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
