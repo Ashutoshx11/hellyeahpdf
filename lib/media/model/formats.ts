@@ -9,13 +9,17 @@ export const CONTAINER: Record<OutputContainer, { extension: string; mime: strin
   weba: { extension: "webm", mime: "audio/webm", label: "WebM", video: [], audio: ["opus"] },
   wav: { extension: "wav", mime: "audio/wav", label: "WAV", video: [], audio: ["pcm-s16"] },
   mp3: { extension: "mp3", mime: "audio/mpeg", label: "MP3", video: [], audio: ["mp3"] },
+  ogg: { extension: "ogg", mime: "audio/ogg", label: "OGG", video: [], audio: ["opus"] },
+  flac: { extension: "flac", mime: "audio/flac", label: "FLAC", video: [], audio: ["flac"] },
 }
 
 export const VIDEO_CODEC_LABEL: Record<VideoCodecId, string> = { avc: "H.264", vp9: "VP9" }
-export const AUDIO_CODEC_LABEL: Record<AudioCodecId, string> = { aac: "AAC", opus: "Opus", mp3: "MP3", "pcm-s16": "PCM" }
+export const AUDIO_CODEC_LABEL: Record<AudioCodecId, string> = { aac: "AAC", opus: "Opus", mp3: "MP3", "pcm-s16": "PCM", flac: "FLAC" }
 
 /** Video files the tools accept. Anything ffmpeg can read works; these are the ones a picker should offer. */
 export const VIDEO_ACCEPT = "video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.ogv,.3gp,.flv,.wmv,.mpg,.mpeg,.ts,.mts"
+/** Audio files the audio tools offer in the picker; videos are accepted too, for their soundtrack. */
+export const AUDIO_ACCEPT = `audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.weba,.aiff,.aif,.wma,${VIDEO_ACCEPT}`
 
 const KNOWN_CODECS: Record<string, string> = {
   avc: "H.264", h264: "H.264", hevc: "HEVC", h265: "HEVC", vp8: "VP8", vp9: "VP9", av1: "AV1", prores: "ProRes",

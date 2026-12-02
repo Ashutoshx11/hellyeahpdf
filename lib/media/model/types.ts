@@ -15,11 +15,11 @@ export const PATH_LABEL: Record<MediaPath, string> = {
   ffmpeg: "Compatibility (ffmpeg)",
 }
 
-/** Containers a job can write. "weba" is audio-only WebM, "m4a" audio-only MP4. */
-export type OutputContainer = "mp4" | "webm" | "m4a" | "weba" | "wav" | "mp3"
+/** Containers a job can write. "weba" is audio-only WebM, "m4a" audio-only MP4, "ogg" Opus in Ogg. */
+export type OutputContainer = "mp4" | "webm" | "m4a" | "weba" | "wav" | "mp3" | "ogg" | "flac"
 
 export type VideoCodecId = "avc" | "vp9"
-export type AudioCodecId = "aac" | "opus" | "mp3" | "pcm-s16"
+export type AudioCodecId = "aac" | "opus" | "mp3" | "pcm-s16" | "flac"
 
 export type VideoStreamInfo = {
   /** Mediabunny's codec name ("avc", "vp9"…) or ffmpeg's ("h264", "mpeg4"…). */
@@ -78,6 +78,12 @@ export type AudioSettings = {
   bitrate?: number
   /** Keep the original packets when they're already in this codec (no quality loss, much faster). */
   copy?: boolean
+  /** Resample to this rate (Hz). Any of these three re-encodes. */
+  sampleRate?: number
+  /** Mix down or up to this many channels (1 mono, 2 stereo). */
+  channels?: number
+  /** Change the level by this many decibels (loudness normalisation). */
+  gain?: number
 }
 
 /** Every job a media worker runs. Each takes one file. */
@@ -95,9 +101,12 @@ export type MediaJob =
   | { kind: "gif"; plan: GifPlan }
   | { kind: "frames"; timestamps: number[]; format: FrameFormat; quality: number; maxWidth?: number }
   | { kind: "decode-audio"; range?: TimeRange; sampleRate?: number; channels?: number }
-  | { kind: "encode-audio"; pcm: PcmAudio; container: "wav" | "m4a" | "weba" | "mp3"; bitrate?: number }
+  | { kind: "encode-audio"; pcm: PcmAudio; container: AudioOutputContainer; bitrate?: number }
   | EditJob
   | ConcatJob
+
+/** Containers encode-audio writes. */
+export type AudioOutputContainer = "wav" | "m4a" | "weba" | "mp3" | "ogg" | "flac"
 
 export type FrameFormat = "png" | "jpeg" | "webp"
 

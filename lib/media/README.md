@@ -26,7 +26,11 @@ engine.dispose() // cancels a running job and frees the worker
 | `gif` | A `GifPlan` from `planGif()` (exact frames, delays, size, loop) to an animated GIF | `Blob`, frame count |
 | `frames` | Stills at given times as PNG, JPEG or WebP | `{ blob, time, width, height }[]` |
 | `decode-audio` | Audio (optionally a range) to 32-bit float PCM, one array per channel, at the file's own rate | `PcmAudio` |
-| `encode-audio` | PCM to WAV, M4A (AAC), WebM (Opus) or MP3 | `Blob` |
+| `encode-audio` | PCM to WAV, M4A (AAC), WebM or OGG (Opus), MP3 or FLAC | `Blob` |
+
+An audio `transcode` can also resample (`sampleRate`), mix to mono or stereo (`channels`) and change the level
+(`gain`, in dB); any of them re-encodes. Pass `transfer: pcm.channels.map((c) => c.buffer)` to `run` to hand an
+encode-audio job's PCM to the worker instead of copying it.
 
 Every result says which `path` ran it. Errors meant for people are `MediaJobError` (or `MediaReadError` for a
 damaged or unreadable file); `dispose()` and aborting `signal` reject with `MediaCancelledError`.
@@ -39,12 +43,12 @@ and GIF timing, ffmpeg command lines and log parsing.
 **Hardware (WebCodecs)**, preferred: [Mediabunny](https://mediabunny.dev) reads the file in pieces, the
 browser's own (often hardware) codecs decode and encode, and the output is written in pieces into blob parts.
 Inputs: MP4, MOV, WebM, MKV, MP3, WAV, Ogg, FLAC, AAC, MPEG-TS. Outputs: MP4 (H.264/AAC), WebM (VP9/Opus),
-M4A, WAV. Browsers without an AAC encoder (Chromium on Linux, Firefox) get Mediabunny's WebAssembly AAC encoder,
+M4A, WAV, OGG (Opus). Browsers without an AAC encoder (Chromium on Linux, Firefox) get Mediabunny's WebAssembly AAC encoder,
 loaded only when needed.
 
 **Compatibility (ffmpeg)**, the fallback: the single-threaded `@ffmpeg/core`, so no SharedArrayBuffer and no
 cross-origin isolation headers. It runs when Mediabunny can't read the container (AVI, FLV, WMV, MPEG), when the
-browser can't decode or encode a codec, for MP3 output, and as a retry when WebCodecs fails part-way. The input
+browser can't decode or encode a codec, for MP3 and FLAC output (no browser encodes either), and as a retry when WebCodecs fails part-way. The input
 is mounted read-only (WORKERFS), not copied into memory.
 
 `choosePath()` picks per job from the probe and `detectMediaCapabilities()` (real `isConfigSupported` checks).

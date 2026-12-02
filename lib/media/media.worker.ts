@@ -31,9 +31,10 @@ async function runOn(path: MediaPath, file: File | null, job: MediaJob, info: Me
   const work = (value: number) => report("processing", value)
   const loading = (value: number) => report("loading-engine", value)
   if (job.kind === "encode-audio") {
-    const blob = path === "ffmpeg" || job.container === "mp3"
-      ? await ffmpeg.encodeAudio(job.pcm, job.container, job.bitrate, work, loading)
-      : await webcodecs.encodeAudio(job.pcm, job.container, job.bitrate, work)
+    const container = job.container
+    const blob = path === "ffmpeg" || container === "mp3"
+      ? await ffmpeg.encodeAudio(job.pcm, container, job.bitrate, work, loading)
+      : await webcodecs.encodeAudio(job.pcm, container, job.bitrate, work)
     return { kind: "encode-audio", blob, path }
   }
   if (job.kind === "concat") throw new MediaJobError("Joining clips runs through runConcat.")

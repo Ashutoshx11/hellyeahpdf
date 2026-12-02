@@ -4,7 +4,7 @@
  */
 
 import {
-  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, CanvasSink, Conversion, Input, Mp4OutputFormat, Output, Quality,
+  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, CanvasSink, Conversion, FlacOutputFormat, Input, Mp4OutputFormat, OggOutputFormat, Output, Quality,
   StreamTarget, WavOutputFormat, WebMOutputFormat, canEncodeAudio, type InputAudioTrack, type InputVideoTrack, type OutputFormat, type StreamTargetChunk,
 } from "mediabunny"
 
@@ -12,9 +12,9 @@ import { ChunkWriter } from "../model/blob-writer.ts"
 import { scaledSize } from "../model/bitrate.ts"
 import { MediaJobError, MediaReadError } from "../model/errors.ts"
 import { CONTAINER } from "../model/formats.ts"
-import { canCopyAudio } from "../model/paths.ts"
+import { canCopyAudio, reshapesAudio } from "../model/paths.ts"
 import { clampRange, isWholeFile } from "../model/timing.ts"
-import type { AudioSettings, FrameFormat, GifPlan, MediaJob, MediaProbe, OutputContainer, PcmAudio, TimeRange, VideoSettings } from "../model/types.ts"
+import type { AudioOutputContainer, AudioSettings, FrameFormat, GifPlan, MediaJob, MediaProbe, OutputContainer, PcmAudio, TimeRange, VideoSettings } from "../model/types.ts"
 import { encodeGif } from "./gif.ts"
 
 export type Report = (value: number) => void
@@ -101,6 +101,8 @@ function outputFormat(container: OutputContainer): OutputFormat {
   if (container === "mp4" || container === "m4a") return new Mp4OutputFormat({ fastStart: false })
   if (container === "webm" || container === "weba") return new WebMOutputFormat()
   if (container === "wav") return new WavOutputFormat()
+  if (container === "ogg") return new OggOutputFormat()
+  if (container === "flac") return new FlacOutputFormat()
   throw new NeedsFallback(`${container} is written by ffmpeg`)
 }
 
@@ -136,8 +138,34 @@ function videoOptions(settings: VideoSettings | null, track: InputVideoTrack | n
 
 function audioOptions(settings: AudioSettings | null, track: InputAudioTrack | null, probe: MediaProbe) {
   if (!settings || !track) return { discard: true }
-  const copy = Boolean(settings.copy) && canCopyAudio(probe, settings.codec)
-  return copy ? { codec: settings.codec } : { codec: settings.codec, quality: new Quality({ bitrate: settings.bitrate ?? 128_000 }), forceTranscode: true }
+  const copy = Boolean(settings.copy) && canCopyAudio(probe, settings.codec) && !reshapesAudio(settings)
+  if (copy) return { codec: settings.codec }
+  return {
+    codec: settings.codec,
+    ...(settings.codec === "pcm-s16" || settings.codec === "flac" ? {} : { quality: new Quality({ bitrate: settings.bitrate ?? 128_000 }) }),
+    forceTranscode: true,
+    // Opus runs at 48 kHz; Mediabunny resamples for it.
+    ...(settings.sampleRate && settings.codec !== "opus" ? { sampleRate: settings.sampleRate } : {}),
+    ...(settings.channels ? { numberOfChannels: settings.channels } : {}),
+    ...(settings.gain ? { process: gainProcess(settings.gain) } : {}),
+  }
+}
+
+/** Scales every sample by a level change in decibels. */
+function gainProcess(decibels: number) {
+  const factor = 10 ** (decibels / 20)
+  return (sample: AudioSample) => {
+    const frames = sample.numberOfFrames
+    const channels = sample.numberOfChannels
+    const data = new Float32Array(frames * channels)
+    for (let channel = 0; channel < channels; channel++) {
+      sample.copyTo(data.subarray(channel * frames, (channel + 1) * frames), { planeIndex: channel, format: "f32-planar" })
+    }
+    for (let index = 0; index < data.length; index++) data[index] *= factor
+    const scaled = new AudioSample({ data, format: "f32-planar", numberOfChannels: channels, sampleRate: sample.sampleRate, timestamp: sample.timestamp })
+    sample.close()
+    return scaled
+  }
 }
 
 export async function transcode(file: Blob, job: Extract<MediaJob, { kind: "transcode" }>, probe: MediaProbe, report: Report) {
@@ -254,13 +282,15 @@ export async function decodeAudio(file: Blob, range: TimeRange | undefined, dura
   }
 }
 
-/** Encodes PCM to WAV, M4A (AAC) or WebM (Opus). */
-export async function encodeAudio(pcm: PcmAudio, container: "wav" | "m4a" | "weba", bitrate: number | undefined, report: Report) {
+/** Encodes PCM to WAV, M4A (AAC), WebM or Ogg (Opus). */
+export async function encodeAudio(pcm: PcmAudio, container: Exclude<AudioOutputContainer, "mp3">, bitrate: number | undefined, report: Report) {
   const codec = CONTAINER[container].audio[0]
   if (codec === "aac") await ensureAac()
   const { target, blob } = blobTarget()
   const output = new Output({ format: outputFormat(container), target })
-  const source = new AudioSampleSource({ codec, ...(codec === "pcm-s16" ? {} : { quality: new Quality({ bitrate: bitrate ?? 128_000 }) }) })
+  // Opus encodes at 48 kHz and a few lower rates only; anything else (44.1 kHz) is resampled on the way in.
+  const resample = codec === "opus" && ![8_000, 12_000, 16_000, 24_000, 48_000].includes(pcm.sampleRate) ? { transform: { sampleRate: 48_000 } } : {}
+  const source = new AudioSampleSource({ codec, ...(codec === "pcm-s16" || codec === "flac" ? {} : { quality: new Quality({ bitrate: bitrate ?? 128_000 }) }), ...resample })
   output.addAudioTrack(source)
   try {
     await output.start()

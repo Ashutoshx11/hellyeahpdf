@@ -3,6 +3,7 @@
 import { scaledSize, vp9Crf, x264Crf } from "./bitrate.ts"
 import { CONTAINER } from "./formats.ts"
 import { MediaReadError } from "./errors.ts"
+import { reshapesAudio } from "./paths.ts"
 import type { AudioSettings, GifPlan, MediaJob, MediaProbe, TimeRange, VideoSettings } from "./types.ts"
 
 /** ffmpeg's names for the codecs the engine writes, as its probe prints them. */
@@ -41,10 +42,25 @@ function videoArgs(video: VideoSettings, probe: MediaProbe) {
 }
 
 function audioArgs(audio: AudioSettings, probe: MediaProbe) {
-  if (audio.copy && probe.audio?.codec === audio.codec) return ["-c:a", "copy"]
-  if (audio.codec === "pcm-s16") return ["-c:a", "pcm_s16le"]
-  const encoder = { aac: "aac", opus: "libopus", mp3: "libmp3lame" }[audio.codec]
-  return ["-c:a", encoder, "-b:a", kbps(audio.bitrate ?? 128_000)]
+  if (audio.copy && probe.audio?.codec === audio.codec && !reshapesAudio(audio)) return ["-c:a", "copy"]
+  return [...audioEncoderArgs(audio.codec, audio.bitrate), ...reshapeArgs(audio)]
+}
+
+/** The encoder for an audio codec, with a bitrate for the lossy ones. */
+export function audioEncoderArgs(codec: AudioSettings["codec"], bitrate?: number) {
+  if (codec === "pcm-s16") return ["-c:a", "pcm_s16le"]
+  if (codec === "flac") return ["-c:a", "flac"]
+  const encoder = { aac: "aac", opus: "libopus", mp3: "libmp3lame" }[codec]
+  return ["-c:a", encoder, "-b:a", kbps(bitrate ?? 128_000)]
+}
+
+/** Sample rate, channels and level. Opus only runs at 48 kHz (and a few lower rates), so ffmpeg picks for it. */
+export function reshapeArgs(audio: Pick<AudioSettings, "codec" | "sampleRate" | "channels" | "gain">) {
+  const args: string[] = []
+  if (audio.sampleRate && audio.codec !== "opus") args.push("-ar", String(audio.sampleRate))
+  if (audio.channels) args.push("-ac", String(audio.channels))
+  if (audio.gain) args.push("-af", `volume=${audio.gain.toFixed(2)}dB`)
+  return args
 }
 
 /** The file name ffmpeg writes, which also tells it the container. */
