@@ -219,3 +219,9 @@ export const builderLinks = {
   template: (id: string) => `${BUILDER_PATH}#template=${encodeURIComponent(id)}`,
   nodes: (category: NodeCategoryId) => `${BUILDER_PATH}#nodes=${category}`,
 }
+
+/** Sent after a link above is followed while the builder is already open (the hash alone changes then). */
+export const BUILDER_INTENT_EVENT = "hell-yeah-pdf-workflow-intent"
+export function announceBuilderIntent() {
+  window.setTimeout(() => window.dispatchEvent(new Event(BUILDER_INTENT_EVENT)), 30)
+}

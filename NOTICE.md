@@ -36,3 +36,10 @@ compatible with this project's AGPL-3.0.
 - Whisper models are not shipped. They're downloaded from Hugging Face (`onnx-community/whisper-tiny`, `whisper-base`) only
   after the person agrees: OpenAI Whisper weights (MIT; Apache-2.0 on the model cards).
 - `tests/fixtures/speech/jfk.*`: John F. Kennedy's inaugural address (1961), a US government work in the public domain.
+
+## Workflow Studio
+
+- React Flow (`@xyflow/react`, MIT, © webkid GmbH) draws the node editor.
+- The workflow engine's rules (only nodes that lead to a download run, in dependency order; a node given several PDFs
+  applies to each; an encrypted PDF can only be downloaded) and the node set follow BentoPDF's workflow builder
+  (AGPL-3.0, `src/js/workflow/`). The files that adapt it say so in a header comment.

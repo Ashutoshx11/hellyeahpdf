@@ -1,0 +1,745 @@
+"use client"
+
+import "@xyflow/react/dist/style.css"
+
+import * as React from "react"
+import Link from "next/link"
+import {
+  Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useConnection, useReactFlow,
+  type Connection as FlowConnection, type Edge, type EdgeChange, type FinalConnectionState, type NodeChange,
+} from "@xyflow/react"
+import {
+  ArrowLeft, FileDown, FileUp, LayoutList, PanelRight, Play, Plus, Redo2, Save, Square, Undo2, X,
+} from "lucide-react"
+
+import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
+import { ActionButton } from "@/components/ui/action-button"
+import { documentError, validateImageSources, validatePdfSources } from "@/lib/document-runtime/contracts"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { BUILDER_INTENT_EVENT, NODE_CATALOG, isNodeKind, type NodeCategoryId, type NodeKind } from "@/lib/workflow/catalog"
+import { readStore, WORKFLOW_KEYS, writeStore } from "@/lib/workflow/library"
+import { useToolMemory } from "@/lib/workspace/tool-memory"
+
+import { browserExecutors, type BrowserExecutors } from "../lib/executors"
+import {
+  blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, outputType, starterGraph,
+  type WorkflowEdge, type WorkflowGraph, type WorkflowNode,
+} from "../model/graph"
+import { nodeName, withOption } from "../model/nodes"
+import { packOutput, runWorkflow, type NodeUpdate, type WorkflowOutput } from "../model/run"
+import { exportJson, forStorage, importJson, loadSaved, parseGraph, templateGraph, upsertSaved } from "../model/storage"
+import { NodeInspector, WorkflowOverview, type RunState } from "./inspector"
+import { nodeTypes, typeColor, type CardNode } from "./node-card"
+import { NODE_DRAG_TYPE, NodePalette } from "./palette"
+
+type FileMap = Record<string, File[]>
+type StatusMap = Record<string, RunState>
+type Snapshot = Pick<WorkflowGraph, "nodes" | "edges">
+type Message = { tone: "info" | "error"; text: string }
+
+const NODE_WIDTH = 236
+const FIT = { padding: 0.12, maxZoom: 1 } as const
+const HISTORY_LIMIT = 100
+
+// The open workflow stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
+// Its files, results and run state are kept like any other tool's (useToolMemory).
+const session: { graph: WorkflowGraph | null } = { graph: null }
+// A run left behind by navigating away was cancelled with its workers, so it isn't shown as still running.
+const settled = (statuses: StatusMap): StatusMap => Object.fromEntries(Object.entries(statuses)
+  .map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
+
+const isEditable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+const slug = (value: string) => value.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "workflow"
+
+function subscribeToTheme(callback: () => void) {
+  const observer = new MutationObserver(callback)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+  return () => observer.disconnect()
+}
+const isDark = () => document.documentElement.classList.contains("dark")
+
+const inputAccept: Partial<Record<NodeKind, string>> = {
+  "input-pdf": "application/pdf,.pdf",
+  "input-images": "image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif",
+}
+const inputLabel = (kind: NodeKind | undefined) => kind === "input-pdf" ? "Add PDFs" : kind === "input-images" ? "Add images" : "Add files"
+
+export function WorkflowEditor() {
+  return <ReactFlowProvider><Editor /></ReactFlowProvider>
+}
+
+function Editor() {
+  const flow = useReactFlow<CardNode, Edge>()
+  const dark = React.useSyncExternalStore(subscribeToTheme, isDark, () => false)
+  // Whether this tab already had the workflow in memory; if not, the saved draft is restored after mounting.
+  const [fromMemory] = React.useState(() => session.graph !== null)
+  const restored = React.useRef(fromMemory)
+  const [graph, setGraphState] = React.useState<WorkflowGraph>(() => session.graph ?? starterGraph())
+  const graphRef = React.useRef(graph)
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set())
+  const [selectedEdges, setSelectedEdges] = React.useState<ReadonlySet<string>>(new Set())
+  const [measured, setMeasured] = React.useState<Record<string, { width: number; height: number }>>({})
+  const [files, setFiles] = useToolMemory<FileMap>("workflow-builder:files", {})
+  const [statuses, setStatuses] = useToolMemory<StatusMap>("workflow-builder:statuses", {}, { keep: settled })
+  const [outputs, setOutputs] = useToolMemory<WorkflowOutput[]>("workflow-builder:outputs", [])
+  const [running, setRunning] = React.useState(false)
+  const [reading, setReading] = React.useState(false)
+  const [showProblems, setShowProblems] = React.useState(false)
+  const [message, setMessage] = React.useState<Message | null>(null)
+  const [hint, setHint] = React.useState<string | null>(null)
+  const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const [panelOpen, setPanelOpen] = React.useState(false)
+  const [focusCategory, setFocusCategory] = React.useState<NodeCategoryId | null>(null)
+  const history = React.useRef<{ past: Snapshot[]; future: Snapshot[]; tag: string | null; at: number }>({ past: [], future: [], tag: null, at: 0 })
+  const [steps, setSteps] = React.useState({ undo: 0, redo: 0 })
+  const syncSteps = React.useCallback(() => setSteps({ undo: history.current.past.length, redo: history.current.future.length }), [])
+  const executors = React.useRef<BrowserExecutors | null>(null)
+  const abortRef = React.useRef<AbortController | null>(null)
+  const fileInput = React.useRef<HTMLInputElement>(null)
+  const importInput = React.useRef<HTMLInputElement>(null)
+  const pickTarget = React.useRef<string | null>(null)
+  const hintTimer = React.useRef<number | undefined>(undefined)
+  const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
+
+  const engines = () => (executors.current ??= browserExecutors())
+  React.useEffect(() => () => { abortRef.current?.abort(); executors.current?.dispose() }, [])
+
+  /* ------------------------------------------------------------ graph edits */
+
+  const setGraph = React.useCallback((next: WorkflowGraph) => {
+    graphRef.current = next
+    setGraphState(next)
+  }, [])
+
+  const clearRun = React.useCallback(() => {
+    setStatuses({})
+    setOutputs([])
+  }, [setStatuses, setOutputs])
+
+  /** Applies a change that undo can take back. Changes with the same tag in quick succession are one step. */
+  const commit = React.useCallback((change: (current: WorkflowGraph) => WorkflowGraph, tag: string | null = null, keepRun = false) => {
+    const current = graphRef.current
+    const next = change(current)
+    const log = history.current
+    const now = Date.now()
+    if (!(tag && log.tag === tag && now - log.at < 1000)) {
+      log.past = [...log.past, { nodes: current.nodes, edges: current.edges }].slice(-HISTORY_LIMIT)
+    }
+    log.future = []
+    log.tag = tag
+    log.at = now
+    setGraph(next)
+    syncSteps()
+    if (!keepRun) clearRun()
+  }, [setGraph, clearRun, syncSteps])
+
+  function travel(direction: "undo" | "redo") {
+    if (running) return
+    const log = history.current
+    const from = direction === "undo" ? log.past : log.future
+    const snapshot = from.at(-1)
+    if (!snapshot) return
+    const current = graphRef.current
+    if (direction === "undo") { log.past = log.past.slice(0, -1); log.future = [...log.future, { nodes: current.nodes, edges: current.edges }] }
+    else { log.future = log.future.slice(0, -1); log.past = [...log.past, { nodes: current.nodes, edges: current.edges }] }
+    log.tag = null
+    setGraph({ ...current, ...snapshot })
+    const ids = new Set(snapshot.nodes.map((node) => node.id))
+    setSelected((value) => new Set([...value].filter((id) => ids.has(id))))
+    setSelectedEdges(new Set())
+    syncSteps()
+    clearRun()
+  }
+
+  /** Replaces the whole workflow (open, template, import, new): history and files start over. */
+  const replaceGraph = React.useCallback((next: WorkflowGraph, note?: string) => {
+    abortRef.current?.abort()
+    history.current = { past: [], future: [], tag: null, at: 0 }
+    syncSteps()
+    setGraph(next)
+    setFiles({})
+    clearRun()
+    setSelected(new Set())
+    setSelectedEdges(new Set())
+    setShowProblems(false)
+    setMessage(note ? { tone: "info", text: note } : null)
+    window.setTimeout(() => flow.fitView(FIT), 60)
+  }, [flow, setGraph, setFiles, clearRun, syncSteps])
+
+  /* ---------------------------------------------- autosave and links in */
+
+  React.useEffect(() => {
+    // After a reload nothing is in memory, so the draft (this browser's storage) comes back once the page is on screen.
+    function restoreDraft() {
+      try {
+        const draft = parseGraph(JSON.parse(readStore(WORKFLOW_KEYS.draft) ?? "null"))
+        if (!draft.ok) return
+        setGraph(draft.graph)
+        window.setTimeout(() => flow.fitView(FIT), 60)
+      } catch { /* no draft */ }
+    }
+
+    function followLink() {
+      const hash = decodeURIComponent(window.location.hash.slice(1))
+      if (!hash) return
+      window.history.replaceState(window.history.state, "", window.location.pathname)
+      const split = hash.indexOf("=")
+      const action = split < 0 ? hash : hash.slice(0, split)
+      const value = split < 0 ? "" : hash.slice(split + 1)
+      if (action === "new") {
+        replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")
+        setPaletteOpen(true)
+      } else if (action === "template") {
+        const next = templateGraph(value)
+        if (next) replaceGraph(next, `Started from the “${next.name}” template. Choose files for its input, then Run.`)
+      } else if (action === "open") {
+        const loaded = loadSaved({ saved: readStore(WORKFLOW_KEYS.saved), listRecipes: readStore(WORKFLOW_KEYS.listRecipes), scanRecipes: readStore(WORKFLOW_KEYS.scanRecipes) }, value)
+        if ("error" in loaded) setMessage({ tone: "error", text: loaded.error })
+        else replaceGraph(loaded.graph, [`Opened “${loaded.graph.name}”.`, ...loaded.notes].join(" "))
+      } else if (action === "nodes") {
+        setFocusCategory(value as NodeCategoryId)
+        setPaletteOpen(true)
+      }
+    }
+    // Once per visit: the effect runs again when React Flow's helpers change, and must not undo a link followed since.
+    if (!restored.current) {
+      restored.current = true
+      restoreDraft()
+    }
+    followLink()
+    window.addEventListener("hashchange", followLink)
+    window.addEventListener(BUILDER_INTENT_EVENT, followLink)
+    return () => {
+      window.removeEventListener("hashchange", followLink)
+      window.removeEventListener(BUILDER_INTENT_EVENT, followLink)
+    }
+  }, [flow, replaceGraph, setGraph])
+
+  // Declared after the effect above so a reload reads the draft before this writes the starter over it.
+  React.useEffect(() => {
+    session.graph = graph
+    try { window.localStorage.setItem(WORKFLOW_KEYS.draft, JSON.stringify(forStorage(graph))) } catch { /* storage blocked: memory still has it */ }
+  }, [graph])
+
+  /* -------------------------------------------------------------- nodes */
+
+  /** Right of the selected node, or below everything, stepping down until nothing overlaps. */
+  function freeSpot(anchor?: WorkflowNode) {
+    const nodes = graphRef.current.nodes
+    const lowest = nodes.reduce((max, node) => Math.max(max, node.position.y), -Infinity)
+    const at = anchor ? { x: anchor.position.x + 300, y: anchor.position.y } : { x: nodes.length ? Math.min(...nodes.map((node) => node.position.x)) : 0, y: Number.isFinite(lowest) ? lowest + 160 : 0 }
+    while (nodes.some((node) => Math.abs(node.position.x - at.x) < NODE_WIDTH && Math.abs(node.position.y - at.y) < 120)) at.y += 140
+    return at
+  }
+
+  function addNode(kind: NodeKind, position?: { x: number; y: number }) {
+    if (running) return
+    const current = graphRef.current
+    const anchor = !position && selected.size === 1 ? current.nodes.find((node) => selected.has(node.id)) : undefined
+    const node = createNode(kind, position ?? freeSpot(anchor))
+    const socket = NODE_CATALOG[kind].inputs[0]
+    const link = anchor && socket ? { source: anchor.id, target: node.id, targetHandle: socket.id } : null
+    commit((graph) => {
+      const withNode = { ...graph, nodes: [...graph.nodes, node] }
+      return link && canConnect(withNode, link).ok ? { ...withNode, edges: [...withNode.edges, { id: edgeId(link.source, link.target, link.targetHandle), ...link }] } : withNode
+    })
+    setSelected(new Set([node.id]))
+    setSelectedEdges(new Set())
+    setPaletteOpen(false)
+    if (!position) window.setTimeout(() => flow.fitView(FIT), 30)
+  }
+
+  const removeElements = React.useCallback((nodeIds: string[], edgeIds: string[]) => {
+    if (running || (!nodeIds.length && !edgeIds.length)) return
+    const nodes = new Set(nodeIds)
+    const edges = new Set(edgeIds)
+    commit((graph) => ({
+      ...graph,
+      nodes: graph.nodes.filter((node) => !nodes.has(node.id)),
+      edges: graph.edges.filter((edge) => !edges.has(edge.id) && !nodes.has(edge.source) && !nodes.has(edge.target)),
+    }))
+    if (nodes.size) setFiles((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !nodes.has(id))))
+    setSelected((value) => new Set([...value].filter((id) => !nodes.has(id))))
+    setSelectedEdges(new Set())
+  }, [running, commit, setFiles])
+
+  function duplicate(ids: Iterable<string>) {
+    if (running) return
+    const chosen = new Set(ids)
+    if (!chosen.size) return
+    const copies = new Map<string, string>()
+    const current = graphRef.current
+    const nodes = current.nodes.filter((node) => chosen.has(node.id)).map((node) => {
+      const copy = { ...createNode(node.kind, { x: node.position.x + 40, y: node.position.y + 60 }), options: structuredClone(node.options) }
+      copies.set(node.id, copy.id)
+      return copy
+    })
+    const edges: WorkflowEdge[] = current.edges.filter((edge) => copies.has(edge.source) && copies.has(edge.target)).map((edge) => {
+      const source = copies.get(edge.source)!
+      const target = copies.get(edge.target)!
+      return { id: edgeId(source, target, edge.targetHandle), source, target, targetHandle: edge.targetHandle }
+    })
+    commit((graph) => ({ ...graph, nodes: [...graph.nodes, ...nodes], edges: [...graph.edges, ...edges] }))
+    setSelected(new Set(nodes.map((node) => node.id)))
+  }
+
+  const setOption = React.useCallback((nodeId: string, key: string, value: unknown) => {
+    commit((graph) => ({ ...graph, nodes: graph.nodes.map((node) => node.id === nodeId ? { ...node, options: withOption(node.options, key, value) } : node) }), `${nodeId}:${key}`)
+  }, [commit])
+
+  /* -------------------------------------------------------------- files */
+
+  const pickFiles = React.useCallback((nodeId: string) => {
+    const node = graphRef.current.nodes.find((item) => item.id === nodeId)
+    const input = fileInput.current
+    if (!node || !input) return
+    pickTarget.current = nodeId
+    setSelected(new Set([nodeId]))
+    input.accept = inputAccept[node.kind] ?? ""
+    input.click()
+  }, [])
+
+  async function addFiles(list: FileList) {
+    const nodeId = pickTarget.current ?? [...selected].find((id) => NODE_CATALOG[graphRef.current.nodes.find((node) => node.id === id)?.kind ?? "output"].inputs.length === 0)
+    pickTarget.current = null
+    const node = graphRef.current.nodes.find((item) => item.id === nodeId)
+    const incoming = Array.from(list)
+    if (!node || !incoming.length || running || reading) return
+    clearRun()
+    setMessage(null)
+    const existing = files[node.id] ?? []
+    const keep = (added: File[]) => setFiles((current) => ({ ...current, [node.id]: [...(current[node.id] ?? []), ...added] }))
+    try {
+      if (node.kind === "input-images") {
+        validateImageSources([...existing, ...incoming].map((file, index) => ({ id: String(index), file })))
+        return keep(incoming)
+      }
+      if (node.kind === "input-files") {
+        const all = [...existing, ...incoming]
+        if (all.length > 100) throw new Error("Choose no more than 100 files.")
+        if (all.reduce((sum, file) => sum + file.size, 0) > 500 * 1024 * 1024) throw new Error("Keep the files at or below 500 MB together.")
+        return keep(incoming)
+      }
+      const sources = incoming.map((file) => ({ id: crypto.randomUUID(), file }))
+      validatePdfSources([...existing.map((file, index) => ({ id: `kept-${index}`, file })), ...sources])
+      setReading(true)
+      // Locked PDFs are unlocked as they're added, asking for a password only when one is needed.
+      const client = engines().pdfClient()
+      const outcome = await inspectAndUnlock((job) => client.run(job), sources, askPassword)
+      keep(outcome.ready.map((item) => item.file))
+      const notes = [
+        outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
+        outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
+      ].filter(Boolean)
+      if (outcome.failed.length) setMessage({ tone: "error", text: outcome.failed.map((item) => item.error.message).join(" ") })
+      else if (notes.length) setMessage({ tone: "info", text: notes.join(" ") })
+    } catch (caught) {
+      setMessage({ tone: "error", text: caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message })
+    } finally {
+      setReading(false)
+    }
+  }
+
+  /* ---------------------------------------------------------------- run */
+
+  async function deliver(output: WorkflowOutput) {
+    const { blob, fileName } = await packOutput(output)
+    downloadPdfArtifact(blob, fileName)
+  }
+
+  async function run() {
+    if (running || reading) return
+    setShowProblems(true)
+    const current = graphRef.current
+    const blocking = blockingProblems(graphProblems(current, files))
+    if (blocking.length) {
+      setMessage({ tone: "error", text: blocking[0].message })
+      return
+    }
+    clearRun()
+    setMessage(null)
+    setRunning(true)
+    const abort = new AbortController()
+    abortRef.current = abort
+    let failed = 0
+    const onUpdate = (update: NodeUpdate) => {
+      if (update.status === "failed") failed += 1
+      setStatuses((statuses) => ({ ...statuses, [update.nodeId]: { status: update.status, progress: update.progress, detail: update.detail, error: update.error?.message } }))
+    }
+    try {
+      const results = await runWorkflow(current, files, engines(), onUpdate, abort.signal)
+      if (abort.signal.aborted) {
+        setMessage({ tone: "info", text: "Cancelled. Nothing was downloaded." })
+        return
+      }
+      setOutputs(results)
+      for (const output of results) await deliver(output)
+      setMessage(results.length
+        ? { tone: failed ? "error" : "info", text: `${failed ? `${failed} step${failed === 1 ? "" : "s"} failed; the rest finished. ` : "Done. "}${results.length} download${results.length === 1 ? "" : "s"} ready.` }
+        : { tone: "error", text: "Nothing finished. Select a failed node to see why." })
+      setPanelOpen(true)
+    } catch (caught) {
+      setMessage({ tone: "error", text: documentError(caught).message })
+    } finally {
+      if (abortRef.current === abort) abortRef.current = null
+      setRunning(false)
+    }
+  }
+
+  function cancel() {
+    abortRef.current?.abort()
+    executors.current?.cancel()
+  }
+
+  /* -------------------------------------------------- save, export, import */
+
+  function save() {
+    if (running) return
+    const result = upsertSaved(readStore(WORKFLOW_KEYS.saved), graphRef.current)
+    if ("error" in result) return setMessage({ tone: "error", text: result.error })
+    if (!writeStore(WORKFLOW_KEYS.saved, result.raw)) return setMessage({ tone: "error", text: "This browser couldn’t save the workflow. Its storage may be full or turned off." })
+    setGraph({ ...graphRef.current, name: result.graph.name, savedAt: result.graph.savedAt })
+    setMessage({ tone: "info", text: `Saved “${result.graph.name}” on this device. Passwords are never saved.` })
+  }
+
+  function exportGraph() {
+    downloadPdfArtifact(new Blob([exportJson(graphRef.current)], { type: "application/json" }), `${slug(graphRef.current.name)}.workflow.json`)
+  }
+
+  async function importGraph(list: FileList | null) {
+    const file = list?.[0]
+    if (!file || running) return
+    const result = importJson(await file.text())
+    if (!result.ok) return setMessage({ tone: "error", text: `Couldn’t import “${file.name}”. ${result.reason}` })
+    replaceGraph(result.graph, [`Imported “${result.graph.name}”.`, ...result.notes].join(" "))
+  }
+
+  /* ----------------------------------------------------------- keyboard */
+
+  React.useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (isEditable(event.target) || event.altKey || document.querySelector("[role=dialog][aria-modal=true]")) return
+      const mod = event.ctrlKey || event.metaKey
+      const key = event.key.toLowerCase()
+      if (mod && key === "z") { event.preventDefault(); travel(event.shiftKey ? "redo" : "undo") }
+      else if (mod && key === "y") { event.preventDefault(); travel("redo") }
+      else if (mod && key === "d" && selected.size) { event.preventDefault(); duplicate(selected) }
+      else if (mod && key === "a" && !event.shiftKey && (document.activeElement === document.body || document.activeElement?.closest(".react-flow"))) {
+        event.preventDefault()
+        setSelected(new Set(graphRef.current.nodes.map((node) => node.id)))
+      } else if (key === "escape") {
+        setSelected(new Set()); setSelectedEdges(new Set()); setPaletteOpen(false); setPanelOpen(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
+
+  /* ---------------------------------------------------------- the canvas */
+
+  const structural = graphProblems(graph, showProblems ? files : null)
+  const problemByNode = new Map<string, { error?: string; warning?: string }>()
+  for (const problem of structural) {
+    if (!problem.nodeId) continue
+    const entry = problemByNode.get(problem.nodeId) ?? {}
+    if (problem.severity === "error") entry.error ??= problem.message
+    else entry.warning ??= problem.message
+    problemByNode.set(problem.nodeId, entry)
+  }
+
+  const nodes: CardNode[] = graph.nodes.map((node) => ({
+    id: node.id,
+    type: "step",
+    position: node.position,
+    selected: selected.has(node.id),
+    measured: measured[node.id],
+    data: {
+      node,
+      files: files[node.id] ?? [],
+      status: statuses[node.id]?.status,
+      progress: statuses[node.id]?.progress,
+      detail: statuses[node.id]?.detail,
+      error: statuses[node.id]?.error,
+      problem: problemByNode.get(node.id)?.error,
+      warning: problemByNode.get(node.id)?.warning,
+      disabled: running,
+      onOption: setOption,
+      onPickFiles: pickFiles,
+    },
+  }))
+  const kindOf = new Map(graph.nodes.map((node) => [node.id, node.kind]))
+  const edges: Edge[] = graph.edges.map((edge) => {
+    const type = outputType(kindOf.get(edge.source) ?? "output")
+    return {
+      id: edge.id, source: edge.source, target: edge.target, sourceHandle: "out", targetHandle: edge.targetHandle,
+      selected: selectedEdges.has(edge.id),
+      animated: statuses[edge.target]?.status === "running",
+      className: statuses[edge.target]?.status === "running" ? "running" : undefined,
+      style: { stroke: type ? typeColor(type) : undefined, strokeWidth: selectedEdges.has(edge.id) ? 3 : 1.75 },
+    }
+  })
+
+  function onNodesChange(changes: NodeChange<CardNode>[]) {
+    let nextSelected: Set<string> | null = null
+    const moved = new Map<string, { x: number; y: number }>()
+    for (const change of changes) {
+      if (change.type === "select") {
+        nextSelected ??= new Set(selected)
+        if (change.selected) nextSelected.add(change.id)
+        else nextSelected.delete(change.id)
+      } else if (change.type === "position" && change.position && !running) {
+        moved.set(change.id, change.position)
+      } else if (change.type === "dimensions" && change.dimensions) {
+        const { id, dimensions } = change
+        setMeasured((current) => current[id]?.width === dimensions.width && current[id]?.height === dimensions.height ? current : { ...current, [id]: dimensions })
+      }
+    }
+    if (nextSelected) setSelected(nextSelected)
+    if (moved.size) {
+      const next = { ...graphRef.current, nodes: graphRef.current.nodes.map((node) => moved.has(node.id) ? { ...node, position: moved.get(node.id)! } : node) }
+      setGraph(next)
+    }
+  }
+
+  function onEdgesChange(changes: EdgeChange[]) {
+    let next: Set<string> | null = null
+    for (const change of changes) {
+      if (change.type !== "select") continue
+      next ??= new Set(selectedEdges)
+      if (change.selected) next.add(change.id)
+      else next.delete(change.id)
+    }
+    if (next) setSelectedEdges(next)
+  }
+
+  function onConnect(connection: FlowConnection) {
+    if (running) return
+    const link = { source: connection.source, target: connection.target, targetHandle: connection.targetHandle ?? "in" }
+    const check = canConnect(graphRef.current, link)
+    if (!check.ok) return showHint(check.reason)
+    commit((graph) => ({ ...graph, edges: [...graph.edges, { id: edgeId(link.source, link.target, link.targetHandle), ...link }] }))
+  }
+
+  function showHint(text: string) {
+    window.clearTimeout(hintTimer.current)
+    setHint(text)
+    hintTimer.current = window.setTimeout(() => setHint(null), 5000)
+  }
+
+  function onConnectEnd(_event: MouseEvent | TouchEvent, state: FinalConnectionState) {
+    if (state.isValid || !state.fromNode || !state.toNode || !state.toHandle || !state.fromHandle) return
+    const fromSource = state.fromHandle.type === "source"
+    const reason = refusal(graphRef.current, fromSource
+      ? { source: state.fromNode.id, target: state.toNode.id, targetHandle: state.toHandle.id ?? "in", targetType: state.toHandle.type }
+      : { source: state.toNode.id, target: state.fromNode.id, targetHandle: state.fromHandle.id ?? "in", targetType: state.toHandle.type === "source" ? "target" : "source" })
+    if (reason) showHint(reason)
+  }
+
+  const selectedNodes = graph.nodes.filter((node) => selected.has(node.id))
+  const focused = selectedNodes.length === 1 ? selectedNodes[0] : null
+  const allProblems = graphProblems(graph, showProblems ? files : null)
+  const failures = graph.nodes.filter((node) => statuses[node.id]?.status === "failed").map((node) => ({ id: node.id, name: nodeName(node.kind), error: statuses[node.id]?.error ?? "" }))
+  const done = Object.values(statuses).filter((item) => item.status === "completed").length
+  const total = Object.keys(statuses).length
+  const canUndo = steps.undo > 0
+  const canRedo = steps.redo > 0
+
+  return (
+    <div className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
+      {passwordDialog}
+      <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label={inputLabel(focused?.kind)} onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
+      <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Import workflow file" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
+
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-3 py-2">
+        <Link href="/workflow" className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="All workflows" title="All workflows">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+        </Link>
+        <h1 className="sr-only">Workflow Builder</h1>
+        <input
+          aria-label="Workflow name" value={graph.name} maxLength={120} disabled={running}
+          onChange={(event) => setGraph({ ...graphRef.current, name: event.target.value })}
+          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30"
+        />
+        <span className="hidden text-[11px] text-muted-foreground tabular-nums @5xl:inline" role="status">
+          {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ToolButton icon={LayoutList} label="Nodes" onClick={() => setPaletteOpen((open) => !open)} className="@3xl:hidden" pressed={paletteOpen} />
+          <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
+          <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
+          <ToolButton icon={Plus} label="New" collapse onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
+          <ToolButton icon={Save} label="Save" collapse onClick={save} disabled={running} />
+          <ToolButton icon={FileDown} label="Export" collapse onClick={exportGraph} disabled={running} />
+          <ToolButton icon={FileUp} label="Import" collapse onClick={() => importInput.current?.click()} disabled={running} />
+          <ToolButton icon={PanelRight} label="Details" iconOnly onClick={() => setPanelOpen((open) => !open)} className="@5xl:hidden" pressed={panelOpen} />
+          {running
+            ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
+            : <ActionButton size="sm" onClick={() => void run()} disabled={reading} aria-label="Run"><Play className="size-3.5" aria-hidden="true" /> Run</ActionButton>}
+        </div>
+      </header>
+
+      <div className="relative flex min-h-0 flex-1">
+        {(paletteOpen || panelOpen) && <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setPaletteOpen(false); setPanelOpen(false) }} className="absolute inset-0 z-20 bg-black/25 @3xl:hidden" />}
+
+        <aside
+          aria-label="Nodes"
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @3xl:static @3xl:z-auto @3xl:flex @3xl:max-h-none @3xl:min-h-0 @3xl:w-64 @3xl:shrink-0 @3xl:rounded-none @3xl:border-t-0 @3xl:border-r @3xl:bg-transparent @3xl:shadow-none`}
+        >
+          <div className="flex items-center justify-between px-4 pt-3 @3xl:hidden">
+            <p className="text-sm font-semibold">Add a node</p>
+            <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
+          </div>
+          <NodePalette onAdd={(kind) => addNode(kind)} disabled={running} focusCategory={focusCategory} />
+        </aside>
+
+        <div
+          className="workflow-flow relative min-w-0 flex-1"
+          data-testid="workflow-canvas"
+          onDragOver={(event) => { if (event.dataTransfer.types.includes(NODE_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
+          onDrop={(event) => {
+            const kind = event.dataTransfer.getData(NODE_DRAG_TYPE)
+            if (!isNodeKind(kind)) return
+            event.preventDefault()
+            const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+            addNode(kind, { x: at.x - NODE_WIDTH / 2, y: at.y - 24 })
+          }}
+        >
+          <ReactFlow<CardNode, Edge>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
+            isValidConnection={(connection) => canConnect(graphRef.current, { source: connection.source, target: connection.target, targetHandle: connection.targetHandle }).ok}
+            onDelete={({ nodes: removedNodes, edges: removedEdges }) => removeElements(removedNodes.map((node) => node.id), removedEdges.map((edge) => edge.id))}
+            onNodeDragStart={() => commit((current) => ({ ...current }), null, true)}
+            onNodeClick={() => setPanelOpen(true)}
+            onPaneClick={() => { setSelected(new Set()); setSelectedEdges(new Set()); setPanelOpen(false) }}
+            nodesDraggable={!running}
+            nodesConnectable={!running}
+            elementsSelectable
+            deleteKeyCode={running ? null : ["Backspace", "Delete"]}
+            multiSelectionKeyCode={["Meta", "Control"]}
+            selectionKeyCode="Shift"
+            snapToGrid
+            snapGrid={[20, 20]}
+            colorMode={dark ? "dark" : "light"}
+            fitView
+            fitViewOptions={FIT}
+            minZoom={0.2}
+            maxZoom={1.75}
+            connectionRadius={28}
+          >
+            {message && (
+              <Panel position="top-center" className="!mx-3 !mt-3 max-w-[min(560px,calc(100%-24px))]">
+                <p className={`flex items-start gap-2 rounded-2xl border bg-popover/95 px-3.5 py-2 text-[11.5px] leading-4 shadow-lg backdrop-blur ${message.tone === "error" ? "border-[var(--wf-fail)]/40 text-[var(--wf-fail)]" : "border-border text-foreground"}`} role={message.tone === "error" ? "alert" : "status"}>
+                  <span className="min-w-0 flex-1">{message.text}</span>
+                  <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)} className="shrink-0 opacity-60 hover:opacity-100"><X className="size-3.5" aria-hidden="true" /></button>
+                </p>
+              </Panel>
+            )}
+            <ConnectionHint hint={hint} graph={graph} />
+            {graph.nodes.length === 0 && (
+              <Panel position="top-center" className="!mt-24 pointer-events-none">
+                <p className="max-w-64 text-center text-xs leading-5 text-muted-foreground">Empty canvas. Add an input from the node list to begin.</p>
+              </Panel>
+            )}
+            <Background gap={20} size={1.2} />
+            <Controls showInteractive={false} position="bottom-left" />
+            <MiniMap pannable zoomable position="bottom-right" className="!hidden @3xl:!block" nodeBorderRadius={10}
+              nodeColor={(node) => `var(--wf-${NODE_CATALOG[(node as CardNode).data.node.kind].category})`} />
+          </ReactFlow>
+        </div>
+
+        <aside
+          aria-label="Node settings"
+          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-popover p-4 shadow-2xl
+            @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-3 @3xl:max-h-none @3xl:w-80 @3xl:rounded-2xl @3xl:border
+            @5xl:static @5xl:block @5xl:w-80 @5xl:shrink-0 @5xl:rounded-none @5xl:border-0 @5xl:border-l @5xl:bg-transparent @5xl:shadow-none`}
+        >
+          {focused ? (
+            <NodeInspector
+              node={focused}
+              files={files[focused.id] ?? []}
+              state={statuses[focused.id]}
+              problem={problemByNode.get(focused.id)?.error ?? problemByNode.get(focused.id)?.warning}
+              output={outputs.find((output) => output.nodeId === focused.id)}
+              disabled={running}
+              reading={reading}
+              onOption={(key, value) => setOption(focused.id, key, value)}
+              onPickFiles={() => pickFiles(focused.id)}
+              onRemoveFile={(index) => { setFiles((current) => ({ ...current, [focused.id]: (current[focused.id] ?? []).filter((_, other) => other !== index) })); clearRun() }}
+              onDuplicate={() => duplicate([focused.id])}
+              onDelete={() => removeElements([focused.id], [])}
+              onDownload={(output) => void deliver(output)}
+              onClose={() => { setPanelOpen(false); setSelected(new Set()) }}
+            />
+          ) : (
+            <WorkflowOverview
+              problems={allProblems}
+              failures={failures}
+              outputs={outputs}
+              nodeCount={graph.nodes.length}
+              onDownload={(output) => void deliver(output)}
+              onSelect={(nodeId) => { setSelected(new Set([nodeId])); setPanelOpen(true) }}
+            />
+          )}
+          {selectedNodes.length > 1 && (
+            <div className="mt-5 space-y-2 border-t border-border pt-4 text-xs">
+              <p className="text-muted-foreground">{selectedNodes.length} nodes selected.</p>
+              <div className="flex gap-2">
+                <ActionButton tone="secondary" size="sm" disabled={running} onClick={() => duplicate(selected)}>Duplicate</ActionButton>
+                <ActionButton tone="secondary" size="sm" disabled={running} onClick={() => removeElements([...selected], [])}>Delete</ActionButton>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+/** Why a connection dropped on a socket was refused, or null when that socket was the wrong end to drop on. */
+function refusal(graph: WorkflowGraph, link: { source: string; target: string; targetHandle: string; targetType: string }) {
+  if (link.targetType !== "target") return "Connect a node’s right dot (what it gives) to another node’s left dot (what it takes)."
+  const check = canConnect(graph, link)
+  return check.ok ? null : check.reason
+}
+
+/** While a connection is dragged over a socket that won't take it, says why; after a refused drop, keeps saying it a moment. */
+function ConnectionHint({ hint, graph }: { hint: string | null; graph: WorkflowGraph }) {
+  const connection = useConnection()
+  let live: string | null = null
+  if (connection.inProgress && connection.toHandle && connection.isValid === false) {
+    const fromSource = connection.fromHandle.type === "source"
+    live = refusal(graph, fromSource
+      ? { source: connection.fromNode.id, target: connection.toHandle.nodeId, targetHandle: connection.toHandle.id ?? "in", targetType: connection.toHandle.type }
+      : { source: connection.toHandle.nodeId, target: connection.fromNode.id, targetHandle: connection.fromHandle.id ?? "in", targetType: connection.toHandle.type === "source" ? "target" : "source" })
+  }
+  const text = live ?? hint
+  if (!text) return null
+  return (
+    <Panel position="bottom-center" className="!mb-4 max-w-[min(480px,calc(100%-24px))]">
+      <p role="alert" className="rounded-full border border-[var(--wf-fail)]/40 bg-popover/95 px-3.5 py-1.5 text-center text-[11.5px] leading-4 text-foreground shadow-lg backdrop-blur" data-testid="connection-hint">
+        {text}
+      </p>
+    </Panel>
+  )
+}
+
+function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", pressed }: {
+  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: boolean; className?: string; pressed?: boolean
+}) {
+  return (
+    <button
+      type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed}
+      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? "w-8 justify-center @5xl:w-auto @5xl:px-3" : "px-3"} ${className}`}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {!iconOnly && <span className={collapse ? "hidden @5xl:inline" : ""}>{label}</span>}
+    </button>
+  )
+}

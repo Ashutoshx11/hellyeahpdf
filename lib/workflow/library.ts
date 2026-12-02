@@ -72,7 +72,7 @@ export function summarizeSaved(snapshot: string): SavedSummary[] {
   const recipes = list(listRecipes).filter((item) => record(item) && item.schemaVersion === 1 && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.steps) && !ids.has(item.id))
     .map((item) => item as Record<string, unknown>)
     .map((item): SavedSummary => ({ id: String(item.id), name: String(item.name), savedAt: typeof item.savedAt === "string" ? item.savedAt : "", source: "list", steps: (item.steps as unknown[]).length }))
-  const scans = list(scanRecipes).filter((item) => record(item) && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.steps))
+  const scans = list(scanRecipes).filter((item) => record(item) && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.steps) && !ids.has(`scan:${item.id}`))
     .map((item) => item as Record<string, unknown>)
     .map((item): SavedSummary => ({ id: `scan:${String(item.id)}`, name: String(item.name), savedAt: typeof item.savedAt === "string" ? item.savedAt : "", source: "scan", steps: (item.steps as unknown[]).length }))
   return [...graphs.sort((a, b) => b.savedAt.localeCompare(a.savedAt)), ...recipes, ...scans]
