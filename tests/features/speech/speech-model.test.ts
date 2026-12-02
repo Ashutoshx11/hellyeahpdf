@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { downmix, mixDryWet, noiseFloor, peak, processInFrames, resampledLength, resampleLinear, rms, RNNOISE_RATE, toDb, WHISPER_RATE } from "../../../lib/speech/model/audio.ts"
 import {
-  activeCueIndex, cuesFromChunks, fitCues, formatClock, formatTimestamp, mergeWithNext, MIN_CUE_SECONDS, nudgeCue, parseSubtitles, removeCue,
+  activeCueIndex, cuesFromChunks, fitCues, formatClock, formatTimestamp, importSubtitles, mergeWithNext, MIN_CUE_SECONDS, nudgeCue, parseSubtitles, removeCue,
   setCueText, splitCue, toJson, toSrt, toText, toVtt, wrapText, type Cue,
 } from "../../../lib/speech/model/cues.ts"
 import { decodeWav, encodeWav, floatToPcm16 } from "../../../lib/speech/model/wav.ts"
@@ -154,6 +154,16 @@ test("removing a cue and finding the one on screen", () => {
   assert.equal(activeCueIndex(cues, 3), 1)
   assert.equal(activeCueIndex(cues, 5.5), -1)
   assert.equal(activeCueIndex(cues, 2.5), 1, "a cue starts exactly at its start")
+})
+
+test("an opened SRT or WebVTT file becomes clean cues: tags gone, lines joined, bad cues dropped, sorted", () => {
+  const srt = "\uFEFF1\r\n00:00:03,000 --> 00:00:04,500\r\n<i>Second</i>\r\nline\r\n\r\n2\r\n00:00:01,000 --> 00:00:02,000\r\n{\\an8}First\r\n\r\n3\r\n00:00:05,000 --> 00:00:04,000\r\nbackwards\r\n\r\n4\r\n00:00:06,000 --> 00:00:07,000\r\n<b></b>\r\n"
+  assert.deepEqual(importSubtitles(srt), [
+    { start: 1, end: 2, text: "First" },
+    { start: 3, end: 4.5, text: "Second line" },
+  ])
+  assert.deepEqual(importSubtitles("WEBVTT\n\nintro\n00:01.000 --> 00:02.500 align:start\n<c.yellow>Hi</c> there\n"), [{ start: 1, end: 2.5, text: "Hi there" }])
+  assert.deepEqual(importSubtitles("not subtitles"), [])
 })
 
 /* ------------------------------------------------------------------ WAV */
