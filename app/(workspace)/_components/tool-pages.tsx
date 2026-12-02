@@ -11,6 +11,7 @@ export const RecentFilesPage = dynamic(() => import("@/features/library/componen
 export const StarredPage = dynamic(() => import("@/features/library/components/library-pages").then((m) => m.StarredPage))
 export const ScanDocumentPage = dynamic(() => import("@/features/scan/components/scan-document-page").then((m) => m.ScanDocumentPage))
 export const WorkflowBuilderPage = dynamic(() => import("@/features/workflows/components/workflow-builder-page").then((m) => m.WorkflowBuilderPage))
+export const WorkflowStudioPage = dynamic(() => import("@/features/workflows/components/workflow-studio-page").then((m) => m.WorkflowStudioPage))
 export const GstInvoicePage = dynamic(() => import("@/features/gst-invoice/components/gst-invoice-page").then((m) => m.GstInvoicePage))
 export const PosBillingPage = dynamic(() => import("@/features/pos-billing/components/pos-billing-page").then((m) => m.PosBillingPage))
 export const GstFilingPrepPage = dynamic(() => import("@/features/gst-filing-prep/components/gst-filing-prep-page").then((m) => m.GstFilingPrepPage))
