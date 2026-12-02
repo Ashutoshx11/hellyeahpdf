@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PDFDocument } from "pdf-lib"
 
-import { buildInvoicePdf } from "../../../features/gst-invoice/lib/invoice-pdf.ts"
+import { buildInvoicePdf, indianDate } from "../../../features/gst-invoice/lib/invoice-pdf.ts"
 import { calculateGstInvoice, createDefaultGstInvoice, createGstLineItem, type GstInvoiceData } from "../../../features/gst-invoice/model/gst-invoice.ts"
 import { pageOperators } from "../../document-runtime/fixtures.ts"
 
@@ -61,4 +61,13 @@ test("non-Latin text is printed safely instead of crashing the writer", async ()
   const data = invoice("राम ट्रेडर्स ₹", 1)
   const { operators } = await pdfText(await buildInvoicePdf(data))
   assert.ok(operators.includes(hex("Rs.")))
+})
+
+test("invoice dates print day first, the way Indian invoices show them", async () => {
+  assert.equal(indianDate("2026-12-02"), "02/12/2026")
+  assert.equal(indianDate(""), "—")
+  const data = invoice("Date Check Ltd", 1)
+  data.invoice.invoiceDate = "2026-04-09"
+  const { operators } = await pdfText(await buildInvoicePdf(data))
+  assert.ok(operators.includes(hex("Date: 09/04/2026")), "the PDF shows 09/04/2026")
 })
