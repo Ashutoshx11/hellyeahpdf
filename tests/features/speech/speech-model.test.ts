@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { downmix, mixDryWet, peak, processInFrames, resampledLength, resampleLinear, rms, RNNOISE_RATE, WHISPER_RATE } from "../../../features/speech/model/audio.ts"
+import { downmix, mixDryWet, noiseFloor, peak, processInFrames, resampledLength, resampleLinear, rms, RNNOISE_RATE, toDb, WHISPER_RATE } from "../../../features/speech/model/audio.ts"
 import {
   activeCueIndex, cuesFromChunks, fitCues, formatClock, formatTimestamp, mergeWithNext, MIN_CUE_SECONDS, nudgeCue, parseSubtitles, removeCue,
   setCueText, splitCue, toJson, toSrt, toText, toVtt, wrapText, type Cue,
@@ -240,6 +240,17 @@ test("dry/wet mixing blends sample by sample, clamped to 0–100%", () => {
   assert.deepEqual([...mixDryWet(dry, wet, 0.5)], [0.5, 0.75])
   assert.deepEqual([...mixDryWet(dry, wet, 7)], [0, 0.5])
   assert.equal(peak(Float32Array.from([0.25, -0.75, 0.5])), 0.75)
+})
+
+test("the noise floor is the level of the quiet stretches, not the speech", () => {
+  const rate = 16_000
+  const signal = new Float32Array(rate * 2)
+  // Faint hiss throughout, a loud tone in the second half only.
+  for (let index = 0; index < signal.length; index++) signal[index] = (index % 2 ? 0.01 : -0.01) + (index >= rate ? 0.5 * Math.sin(index / 5) : 0)
+  assert.ok(Math.abs(noiseFloor(signal, rate) - 0.01) < 1e-6)
+  assert.ok(rms(signal) > 0.2)
+  assert.equal(toDb(1), 0)
+  assert.equal(toDb(0), -Infinity)
 })
 
 test("frame processing keeps the length and compensates the processor's delay", () => {

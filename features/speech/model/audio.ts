@@ -87,6 +87,19 @@ export function peak(samples: Float32Array) {
   return max
 }
 
+/**
+ * The background level of a recording: the RMS of its quieter 20 ms stretches (the 10th percentile), where
+ * there's usually no speech. Used to show how much noise reduction took away.
+ */
+export function noiseFloor(samples: Float32Array, rate: number, percentile = 0.1): number {
+  const size = Math.max(1, Math.round(rate * 0.02))
+  const levels: number[] = []
+  for (let from = 0; from + size <= samples.length; from += size) levels.push(rms(samples, from, from + size))
+  if (!levels.length) return rms(samples)
+  levels.sort((a, b) => a - b)
+  return levels[Math.min(levels.length - 1, Math.floor(levels.length * percentile))]
+}
+
 export type FrameProcessor = (frame: Float32Array) => void
 
 /**

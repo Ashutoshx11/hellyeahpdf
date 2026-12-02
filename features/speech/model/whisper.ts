@@ -9,6 +9,8 @@ export type SpeechDevice = "webgpu" | "wasm"
 export type SpeechTask = "transcribe" | "translate"
 
 export type ModelFile = { path: string; bytes: number }
+/** transformers.js names for weight precisions: q8 (8-bit), q4 (4-bit), fp32 (full). */
+export type Precision = "q8" | "q4" | "fp32"
 
 export type WhisperModel = {
   id: WhisperModelId
@@ -23,7 +25,7 @@ export type WhisperModel = {
   /** The small config and tokenizer files every run needs. */
   common: ModelFile[]
   /** The ONNX weights, per device: quantized (q8) for the processor, fp32 encoder and q4 decoder for WebGPU. */
-  weights: Record<SpeechDevice, { dtype: { encoder_model: string; decoder_model_merged: string }; files: ModelFile[] }>
+  weights: Record<SpeechDevice, { dtype: { encoder_model: Precision; decoder_model_merged: Precision }; files: ModelFile[] }>
 }
 
 const configFiles = (generation: number, tokenizerConfig: number): ModelFile[] => [
