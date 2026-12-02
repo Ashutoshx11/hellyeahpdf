@@ -181,7 +181,8 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
       role="region"
       aria-label="Timeline"
       data-testid="timeline"
-      style={{ ["--header" as string]: `${header}px` }}
+      // Focusing a clip scrolls it into view past the sticky track headers and ruler, not under them.
+      style={{ scrollPaddingLeft: header, scrollPaddingTop: RULER }}
     >
       <div className="relative" style={{ width: header + laneWidth, minHeight: "100%" }}>
         {/* Ruler */}
