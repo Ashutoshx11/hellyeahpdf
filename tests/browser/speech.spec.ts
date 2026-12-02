@@ -1,0 +1,350 @@
+import { existsSync } from "node:fs"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
+import { expect, test, type BrowserContext, type Download, type Page, type Request } from "@playwright/test"
+
+import { noiseFloor, rms } from "../../features/speech/model/audio"
+import { parseSubtitles } from "../../features/speech/model/cues"
+import { decodeWav, encodeWav } from "../../features/speech/model/wav"
+
+const fixtures = join(process.cwd(), "tests", "fixtures", "speech")
+// Whisper's files are downloaded from Hugging Face once and then served from here (gitignored).
+const modelCache = join(process.cwd(), "tests", ".cache", "huggingface")
+const HF = /^https:\/\/huggingface\.co\//
+
+/** `hf`: full downloads from Hugging Face; `probes`: 1-byte range requests transformers.js makes to read a file's size. */
+type Traffic = { requests: Request[]; hf: string[]; probes: string[] }
+
+/**
+ * Answers Hugging Face requests from tests/.cache (fetching and saving them the first time), and records every
+ * request the page and its workers make.
+ */
+async function watchNetwork(context: BrowserContext): Promise<Traffic> {
+  const traffic: Traffic = { requests: [], hf: [], probes: [] }
+  context.on("request", (request) => traffic.requests.push(request))
+  await context.route(HF, async (route) => {
+    const url = new URL(route.request().url())
+    const headers = route.request().headers()
+    const range = headers["range"]?.match(/^bytes=(\d+)-(\d+)$/)
+    ;(range ? traffic.probes : traffic.hf).push(url.pathname)
+    const path = join(modelCache, decodeURIComponent(url.pathname))
+    if (!existsSync(path)) {
+      // Always the whole file for the cache, even when the page asked for a byte range.
+      delete headers["range"]
+      const response = await route.fetch({ maxRedirects: 10, headers })
+      if (!response.ok()) return route.fulfill({ response })
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, await response.body())
+    }
+    const body = await readFile(path)
+    if (range) {
+      const [from, to] = [Number(range[1]), Math.min(Number(range[2]), body.length - 1)]
+      return route.fulfill({ status: 206, body: body.subarray(from, to + 1), headers: { "content-type": "application/octet-stream", "content-range": `bytes ${from}-${to}/${body.length}`, "access-control-allow-origin": "*" } })
+    }
+    await route.fulfill({ status: 200, body, headers: { "content-type": "application/octet-stream", "content-length": String(body.length), "access-control-allow-origin": "*" } })
+  })
+  return traffic
+}
+
+/** Nothing the page sends carries a body except analytics pings; nothing goes anywhere but this site and Hugging Face. */
+function expectNoUploads(traffic: Traffic, baseURL: string) {
+  const site = new URL(baseURL).origin
+  for (const request of traffic.requests) {
+    const url = new URL(request.url())
+    if (url.protocol === "blob:" || url.protocol === "data:") continue
+    expect([site, "https://huggingface.co"], request.url()).toContain(url.origin)
+    if (url.origin === "https://huggingface.co") expect(request.method(), request.url()).toBe("GET")
+    const body = request.postDataBuffer()
+    if (body?.length) {
+      expect(url.pathname, `a request with a body: ${request.method()} ${request.url()}`).toMatch(/^\/_vercel\//)
+      expect(body.length).toBeLessThan(4096)
+    }
+  }
+}
+
+async function saved(download: Download) {
+  return { name: download.suggestedFilename(), text: await readFile((await download.path())!, "utf8"), bytes: await readFile((await download.path())!) }
+}
+
+async function downloadFrom(page: Page, click: () => Promise<void>) {
+  const pending = page.waitForEvent("download")
+  await click()
+  return saved(await pending)
+}
+
+const jfk = async (name = "jfk.ogg", mimeType = "audio/ogg") => ({ name, mimeType, buffer: await readFile(join(fixtures, name)) })
+
+const consent = (page: Page) => page.getByRole("dialog", { name: "Download the speech model?" })
+
+/** Starts a run in a fresh browser profile and accepts the model download it asks for. */
+async function transcribe(page: Page, button: string) {
+  await page.getByRole("button", { name: button, exact: true }).click()
+  const dialog = consent(page)
+  await expect(dialog).toBeVisible({ timeout: 60_000 })
+  await dialog.getByRole("button", { name: /^Download/ }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
+const alert = (page: Page) => page.locator("main").getByRole("alert")
+
+/* ----------------------------------------------------------------- tests */
+
+const pageErrors = new WeakMap<Page, string[]>()
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = []
+  pageErrors.set(page, errors)
+  page.on("pageerror", (error) => errors.push(error.message))
+})
+test.afterEach(async ({ page }) => {
+  expect(pageErrors.get(page)).toEqual([])
+})
+
+test("nothing is downloaded until the model download is accepted", async ({ page, context }) => {
+  const traffic = await watchNetwork(context)
+  await page.goto("/tools/speech-to-text")
+  await expect(page.getByTestId("model-status")).toHaveAttribute("data-ready", "false")
+  await expect(page.getByTestId("model-status")).toContainText("43.6 MB")
+  await page.getByLabel("Choose a recording").setInputFiles(await jfk())
+  await page.getByRole("button", { name: "Transcribe", exact: true }).click()
+
+  const dialog = consent(page)
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId("consent-size")).toHaveText("43.6 MB")
+  await expect(dialog).toContainText("Hugging Face (huggingface.co/onnx-community/whisper-tiny)")
+  await expect(dialog).toContainText("never uploaded")
+  expect([...traffic.hf, ...traffic.probes]).toEqual([])
+
+  await dialog.getByRole("button", { name: "Not now" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator("main").getByRole("status")).toContainText("Nothing was downloaded")
+  // The bigger model asks for its own size.
+  await page.getByRole("button", { name: "Base", exact: true }).click()
+  await expect(page.getByTestId("model-status")).toContainText("79.7 MB")
+  await page.getByRole("button", { name: "Transcribe", exact: true }).click()
+  await expect(consent(page).getByTestId("consent-size")).toHaveText("79.7 MB")
+  await page.keyboard.press("Escape")
+  await expect(consent(page)).toHaveCount(0)
+  expect([...traffic.hf, ...traffic.probes]).toEqual([])
+  expect(traffic.requests.filter((request) => /\/ort\//.test(request.url()))).toEqual([])
+})
+
+test("Speech to Text transcribes a recording on this device and saves TXT, SRT, VTT and JSON", async ({ page, context, baseURL }) => {
+  test.setTimeout(240_000)
+  const traffic = await watchNetwork(context)
+  await page.goto("/tools/speech-to-text")
+  await page.getByLabel("Spoken language").selectOption("en")
+  await page.getByLabel("Choose a recording").setInputFiles(await jfk())
+  await transcribe(page, "Transcribe")
+
+  const transcript = page.getByTestId("transcript")
+  await expect(transcript).toBeVisible({ timeout: 180_000 })
+  const text = (await transcript.innerText()).toLowerCase()
+  for (const words of ["fellow americans", "ask not", "your country"]) expect(text).toContain(words)
+  await expect(page.getByTestId("model-status")).toHaveAttribute("data-ready", "true")
+  await expect(page.getByTestId("model-status")).toContainText("Downloaded · ready")
+
+  const srt = await downloadFrom(page, () => page.getByRole("button", { name: "SRT", exact: true }).click())
+  expect(srt.name).toBe("jfk.srt")
+  expect(srt.text).toMatch(/^1\n\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}\n\S/)
+  const srtCues = parseSubtitles(srt.text)
+  expect(srtCues.length).toBeGreaterThan(0)
+  for (const cue of srtCues) expect(cue.end).toBeGreaterThan(cue.start)
+  expect(srtCues.at(-1)!.end).toBeLessThanOrEqual(11.1)
+  expect(srtCues.map((cue) => cue.text).join(" ").toLowerCase()).toContain("country")
+
+  const vtt = await downloadFrom(page, () => page.getByRole("button", { name: "VTT", exact: true }).click())
+  expect(vtt.name).toBe("jfk.vtt")
+  expect(vtt.text).toMatch(/^WEBVTT\n\n\d\d:\d\d:\d\d\.\d{3} --> \d\d:\d\d:\d\d\.\d{3}\n/)
+  expect(parseSubtitles(vtt.text)).toEqual(srtCues)
+
+  const txt = await downloadFrom(page, () => page.getByRole("button", { name: "TXT", exact: true }).click())
+  expect(txt.text).toMatch(/^\[0:\d\d\] /)
+  const json = JSON.parse((await downloadFrom(page, () => page.getByRole("button", { name: "JSON", exact: true }).click())).text)
+  expect(json).toMatchObject({ model: "Whisper Tiny", language: "en", task: "transcribe", source: "jfk.ogg" })
+  expect(json.segments.length).toBe(srtCues.length)
+
+  // Only model files and this site's assets were fetched; the recording never left the page.
+  // Every file downloaded once, at the pinned revision. (transformers.js also reads one byte of some files to
+  // learn their size; one of those probes ignores the pin. They carry no data from the page.)
+  expect(traffic.hf.every((path) => path.startsWith("/onnx-community/whisper-tiny/resolve/ff4177021cc41f7db950912b73ea4fdf7d01d8e7/")), traffic.hf.join("\n")).toBe(true)
+  expect(new Set(traffic.hf).size).toBe(traffic.hf.length)
+  expect(traffic.probes.every((path) => path.startsWith("/onnx-community/whisper-tiny/resolve/"))).toBe(true)
+  expect(traffic.hf.some((path) => path.endsWith("/onnx/decoder_model_merged_quantized.onnx"))).toBe(true)
+  expectNoUploads(traffic, baseURL!)
+  const ort = traffic.requests.filter((request) => request.url().includes("/ort/"))
+  expect(ort.length).toBeGreaterThan(0)
+  expect(ort.every((request) => request.url().startsWith(new URL(baseURL!).origin))).toBe(true)
+
+  // Next time the model is here: no prompt, no model download.
+  const before = traffic.hf.length
+  await page.reload()
+  await expect(page.getByTestId("model-status")).toHaveAttribute("data-ready", "true")
+  await page.getByRole("button", { name: "Transcribe again", exact: true }).click()
+  await expect(page.getByTestId("transcript")).toBeVisible({ timeout: 120_000 })
+  await expect(consent(page)).toHaveCount(0)
+  expect(traffic.hf.length).toBe(before)
+})
+
+test("language detection and translation run, and the result says what was used", async ({ page, context }) => {
+  test.setTimeout(180_000)
+  await watchNetwork(context)
+  await page.goto("/tools/speech-to-text")
+  await page.getByLabel("Choose a recording").setInputFiles(await jfk())
+  await page.getByLabel("Spoken language").selectOption("auto")
+  await transcribe(page, "Transcribe")
+  await expect(page.getByTestId("transcript")).toBeVisible({ timeout: 150_000 })
+  await expect(page.getByRole("region", { name: "Copy or download" })).toContainText("English (detected)")
+  await page.getByRole("switch", { name: /Translate to English/ }).click()
+  await page.getByRole("button", { name: "Transcribe again", exact: true }).click()
+  await expect(page.getByRole("region", { name: "Copy or download" })).toContainText("→ English", { timeout: 120_000 })
+})
+
+test("a long transcription can be cancelled", async ({ page, context }) => {
+  test.setTimeout(180_000)
+  await watchNetwork(context)
+  await page.goto("/tools/speech-to-text")
+  await page.getByLabel("Spoken language").selectOption("en")
+  // Three minutes of quiet noise: several 30-second windows.
+  const rate = 16_000
+  const noise = Float32Array.from({ length: rate * 180 }, () => (Math.random() - 0.5) * 0.02)
+  await page.getByLabel("Choose a recording").setInputFiles({ name: "long.wav", mimeType: "audio/wav", buffer: Buffer.from(encodeWav([noise], rate)) })
+  await transcribe(page, "Transcribe")
+  await expect(page.getByTestId("run-stage")).toBeVisible()
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.locator("main").getByRole("status")).toContainText("Stopped. Nothing was transcribed.")
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toBeEnabled()
+  await expect(page.getByTestId("transcript")).toHaveCount(0)
+})
+
+test("a file the browser can't decode gets a clear error, before anything is downloaded", async ({ page, context }) => {
+  const traffic = await watchNetwork(context)
+  await page.goto("/tools/speech-to-text")
+  await page.getByLabel("Choose a recording").setInputFiles({ name: "broken.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("this is not really audio at all, just text pretending") })
+  await page.getByRole("button", { name: "Transcribe", exact: true }).click()
+  await expect(alert(page)).toContainText("This browser can’t read “broken.mp3” as audio")
+  await expect(consent(page)).toHaveCount(0)
+  expect([...traffic.hf, ...traffic.probes]).toEqual([])
+
+  await page.goto("/tools/noise-reduction")
+  await page.getByLabel("Choose a recording").setInputFiles({ name: "broken.wav", mimeType: "audio/wav", buffer: Buffer.from("RIFF....WAVEnope") })
+  await page.getByRole("button", { name: "Reduce noise" }).click()
+  await expect(alert(page)).toContainText("This browser can’t read “broken.wav” as audio")
+})
+
+test("Automatic Subtitles captions a video, edits cues and saves SRT and WebVTT", async ({ page, context, baseURL }) => {
+  test.setTimeout(240_000)
+  const traffic = await watchNetwork(context)
+  await page.goto("/tools/auto-subtitles")
+  await expect(page.getByTestId("burn-in-planned")).toContainText("planned")
+  await page.getByLabel("Spoken language").selectOption("en")
+  await page.getByLabel("Choose a video").setInputFiles(await jfk("jfk.webm", "video/webm"))
+  await expect(page.getByTestId("video-preview")).toBeVisible()
+  await transcribe(page, "Make subtitles")
+
+  const list = page.getByTestId("cue-list")
+  await expect(list).toBeVisible({ timeout: 180_000 })
+  const rows = list.getByRole("listitem")
+  const count = await rows.count()
+  expect(count).toBeGreaterThan(0)
+  const said = (await list.getByRole("textbox").evaluateAll((boxes) => boxes.map((box) => (box as HTMLTextAreaElement).value))).join(" ")
+  expect(said.toLowerCase()).toContain("country")
+
+  // Seeking into a cue shows it over the video.
+  await page.getByRole("button", { name: "Play from cue 1" }).click()
+  await expect(page.getByTestId("caption-overlay")).toBeVisible()
+
+  // Edit, split, merge back, nudge.
+  await page.getByLabel("Text of cue 1").fill("And so my fellow Americans, ask not")
+  await expect(page.getByTestId("caption-overlay")).toContainText("And so my fellow Americans")
+  await page.getByRole("button", { name: "Split cue 1" }).click()
+  await expect(rows).toHaveCount(count + 1)
+  await expect(page.getByLabel("Text of cue 1")).toHaveValue("And so my fellow")
+  await expect(page.getByLabel("Text of cue 2")).toHaveValue("Americans, ask not")
+  await page.getByRole("button", { name: "Merge cue 1 with the next" }).click()
+  await expect(rows).toHaveCount(count)
+  await expect(page.getByLabel("Text of cue 1")).toHaveValue("And so my fellow Americans, ask not")
+  const end = await page.getByTestId("cue-1-end").innerText()
+  await page.getByRole("button", { name: "End of cue 1 earlier" }).click()
+  await expect(page.getByTestId("cue-1-end")).not.toHaveText(end)
+
+  // A short line length wraps the saved lines.
+  await page.getByLabel("Characters per line").fill("20")
+  const srt = await downloadFrom(page, () => page.getByRole("button", { name: "SRT", exact: true }).click())
+  expect(srt.name).toBe("jfk.srt")
+  const cues = parseSubtitles(srt.text)
+  expect(cues.length).toBe(count)
+  expect(cues[0].text).toBe("And so my fellow\nAmericans, ask not")
+  for (const cue of cues) for (const line of cue.text.split("\n")) expect(line.length <= 20 || !line.includes(" ")).toBe(true)
+  const vtt = await downloadFrom(page, () => page.getByRole("button", { name: "WebVTT", exact: true }).click())
+  expect(vtt.name).toBe("jfk.vtt")
+  expect(vtt.text.startsWith("WEBVTT\n\n")).toBe(true)
+  expect(parseSubtitles(vtt.text)).toEqual(cues)
+
+  expectNoUploads(traffic, baseURL!)
+})
+
+/** A 3-second voice-like test signal: a second of noise only, then a buzzy 140 Hz "vowel" pulsing at 4 Hz, all with hiss. */
+function noisyVoice(rate = 48_000) {
+  const samples = new Float32Array(rate * 3)
+  let seed = 7
+  const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648) - 0.5
+  for (let index = 0; index < samples.length; index++) {
+    const t = index / rate
+    let voice = 0
+    if (t >= 1) {
+      for (let harmonic = 1; harmonic <= 12; harmonic++) voice += Math.sin(2 * Math.PI * 140 * harmonic * t) / harmonic
+      voice *= 0.25 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 4 * t))
+    }
+    samples[index] = voice + random() * 0.1
+  }
+  return samples
+}
+
+test("Noise Reduction lowers the noise, keeps the length, and the strength blends the original back", async ({ page, context, baseURL }) => {
+  test.setTimeout(120_000)
+  const traffic = await watchNetwork(context)
+  const rate = 48_000
+  const input = noisyVoice(rate)
+  await page.goto("/tools/noise-reduction")
+  await page.getByLabel("Choose a recording").setInputFiles({ name: "interview.wav", mimeType: "audio/wav", buffer: Buffer.from(encodeWav([input], rate)) })
+  await page.getByRole("button", { name: "Reduce noise" }).click()
+  await expect(page.getByTestId("noise-stats")).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole("button", { name: "Before (original)" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "After (cleaned)" })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "Before (original)" }).click()
+  await expect(page.getByRole("button", { name: "Before (original)" })).toHaveAttribute("aria-pressed", "true")
+
+  const cleaned = await downloadFrom(page, () => page.getByRole("button", { name: "Download WAV" }).click())
+  expect(cleaned.name).toBe("interview-clean.wav")
+  const wav = decodeWav(cleaned.bytes)
+  expect(wav.sampleRate).toBe(rate)
+  expect(wav.channels.length).toBe(1)
+  expect(wav.channels[0].length).toBe(input.length)
+  const out = wav.channels[0]
+  const noiseBefore = rms(input, 0, rate)
+  const noiseAfter = rms(out, Math.round(rate * 0.1), rate)
+  expect(20 * Math.log10(noiseAfter / noiseBefore)).toBeLessThan(-10)
+  expect(noiseFloor(out, rate)).toBeLessThan(noiseFloor(input, rate) / 3)
+
+  // At 0% strength the download is the original.
+  await page.getByLabel("Strength").fill("0")
+  await expect(page.getByTestId("noise-stats")).toContainText(/(-?\d+) dB → \1 dB/)
+  const dry = decodeWav((await downloadFrom(page, () => page.getByRole("button", { name: "Download WAV" }).click())).bytes).channels[0]
+  expect(dry.length).toBe(input.length)
+  let error = 0
+  for (let index = 0; index < dry.length; index++) error = Math.max(error, Math.abs(dry[index] - input[index]))
+  expect(error).toBeLessThan(1e-3)
+
+  expectNoUploads(traffic, baseURL!)
+  expect([...traffic.hf, ...traffic.probes]).toEqual([])
+})
+
+test("the speech pages fit a phone screen without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const path of ["/tools/speech-to-text", "/tools/auto-subtitles", "/tools/noise-reduction", "/audio", "/video"]) {
+    await page.goto(path)
+    await expect(page.locator("h1").first()).toBeVisible()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow, path).toBeLessThanOrEqual(0)
+  }
+})
