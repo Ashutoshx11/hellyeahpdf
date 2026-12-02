@@ -36,3 +36,6 @@ export const ConvertImagePage = dynamic(() => import("@/features/image-tools/com
 export const ResizeImagePage = dynamic(() => import("@/features/image-tools/components/resize-image-page").then((m) => m.ResizeImagePage))
 export const CropImagePage = dynamic(() => import("@/features/image-tools/components/crop-image-page").then((m) => m.CropImagePage))
 export const RemoveImageMetadataPage = dynamic(() => import("@/features/image-tools/components/remove-image-metadata-page").then((m) => m.RemoveImageMetadataPage))
+export const PassportPhotoPage = dynamic(() => import("@/features/image-tools/components/passport-photo-page").then((m) => m.PassportPhotoPage))
+export const CollagePage = dynamic(() => import("@/features/image-tools/components/collage-page").then((m) => m.CollagePage))
+export const ImageToSvgPage = dynamic(() => import("@/features/image-tools/components/image-to-svg-page").then((m) => m.ImageToSvgPage))

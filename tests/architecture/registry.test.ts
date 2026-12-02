@@ -54,7 +54,7 @@ test("a studio is marked available exactly when it has a working tool", () => {
 
 test("the first Image Studio tools work, each with its own page, and the studio is open", () => {
   const ids = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
-  const image = studioTools("image")
+  const image = studioTools("image").filter((tool) => tool.category === "image-optimize")
   assert.deepEqual(image.map((tool) => tool.id), ids)
   for (const tool of image) {
     assert.equal(tool.route, `/tools/${tool.id}`)
@@ -67,6 +67,24 @@ test("the first Image Studio tools work, each with its own page, and the studio 
   const forPhotos = toolsForFiles([{ name: "a.png", type: "image/png" }, { name: "b.webp", type: "image/webp" }]).map((tool) => tool.id)
   for (const id of ids) assert.ok(forPhotos.includes(id), id)
   assert.equal(getWorkspaceRoute("/image")?.planned, undefined)
+})
+
+test("the Image Studio's create tools work, each with its own page, and are no longer planned", () => {
+  const ids = ["passport-photo", "collage", "image-to-svg"]
+  const create = studioTools("image").filter((tool) => tool.category === "image-create")
+  assert.deepEqual(create.map((tool) => tool.id), ids)
+  for (const tool of create) {
+    assert.equal(tool.route, `/tools/${tool.id}`)
+    assert.equal(getWorkspaceRoute(tool.route!)?.kind, "tool")
+    assert.equal(getWorkspaceRoute(tool.route!)?.planned, undefined)
+    assert.ok(tool.execution === "local" && tool.requires.includes("web-workers"), tool.id)
+  }
+  assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, 3, "listed once, not also as planned")
+  assert.equal(searchTools("passport")[0].id, "passport-photo")
+  assert.equal(searchTools("collage")[0].id, "collage")
+  assert.equal(searchTools("vectorize")[0].id, "image-to-svg")
+  assert.ok(toolsForFiles([{ name: "a.jpg", type: "image/jpeg" }, { name: "b.png", type: "image/png" }]).some((tool) => tool.id === "collage"))
+  assert.equal(studioForPath("/tools/image-to-svg"), "image")
 })
 
 test("pages know their studio", () => {

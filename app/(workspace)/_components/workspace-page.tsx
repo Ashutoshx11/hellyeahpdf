@@ -7,6 +7,7 @@ import { PageContainer, PageHeader, toolGridClassName } from "@/components/works
 import { ContentPage } from "@/features/content-pages/components/content-page"
 import { StudioPage } from "@/features/studios/components/studio-page"
 import {
+  CollagePage,
   ComparePdfsPage,
   CompressImagePage,
   ConvertImagePage,
@@ -16,11 +17,13 @@ import {
   EditPdfPage,
   GstFilingPrepPage,
   GstInvoicePage,
+  ImageToSvgPage,
   ImagesToPdfPage,
   MergePdfsPage,
   OcrPdfPage,
   OfficeToPdfPage,
   P2pSharePage,
+  PassportPhotoPage,
   PageManagementToolPage,
   PdfToImagesPage,
   PdfToWordPage,
@@ -109,6 +112,9 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/resize-image") return <ResizeImagePage route={route} />
   if (route.path === "/tools/crop-image") return <CropImagePage route={route} />
   if (route.path === "/tools/remove-image-metadata") return <RemoveImageMetadataPage route={route} />
+  if (route.path === "/tools/passport-photo") return <PassportPhotoPage route={route} />
+  if (route.path === "/tools/collage") return <CollagePage route={route} />
+  if (route.path === "/tools/image-to-svg") return <ImageToSvgPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
