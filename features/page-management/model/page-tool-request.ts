@@ -1,4 +1,4 @@
-import type { CompressionLevel, DocumentArtifact, PagesPerSheet, PdfOperationOptions, PdfSource, SheetSize, StampPosition, TextStamp } from "../../../lib/document-runtime/contracts.ts"
+import type { CompressionLevel, DocumentArtifact, PageLabelRule, PagesPerSheet, PaperSize, PdfOperationOptions, PdfSource, SheetSize, StampPosition, TextStamp } from "../../../lib/document-runtime/contracts.ts"
 
 export type PageToolSlug =
   | "compress-pdf"
@@ -25,6 +25,14 @@ export type PageToolSlug =
   | "flatten-pdf"
   | "remove-annotations"
   | "repair-pdf"
+  | "background-color"
+  | "duplex-collate"
+  | "combine-one-page"
+  | "fix-page-size"
+  | "rotate-custom"
+  | "overlay-pdf"
+  | "posterize-pdf"
+  | "page-labels"
 
 export type EdgePosition = Exclude<StampPosition, "center" | "tile">
 export const EDGE_POSITIONS: EdgePosition[] = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"]
@@ -71,6 +79,22 @@ export type PageToolOptions = {
   removePages: string
   extractPages: string
   keepLinks: boolean
+  backgroundColor: string
+  backsReversed: boolean
+  combineDirection: "vertical" | "horizontal"
+  combineGapMm: number
+  combineSeparator: boolean
+  fitSize: PaperSize
+  fitOrientation: "auto" | "portrait" | "landscape"
+  fitMode: "fit" | "fill"
+  fitBackground: string
+  rotateAngle: number
+  overlayMode: "overlay" | "underlay"
+  overlayRepeat: boolean
+  posterRows: number
+  posterColumns: number
+  posterOverlapMm: number
+  labelRules: PageLabelRule[]
 }
 
 const numberTexts: Record<NumberFormat, string> = { n: "{n}", "n-of-total": "{n} / {total}", "page-n": "Page {n}", "page-n-of-total": "Page {n} of {total}" }
@@ -137,6 +161,14 @@ export function toolOperation(tool: PageToolSlug, options: PageToolOptions): Pdf
     case "flatten-pdf": return { operation: "pdf.flatten" }
     case "remove-annotations": return { operation: "pdf.remove-annotations", keepLinks: options.keepLinks }
     case "repair-pdf": return { operation: "pdf.repair" }
+    case "background-color": return { operation: "pdf.background", color: options.backgroundColor, pages: options.stampPages.trim() || "all" }
+    case "duplex-collate": return { operation: "pdf.duplex-collate", backsReversed: options.backsReversed }
+    case "combine-one-page": return { operation: "pdf.combine-one-page", direction: options.combineDirection, gapMm: Math.min(100, Math.max(0, options.combineGapMm || 0)), separator: options.combineSeparator }
+    case "fix-page-size": return { operation: "pdf.fit-page-size", size: options.fitSize, orientation: options.fitOrientation, fit: options.fitMode, background: options.fitBackground }
+    case "rotate-custom": return { operation: "pdf.rotate-angle", angle: Math.min(360, Math.max(-360, options.rotateAngle || 0)), pages: options.stampPages.trim() || "all" }
+    case "overlay-pdf": return { operation: "pdf.overlay", mode: options.overlayMode, repeat: options.overlayRepeat }
+    case "posterize-pdf": return { operation: "pdf.posterize", rows: options.posterRows, columns: options.posterColumns, overlapMm: Math.min(50, Math.max(0, options.posterOverlapMm || 0)) }
+    case "page-labels": return { operation: "pdf.page-labels", rules: [...options.labelRules].sort((a, b) => a.fromPage - b.fromPage) }
   }
 }
 
@@ -202,6 +234,14 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
       return `${changed} ${changed === 1 ? "field or annotation" : "fields and annotations"} flattened`
     }
     case "remove-annotations": return `${plural(artifact.changed ?? 0, "annotation")} removed`
+    case "background-color": return `Background coloured on ${options.stampPages.trim().toLowerCase() === "all" ? `all ${plural(pages, "page")}` : `pages ${options.stampPages}`}`
+    case "duplex-collate": return `${plural(pages, "page")} put in front-and-back order`
+    case "combine-one-page": return `${plural(files[0]?.pageCount ?? 0, "page")} joined into one ${options.combineDirection === "vertical" ? "tall" : "wide"} page`
+    case "fix-page-size": return `${plural(pages, "page")} on ${options.fitSize === "letter" || options.fitSize === "legal" ? `US ${options.fitSize[0].toUpperCase()}${options.fitSize.slice(1)}` : options.fitSize.toUpperCase()}`
+    case "rotate-custom": return `Pages turned ${options.rotateAngle}° clockwise`
+    case "overlay-pdf": return `${plural(pages, "page")} with the second PDF ${options.overlayMode === "overlay" ? "on top" : "underneath"}`
+    case "posterize-pdf": return `${plural(pages, "tile")} to print · ${options.posterRows} × ${options.posterColumns} per page`
+    case "page-labels": return `${plural(options.labelRules.length, "labelling rule")} saved · ${plural(pages, "page")}`
     case "repair-pdf": return artifact.problemsFound ? `Problems found and fixed · ${plural(pages, "page")} recovered` : "No problems found — a cleanly rewritten copy was saved"
   }
 }

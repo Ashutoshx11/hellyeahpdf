@@ -52,6 +52,14 @@ const pageManagementPaths = new Set([
   "/tools/flatten-pdf",
   "/tools/remove-annotations",
   "/tools/repair-pdf",
+  "/tools/background-color",
+  "/tools/duplex-collate",
+  "/tools/combine-one-page",
+  "/tools/fix-page-size",
+  "/tools/rotate-custom",
+  "/tools/overlay-pdf",
+  "/tools/posterize-pdf",
+  "/tools/page-labels",
 ])
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {

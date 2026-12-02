@@ -12,6 +12,9 @@ import { addTextLayer } from "../engines/pdf-lib-ocr.ts"
 import { recolorPdf } from "../engines/pdf-lib-color.ts"
 import { markChanges } from "../engines/pdf-lib-markup.ts"
 import { placeImages } from "../engines/pdf-lib-sign.ts"
+import { runPageExtras, type PageExtrasRequest } from "../engines/pdf-lib-page-extras.ts"
+
+const pageExtras = new Set<string>(["pdf.background", "pdf.duplex-collate", "pdf.combine-one-page", "pdf.fit-page-size", "pdf.rotate-angle", "pdf.overlay", "pdf.posterize", "pdf.page-labels"] satisfies PageExtrasRequest["operation"][])
 
 export async function executePdfJob(value: unknown, report: (event: PdfJobEvent) => void): Promise<PdfJobResult> {
   const request = validatePdfJobRequest(value)
@@ -94,6 +97,10 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
   if (request.operation === "pdf.prepare-filing") {
     return { ...identity, kind: "complete", operation: "pdf.prepare-filing", ...await prepareFiling(request, onProgress) }
   }
-  const artifact = await runPageTool(request, onProgress)
+  if (pageExtras.has(request.operation)) {
+    const extras = request as PageExtrasRequest
+    return { ...identity, kind: "complete", operation: extras.operation, artifact: await runPageExtras(extras, onProgress) }
+  }
+  const artifact = await runPageTool(request as Exclude<typeof request, PageExtrasRequest>, onProgress)
   return { ...identity, kind: "complete", operation: request.operation, artifact }
 }

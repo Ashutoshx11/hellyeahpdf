@@ -84,6 +84,22 @@ export type PdfOperationOptions =
   /** Cuts each page in two along the middle of the page as shown: "vertical" gives left and right halves. */
   | { operation: "pdf.split-halves"; cut: "vertical" | "horizontal" }
   | { operation: "pdf.alternate"; reverseSecond: boolean }
+  /** Paints a solid colour behind the content of the chosen pages ("all" or a list such as 2-5). */
+  | { operation: "pdf.background"; color: string; pages: string }
+  /** One scan of all fronts followed by all backs becomes front, back, front, back… */
+  | { operation: "pdf.duplex-collate"; backsReversed: boolean }
+  /** Every page placed on one long page, top to bottom or left to right; gap in mm. */
+  | { operation: "pdf.combine-one-page"; direction: "vertical" | "horizontal"; gapMm: number; separator: boolean }
+  /** Every page scaled onto one paper size; "auto" turns the paper to match each page. */
+  | { operation: "pdf.fit-page-size"; size: PaperSize; orientation: "auto" | "portrait" | "landscape"; fit: "fit" | "fill"; background: string }
+  /** Clockwise angle in degrees; multiples of 90 turn the page, other angles tilt the content on a larger page. */
+  | { operation: "pdf.rotate-angle"; angle: number; pages: string }
+  /** Draws the second PDF over (or under) the first, page by page; repeat cycles a shorter second PDF. */
+  | { operation: "pdf.overlay"; mode: "overlay" | "underlay"; repeat: boolean }
+  /** Cuts each page into rows × columns tiles, each printed on a sheet the size of the original page. */
+  | { operation: "pdf.posterize"; rows: number; columns: number; overlapMm: number }
+  /** Page numbering shown by PDF viewers, such as i, ii, iii for the front matter then 1, 2, 3. */
+  | { operation: "pdf.page-labels"; rules: PageLabelRule[] }
   | { operation: "pdf.zip"; mode: "originals" | "pages" }
   /** The password is used once in the worker and never stored; an empty one opens restriction-only PDFs. */
   | { operation: "pdf.unlock"; password: string }
@@ -118,6 +134,12 @@ export type PdfOperationOptions =
     compression?: CompressionLevel | "fit"
   }
 export type PdfOperation = PdfOperationOptions["operation"]
+export type PaperSize = "a3" | "a4" | "a5" | "letter" | "legal"
+export const PAPER_SIZES: PaperSize[] = ["a4", "a3", "a5", "letter", "legal"]
+export type PageLabelStyle = "decimal" | "roman-lower" | "roman-upper" | "letters-lower" | "letters-upper" | "none"
+export const PAGE_LABEL_STYLES: PageLabelStyle[] = ["decimal", "roman-lower", "roman-upper", "letters-lower", "letters-upper", "none"]
+/** From `fromPage` (1-based) onwards, pages are labelled `prefix` + the number in `style`, counting from `start`. */
+export type PageLabelRule = { fromPage: number; style: PageLabelStyle; prefix: string; start: number }
 type PdfJobBase = JobIdentity & { version: 1; sources: PdfSource[] }
 export type PdfJobRequest = PdfJobBase & PdfOperationOptions
 export type PdfInspection =
@@ -211,11 +233,20 @@ const operations = new Set<string>([
   "pdf.flip", "pdf.crop", "pdf.pages-per-sheet", "pdf.alternate", "pdf.zip", "pdf.prepare-filing", "pdf.from-images", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images",
   "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair",
   "pdf.from-text", "pdf.read-metadata", "pdf.set-metadata", "pdf.add-text-layer", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.recolor", "pdf.mark-changes", "pdf.place-images",
+  "pdf.background", "pdf.duplex-collate", "pdf.combine-one-page", "pdf.fit-page-size", "pdf.rotate-angle", "pdf.overlay", "pdf.posterize", "pdf.page-labels",
 ])
-const singleSourceOperations = new Set<string>(["pdf.place-images", "pdf.mark-changes", "pdf.recolor", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
+const singleSourceOperations = new Set<string>(["pdf.background", "pdf.duplex-collate", "pdf.combine-one-page", "pdf.fit-page-size", "pdf.rotate-angle", "pdf.posterize", "pdf.page-labels", "pdf.place-images", "pdf.mark-changes", "pdf.recolor", "pdf.booklet", "pdf.insert-blank", "pdf.split-halves", "pdf.add-text-layer", "pdf.read-metadata", "pdf.set-metadata", "pdf.stamp-text", "pdf.extract-pages", "pdf.delete-pages", "pdf.reverse", "pdf.flatten", "pdf.remove-annotations", "pdf.repair", "pdf.unlock", "pdf.protect", "pdf.scrub-text", "pdf.extract-images", "pdf.optimize", "pdf.rotate", "pdf.split", "pdf.organize", "pdf.flip", "pdf.crop", "pdf.pages-per-sheet"])
 
 function invalidRequest(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
+}
+
+function isColor(value: unknown) {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+}
+
+function isNumberBetween(value: unknown, min: number, max: number) {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max
 }
 
 function isPageList(value: unknown) {
@@ -286,6 +317,39 @@ function validateOperationOptions(value: Record<string, unknown>) {
     case "pdf.zip":
       if (value.mode !== "originals" && value.mode !== "pages") invalidRequest("Choose what to put in the ZIP.")
       break
+    case "pdf.background":
+      if (!isColor(value.color) || !isPageList(value.pages)) invalidRequest("Choose a colour and the pages to colour.")
+      break
+    case "pdf.duplex-collate":
+      if (typeof value.backsReversed !== "boolean") invalidRequest("Choose the order the backs were scanned in.")
+      break
+    case "pdf.combine-one-page":
+      if ((value.direction !== "vertical" && value.direction !== "horizontal") || !isNumberBetween(value.gapMm, 0, 100) || typeof value.separator !== "boolean") invalidRequest("Choose a direction and gap.")
+      break
+    case "pdf.fit-page-size":
+      if (!PAPER_SIZES.includes(value.size as PaperSize) || !["auto", "portrait", "landscape"].includes(String(value.orientation))
+        || (value.fit !== "fit" && value.fit !== "fill") || !isColor(value.background)) invalidRequest("Choose a paper size, orientation and fit.")
+      break
+    case "pdf.rotate-angle":
+      if (!isNumberBetween(value.angle, -360, 360) || !isPageList(value.pages)) invalidRequest("Enter an angle between -360° and 360°.")
+      break
+    case "pdf.overlay":
+      if ((value.mode !== "overlay" && value.mode !== "underlay") || typeof value.repeat !== "boolean") invalidRequest("Choose overlay or underlay.")
+      if (Array.isArray(value.sources) && value.sources.length !== 2) invalidRequest("Add the main PDF and the PDF to lay over it.")
+      break
+    case "pdf.posterize":
+      if (!Number.isSafeInteger(value.rows) || !Number.isSafeInteger(value.columns) || Number(value.rows) < 1 || Number(value.columns) < 1
+        || Number(value.rows) > 8 || Number(value.columns) > 8 || Number(value.rows) * Number(value.columns) < 2 || !isNumberBetween(value.overlapMm, 0, 50)) {
+        invalidRequest("Choose 1 to 8 rows and columns (at least 2 tiles) and an overlap up to 50 mm.")
+      }
+      break
+    case "pdf.page-labels": {
+      const valid = Array.isArray(value.rules) && value.rules.length > 0 && value.rules.length <= 100 && value.rules.every((rule: unknown) => isRecord(rule)
+        && Number.isSafeInteger(rule.fromPage) && Number(rule.fromPage) >= 1 && PAGE_LABEL_STYLES.includes(rule.style as PageLabelStyle)
+        && typeof rule.prefix === "string" && rule.prefix.length <= 100 && Number.isSafeInteger(rule.start) && Number(rule.start) >= 1 && Number(rule.start) <= 1_000_000)
+      if (!valid) invalidRequest("Check each labelling rule: a starting page, a style, an optional prefix and a first number.")
+      break
+    }
     case "pdf.optimize":
       if (isRecord(value.level)) {
         if (!Number.isSafeInteger(value.level.maxBytes) || Number(value.level.maxBytes) < 10_000) invalidRequest("Choose a target size of at least 0.01 MB.")
@@ -414,7 +478,7 @@ export function validatePdfJobRequest(value: unknown): PdfJobRequest {
     if (value.sources.length) invalidRequest("Text to PDF takes text, not files.")
     return value as PdfJobRequest
   }
-  validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" ? 2 : 1)
+  validatePdfSources(value.sources, value.operation === "pdf.merge" || value.operation === "pdf.alternate" || value.operation === "pdf.overlay" ? 2 : 1)
   return value as PdfJobRequest
 }
 

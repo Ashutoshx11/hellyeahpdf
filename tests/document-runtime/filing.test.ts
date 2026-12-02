@@ -224,7 +224,9 @@ test("fit splits into the fewest parts the floor allows, each within the limit",
   assert.deepEqual([result.compression.images, result.compression.recompressed], [4, 4])
 })
 
-test("fit names the one page that can't reach the limit even at the floor", async () => {
+test("fit names the one page that can't reach the limit even at the floor", async (t) => {
+  // The saved file carries its modification time, so sizes are compared at one frozen moment.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) })
   const { file } = await scanPdf("mixed.pdf", [false, true, false])
   const base = request([{ id: "A", file }], { compression: "fit" }) as Parameters<typeof prepareFiling>[0]
   const heavyAtFloor = (await prepareFiling({ ...base, pageRange: "2", maxBytes: 1, splitOversized: false }, () => {}, sizedCodec)).artifacts[0].blob.size

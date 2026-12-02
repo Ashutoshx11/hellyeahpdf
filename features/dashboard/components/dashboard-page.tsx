@@ -10,6 +10,13 @@ import { ToolCardGraphic } from "./graphics/tool-card-graphics"
 import type { IconType } from "react-icons"
 import {
   PiArrowClockwise,
+  PiArrowArcRight,
+  PiArrowsInLineVertical,
+  PiArrowsOutSimple,
+  PiCards,
+  PiListNumbers,
+  PiPaintBucket,
+  PiStackPlus,
   PiArrowsDownUp,
   PiArrowsInSimple,
   PiBookOpenText,
@@ -125,6 +132,12 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Add Blank Pages", description: "Insert blank pages wherever you need them.", category: "Page Management", href: "/tools/add-blank-pages", icon: PiFilePlus },
   { name: "Remove Blank Pages", description: "Find empty pages and remove them in one go.", category: "Page Management", href: "/tools/remove-blank-pages", icon: PiFileDashed },
   { name: "Split Pages in Half", description: "Cut scanned two-page spreads into single pages.", category: "Page Management", href: "/tools/split-pages-in-half", icon: PiSquareSplitHorizontal },
+  { name: "Collate Two-Sided Scan", description: "Fronts then backs become front, back, front, back.", category: "Page Management", href: "/tools/duplex-collate", icon: PiCards },
+  { name: "Combine into One Page", description: "Join every page into one long page.", category: "Page Management", href: "/tools/combine-one-page", icon: PiArrowsInLineVertical },
+  { name: "Fix Page Size", description: "Put every page on A4, Letter or another size.", category: "Page Management", href: "/tools/fix-page-size", icon: PiArrowsOutSimple },
+  { name: "Rotate by Any Angle", description: "Straighten crooked scans or tilt pages.", category: "Page Management", href: "/tools/rotate-custom", icon: PiArrowArcRight },
+  { name: "Overlay PDFs", description: "Put a letterhead or stamp over or under each page.", category: "Page Management", href: "/tools/overlay-pdf", icon: PiStackPlus },
+  { name: "Posterize PDF", description: "Print one page across several sheets as a poster.", category: "Page Management", href: "/tools/posterize-pdf", icon: PiSquaresFour },
   { name: "Repair PDF", description: "Recover a damaged PDF that won’t open properly.", category: "Page Management", href: "/tools/repair-pdf", icon: PiWrench },
 
   // Edit & Annotate
@@ -140,6 +153,8 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Invert Colours", description: "White text on black, for reading at night.", category: "Edit & Annotate", href: "/tools/invert-colors", icon: PiSwap },
   { name: "Flatten PDF", description: "Make filled forms and comments permanent.", category: "Edit & Annotate", href: "/tools/flatten-pdf", icon: PiStackSimple },
   { name: "Remove Annotations", description: "Strip comments, highlights and drawings.", category: "Edit & Annotate", href: "/tools/remove-annotations", icon: PiEraser },
+  { name: "Background Colour", description: "Colour the paper behind your text and pictures.", category: "Edit & Annotate", href: "/tools/background-color", icon: PiPaintBucket },
+  { name: "Page Labels", description: "Number pages i, ii, iii, then 1, 2, 3 in viewers.", category: "Edit & Annotate", href: "/tools/page-labels", icon: PiListNumbers },
 
   // Convert → PDF
   { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },

@@ -7,7 +7,15 @@ import {
   ArrowUp,
   ArrowUpDown,
   BookOpenText,
+  BookCopy,
   Contrast,
+  Grid3X3,
+  Layers,
+  ListOrdered,
+  PaintBucket,
+  RotateCw,
+  Rows3,
+  Scaling,
   SunMoon,
   Columns2,
   FilePlus2,
@@ -40,7 +48,7 @@ import {
 } from "lucide-react"
 
 import { EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
-import { PAGES_PER_SHEET, documentError, validatePdfSources, type PagesPerSheet, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -80,6 +88,14 @@ const toolConfigs: Record<PageToolSlug, {
   "flatten-pdf": { icon: Layers2, eyebrow: "Lock in what’s shown", helper: "Turn filled form fields, comments and stamps into ordinary page content that can’t be changed.", action: "Flatten & download", minimumFiles: 1, maximumFiles: 1 },
   "remove-annotations": { icon: Eraser, eyebrow: "Clean up markup", helper: "Remove comments, highlights, drawings and stamps. Form fields are kept.", action: "Remove annotations", minimumFiles: 1, maximumFiles: 1 },
   "repair-pdf": { icon: Wrench, eyebrow: "Recover a damaged file", helper: "Rebuild a PDF that won’t open properly or shows errors, and save a clean copy.", action: "Repair & download", minimumFiles: 1, maximumFiles: 1 },
+  "background-color": { icon: PaintBucket, eyebrow: "Colour the paper", helper: "Paint a colour behind everything on the page. Text, pictures and links stay as they are.", action: "Add background", minimumFiles: 1, maximumFiles: 1 },
+  "duplex-collate": { icon: BookCopy, eyebrow: "Fix a two-pass scan", helper: "Scanned all the fronts, then all the backs? Put the pages back in front, back, front, back order.", action: "Collate & download", minimumFiles: 1, maximumFiles: 1 },
+  "combine-one-page": { icon: Rows3, eyebrow: "One long page", helper: "Join every page into a single tall or wide page, such as for a long receipt or a web-style read.", action: "Combine & download", minimumFiles: 1, maximumFiles: 1 },
+  "fix-page-size": { icon: Scaling, eyebrow: "Same size everywhere", helper: "Put every page on one paper size, scaled to fit without stretching. Text stays sharp.", action: "Resize & download", minimumFiles: 1, maximumFiles: 1 },
+  "rotate-custom": { icon: RotateCw, eyebrow: "Straighten or tilt", helper: "Turn pages by any angle. Right angles turn the page; other angles tilt it on a page big enough to show it all.", action: "Rotate & download", minimumFiles: 1, maximumFiles: 1 },
+  "overlay-pdf": { icon: Layers, eyebrow: "Letterheads and stamps", helper: "Lay the second PDF over or under the first, page by page, such as a letterhead under a letter.", action: "Combine layers", minimumFiles: 2, maximumFiles: 2 },
+  "posterize-pdf": { icon: Grid3X3, eyebrow: "Print bigger than the paper", helper: "Cut each page into tiles, each printed on its own sheet, then tape them together as a poster.", action: "Make poster tiles", minimumFiles: 1, maximumFiles: 1 },
+  "page-labels": { icon: ListOrdered, eyebrow: "Number like a book", helper: "Set the page numbers a PDF viewer shows, such as i, ii, iii for the preface, then 1, 2, 3. The pages look the same.", action: "Save labels", minimumFiles: 1, maximumFiles: 1 },
 }
 
 const defaultOptions: PageToolOptions = {
@@ -121,6 +137,27 @@ const defaultOptions: PageToolOptions = {
   removePages: "",
   extractPages: "",
   keepLinks: true,
+  backgroundColor: "#fff6d6",
+  backsReversed: true,
+  combineDirection: "vertical",
+  combineGapMm: 0,
+  combineSeparator: false,
+  fitSize: "a4",
+  fitOrientation: "auto",
+  fitMode: "fit",
+  fitBackground: "#ffffff",
+  rotateAngle: 15,
+  overlayMode: "overlay",
+  overlayRepeat: true,
+  posterRows: 2,
+  posterColumns: 2,
+  posterOverlapMm: 10,
+  labelRules: [{ fromPage: 1, style: "decimal", prefix: "", start: 1 }],
+}
+
+const paperLabels: Record<PaperSize, string> = { a3: "A3", a4: "A4", a5: "A5", letter: "US Letter", legal: "US Legal" }
+const labelStyleNames: Record<PageLabelStyle, string> = {
+  decimal: "1, 2, 3", "roman-lower": "i, ii, iii", "roman-upper": "I, II, III", "letters-lower": "a, b, c", "letters-upper": "A, B, C", none: "Prefix only",
 }
 
 const positionLabels: Record<EdgePosition, string> = {
@@ -170,7 +207,9 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const totalPages = files.reduce((sum, item) => sum + item.pageCount, 0)
   const totalSize = files.reduce((sum, item) => sum + item.file.size, 0)
   const targetMissing = tool === "compress-pdf" && options.compression === "target" && !(options.compressionTargetMb > 0)
-  const canProcess = files.length >= config.minimumFiles && files.length <= config.maximumFiles && !isReading && !isProcessing && !targetMissing
+  // Duplex collate pairs fronts with backs, so it needs an even number of pages.
+  const oddDuplex = tool === "duplex-collate" && files.length > 0 && files[0].pageCount % 2 === 1
+  const canProcess = files.length >= config.minimumFiles && files.length <= config.maximumFiles && !isReading && !isProcessing && !targetMissing && !oddDuplex
   const acceptsMultiple = config.maximumFiles > 1
   const Icon = config.icon
 
@@ -552,7 +591,113 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   if (tool === "flatten-pdf") return <SettingNote>Filled form fields, comments, highlights and stamps become part of the page. Links keep working; hidden items are left as they are.</SettingNote>
   if (tool === "repair-pdf") return <SettingNote>qpdf rewrites the file first; if its index is broken, the pages are found by scanning the file and saved into a fresh PDF. Encrypted files need unlocking first.</SettingNote>
   if (tool === "reverse-pages") return <SettingNote>Every page is kept; only the order changes.</SettingNote>
+  if (tool === "background-color") return (
+    <div className="space-y-4">
+      <ColorSetting label="Background colour" value={options.backgroundColor} onChange={(backgroundColor) => onChange({ backgroundColor })} />
+      <PagesSetting options={options} onChange={onChange} />
+      <SettingNote>The colour goes behind the page, so it shows through white areas. Scanned pages are pictures with their own white paper, so they won’t change.</SettingNote>
+    </div>
+  )
+  if (tool === "duplex-collate") return (
+    <div className="space-y-4">
+      <ToggleSetting label="Backs are in reverse order" description="Turn on if you flipped the whole stack over to scan the backs, so the last back came first. Most scanners do this." checked={options.backsReversed} onChange={(backsReversed) => onChange({ backsReversed })} />
+      {pageCount > 0 && (pageCount % 2 === 1
+        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {pageCount} pages. Every front needs a back, so the count must be even.</p>
+        : <SettingNote>Pages 1–{pageCount / 2} are the fronts and pages {pageCount / 2 + 1}–{pageCount} the backs. The result goes front 1, back 1, front 2, back 2…</SettingNote>)}
+    </div>
+  )
+  if (tool === "combine-one-page") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Direction" value={options.combineDirection} options={[{ value: "vertical", label: "Top to bottom" }, { value: "horizontal", label: "Side by side" }]} onChange={(value) => onChange({ combineDirection: value as PageToolOptions["combineDirection"] })} />
+      <NumberSetting label="Gap between pages" value={options.combineGapMm} suffix="mm" min={0} max={100} onChange={(combineGapMm) => onChange({ combineGapMm })} />
+      <ToggleSetting label="Line between pages" description="A thin grey line where one page ends and the next begins." checked={options.combineSeparator} onChange={(combineSeparator) => onChange({ combineSeparator })} />
+      <SettingNote>PDF pages can be at most 5 metres long, so a very long result is shrunk evenly to fit.</SettingNote>
+    </div>
+  )
+  if (tool === "fix-page-size") return (
+    <div className="space-y-4">
+      <SelectSetting label="Paper" value={options.fitSize} onChange={(value) => onChange({ fitSize: value as PaperSize })} options={(Object.keys(paperLabels) as PaperSize[]).map((value) => ({ value, label: paperLabels[value] }))} />
+      <SegmentedControl label="Orientation" value={options.fitOrientation} options={[{ value: "auto", label: "Match page" }, { value: "portrait", label: "Portrait" }, { value: "landscape", label: "Landscape" }]} onChange={(value) => onChange({ fitOrientation: value as PageToolOptions["fitOrientation"] })} />
+      <SegmentedControl label="Scaling" value={options.fitMode} options={[{ value: "fit", label: "Fit whole page" }, { value: "fill", label: "Fill the paper" }]} onChange={(value) => onChange({ fitMode: value as PageToolOptions["fitMode"] })} />
+      <ColorSetting label="Margin colour" value={options.fitBackground} onChange={(fitBackground) => onChange({ fitBackground })} />
+      <SettingNote>{options.fitMode === "fit" ? "Each page is shown whole and centred; any spare space gets the margin colour." : "Each page fills the paper; edges that don’t fit are cut off."}</SettingNote>
+    </div>
+  )
+  if (tool === "rotate-custom") return (
+    <div className="space-y-4">
+      <NumberSetting label="Angle, clockwise" value={options.rotateAngle} suffix="°" min={-360} max={360} onChange={(rotateAngle) => onChange({ rotateAngle })} />
+      <SegmentedControl label="Quick pick" value={String(options.rotateAngle)} options={[{ value: "-5", label: "−5°" }, { value: "5", label: "5°" }, { value: "45", label: "45°" }, { value: "90", label: "90°" }]} onChange={(value) => onChange({ rotateAngle: Number(value) })} />
+      <PagesSetting options={options} onChange={onChange} />
+      <SettingNote>Use a negative angle to turn anticlockwise. Text stays sharp and selectable.</SettingNote>
+    </div>
+  )
+  if (tool === "overlay-pdf") return (
+    <div className="space-y-4">
+      <SegmentedControl label="Second PDF goes" value={options.overlayMode} options={[{ value: "overlay", label: "On top" }, { value: "underlay", label: "Underneath" }]} onChange={(value) => onChange({ overlayMode: value as PageToolOptions["overlayMode"] })} />
+      <ToggleSetting label="Repeat the second PDF" description="Use its pages again from the start when it’s shorter, such as a one-page letterhead on every page." checked={options.overlayRepeat} onChange={(overlayRepeat) => onChange({ overlayRepeat })} />
+      <SettingNote>The first PDF is the main document. Each layer page is centred on its page, at its own size.</SettingNote>
+    </div>
+  )
+  if (tool === "posterize-pdf") return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <NumberSetting label="Rows" value={options.posterRows} suffix="" min={1} max={8} onChange={(posterRows) => onChange({ posterRows })} />
+        <NumberSetting label="Columns" value={options.posterColumns} suffix="" min={1} max={8} onChange={(posterColumns) => onChange({ posterColumns })} />
+      </div>
+      <NumberSetting label="Overlap for taping" value={options.posterOverlapMm} suffix="mm" min={0} max={50} onChange={(posterOverlapMm) => onChange({ posterOverlapMm })} />
+      {options.posterRows * options.posterColumns < 2
+        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">Choose at least 2 tiles.</p>
+        : <SettingNote>Each page becomes {options.posterRows * options.posterColumns} sheets{pageCount ? `, ${pageCount * options.posterRows * options.posterColumns} in all` : ""}, ordered left to right, top row first. The poster is {options.posterColumns}× wider and {options.posterRows}× taller than the page.</SettingNote>}
+    </div>
+  )
+  if (tool === "page-labels") return <PageLabelRules rules={options.labelRules} pageCount={pageCount} onChange={(labelRules) => onChange({ labelRules })} />
   return null
+}
+
+function labelPreview(rule: PageLabelRule, offset: number) {
+  const n = rule.start + offset
+  const letters = (value: number) => String.fromCharCode(97 + ((value - 1) % 26)).repeat(Math.floor((value - 1) / 26) + 1)
+  const roman = (value: number) => {
+    let left = value, out = ""
+    for (const [size, mark] of [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]] as const) {
+      while (left >= size) { out += mark; left -= size }
+    }
+    return out
+  }
+  const body = { decimal: String(n), "roman-lower": roman(n), "roman-upper": roman(n).toUpperCase(), "letters-lower": letters(n), "letters-upper": letters(n).toUpperCase(), none: "" }[rule.style]
+  return `${rule.prefix}${body}`
+}
+
+function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]; pageCount: number; onChange: (rules: PageLabelRule[]) => void }) {
+  const update = (index: number, patch: Partial<PageLabelRule>) => onChange(rules.map((rule, at) => at === index ? { ...rule, ...patch } : rule))
+  const sorted = [...rules].sort((a, b) => a.fromPage - b.fromPage)
+  const beyond = pageCount > 0 && rules.some((rule) => rule.fromPage > pageCount)
+  return (
+    <div className="space-y-3">
+      {rules.map((rule, index) => (
+        <fieldset key={index} className="space-y-2 rounded-xl border border-border bg-background/30 p-3" aria-label={`Rule ${index + 1}`}>
+          <div className="flex items-center justify-between">
+            <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Rule {index + 1}</legend>
+            {rules.length > 1 && <FileAction label={`Remove rule ${index + 1}`} icon={Trash2} onClick={() => onChange(rules.filter((_, at) => at !== index))} destructive />}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberSetting label="From page" value={rule.fromPage} suffix="" min={1} max={100000} onChange={(fromPage) => update(index, { fromPage })} />
+            <NumberSetting label="First number" value={rule.start} suffix="" min={1} max={1000000} onChange={(start) => update(index, { start })} />
+          </div>
+          <SelectSetting label="Style" value={rule.style} onChange={(style) => update(index, { style: style as PageLabelStyle })} options={PAGE_LABEL_STYLES.map((value) => ({ value, label: labelStyleNames[value] }))} />
+          <TextSetting label="Prefix" value={rule.prefix} placeholder="e.g. A-" onChange={(prefix) => update(index, { prefix: prefix.slice(0, 100) })} hint={`Shows as ${[0, 1, 2].map((offset) => labelPreview(rule, offset) || "(blank)").join(", ")}…`} />
+        </fieldset>
+      ))}
+      {rules.length < 100 && (
+        <button type="button" onClick={() => onChange([...rules, { fromPage: Math.min(Math.max(1, pageCount), Math.max(...rules.map((rule) => rule.fromPage)) + 1), style: "decimal", prefix: "", start: 1 }])} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
+          <Plus className="size-3.5" aria-hidden="true" /> Add a rule
+        </button>
+      )}
+      {beyond
+        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {pageCount} pages; a rule starts after the last page.</p>
+        : <SettingNote>Each rule runs until the next one starts{sorted[0]?.fromPage > 1 ? "; pages before the first rule get plain numbers" : ""}. Viewers such as Acrobat and Chrome show these labels in the page box.</SettingNote>}
+    </div>
+  )
 }
 
 function PagesSetting({ options, hint, onChange }: { options: PageToolOptions; hint?: string; onChange: (patch: Partial<PageToolOptions>) => void }) {
