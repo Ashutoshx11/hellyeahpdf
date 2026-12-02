@@ -41,13 +41,21 @@ export async function inspectPdf(source: PdfSource) {
   return { pageCount: document.getPageCount(), signatures: countSignatures(document) }
 }
 
-export async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void = () => {}) {
+/** Saves, then re-reads the bytes to prove the page count (and `check`, given the re-read copy) before anything is returned. */
+export async function saveVerified(
+  output: PDFDocument,
+  expectedPages: number,
+  failure: string,
+  onProgress: (stage: OutputStage) => void = () => {},
+  check: (reopened: PDFDocument) => boolean = () => true,
+) {
   onProgress("saving")
   const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
   onProgress("validating")
   try {
     const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
     if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
+    if (!check(reopened)) throw new Error("Unexpected output")
   } catch {
     throw new DocumentJobError("INVALID_OUTPUT", failure)
   }
@@ -92,10 +100,9 @@ export async function rotatePdfSource(
     onProgress("transforming", index + 1, pages.length)
   })
   const failure = "The rotated PDF could not be verified. Your original file is unchanged; please try again."
-  const bytes = await saveVerified(document, pages.length, failure, onProgress)
-  // Beyond the page count, check every page really ended up at its expected angle.
-  const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
-  if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new DocumentJobError("INVALID_OUTPUT", failure)
+  // Beyond the page count, check every page really ended up at its expected angle (on the same re-read copy).
+  const bytes = await saveVerified(document, pages.length, failure, onProgress,
+    (reopened) => reopened.getPages().every((page, index) => page.getRotation().angle === expectedAngles[index]))
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
     fileName: `${outputBaseName(source.file.name)}-rotated.pdf`,
