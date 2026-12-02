@@ -57,4 +57,6 @@ export const CREDITS: Array<{ name: string; use: string; license: string; href: 
   { name: "docx", use: "PDF to Word", license: "MIT", href: "https://github.com/dolanmiu/docx" },
   { name: "React Flow", use: "Workflow Builder canvas", license: "MIT", href: "https://github.com/xyflow/xyflow" },
   { name: "JSZip", use: "ZIP downloads", license: "MIT or GPL-3.0 (used under MIT)", href: "https://github.com/Stuk/jszip" },
+  { name: "Trystero", use: "P2P File Share: direct, encrypted browser-to-browser connections", license: "MIT", href: "https://github.com/dmotz/trystero" },
+  { name: "QR Code Generator (qrcode-generator)", use: "P2P File Share QR codes", license: "MIT", href: "https://github.com/kazuhikoarase/qrcode-generator" },
 ]

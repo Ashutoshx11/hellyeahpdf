@@ -6,7 +6,7 @@ import { hubTools, workspaceRoutes } from "../../lib/navigation/workspace-routes
 
 const dispatcher = readFileSync(new URL("../../app/(workspace)/_components/workspace-page.tsx", import.meta.url), "utf8")
 // Every quoted path in the dispatcher: `route.path === "/…"` checks, path lists and the page-tool set.
-const builtPaths = new Set([...dispatcher.matchAll(/"(\/[a-z/-]+)"/g)].map((match) => match[1]))
+const builtPaths = new Set([...dispatcher.matchAll(/"(\/[a-z0-9/-]+)"/g)].map((match) => match[1]))
 
 test("a route is marked planned exactly when no page is built for it", () => {
   const wrong = workspaceRoutes.filter((route) => {

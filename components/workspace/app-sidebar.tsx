@@ -51,6 +51,7 @@ import {
   PiCamera as Camera,
   PiCaretDown as ChevronDown,
   PiClipboardText,
+  PiShareNetwork,
   PiClockCounterClockwise as Clock3,
   PiCopySimple as CopyPlus,
   PiCrop as Crop,
@@ -156,6 +157,7 @@ const toolIcons: Record<string, Icon> = {
   "/tools/gst-invoice": PiReceipt,
   "/tools/pos-billing": PiCalculator,
   "/tools/gst-filing-prep": PiClipboardText,
+  "/tools/p2p-share": PiShareNetwork,
 }
 
 function groupTools(group: ToolGroup) {
