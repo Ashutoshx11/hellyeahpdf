@@ -46,6 +46,17 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
   const [isResizing, setIsResizing] = React.useState(false)
   const latestWidthRef = React.useRef(SIDEBAR_DEFAULT)
+  const controlsRef = React.useRef<HTMLDivElement>(null)
+  const [controlsWidth, setControlsWidth] = React.useState<number>()
+
+  // The corner tab is cut to fit the top-right buttons, which change from page to page (tools add a star).
+  React.useEffect(() => {
+    const element = controlsRef.current
+    if (!element) return
+    const observer = new ResizeObserver(() => setControlsWidth(element.offsetWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -146,7 +157,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="fixed top-3.5 right-3.5 z-50 flex items-center">
-        <div className={`flex items-center gap-0.5 transition-all ${EASE} ${floatingVisible ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
+        <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${floatingVisible ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
           <StarTool />
           <ThemeToggle />
           <WorkspaceSettings />
@@ -239,7 +250,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${railVisible ? "md:-top-3.5" : "md:top-0"}`} />
           </div>
 
-          <CornerDecorator isOpen={railVisible} />
+          <CornerDecorator isOpen={railVisible} controlsWidth={controlsWidth} />
 
           {/* When the floating button sits over this corner, push the page down to clear it. */}
           <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "md:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}>

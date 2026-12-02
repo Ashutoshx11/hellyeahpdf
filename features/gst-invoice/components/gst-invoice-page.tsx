@@ -344,7 +344,7 @@ export function GstInvoicePage() {
   const itemsEditor = <ItemsForm items={data.items} totals={totals} onChange={updateItem} onAdd={() => setData((current) => ({ ...current, items: [...current.items, createGstLineItem()] }))} onDuplicate={(id) => setData((current) => ({ ...current, items: current.items.flatMap((item) => item.id === id ? [item, { ...item, id: crypto.randomUUID() }] : [item]) }))} onDelete={(id) => setData((current) => ({ ...current, items: current.items.length === 1 ? current.items : current.items.filter((item) => item.id !== id) }))} />
 
   return (
-    <div className="gst-invoice-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
+    <div className="@container gst-invoice-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
       <div className="mx-auto isolate overflow-hidden">
         <div className="relative z-20 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-black/12 bg-white/25 px-3 py-2 shadow-[0_8px_22px_-20px_rgba(0,0,0,0.48)] backdrop-blur-sm dark:border-white/[0.07] dark:bg-black/10 dark:shadow-[0_8px_24px_-18px_rgba(0,0,0,0.9)] md:px-4">
           <div className="flex items-center gap-2">
@@ -353,15 +353,15 @@ export function GstInvoicePage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="hidden items-center gap-2 sm:flex"><span className="text-[11px] font-medium text-neutral-600 dark:text-muted-foreground">GST ready</span><div className="h-1.5 w-20 overflow-hidden rounded-full bg-neutral-300 dark:bg-muted"><div className="h-full rounded-full bg-foreground transition-[width]" style={{ width: `${completed / checks.length * 100}%` }} /></div><span className="text-[11px] font-semibold text-foreground">{completed}/{checks.length}</span></div>
-            <div className="flex rounded-lg border border-border bg-background p-0.5 lg:hidden"><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "edit" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("edit")}>Edit</button><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "preview" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("preview")}>Preview</button></div>
+            <div className="flex rounded-lg border border-border bg-background p-0.5 @min-[980px]:hidden"><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "edit" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("edit")}>Edit</button><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "preview" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("preview")}>Preview</button></div>
             <PixelSoftPillButton type="button" className="hidden text-[11px] font-medium sm:block" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => setPreviewOpen(true)}><PiArrowsOutSimple className="size-3.5 shrink-0" aria-hidden="true" /> Full preview</PixelSoftPillButton>
             <PixelSoftPillButton type="button" className="hidden text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50 sm:block" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => void downloadPdf(true)} disabled={busy}><PiPrinter className="size-3.5 shrink-0" aria-hidden="true" /> Print</PixelSoftPillButton>
             <SoftPillButton type="button" variant="primary" aria-busy={busy} className="text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-50" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => void downloadPdf()} disabled={busy}><PiDownloadSimple className="size-3.5 shrink-0" aria-hidden="true" /> {busy ? "Preparing…" : "Download"}</SoftPillButton>
           </div>
         </div>
 
-        <div className="grid lg:h-[calc(100svh-8.25rem)] lg:grid-cols-[minmax(430px,0.92fr)_minmax(520px,1.08fr)]">
-          <main className={`${mobileView === "preview" ? "hidden lg:flex" : "flex"} relative z-10 min-h-0 min-w-0 flex-col overflow-hidden border-r border-black/15 bg-white/15 shadow-[10px_0_30px_-28px_rgba(0,0,0,0.55)] dark:border-border/70 dark:bg-transparent dark:shadow-[12px_0_34px_-28px_rgba(0,0,0,0.95)]`}>
+        <div className="grid @min-[980px]:h-[calc(100svh-8.25rem)] @min-[980px]:grid-cols-[minmax(430px,0.92fr)_minmax(520px,1.08fr)]">
+          <main className={`${mobileView === "preview" ? "hidden @min-[980px]:flex" : "flex"} relative z-10 min-h-0 min-w-0 flex-col overflow-hidden border-r border-black/15 bg-white/15 shadow-[10px_0_30px_-28px_rgba(0,0,0,0.55)] dark:border-border/70 dark:bg-transparent dark:shadow-[12px_0_34px_-28px_rgba(0,0,0,0.95)]`}>
             <GuidedSteps active={activeStep} onSelect={selectStep} />
             <div ref={editorRef} className="min-h-0 flex-1 space-y-0 overflow-y-auto overscroll-contain px-4 py-5 [scrollbar-color:rgba(128,128,128,0.45)_transparent] [scrollbar-width:thin] md:px-6 md:py-6">
               {activeStep === "Details" ? <>
@@ -406,7 +406,7 @@ export function GstInvoicePage() {
             </div>
           </main>
 
-          <aside className={`${mobileView === "edit" ? "hidden lg:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-neutral-200/70 dark:bg-background/25`}>
+          <aside className={`${mobileView === "edit" ? "hidden @min-[980px]:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-neutral-200/70 dark:bg-background/25`}>
             <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-black/12 bg-white/25 px-4 py-1.5 dark:border-border/70 dark:bg-transparent">
               <div className="min-w-0"><p className="text-xs font-semibold text-foreground">Live invoice</p><p className="truncate text-[10px] text-muted-foreground">Click any value to edit it directly</p></div>
               <div className="text-right"><p className="text-[10px] text-muted-foreground">Grand total</p><p className="text-sm font-bold text-foreground">{formatInr(totals.grandTotal)}</p></div>

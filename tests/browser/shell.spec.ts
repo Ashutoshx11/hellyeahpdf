@@ -85,3 +85,30 @@ test("on a phone the rail and sidebar open together as a drawer", async ({ page 
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible()
   await expect(rail).not.toBeInViewport()
 })
+
+test("the corner tab grows to hold the star on tool pages", async ({ page }) => {
+  for (const path of ["/tools/merge-pdfs", "/dashboard"]) {
+    await page.goto(path)
+    await expect(page.getByRole("button", { name: "Workspace settings" })).toBeVisible()
+    const fits = await page.evaluate(() => {
+      const controls = document.querySelector(".fixed.top-3\\.5.right-3\\.5 > div")!.getBoundingClientRect()
+      const tab = document.querySelector("svg.skew-x-\\[30deg\\]")!.getBoundingClientRect()
+      // The tab is drawn 86px wider than the buttons (curve, slant and overhang); skewing adds about 21px more.
+      return { controls: controls.width, tab: tab.width }
+    })
+    expect(fits.tab).toBeGreaterThanOrEqual(fits.controls + 86)
+  }
+})
+
+test("business tools fit beside the rail and sidebar at laptop width", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 })
+  for (const path of ["/tools/gst-invoice", "/tools/pos-billing", "/tools/gst-filing-prep"]) {
+    await page.goto(path)
+    await expect(page.locator("[class*='-workspace']").first()).toBeVisible()
+    const overflow = await page.evaluate(() => [...document.querySelectorAll("[class*='-workspace'] *")].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.right > window.innerWidth + 1 && !el.closest(".overflow-x-auto")
+    }).length)
+    expect(overflow, path).toBe(0)
+  }
+})

@@ -257,7 +257,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
           </nav>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-1 p-2 pt-1">
+        <div className="mx-1 flex shrink-0 flex-col gap-1 border-t border-border/70 p-2 pt-2">
           <p className="px-2 pb-1 text-[10px] text-muted-foreground/70">{tools.filter((tool) => tool.status === "available").length} tools that work today, all open source.</p>
           <Link href="/sponsor" onClick={handleNavigate} data-active={pathname === "/sponsor"} className={linkClassName}>
             <Megaphone className="size-4" aria-hidden="true" />
