@@ -58,6 +58,11 @@ function generated(size: number, seed: number) {
 
 /** Adds a file made in the page itself, so big files don't have to cross from the test runner. */
 async function addGeneratedFile(page: Page, name: string, size: number, seed: number) {
+  // Tool pages load as their own chunk; wait until React is listening before handing it the file.
+  await page.waitForFunction(() => {
+    const input = document.querySelector('input[aria-label="Choose files to send"]')
+    return Boolean(input && Object.keys(input).some((key) => key.startsWith("__reactProps")))
+  })
   await page.evaluate(({ name, size, seed }) => {
     const MIB = 1024 * 1024
     const chunk = new Uint8Array(MIB)

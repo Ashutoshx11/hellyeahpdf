@@ -64,6 +64,17 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   React.useEffect(() => () => { clientRef.current?.dispose(); signatureClientRef.current?.dispose() }, [])
   React.useEffect(() => { viewerRef.current?.setTheme({ preference: dark ? "dark" : "light", ...editorTheme }) }, [dark])
 
+  // While the page waits for a file, download the editor and PDFium into the browser cache so opening is quicker.
+  React.useEffect(() => {
+    const start = () => {
+      void import("@embedpdf/snippet").catch(() => {})
+      void fetch(`${EDITOR_ASSETS}/pdfium.wasm`).then((response) => response.arrayBuffer()).catch(() => {})
+    }
+    if (typeof requestIdleCallback !== "function") { const timer = setTimeout(start, 1_000); return () => clearTimeout(timer) }
+    const handle = requestIdleCallback(start, { timeout: 3_000 })
+    return () => cancelIdleCallback(handle)
+  }, [])
+
   // Mount EmbedPDF (PDFium in a worker) for the chosen file; removing the element tears it down.
   React.useEffect(() => {
     const host = hostRef.current

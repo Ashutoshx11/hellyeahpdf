@@ -2,30 +2,33 @@ import Link from "next/link"
 import { ArrowUpRight, Hourglass } from "lucide-react"
 
 import { ContentPage } from "@/features/content-pages/components/content-page"
-import { DashboardContent } from "@/features/dashboard/components/dashboard-page"
-import { EditPdfPage } from "@/features/edit-pdf/components/edit-pdf-page"
-import { GstFilingPrepPage } from "@/features/gst-filing-prep/components/gst-filing-prep-page"
-import { GstInvoicePage } from "@/features/gst-invoice/components/gst-invoice-page"
-import { ImagesToPdfPage } from "@/features/images-to-pdf/components/images-to-pdf-page"
-import { OfficeToPdfPage } from "@/features/office-to-pdf/components/office-to-pdf-page"
-import { PdfToWordPage } from "@/features/pdf-to-word/components/pdf-to-word-page"
-import { TextToPdfPage } from "@/features/text-to-pdf/components/text-to-pdf-page"
-import { OcrPdfPage } from "@/features/ocr-pdf/components/ocr-pdf-page"
-import { P2pSharePage } from "@/features/p2p-share/components/p2p-share-page"
-import { EditMetadataPage } from "@/features/edit-metadata/components/edit-metadata-page"
-import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
-import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
-import { RotatePdfPage } from "@/features/rotate-pdf/components/rotate-pdf-page"
-import { UnlockPdfPage } from "@/features/unlock-pdf/components/unlock-pdf-page"
-import { RecentFilesPage, StarredPage } from "@/features/library/components/library-pages"
-import { MergePdfsPage } from "@/features/merge-pdfs/components/merge-pdfs-page"
-import { PageManagementToolPage } from "@/features/page-management/components/page-management-tool-page"
-import { SignPdfPage } from "@/features/sign-pdf/components/sign-pdf-page"
-import { ComparePdfsPage } from "@/features/compare-pdfs/components/compare-pdfs-page"
-import { RemoveBlankPagesPage } from "@/features/remove-blank-pages/components/remove-blank-pages-page"
-import { PosBillingPage } from "@/features/pos-billing/components/pos-billing-page"
-import { ScanDocumentPage } from "@/features/scan/components/scan-document-page"
-import { WorkflowBuilderPage } from "@/features/workflows/components/workflow-builder-page"
+import {
+  ComparePdfsPage,
+  DashboardContent,
+  EditMetadataPage,
+  EditPdfPage,
+  GstFilingPrepPage,
+  GstInvoicePage,
+  ImagesToPdfPage,
+  MergePdfsPage,
+  OcrPdfPage,
+  OfficeToPdfPage,
+  P2pSharePage,
+  PageManagementToolPage,
+  PdfToImagesPage,
+  PdfToWordPage,
+  PosBillingPage,
+  ProtectPdfPage,
+  RecentFilesPage,
+  RemoveBlankPagesPage,
+  RotatePdfPage,
+  ScanDocumentPage,
+  SignPdfPage,
+  StarredPage,
+  TextToPdfPage,
+  UnlockPdfPage,
+  WorkflowBuilderPage,
+} from "./tool-pages"
 import { hubTools, type WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 
 const pageManagementPaths = new Set([

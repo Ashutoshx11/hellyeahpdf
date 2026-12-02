@@ -1,7 +1,14 @@
-import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, degrees, type PDFObject, type PDFPage } from "pdf-lib"
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, ParseSpeeds, degrees, type PDFObject, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 import { countSignatures } from "./pdf-lib-signatures.ts"
+
+// The engines run in the PDF worker, where nothing else waits for the thread. By default pdf-lib pauses on a
+// timer every 100 objects it reads and every 50 it writes (at least 4 ms each in a browser), which only adds waiting.
+/** PDFDocument.load options for the worker: keep the file's own metadata, read without pauses. */
+export const readOptions = { updateMetadata: false, parseSpeed: ParseSpeeds.Fastest } as const
+/** Spread into PDFDocument.save options in the worker: write without pauses. */
+export const noPauses = { objectsPerTick: Infinity } as const
 
 export type OutputStage = "merging" | "transforming" | "saving" | "validating"
 
@@ -25,7 +32,7 @@ export function declaresEncryption(bytes: Uint8Array) {
 export async function openSource(source: PdfSource) {
   const bytes = new Uint8Array(await source.file.arrayBuffer())
   try {
-    const document = await PDFDocument.load(bytes, { updateMetadata: false })
+    const document = await PDFDocument.load(bytes, readOptions)
     if (!document.getPageCount()) throw new Error("Empty document")
     return document
   } catch (error) {
@@ -41,13 +48,21 @@ export async function inspectPdf(source: PdfSource) {
   return { pageCount: document.getPageCount(), signatures: countSignatures(document) }
 }
 
-export async function saveVerified(output: PDFDocument, expectedPages: number, failure: string, onProgress: (stage: OutputStage) => void = () => {}) {
+/** Saves, then re-reads the bytes to prove the page count (and `check`, given the re-read copy) before anything is returned. */
+export async function saveVerified(
+  output: PDFDocument,
+  expectedPages: number,
+  failure: string,
+  onProgress: (stage: OutputStage) => void = () => {},
+  check: (reopened: PDFDocument) => boolean = () => true,
+) {
   onProgress("saving")
-  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
+  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true, ...noPauses })
   onProgress("validating")
   try {
-    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+    const reopened = await PDFDocument.load(bytes, readOptions)
     if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
+    if (!check(reopened)) throw new Error("Unexpected output")
   } catch {
     throw new DocumentJobError("INVALID_OUTPUT", failure)
   }
@@ -92,10 +107,9 @@ export async function rotatePdfSource(
     onProgress("transforming", index + 1, pages.length)
   })
   const failure = "The rotated PDF could not be verified. Your original file is unchanged; please try again."
-  const bytes = await saveVerified(document, pages.length, failure, onProgress)
-  // Beyond the page count, check every page really ended up at its expected angle.
-  const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
-  if (reopened.getPages().some((page, index) => page.getRotation().angle !== expectedAngles[index])) throw new DocumentJobError("INVALID_OUTPUT", failure)
+  // Beyond the page count, check every page really ended up at its expected angle (on the same re-read copy).
+  const bytes = await saveVerified(document, pages.length, failure, onProgress,
+    (reopened) => reopened.getPages().every((page, index) => page.getRotation().angle === expectedAngles[index]))
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
     fileName: `${outputBaseName(source.file.name)}-rotated.pdf`,

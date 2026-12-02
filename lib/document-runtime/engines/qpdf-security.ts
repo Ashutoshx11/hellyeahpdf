@@ -1,7 +1,7 @@
 import { EncryptedPDFError, PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfSource } from "../contracts.ts"
-import { declaresEncryption, outputBaseName } from "./pdf-lib-adapter.ts"
+import { declaresEncryption, noPauses, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
 
 // Must match the pinned @neslinesli93/qpdf-wasm version that scripts/sync-qpdf-assets.mjs copies to /public.
 export const QPDF_WASM_VERSION = "0.3.0"
@@ -23,7 +23,7 @@ export type UnlockResult = PdfArtifact & { wasLocked: boolean }
 /** Classifies with pdf-lib first: qpdf's exit codes can't tell a wrong password from a damaged file. */
 async function lockState(bytes: Uint8Array, name: string) {
   try {
-    const document = await PDFDocument.load(bytes, { updateMetadata: false })
+    const document = await PDFDocument.load(bytes, readOptions)
     return { locked: false as const, pageCount: document.getPageCount() }
   } catch (error) {
     if (error instanceof EncryptedPDFError || declaresEncryption(bytes)) return { locked: true as const }
@@ -79,7 +79,7 @@ export async function unlockPdf(source: PdfSource, password: string, createQpdf:
 
   let pageCount: number
   try {
-    pageCount = (await PDFDocument.load(unlocked, { updateMetadata: false })).getPageCount()
+    pageCount = (await PDFDocument.load(unlocked, readOptions)).getPageCount()
     if (!pageCount) throw new Error("No pages")
   } catch {
     throw new DocumentJobError("INVALID_OUTPUT", `“${name}” was unlocked but the result couldn’t be verified. Your original is unchanged.`)
@@ -124,7 +124,7 @@ export async function protectPdf(source: PdfSource, options: ProtectOptions, cre
     // Prove the result: it must open with the password and must not open without it.
     const opens = run(qpdf, [`--password=${options.password}`, "--decrypt", output, check])
     const reopened = opens === 0 || opens === 3 ? qpdf.FS.readFile(check) : null
-    const pages = reopened ? (await PDFDocument.load(reopened, { updateMetadata: false })).getPageCount() : 0
+    const pages = reopened ? (await PDFDocument.load(reopened, readOptions)).getPageCount() : 0
     if (pages !== state.pageCount || !declaresEncryption(encrypted)) throw new Error("Verification failed")
   } catch (error) {
     if (error instanceof DocumentJobError) throw error
@@ -138,8 +138,8 @@ export async function protectPdf(source: PdfSource, options: ProtectOptions, cre
 /** Saves a fresh copy with pdf-lib, which finds objects by scanning the file rather than trusting its index. */
 async function rebuildWithPdfLib(bytes: Uint8Array) {
   try {
-    const document = await PDFDocument.load(bytes, { updateMetadata: false })
-    return new Uint8Array(await document.save({ useObjectStreams: false }))
+    const document = await PDFDocument.load(bytes, readOptions)
+    return new Uint8Array(await document.save({ useObjectStreams: false, ...noPauses }))
   } catch {
     return null
   }
@@ -185,7 +185,7 @@ export async function repairPdf(source: PdfSource, createQpdf: QpdfFactory = bro
 
   let pageCount: number
   try {
-    pageCount = (await PDFDocument.load(repaired, { updateMetadata: false, ignoreEncryption: true })).getPageCount()
+    pageCount = (await PDFDocument.load(repaired, { ...readOptions, ignoreEncryption: true })).getPageCount()
     if (!pageCount) throw new Error("No pages")
   } catch {
     throw new DocumentJobError("INVALID_OUTPUT", `“${name}” couldn’t be repaired into a readable PDF. Your original is unchanged.`)

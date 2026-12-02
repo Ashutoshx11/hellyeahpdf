@@ -2,7 +2,7 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from "pdf
 
 import { DocumentJobError, type PdfArtifact, type PdfMetadata, type PdfProgress, type PdfSource, type StampFont } from "../contracts.ts"
 import { browserFonts, fontPicker, type FontLoader } from "./pdf-lib-annotate.ts"
-import { dropUnreachable, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { dropUnreachable, noPauses, openSource, outputBaseName, readOptions, saveVerified } from "./pdf-lib-adapter.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 
@@ -140,8 +140,8 @@ export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, cl
   dropUnreachable(document)
   report("saving")
   // updateMetadata: false keeps pdf-lib from putting its own producer and dates back.
-  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false })
-  const check = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null)
+  const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })
+  const check = await PDFDocument.load(bytes, readOptions).catch(() => null)
   if (!check || check.getPageCount() !== document.getPageCount()) throw new DocumentJobError("INVALID_OUTPUT", "The updated PDF could not be verified. Your original is unchanged.")
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), fileName: `${outputBaseName(source.file.name)}${clear ? "-no-metadata" : ""}.pdf`,

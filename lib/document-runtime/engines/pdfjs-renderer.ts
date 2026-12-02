@@ -16,6 +16,23 @@ function loadLibrary() {
   return library
 }
 
+let prefetched = false
+
+/**
+ * While the page is idle, loads PDF.js and downloads its worker script into the browser cache, so the first
+ * preview after a file is added doesn't wait for them. Nothing is started; failures are left to the real preview.
+ */
+export function prefetchPdfJs() {
+  if (prefetched || typeof window === "undefined") return
+  prefetched = true
+  const start = () => {
+    void loadLibrary().catch(() => {})
+    void fetch(`${assetBase}pdf.worker.min.mjs`).then((response) => response.arrayBuffer()).catch(() => {})
+  }
+  if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 3_000 })
+  else setTimeout(start, 1_000)
+}
+
 export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
   const lifetime = new AbortController()
   const queue = new PreviewTaskQueue(1)

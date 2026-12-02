@@ -320,9 +320,10 @@ async function flip(source: PdfSource, direction: "horizontal" | "vertical", rep
   return pdfArtifact(await saveVerified(output, pages.length, verifyFailure("flipped"), report), `${outputBaseName(source.file.name)}-${direction}-flip.pdf`, pages.length, [source])
 }
 
-async function organize(source: PdfSource, order: string, report: Report, suffix = "organized") {
+async function organize(source: PdfSource, order: string | ((total: number) => string), report: Report, suffix = "organized") {
   const document = await openSource(source)
-  const indices = parsePageGroups(order, document.getPageCount()).flat()
+  const total = document.getPageCount()
+  const indices = parsePageGroups(typeof order === "function" ? order(total) : order, total).flat()
   if (!indices.length) invalid("Keep at least one page in the output.")
   const output = await PDFDocument.create()
   const copied = await output.copyPages(document, indices)
@@ -343,10 +344,8 @@ async function deletePages(source: PdfSource, pages: string, report: Report) {
   return pdfArtifact(await saveVerified(document, left, verifyFailure("trimmed"), report), `${outputBaseName(source.file.name)}-trimmed.pdf`, left, [source])
 }
 
-async function reverse(source: PdfSource, report: Report) {
-  const document = await openSource(source)
-  const total = document.getPageCount()
-  return organize(source, `${total}-1`, report, "reversed")
+function reverse(source: PdfSource, report: Report) {
+  return organize(source, (total) => `${total}-1`, report, "reversed")
 }
 
 /**
