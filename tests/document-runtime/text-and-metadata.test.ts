@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { PDFDict, PDFDocument, PDFName } from "pdf-lib"
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from "pdf-lib"
 
 import { DocumentJobError, validatePdfJobRequest, type PdfJobRequest, type PdfOperationOptions } from "../../lib/document-runtime/contracts.ts"
 import { nodeFonts } from "./node-fonts.ts"
@@ -69,4 +69,33 @@ test("metadata is read, rewritten in any language, and can be removed entirely",
   assert.deepEqual([bare.getTitle(), bare.getAuthor(), bare.getProducer(), bare.getCreationDate()], [undefined, undefined, undefined, undefined])
   assert.equal(bare.catalog.get(PDFName.of("Metadata")), undefined)
   assert.equal(cleared.artifact.fileName, "contract-no-metadata.pdf")
+})
+
+test("removed metadata is really gone from the file, not just unlinked", async () => {
+  const fixture = await PDFDocument.create({ updateMetadata: false })
+  fixture.addPage()
+  fixture.setTitle("Draft")
+  // A literal string, an XMP stream and app data, all saved uncompressed so the author is plain text.
+  ;(fixture.context.lookup(fixture.context.trailerInfo.Info) as PDFDict).set(PDFName.of("Author"), PDFString.of("Secret Author"))
+  fixture.catalog.set(PDFName.of("Metadata"), fixture.context.register(fixture.context.stream("<x:xmpmeta><dc:creator>Secret Author</dc:creator></x:xmpmeta>", { Type: "Metadata", Subtype: "XML" })))
+  fixture.catalog.set(PDFName.of("PieceInfo"), fixture.context.obj({ Illustrator: { Private: PDFString.of("App private data") } }))
+  const file = new File([new Uint8Array(await fixture.save({ useObjectStreams: false }))], "contract.pdf", { type: "application/pdf" })
+  const original = new Uint8Array(await file.arrayBuffer())
+  const text = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1")
+  assert.match(text(original), /Secret Author/)
+
+  for (const clear of [true, false]) {
+    const result = await job(file, { operation: "pdf.set-metadata", clear, metadata: { title: "Kept", author: "", subject: "", keywords: "", creator: "", producer: "" } })
+    assert.ok("artifact" in result)
+    const bytes = new Uint8Array(await result.artifact.blob.arrayBuffer())
+    // Decompress everything so nothing hides inside a stream.
+    const loaded = await PDFDocument.load(bytes, { updateMetadata: false })
+    const everything = loaded.context.enumerateIndirectObjects().map(([, object]) => object instanceof PDFRawStream ? text(decodePDFRawStream(object).decode()) + object.dict.toString() : object.toString()).join("\n")
+    assert.doesNotMatch(everything, /Secret Author/, `clear=${clear}`)
+    // Editing the fields leaves app data alone; removing everything takes it too.
+    assert.equal(/App private data/.test(everything), !clear)
+    assert.equal(loaded.catalog.get(PDFName.of("PieceInfo")) === undefined, clear)
+    if (clear) assert.equal(loaded.context.trailerInfo.ID, undefined)
+    assert.equal(loaded.getPageCount(), 1)
+  }
 })

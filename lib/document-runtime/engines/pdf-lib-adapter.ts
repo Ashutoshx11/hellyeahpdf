@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFDocument, degrees, type PDFPage } from "pdf-lib"
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, degrees, type PDFObject, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 import { countSignatures } from "./pdf-lib-signatures.ts"
@@ -117,4 +117,30 @@ export function displayedPage(page: PDFPage) {
     return { x: box.x + x, y: box.y + y, angle: angle + turn }
   }
   return { width, height, toPage }
+}
+
+/**
+ * Deletes every object nothing in the document points to any more, the way BentoPDF does with a qpdf
+ * rewrite. pdf-lib otherwise saves everything it loaded, so an unlinked XMP stream or an older Info
+ * dictionary would still be readable inside the file.
+ */
+export function dropUnreachable(document: PDFDocument) {
+  const reached = new Set<string>()
+  const pending: PDFObject[] = [document.context.trailerInfo.Root, document.context.trailerInfo.Info, document.context.trailerInfo.Encrypt].filter(Boolean) as PDFObject[]
+  while (pending.length) {
+    const value = pending.pop()!
+    if (value instanceof PDFRef) {
+      if (reached.has(value.tag)) continue
+      reached.add(value.tag)
+      const target = document.context.lookup(value)
+      if (target) pending.push(target)
+    } else if (value instanceof PDFDict) {
+      pending.push(...value.values())
+    } else if (value instanceof PDFStream) {
+      pending.push(...value.dict.values())
+    } else if (value instanceof PDFArray) {
+      pending.push(...value.asArray())
+    }
+  }
+  for (const [ref] of document.context.enumerateIndirectObjects()) if (!reached.has(ref.tag)) document.context.delete(ref)
 }

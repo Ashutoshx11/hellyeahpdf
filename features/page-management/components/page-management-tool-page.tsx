@@ -516,6 +516,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
     <div className="space-y-4">
       <SelectSetting label="Output size" value={options.pageSize} onChange={(pageSize) => onChange({ pageSize: pageSize as PageToolOptions["pageSize"] })} options={[{ value: "original", label: "Keep cropped size" }, { value: "a4", label: "Fit to A4" }, { value: "letter", label: "Fit to US Letter" }]} />
       <NumberSetting label="Trim each edge" value={options.cropMargin} suffix="mm" onChange={(cropMargin) => onChange({ cropMargin })} />
+      <SettingNote>{options.pageSize === "original" ? "Edges are trimmed as you see the page. Text stays selectable, and links and form fields keep working." : "Each cropped page is fitted onto the paper, turned to match it. Text stays sharp; links and form fields are not kept."}</SettingNote>
     </div>
   )
 
@@ -588,7 +589,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
   if (tool === "delete-pages") return <TextSetting label="Pages to delete" value={options.removePages} placeholder={pageCount ? `2, 4-${Math.max(4, pageCount)}` : "2, 4-6"} onChange={(removePages) => onChange({ removePages })} hint={pageCount ? `This PDF has ${pageCount} pages. At least one has to stay.` : "Separate pages and ranges with commas."} />
   if (tool === "extract-pages") return <TextSetting label="Pages to keep" value={options.extractPages} placeholder={pageCount ? `1-${Math.min(3, pageCount)}` : "1-3, 7"} onChange={(extractPages) => onChange({ extractPages })} hint="They’re saved in the order you list them." />
   if (tool === "remove-annotations") return <ToggleSetting label="Keep links" description="Clickable links stay working. Turn off to remove them too." checked={options.keepLinks} onChange={(keepLinks) => onChange({ keepLinks })} />
-  if (tool === "flatten-pdf") return <SettingNote>Filled form fields, comments, highlights and stamps become part of the page. Links keep working; hidden items are left as they are.</SettingNote>
+  if (tool === "flatten-pdf") return <SettingNote>Filled form fields, comments, highlights and stamps become part of the page. Links keep working. Password fields and hidden fields are removed, so their values are never printed on the page.</SettingNote>
   if (tool === "repair-pdf") return <SettingNote>qpdf rewrites the file first; if its index is broken, the pages are found by scanning the file and saved into a fresh PDF. Encrypted files need unlocking first.</SettingNote>
   if (tool === "reverse-pages") return <SettingNote>Every page is kept; only the order changes.</SettingNote>
   if (tool === "background-color") return (

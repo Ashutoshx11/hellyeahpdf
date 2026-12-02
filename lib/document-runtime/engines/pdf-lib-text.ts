@@ -2,7 +2,7 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from "pdf
 
 import { DocumentJobError, type PdfArtifact, type PdfMetadata, type PdfProgress, type PdfSource, type StampFont } from "../contracts.ts"
 import { browserFonts, fontPicker, type FontLoader } from "./pdf-lib-annotate.ts"
-import { openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { dropUnreachable, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 
@@ -122,6 +122,10 @@ export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, cl
   const info = infoDictionary(document)
   if (clear) {
     if (info) for (const key of info.keys()) info.delete(key)
+    // Also from BentoPDF: the file's ID and the private data editing apps leave behind.
+    delete document.context.trailerInfo.ID
+    document.catalog.delete(PDFName.of("PieceInfo"))
+    for (const page of document.getPages()) page.node.delete(PDFName.of("PieceInfo"))
   } else {
     // Setting the date makes sure there is an Info dictionary to write into.
     document.setModificationDate(new Date())
@@ -133,6 +137,7 @@ export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, cl
       else fields.delete(PDFName.of(name))
     }
   }
+  dropUnreachable(document)
   report("saving")
   // updateMetadata: false keeps pdf-lib from putting its own producer and dates back.
   const bytes = await document.save({ useObjectStreams: true, updateFieldAppearances: false })
