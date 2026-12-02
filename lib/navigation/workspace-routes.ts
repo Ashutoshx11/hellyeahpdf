@@ -67,7 +67,6 @@ export const workspaceRoutes: WorkspaceRoute[] = [
   { path: "/tools/protect-pdf", title: "Protect PDF", section: "Security & Privacy", description: "Add a password with AES-256 encryption, and optionally limit printing, copying and editing." },
   { path: "/tools/edit-metadata", title: "Edit Metadata", section: "Security & Privacy", description: "View, change or remove a PDF’s title, author and other hidden details." },
   { path: "/tools/unlock-pdf", title: "Unlock PDF", section: "Security & Privacy", description: "Remove a PDF’s password, or its printing and editing restrictions, on this device." },
-  { path: "/tools/ai-tools", title: "AI Tools", section: "Tools", description: "Summarize, translate, extract, and understand long documents faster.", planned: true },
   { path: "/tools/business", title: "Business", section: "Tools", description: "Prepare professional documents and streamline team approvals." },
   { path: "/tools/gst-invoice", title: "GST Invoice", section: "Business", description: "Create polished GST invoices with clear tax and payment details." },
   { path: "/tools/pos-billing", title: "POS Billing", section: "Business", description: "Prepare fast, accurate point-of-sale bills for customers." },
