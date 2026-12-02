@@ -14,8 +14,8 @@ test("every tool category opens into its tools, the current page's category star
     await expect(sidebar.getByRole("link", { name: tool, exact: true })).toBeVisible()
   }
   await expect(sidebar.getByRole("button", { name: /Edit & Annotate/ })).toHaveAttribute("aria-expanded", "false")
-  // Categories that aren't built yet still say so.
-  await expect(sidebar.getByRole("link", { name: /AI Tools\s*Soon/ })).toBeVisible()
+  // AI Tools was dropped; it shouldn't come back as a "Soon" placeholder.
+  await expect(sidebar.getByText("AI Tools")).toHaveCount(0)
 
   await sidebar.getByRole("button", { name: /Security & Privacy/ }).click()
   await sidebar.getByRole("link", { name: "Unlock PDF" }).click()

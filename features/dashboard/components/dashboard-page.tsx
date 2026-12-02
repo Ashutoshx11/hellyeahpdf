@@ -30,7 +30,6 @@ import {
   PiArrowUpRight,
   PiBriefcase,
   PiCamera,
-  PiChatCircleText,
   PiDrop,
   PiEraser,
   PiExport,
@@ -92,7 +91,6 @@ const categories = [
   "Convert → PDF",
   "Convert → Other",
   "Security & Privacy",
-  "AI Tools",
   "Business",
   "Collaborate & Share",
 ] as const
@@ -106,7 +104,6 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
   "Convert → PDF": "[--tool-accent:#4a86c5]",
   "Convert → Other": "[--tool-accent:#6476ca]",
   "Security & Privacy": "[--tool-accent:#349779]",
-  "AI Tools": "[--tool-accent:#826bc4]",
   Business: "[--tool-accent:#ba7447]",
   "Collaborate & Share": "[--tool-accent:#458fa6]",
 }
@@ -173,9 +170,6 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Edit Metadata", description: "Change or remove the title, author and hidden details.", category: "Security & Privacy", href: "/tools/edit-metadata", icon: PiInfo },
   { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/edit-pdf", icon: PiEyeSlash },
 
-  // AI Tools
-  { name: "Summarize PDF", description: "Get the important ideas from long documents quickly.", category: "AI Tools", href: "/tools/ai-tools", icon: PiSparkle },
-  { name: "Ask your PDF", description: "Find answers inside a document using natural language.", category: "AI Tools", href: "/tools/ai-tools", icon: PiChatCircleText },
 
   // Business
   { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/gst-invoice", icon: PiReceipt },

@@ -41,10 +41,6 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon }: 
       return <ProtectPdfGraphic className={className} />
     case "Redact PDF":
       return <RedactPdfGraphic className={className} />
-    case "Summarize PDF":
-      return <SummarizePdfGraphic className={className} />
-    case "Ask your PDF":
-      return <AskPdfGraphic className={className} />
     case "Create Invoice":
       return <InvoiceGraphic className={className} />
     case "Share for Review":
@@ -630,80 +626,6 @@ function RedactPdfGraphic({ className }: { className?: string }) {
         <g transform="translate(112, 120) rotate(-10)">
           <rect x="0" y="0" width="46" height="18" rx="4" fill="none" stroke="var(--tool-accent, #dd626c)" strokeWidth="1.6" strokeDasharray="3 1" />
           <rect x="6" y="6" width="34" height="6" rx="2" fill="var(--tool-accent, #dd626c)" fillOpacity="0.8" />
-        </g>
-      </g>
-    </svg>
-  )
-}
-
-// 12. Summarize PDF: Document condensed into bullet insight cards with AI sparkles
-function SummarizePdfGraphic({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 210 170" fill="none" xmlns="http://www.w3.org/2000/svg" className={className ?? "h-full w-full"} aria-hidden="true">
-      <defs>
-        <linearGradient id="sum-surface" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.04" />
-        </linearGradient>
-      </defs>
-      <g transform="rotate(-5 110 85)">
-        <rect x="24" y="24" width="76" height="110" rx="10" fill="url(#sum-surface)" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.35" />
-        <rect x="34" y="38" width="20" height="6" rx="2" fill="currentColor" fillOpacity="0.4" />
-        <rect x="34" y="50" width="56" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
-        <rect x="34" y="57" width="50" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
-        <rect x="34" y="64" width="54" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
-        <rect x="34" y="74" width="56" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
-        <rect x="34" y="81" width="46" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
-        <rect x="34" y="88" width="52" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
-
-        <g transform="translate(108, 30) rotate(5)">
-          <rect x="0" y="0" width="84" height="96" rx="10" fill="url(#sum-surface)" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.5" />
-          <rect x="10" y="14" width="26" height="8" rx="2.5" fill="var(--tool-accent, #dd626c)" fillOpacity="0.95" />
-          <circle cx="14" cy="34" r="3" fill="var(--tool-accent, #dd626c)" />
-          <rect x="22" y="32" width="52" height="4" rx="2" fill="currentColor" fillOpacity="0.45" />
-          <circle cx="14" cy="48" r="3" fill="var(--tool-accent, #dd626c)" />
-          <rect x="22" y="46" width="46" height="4" rx="2" fill="currentColor" fillOpacity="0.4" />
-          <circle cx="14" cy="62" r="3" fill="var(--tool-accent, #dd626c)" />
-          <rect x="22" y="60" width="50" height="4" rx="2" fill="currentColor" fillOpacity="0.35" />
-        </g>
-
-        <g transform="translate(98, 20)">
-          <path d="M 12 0 Q 12 12 24 12 Q 12 12 12 24 Q 12 12 0 12 Q 12 12 12 0 Z" fill="var(--tool-accent, #dd626c)" />
-        </g>
-        <g transform="translate(178, 96) scale(0.65)">
-          <path d="M 12 0 Q 12 12 24 12 Q 12 12 12 24 Q 12 12 0 12 Q 12 12 12 0 Z" fill="var(--tool-accent, #dd626c)" />
-        </g>
-      </g>
-    </svg>
-  )
-}
-
-// 13. Ask your PDF: Document with highlight beam and conversational bubble
-function AskPdfGraphic({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 210 170" fill="none" xmlns="http://www.w3.org/2000/svg" className={className ?? "h-full w-full"} aria-hidden="true">
-      <defs>
-        <linearGradient id="ask-surface" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.04" />
-        </linearGradient>
-      </defs>
-      <g transform="rotate(-5 110 85)">
-        <rect x="28" y="18" width="118" height="130" rx="11" fill="url(#ask-surface)" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.4" />
-        <rect x="40" y="32" width="24" height="8" rx="2.5" fill="currentColor" fillOpacity="0.4" />
-        <rect x="40" y="48" width="88" height="4" rx="2" fill="currentColor" fillOpacity="0.3" />
-        <rect x="40" y="58" width="70" height="10" rx="3" fill="var(--tool-accent, #dd626c)" fillOpacity="0.25" stroke="var(--tool-accent, #dd626c)" strokeWidth="1" strokeOpacity="0.8" />
-        <rect x="44" y="61" width="62" height="4" rx="2" fill="var(--tool-accent, #dd626c)" fillOpacity="0.9" />
-        <rect x="40" y="76" width="94" height="4" rx="2" fill="currentColor" fillOpacity="0.25" />
-        <rect x="40" y="86" width="82" height="4" rx="2" fill="currentColor" fillOpacity="0.2" />
-
-        <g transform="translate(98, 80)">
-          <rect x="0" y="0" width="86" height="54" rx="10" fill="#18181b" stroke="var(--tool-accent, #dd626c)" strokeWidth="1.6" />
-          <path d="M 12 54 L 6 62 L 20 54 Z" fill="#18181b" stroke="var(--tool-accent, #dd626c)" strokeWidth="1.6" />
-          <circle cx="16" cy="18" r="5" fill="var(--tool-accent, #dd626c)" />
-          <rect x="28" y="15" width="46" height="6" rx="3" fill="white" fillOpacity="0.9" />
-          <rect x="14" y="30" width="60" height="4" rx="2" fill="white" fillOpacity="0.6" />
-          <rect x="14" y="38" width="44" height="4" rx="2" fill="white" fillOpacity="0.4" />
         </g>
       </g>
     </svg>

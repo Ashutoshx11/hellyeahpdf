@@ -70,7 +70,6 @@ import {
   PiScan as ScanLine,
   PiScissors as Scissors,
   PiShieldCheck as ShieldCheck,
-  PiSparkle as Sparkles,
   PiSquaresFour as LayoutGrid,
   PiStack as Layers3,
   PiStar as Star,
@@ -98,7 +97,6 @@ const toolGroups: ToolGroup[] = [
   { id: "create-convert-pdf", title: "Create & Convert → PDF", hub: "/tools/create-convert-pdf", icon: FilePlus2 },
   { id: "convert-other", title: "Convert → Other", hub: "/tools/convert-other", icon: ArrowLeftRight },
   { id: "security-privacy", title: "Security & Privacy", hub: "/tools/security-privacy", icon: ShieldCheck },
-  { id: "ai-tools", title: "AI Tools", hub: "/tools/ai-tools", icon: Sparkles },
   { id: "business", title: "Business", hub: "/tools/business", icon: BriefcaseBusiness },
   { id: "collaborate-share", title: "Collaborate & Share", hub: "/tools/collaborate-share", icon: Users },
 ]
