@@ -6,13 +6,16 @@ import { runPageTool } from "../engines/pdf-lib-page-tools.ts"
 import { protectPdf, repairPdf, unlockPdf } from "../engines/qpdf-security.ts"
 import { scrubDocumentText } from "../engines/pdf-lib-scrub.ts"
 import { extractImages } from "../engines/pdf-lib-extract-images.ts"
-import { flattenPdf, removeAnnotations, stampText } from "../engines/pdf-lib-annotate.ts"
-import { readMetadata, textToPdf, writeMetadata } from "../engines/pdf-lib-text.ts"
-import { addTextLayer } from "../engines/pdf-lib-ocr.ts"
 import { recolorPdf } from "../engines/pdf-lib-color.ts"
 import { markChanges } from "../engines/pdf-lib-markup.ts"
 import { placeImages } from "../engines/pdf-lib-sign.ts"
 import { runPageExtras, type PageExtrasRequest } from "../engines/pdf-lib-page-extras.ts"
+
+// These engines draw text, so they bring fontkit (~730 KB) and the HarfBuzz loader. Loaded on first use, a fresh
+// worker that only counts pages or rearranges them doesn't download and compile them.
+const annotate = () => import("../engines/pdf-lib-annotate.ts")
+const textEngine = () => import("../engines/pdf-lib-text.ts")
+const ocrEngine = () => import("../engines/pdf-lib-ocr.ts")
 
 const pageExtras = new Set<string>(["pdf.background", "pdf.duplex-collate", "pdf.combine-one-page", "pdf.fit-page-size", "pdf.rotate-angle", "pdf.overlay", "pdf.posterize", "pdf.page-labels"] satisfies PageExtrasRequest["operation"][])
 
@@ -58,29 +61,29 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
     return { ...identity, kind: "complete", operation: "pdf.protect", artifact: await protectPdf(request.sources[0], { password, ownerPassword, allowPrinting, allowCopying, allowEditing }) }
   }
   if (request.operation === "pdf.add-text-layer") {
-    return { ...identity, kind: "complete", operation: "pdf.add-text-layer", artifact: await addTextLayer(request.sources[0], request.pages, onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.add-text-layer", artifact: await (await ocrEngine()).addTextLayer(request.sources[0], request.pages, onProgress) }
   }
   if (request.operation === "pdf.from-text") {
     const { text, fontSize, pageSize, font, title } = request
-    return { ...identity, kind: "complete", operation: "pdf.from-text", artifact: await textToPdf({ text, fontSize, pageSize, font, title }, onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.from-text", artifact: await (await textEngine()).textToPdf({ text, fontSize, pageSize, font, title }, onProgress) }
   }
   if (request.operation === "pdf.read-metadata") {
-    return { ...identity, kind: "complete", operation: "pdf.read-metadata", ...await readMetadata(request.sources[0]) }
+    return { ...identity, kind: "complete", operation: "pdf.read-metadata", ...await (await textEngine()).readMetadata(request.sources[0]) }
   }
   if (request.operation === "pdf.set-metadata") {
-    return { ...identity, kind: "complete", operation: "pdf.set-metadata", artifact: await writeMetadata(request.sources[0], request.metadata, request.clear, onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.set-metadata", artifact: await (await textEngine()).writeMetadata(request.sources[0], request.metadata, request.clear, onProgress) }
   }
   if (request.operation === "pdf.repair") {
     return { ...identity, kind: "complete", operation: "pdf.repair", artifact: await repairPdf(request.sources[0]) }
   }
   if (request.operation === "pdf.stamp-text") {
-    return { ...identity, kind: "complete", operation: "pdf.stamp-text", artifact: await stampText(request.sources[0], request.stamps, request.pages, request.startNumber, onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.stamp-text", artifact: await (await annotate()).stampText(request.sources[0], request.stamps, request.pages, request.startNumber, onProgress) }
   }
   if (request.operation === "pdf.flatten") {
-    return { ...identity, kind: "complete", operation: "pdf.flatten", artifact: await flattenPdf(request.sources[0], onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.flatten", artifact: await (await annotate()).flattenPdf(request.sources[0], onProgress) }
   }
   if (request.operation === "pdf.remove-annotations") {
-    return { ...identity, kind: "complete", operation: "pdf.remove-annotations", artifact: await removeAnnotations(request.sources[0], request.keepLinks, onProgress) }
+    return { ...identity, kind: "complete", operation: "pdf.remove-annotations", artifact: await (await annotate()).removeAnnotations(request.sources[0], request.keepLinks, onProgress) }
   }
   if (request.operation === "pdf.place-images") {
     return { ...identity, kind: "complete", operation: "pdf.place-images", artifact: await placeImages(request.sources[0], request.images, onProgress) }
