@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { expect, test, type Browser, type Page } from "@playwright/test"
+import { expect, test, type Browser, type Page } from "./support/test"
 import JSZip from "jszip"
 
 import { startNostrRelay } from "./support/nostr-relay"

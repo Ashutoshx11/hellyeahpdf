@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./support/test"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }

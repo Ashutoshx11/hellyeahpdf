@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test, type Download, type Page } from "@playwright/test"
+import { expect, test, type Download, type Page } from "./support/test"
 import { PDFDocument } from "pdf-lib"
 
 // Passport Photo, Collage Maker and Image to SVG: each test makes its input images in the page with a canvas,

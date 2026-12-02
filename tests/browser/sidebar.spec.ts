@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./support/test"
 
 test("every tool category opens into its tools, the current page's category starts open, and search narrows them", async ({ page }) => {
   await page.goto("/tools/sign-pdf")
