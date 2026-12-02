@@ -15,6 +15,7 @@ Start with the question you have. These guides serve different purposes; you do 
 | How do watermarks, page numbers, Bates, flatten, repair and PDF to Text work? | [Stamping, page edits and clean-up](page-stamping-and-cleanup.md) |
 | How does OCR make scanned PDFs searchable? | [OCR](ocr.md) |
 | How does the layer-based Image Editor work, and what is in a `.hyimage` project file? | [Image Editor](image-editor.md) |
+| How does the multitrack Video Editor work, and what is in a `.hyvideo` project file? | [Video Editor](video-editor.md) |
 | How do Speech to Text, Automatic Subtitles and Noise Reduction work, and what do they download? | [Speech tools](speech.md) |
 | How does compressing to a size target work, and why does it stop where it does? | [Compression to a size target](compression.md) |
 | How did Rotate move onto the worker, and what does it preserve? | [Rotate milestone](rotate-worker-milestone.md) |

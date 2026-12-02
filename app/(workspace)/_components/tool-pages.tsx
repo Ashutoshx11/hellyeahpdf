@@ -58,3 +58,4 @@ export const SocialResizePage = dynamic(() => import("@/features/video-tools/com
 export const CompressAudioPage = dynamic(() => import("@/features/audio-tools/components/compress-audio-page").then((m) => m.CompressAudioPage))
 export const TrimAudioPage = dynamic(() => import("@/features/audio-tools/components/trim-audio-page").then((m) => m.TrimAudioPage))
 export const RemoveSilencePage = dynamic(() => import("@/features/audio-tools/components/remove-silence-page").then((m) => m.RemoveSilencePage))
+export const VideoEditorPage = dynamic(() => import("@/features/video-editor/components/video-editor-page").then((m) => m.VideoEditorPage))

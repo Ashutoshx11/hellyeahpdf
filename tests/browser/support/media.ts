@@ -27,7 +27,11 @@ export type VideoSpec = {
    * "quadrants" paints four flat colours (red top left, green top right, blue bottom left, white bottom right) so
    * crops and pads can be checked pixel by pixel; the default is moving shapes and noise.
    */
-  pattern?: "noise" | "quadrants"
+  pattern?: "noise" | "quadrants" | "solid"
+  /** For "solid": the colour every frame is filled with. */
+  color?: string
+  /** Pitch of the test tone, 440 Hz by default. */
+  tone?: number
 }
 
 /** Makes a video in the page: moving shapes and noise (so it doesn't compress to nothing) and a 440 Hz tone. */
@@ -49,6 +53,12 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
     const frames = Math.round(spec.seconds * spec.fps)
     for (let index = 0; index < frames; index++) {
       const t = index / spec.fps
+      if (spec.pattern === "solid") {
+        context.fillStyle = spec.color ?? "#ff0000"
+        context.fillRect(0, 0, spec.width, spec.height)
+        await video.add(t, 1 / spec.fps)
+        continue
+      }
       if (spec.pattern === "quadrants") {
         const halfW = spec.width / 2
         const halfH = spec.height / 2
@@ -78,7 +88,7 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
       const rate = 48_000
       const data = new Float32Array(rate * spec.seconds * 2)
       for (let i = 0; i < rate * spec.seconds; i++) {
-        const value = Math.sin((2 * Math.PI * 440 * i) / rate) * 0.3
+        const value = Math.sin((2 * Math.PI * (spec.tone ?? 440) * i) / rate) * 0.3
         data[i] = value
         data[rate * spec.seconds + i] = value
       }
@@ -86,6 +96,34 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
       await audio.add(sample)
       sample.close()
     }
+    await output.finalize()
+    const bytes = new Uint8Array(output.target.buffer)
+    let binary = ""
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+    return btoa(binary)
+  }, { spec, url: MEDIABUNNY_URL })
+  return Buffer.from(base64, "base64")
+}
+
+/** Makes a sound file in the page: a sine tone, Opus in WebM. */
+export async function makeAudio(page: Page, spec: { seconds: number; tone: number }) {
+  const base64 = await page.evaluate(async ({ spec, url }) => {
+    const M = await import(/* webpackIgnore: true */ url)
+    const output = new M.Output({ format: new M.WebMOutputFormat(), target: new M.BufferTarget() })
+    const audio = new M.AudioSampleSource({ codec: "opus", bitrate: 96_000 })
+    output.addAudioTrack(audio)
+    await output.start()
+    const rate = 48_000
+    const frames = Math.round(rate * spec.seconds)
+    const data = new Float32Array(frames * 2)
+    for (let i = 0; i < frames; i++) {
+      const value = Math.sin((2 * Math.PI * spec.tone * i) / rate) * 0.3
+      data[i] = value
+      data[frames + i] = value
+    }
+    const sample = new M.AudioSample({ data, format: "f32-planar", numberOfChannels: 2, sampleRate: rate, timestamp: 0 })
+    await audio.add(sample)
+    sample.close()
     await output.finalize()
     const bytes = new Uint8Array(output.target.buffer)
     let binary = ""
