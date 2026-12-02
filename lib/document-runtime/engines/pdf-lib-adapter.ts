@@ -1,7 +1,14 @@
-import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, degrees, type PDFObject, type PDFPage } from "pdf-lib"
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, ParseSpeeds, degrees, type PDFObject, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 import { countSignatures } from "./pdf-lib-signatures.ts"
+
+// The engines run in the PDF worker, where nothing else waits for the thread. By default pdf-lib pauses on a
+// timer every 100 objects it reads and every 50 it writes (at least 4 ms each in a browser), which only adds waiting.
+/** PDFDocument.load options for the worker: keep the file's own metadata, read without pauses. */
+export const readOptions = { updateMetadata: false, parseSpeed: ParseSpeeds.Fastest } as const
+/** Spread into PDFDocument.save options in the worker: write without pauses. */
+export const noPauses = { objectsPerTick: Infinity } as const
 
 export type OutputStage = "merging" | "transforming" | "saving" | "validating"
 
@@ -25,7 +32,7 @@ export function declaresEncryption(bytes: Uint8Array) {
 export async function openSource(source: PdfSource) {
   const bytes = new Uint8Array(await source.file.arrayBuffer())
   try {
-    const document = await PDFDocument.load(bytes, { updateMetadata: false })
+    const document = await PDFDocument.load(bytes, readOptions)
     if (!document.getPageCount()) throw new Error("Empty document")
     return document
   } catch (error) {
@@ -50,10 +57,10 @@ export async function saveVerified(
   check: (reopened: PDFDocument) => boolean = () => true,
 ) {
   onProgress("saving")
-  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true })
+  const bytes = await output.save({ useObjectStreams: true, updateFieldAppearances: true, ...noPauses })
   onProgress("validating")
   try {
-    const reopened = await PDFDocument.load(bytes, { updateMetadata: false })
+    const reopened = await PDFDocument.load(bytes, readOptions)
     if (reopened.getPageCount() !== expectedPages) throw new Error("Unexpected page count")
     if (!check(reopened)) throw new Error("Unexpected output")
   } catch {

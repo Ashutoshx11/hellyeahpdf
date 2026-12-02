@@ -1,7 +1,7 @@
 import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFObject, type PDFRef } from "pdf-lib"
 
 import { DocumentJobError, type CompressionGoal, type CompressionLevel, type CompressionStats, type PdfArtifact, type PdfProgress, type PdfSource } from "../contracts.ts"
-import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
+import { noPauses, openSource, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
 import { channels, number, singleFilter, unpredictPng } from "./pdf-image-streams.ts"
 
 export { unpredictPng }
@@ -209,7 +209,7 @@ export async function compressPdf(source: PdfSource, goal: CompressionGoal, repo
   document.setProducer("Hell Yeah PDF")
   const save = () => {
     report("saving")
-    return document.save({ useObjectStreams: true, updateFieldAppearances: false })
+    return document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })
   }
   let stats: CompressionStats = { images: 0, recompressed: 0 }
   let bytes: Uint8Array
@@ -229,7 +229,7 @@ export async function compressPdf(source: PdfSource, goal: CompressionGoal, repo
   }
   report("validating")
   try {
-    if ((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount() !== document.getPageCount()) throw new Error("Unexpected page count")
+    if ((await PDFDocument.load(bytes, readOptions)).getPageCount() !== document.getPageCount()) throw new Error("Unexpected page count")
   } catch {
     throw new DocumentJobError("INVALID_OUTPUT", "The compressed PDF could not be verified. Your original file is unchanged; please try again.")
   }

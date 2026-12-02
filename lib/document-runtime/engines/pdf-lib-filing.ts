@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 import { DocumentJobError, type CompressionStats, type FilingArtifact, type FilingLabel, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { parsePageSelection } from "../page-ranges.ts"
-import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
+import { noPauses, openSource, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
 import { COMPRESSION_PRESETS, LADDER, browserImageCodec, fitToBytes, measureImages, type ImageCodec } from "./pdf-lib-compress.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
@@ -73,7 +73,7 @@ async function addLabels(document: PDFDocument, labels: FilingLabel[], position:
 async function saveFiling(document: PDFDocument) {
   document.setProducer("Hell Yeah PDF · GST Filing Prep")
   document.setModificationDate(new Date())
-  return document.save({ useObjectStreams: true, updateFieldAppearances: false })
+  return document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })
 }
 
 type Part = { pages: number[]; bytes: Uint8Array }
@@ -123,7 +123,7 @@ async function toArtifacts(parts: Part[], request: FilingRequest, baseName: stri
   report("validating")
   for (const part of parts) {
     try {
-      if ((await PDFDocument.load(part.bytes, { updateMetadata: false })).getPageCount() !== part.pages.length) throw new Error("Unexpected page count")
+      if ((await PDFDocument.load(part.bytes, readOptions)).getPageCount() !== part.pages.length) throw new Error("Unexpected page count")
     } catch {
       throw new DocumentJobError("INVALID_OUTPUT", "A prepared filing PDF could not be verified. Your source files are unchanged; please try again.")
     }
