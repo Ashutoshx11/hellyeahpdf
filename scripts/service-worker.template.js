@@ -51,6 +51,14 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "update") self.skipWaiting()
 })
 
+function decodedPath(url) {
+  try {
+    return decodeURIComponent(url.pathname)
+  } catch {
+    return url.pathname
+  }
+}
+
 function isRscRequest(request, url) {
   return request.headers.get("RSC") === "1" || url.searchParams.has("_rsc")
 }
@@ -81,7 +89,9 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE)
-    const cached = await cache.match(url.pathname)
+    // Files are saved under their plain path; the page may ask for the same file percent-encoded
+    // (the route chunk under "[...slug]" is requested as "%5B...slug%5D").
+    const cached = (await cache.match(url.pathname)) || (await cache.match(decodedPath(url)))
     if (cached) return cached
     return fetch(request)
   })())
