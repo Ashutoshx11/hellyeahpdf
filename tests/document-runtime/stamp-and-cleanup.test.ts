@@ -150,6 +150,31 @@ test("flatten turns form fields into page content", async () => {
   await assert.rejects(run(await pdf(1), { operation: "pdf.flatten" }), /no form fields or annotations/)
 })
 
+test("flatten drops password fields and hidden fields instead of printing them on the page", async () => {
+  const file = await pdf(1, (document) => {
+    const form = document.getForm()
+    const shown = form.createTextField("name")
+    shown.setText("Visible value")
+    shown.addToPage(document.getPage(0), { x: 50, y: 500, width: 200, height: 24 })
+    const secret = form.createTextField("pin")
+    secret.enablePassword()
+    secret.setText("hunter2")
+    secret.addToPage(document.getPage(0), { x: 50, y: 450, width: 200, height: 24 })
+    const hidden = form.createTextField("internal")
+    hidden.setText("HIDDEN VALUE")
+    hidden.addToPage(document.getPage(0), { x: 50, y: 400, width: 200, height: 24, hidden: true })
+  })
+  const { artifact, document } = await run(file, { operation: "pdf.flatten" })
+  assert.equal(document.getForm().getFields().length, 0)
+  const everything = document.context.enumerateIndirectObjects().map(([, object]) => object instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(object).decode()).toString("latin1") : object.toString()).join("\n")
+  const hex = (text: string) => Buffer.from(text, "latin1").toString("hex").toUpperCase()
+  assert.ok(everything.includes(hex("Visible value")), "the visible field is drawn on the page")
+  for (const gone of ["hunter2", "HIDDEN VALUE"]) {
+    assert.ok(!everything.includes(gone) && !everything.includes(hex(gone)), `${gone} is nowhere in the file`)
+  }
+  assert.ok(artifact.blob.size > 0)
+})
+
 test("remove annotations keeps links and form fields when asked", async () => {
   const file = await pdf(1, (document) => {
     const page = document.getPage(0)

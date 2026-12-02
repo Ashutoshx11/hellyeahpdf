@@ -296,23 +296,28 @@ async function splitHalves(source: PdfSource, cut: "vertical" | "horizontal", re
   return pdfArtifact(await saveVerified(output, total * 2, verifyFailure("split"), report), `${outputBaseName(source.file.name)}-halves.pdf`, total * 2, [source])
 }
 
+/**
+ * Mirrors each page as it is displayed. The visible area is redrawn on a page of the same size and
+ * /Rotate, so a page stored sideways flips across the axis the reader sees. Links can't survive a mirror.
+ */
 async function flip(source: PdfSource, direction: "horizontal" | "vertical", report: Report) {
   const document = withContents(await openSource(source))
   const output = await PDFDocument.create()
-  const total = document.getPageCount()
+  const pages = document.getPages()
+  const shown = await embedShown(output, pages)
 
-  for (let index = 0; index < total; index += 1) {
-    const sourcePage = document.getPage(index)
-    const embedded = await output.embedPage(sourcePage)
-    const { width, height } = sourcePage.getSize()
+  pages.forEach((sourcePage, index) => {
+    const { embedded, turn } = shown[index]
+    const { width, height } = embedded
     const page = output.addPage([width, height])
-    page.drawPage(embedded, direction === "horizontal"
-      ? { x: width, y: 0, xScale: -1, yScale: 1 }
-      : { x: 0, y: height, xScale: 1, yScale: -1 })
-    report("transforming", index + 1, total)
-  }
+    page.setRotation(degrees(turn))
+    // On a page shown a quarter turn, the reader's left-right is the stored page's up-down.
+    const acrossStoredWidth = (direction === "horizontal") === (turn === 0 || turn === 180)
+    page.drawPage(embedded, acrossStoredWidth ? { x: width, y: 0, xScale: -1, yScale: 1 } : { x: 0, y: height, xScale: 1, yScale: -1 })
+    report("transforming", index + 1, pages.length)
+  })
 
-  return pdfArtifact(await saveVerified(output, total, verifyFailure("flipped"), report), `${outputBaseName(source.file.name)}-${direction}-flip.pdf`, total, [source])
+  return pdfArtifact(await saveVerified(output, pages.length, verifyFailure("flipped"), report), `${outputBaseName(source.file.name)}-${direction}-flip.pdf`, pages.length, [source])
 }
 
 async function organize(source: PdfSource, order: string, report: Report, suffix = "organized") {
@@ -344,34 +349,40 @@ async function reverse(source: PdfSource, report: Report) {
   return organize(source, `${total}-1`, report, "reversed")
 }
 
+/**
+ * Trims the same margin from every edge of each page as it is displayed. Ported from BentoPDF's crop:
+ * the page boxes are changed in place, so text, links, form fields and bookmarks all stay. Fitting to
+ * A4 or Letter then redraws the cropped pages, turned the way they were shown.
+ */
 async function crop(source: PdfSource, marginMm: number, pageSize: "original" | "a4" | "letter", report: Report) {
   const document = withContents(await openSource(source))
-  const output = await PDFDocument.create()
   const margin = marginMm * 2.83465
-  const total = document.getPageCount()
+  const pages = document.getPages()
 
-  for (let index = 0; index < total; index += 1) {
-    const sourcePage = document.getPage(index)
-    const { width, height } = sourcePage.getSize()
+  pages.forEach((page, index) => {
+    const { width, height, toPage } = displayedPage(page)
     if (margin * 2 >= width || margin * 2 >= height) invalid("The crop margin is larger than one or more pages.")
-    const croppedWidth = width - margin * 2
-    const croppedHeight = height - margin * 2
-    const embedded = await output.embedPage(sourcePage, { left: margin, bottom: margin, right: width - margin, top: height - margin })
-    const outputSize: [number, number] = pageSize === "a4" ? a4 : pageSize === "letter" ? letter : [croppedWidth, croppedHeight]
-    const page = output.addPage(outputSize)
-    const scale = Math.min(outputSize[0] / croppedWidth, outputSize[1] / croppedHeight)
-    const drawnWidth = croppedWidth * scale
-    const drawnHeight = croppedHeight * scale
-    page.drawPage(embedded, {
-      x: (outputSize[0] - drawnWidth) / 2,
-      y: (outputSize[1] - drawnHeight) / 2,
-      width: drawnWidth,
-      height: drawnHeight,
-    })
-    report("transforming", index + 1, total)
+    const [first, second] = [toPage(margin, margin), toPage(width - margin, height - margin)]
+    const [x, y] = [Math.min(first.x, second.x), Math.min(first.y, second.y)]
+    const [boxWidth, boxHeight] = [Math.abs(first.x - second.x), Math.abs(first.y - second.y)]
+    page.setMediaBox(x, y, boxWidth, boxHeight)
+    page.setCropBox(x, y, boxWidth, boxHeight)
+    for (const name of ["BleedBox", "TrimBox", "ArtBox"]) page.node.delete(PDFName.of(name))
+    report("transforming", index + 1, pages.length)
+  })
+
+  if (pageSize === "original") {
+    return pdfArtifact(await saveVerified(document, pages.length, verifyFailure("cropped"), report), `${outputBaseName(source.file.name)}-cropped.pdf`, pages.length, [source])
   }
 
-  return pdfArtifact(await saveVerified(output, total, verifyFailure("resized"), report), `${outputBaseName(source.file.name)}-resized.pdf`, total, [source])
+  const output = await PDFDocument.create()
+  const [shortSide, longSide] = sheetSizes[pageSize]
+  for (const shown of await embedShown(output, pages)) {
+    // The paper turns to match the page, so a landscape page isn't shrunk onto portrait paper.
+    const size: [number, number] = shown.width > shown.height ? [longSide, shortSide] : [shortSide, longSide]
+    drawFitted(output.addPage(size), shown, { x: 0, y: 0, width: size[0], height: size[1] })
+  }
+  return pdfArtifact(await saveVerified(output, pages.length, verifyFailure("resized"), report), `${outputBaseName(source.file.name)}-resized.pdf`, pages.length, [source])
 }
 
 async function packageZip(sources: PdfSource[], mode: "originals" | "pages", report: Report) {

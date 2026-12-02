@@ -1,5 +1,5 @@
 import {
-  PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, StandardFonts,
+  PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFTextField, StandardFonts,
   concatTransformationMatrix, degrees, drawObject, popGraphicsState, pushGraphicsState, rgb,
   type PDFDocument, type PDFFont, type PDFPage,
 } from "pdf-lib"
@@ -11,7 +11,7 @@ import fontkit from "@pdf-lib/fontkit"
 import { HARFBUZZ_VERSION, HarfBuzz, type HarfBuzzBinaries } from "../shaping/harfbuzz.ts"
 import { ShapedFont, type DrawOptions } from "../shaping/shaped-font.ts"
 import { DocumentJobError, type PdfArtifact, type PdfProgress, type PdfSource, type StampFont, type StampPosition, type TextStamp } from "../contracts.ts"
-import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { displayedPage, dropUnreachable, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 
 export { displayedPage }
 import { parsePageGroups } from "./pdf-lib-page-tools.ts"
@@ -303,6 +303,46 @@ function bake(document: PDFDocument, page: PDFPage, annotation: PDFDict, name: s
 }
 
 /** Turns form fields and visible annotations into ordinary page content; links and hidden items are left alone. */
+/**
+ * Ported from BentoPDF: before flattening, delete password fields and widgets marked hidden or no-view.
+ * pdf-lib would otherwise draw them, printing a typed password or a hidden value onto the page for good.
+ */
+function removeHiddenFormFields(document: PDFDocument) {
+  const form = document.getForm()
+  const removed = new Set<PDFRef>()
+  const hidden = (widget: PDFDict) => flag(widget, 2) || flag(widget, 32)
+  for (const field of form.getFields()) {
+    const removeAll = field instanceof PDFTextField && field.isPassword()
+    const kids = field.acroField.Kids()
+    if (kids) {
+      for (let index = kids.size() - 1; index >= 0; index -= 1) {
+        const widget = kids.lookup(index)
+        const ref = kids.get(index)
+        if (ref instanceof PDFRef && (removeAll || (widget instanceof PDFDict && hidden(widget)))) {
+          removed.add(ref)
+          kids.remove(index)
+        }
+      }
+      if (kids.size() > 0) continue
+    } else if (!removeAll && !hidden(field.acroField.dict)) {
+      continue
+    }
+    form.acroForm.removeField(field.acroField)
+    removed.add(field.ref)
+  }
+  if (!removed.size) return 0
+  for (const page of document.getPages()) {
+    const list = annotations(page)
+    if (!list) continue
+    for (let index = list.size() - 1; index >= 0; index -= 1) {
+      const ref = list.get(index)
+      if (ref instanceof PDFRef && removed.has(ref)) list.remove(index)
+    }
+  }
+  for (const ref of removed) document.context.delete(ref)
+  return removed.size
+}
+
 export async function flattenPdf(source: PdfSource, report: Report): Promise<PdfArtifact> {
   const document = await openSource(source)
   let flattened = 0
@@ -310,6 +350,7 @@ export async function flattenPdf(source: PdfSource, report: Report): Promise<Pdf
   if (document.catalog.has(PDFName.of("AcroForm"))) {
     const form = document.getForm()
     const fields = form.getFields().length
+    removeHiddenFormFields(document)
     try { form.flatten() } catch { form.flatten({ updateFieldAppearances: false }) }
     flattened += fields
   }
@@ -336,6 +377,8 @@ export async function flattenPdf(source: PdfSource, report: Report): Promise<Pdf
     report("transforming", index + 1, pages.length)
   }
   if (!flattened) throw new DocumentJobError("INVALID_REQUEST", "This PDF has no form fields or annotations to flatten.")
+  // Removed fields leave their values and appearance streams behind as unused objects; drop them.
+  dropUnreachable(document)
   report("saving")
   const bytes = await saveVerified(document, pages.length, "The flattened PDF could not be verified. Your original is unchanged.")
   return { ...artifact(bytes, `${outputBaseName(source.file.name)}-flattened.pdf`, pages.length, source), changed: flattened }

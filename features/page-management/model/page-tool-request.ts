@@ -219,7 +219,7 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
     case "invert-colors": return `${plural(pages, "page")} inverted`
     case "flip-mirror": return `${pages} pages flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
     case "organize-pages": return `${pages} pages arranged`
-    case "crop-resize": return `${pages} pages cropped and resized`
+    case "crop-resize": return options.pageSize === "original" ? `${plural(pages, "page")} cropped` : `${plural(pages, "page")} cropped and fitted to ${options.pageSize === "a4" ? "A4" : "US Letter"}`
     case "pdf-to-zip": return `${plural(pages, "PDF")} packaged`
     case "extract-images": return `${plural(pages, "picture")} saved`
     case "add-watermark": return `Watermark added to ${options.stampPages.trim().toLowerCase() === "all" ? `all ${plural(pages, "page")}` : `pages ${options.stampPages}`}`
