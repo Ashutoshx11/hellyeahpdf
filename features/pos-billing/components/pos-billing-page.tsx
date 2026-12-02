@@ -274,7 +274,7 @@ export function PosBillingPage() {
   }
 
   return (
-    <div className="pos-billing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
+    <div className="@container pos-billing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
       <div className="mx-auto isolate overflow-hidden">
         <header className="relative z-20 flex min-h-11 items-center justify-between gap-4 border-b border-black/10 px-4 dark:border-white/[0.07]">
           <button type="button" className="group flex min-w-0 items-center gap-2 text-left" onClick={() => setSettingsOpen(true)} aria-label="Edit shop details">
@@ -295,7 +295,7 @@ export function PosBillingPage() {
         {stage === "receipt" && receipt ? (
           <ReceiptScreen receipt={receipt} busy={busy} onNewBill={() => resetSale(false)} onDownload={() => void downloadReceipt()} onPrint={() => void downloadReceipt(true)} onShare={() => void shareReceipt()} />
         ) : (
-          <div className="grid lg:h-[calc(100svh-8.25rem)] lg:grid-cols-[minmax(480px,1fr)_380px] xl:grid-cols-[minmax(540px,1fr)_410px]">
+          <div className="grid @min-[900px]:h-[calc(100svh-8.25rem)] @min-[900px]:grid-cols-[minmax(480px,1fr)_380px] @min-[1000px]:grid-cols-[minmax(540px,1fr)_410px]">
             <main className="min-h-0 min-w-0 overflow-y-auto border-r border-black/12 bg-white/10 px-4 py-5 dark:border-white/[0.07] dark:bg-transparent md:px-6 md:py-6">
               {stage === "sale" ? (
                 <ProductBrowser shop={shop} products={visibleProducts} categories={categories} category={category} query={query} searchRef={searchRef} onQuery={setQuery} onCategory={setCategory} onAdd={addProduct} onEdit={setProductEditor} onOpenSettings={() => setSettingsOpen(true)} />
@@ -329,10 +329,10 @@ function ProductBrowser({ shop, products, categories, category, query, searchRef
         <PixelSoftPillButton type="button" className="text-[11px] font-medium" contentClassName="flex h-8 items-center justify-center gap-2 px-3" roundedClassName="rounded-lg" onClick={() => onEdit("new")}><PiPlus className="size-3.5" aria-hidden="true" /> Add product</PixelSoftPillButton>
       </div>
       <label className="relative block"><PiMagnifyingGlass className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><input ref={searchRef} type="search" className={`${fieldClass} h-11 pl-10 pr-16`} placeholder="Search products, barcode or HSN…" value={query} onChange={(event) => onQuery(event.target.value)} /><kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[9px] text-muted-foreground">⌘ K</kbd></label>
-      <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-40px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none]">
         {categories.map((item) => <button type="button" key={item} className={`shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition-[background-color,color,border-color,transform] duration-100 active:scale-[0.98] ${category === item ? "border-foreground bg-foreground text-background" : "border-border/70 bg-background/55 text-muted-foreground hover:border-foreground/20 hover:bg-muted/60 hover:text-foreground dark:border-white/10"}`} onClick={() => onCategory(item)}>{item}</button>)}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 @min-[1180px]:grid-cols-4">
         {products.map((product) => (
           <article key={product.id} className="group relative min-h-28 overflow-hidden rounded-xl border border-black/10 bg-white/55 transition-[border-color,background-color,transform] duration-100 hover:border-black/20 hover:bg-white/80 active:scale-[0.99] dark:border-white/[0.08] dark:bg-white/[0.035] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.055]">
             <button type="button" className="flex h-full w-full flex-col items-start p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/25" onClick={() => onAdd(product.id)}>

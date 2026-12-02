@@ -224,7 +224,7 @@ export function GstFilingPrepPage() {
   }
 
   return (
-    <div className="gst-filing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
+    <div className="@container gst-filing-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
       {passwordDialog}
       <div className="mx-auto isolate overflow-hidden">
         <header className="relative z-20 flex min-h-12 flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2 dark:border-white/[0.07] md:px-4">
@@ -234,14 +234,14 @@ export function GstFilingPrepPage() {
             {modeOptions.map((item) => { const Icon = item.icon; const active = item.value === mode; return <button type="button" key={item.value} className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[10px] font-medium transition-[background-color,color,transform] duration-75 active:scale-[0.98] ${active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`} onClick={() => changeMode(item.value)}><Icon className="size-3.5" aria-hidden="true" />{item.label}</button> })}
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
-            <div className="hidden items-center gap-1.5 lg:flex"><PiSealCheck className="size-3.5 text-muted-foreground" aria-hidden="true" /><span className="text-[9px] font-medium text-muted-foreground">Filing limit</span></div>
+            <div className="hidden items-center gap-1.5 @min-[920px]:flex"><PiSealCheck className="size-3.5 text-muted-foreground" aria-hidden="true" /><span className="text-[9px] font-medium text-muted-foreground">Filing limit</span></div>
             <div className="flex rounded-lg border border-border/80 p-0.5 dark:border-white/10">{(["scn", "apl"] as GstPortalPreset[]).map((preset) => <button type="button" key={preset} className={`h-7 rounded-md px-2.5 text-[9px] font-medium transition-[background-color,color] duration-75 ${options.portal === preset ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:hover:bg-white/[0.06]"}`} onClick={() => updateOptions({ portal: preset })}>{preset.toUpperCase()} · {GST_PORTAL_PRESETS[preset].fileLimit}×5 MB</button>)}</div>
             <span className="mx-1 hidden h-4 w-px bg-border/80 sm:block" aria-hidden="true" />
-            <span className="flex items-center gap-1.5 px-1 text-[9px] text-muted-foreground" title="Files stay in this browser"><PiLockKey className="size-3.5" aria-hidden="true" /><span className="hidden xl:inline">Local only</span></span>
+            <span className="flex items-center gap-1.5 px-1 text-[9px] text-muted-foreground" title="Files stay in this browser"><PiLockKey className="size-3.5" aria-hidden="true" /><span className="hidden @min-[1100px]:inline">Local only</span></span>
           </div>
         </header>
 
-        <div className="grid lg:h-[calc(100svh-8.25rem)] lg:grid-cols-[minmax(520px,1fr)_370px]">
+        <div className="grid @min-[920px]:h-[calc(100svh-8.25rem)] @min-[920px]:grid-cols-[minmax(520px,1fr)_370px]">
           <main className="min-h-0 min-w-0 overflow-y-auto border-r border-black/10 px-4 py-5 dark:border-white/[0.07] md:px-6">
             <div className="mx-auto max-w-5xl">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-border/70 pb-4">

@@ -338,7 +338,7 @@ export function DashboardContent() {
           {/* Horizontal Category Pill Bar */}
           <div className="relative mt-8">
             <div
-              className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)]"
+              className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none] sm:[-webkit-mask-image:none]"
               role="tablist"
               aria-label="PDF tool categories"
             >
