@@ -14,15 +14,12 @@ export const plannedTools: Tool[] = [
   planned("video", "video-edit", "trim-video", "Trim & Crop Video", "Cut clips to length and frame.", "PiScissors", VID, VID, ["ffmpeg"], ["cut", "crop"]),
   planned("video", "video-edit", "merge-videos", "Merge Videos", "Join clips into one video.", "PiCopySimple", VID, VID, ["ffmpeg"], ["combine", "join"]),
   planned("video", "video-edit", "video-speed", "Change Speed", "Speed up or slow down a video.", "PiTimer", VID, VID, ["ffmpeg"], ["slow motion", "timelapse"]),
-  planned("video", "video-edit", "auto-subtitles", "Automatic Subtitles", "Caption videos from their speech.", "PiSubtitles", VID, VID, ["onnx"], ["captions", "srt"]),
   planned("video", "video-edit", "social-resize-video", "Social Formats", "Reframe videos for Reels, Shorts and posts.", "PiDeviceMobile", VID, VID, ["ffmpeg"], ["9:16", "aspect ratio", "reels"]),
   planned("video", "video-timeline", "video-editor", "Video Editor", "Multitrack timeline with transitions and keyframes.", "PiMonitorPlay", VID, VID, ["webcodecs"], ["timeline", "editor"]),
 
   planned("audio", "audio-convert", "compress-audio", "Compress & Convert Audio", "Smaller audio files in MP3, WAV, OGG or M4A.", "PiArrowsClockwise", AUD, AUD, ["ffmpeg"], ["mp3", "wav", "convert"]),
   planned("audio", "audio-convert", "trim-audio", "Trim & Merge Audio", "Cut and join audio clips.", "PiScissors", AUD, AUD, ["ffmpeg"], ["cut", "join"]),
   planned("audio", "audio-convert", "remove-silence", "Remove Silence", "Cut the pauses out of recordings.", "PiWaveform", AUD, AUD, ["webcodecs"], ["pauses", "gaps"]),
-  planned("audio", "audio-enhance", "noise-reduction", "Noise Reduction", "Clean background noise from voice.", "PiSpeakerHigh", AUD, AUD, ["onnx"], ["denoise", "clean audio"]),
-  planned("audio", "audio-enhance", "speech-to-text", "Speech to Text", "Transcribe recordings into text.", "PiTextAlignLeft", AUD, ["txt"], ["onnx"], ["transcribe", "transcript"]),
   planned("audio", "audio-enhance", "podcast-editor", "Podcast Editor", "Edit episodes and make audiograms.", "PiMicrophone", AUD, ["audio", "video"], ["webcodecs"], ["audiogram", "episode"]),
 
   planned("product", "product-video", "launch-video", "Launch Video", "Cinematic product launch videos and trailers from templates.", "PiRocketLaunch", ["image", "video"], VID, ["webcodecs"], ["trailer", "announcement"]),

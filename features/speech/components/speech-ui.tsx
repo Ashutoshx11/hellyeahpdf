@@ -1,0 +1,239 @@
+"use client"
+
+import * as React from "react"
+import { FileAudio, LockKeyhole, Replace, ShieldCheck, Trash2 } from "lucide-react"
+
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { cn } from "@/lib/utils"
+
+/** Layout and small controls the speech tools share, matching the image tools' look. */
+
+export function SpeechToolLayout({ route, children, aside, badge = "Recordings never leave this device" }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode; badge?: string }) {
+  return (
+    // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
+    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
+      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
+          <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
+        </div>
+        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> {badge}
+        </span>
+      </header>
+      <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
+        {children}
+        {aside}
+      </div>
+    </div>
+  )
+}
+
+export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label={`${title} settings`}>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
+        <h2 className="text-base font-semibold">{title}</h2>
+      </div>
+      <div className="mt-5 space-y-5">{children}</div>
+    </aside>
+  )
+}
+
+/** The main card: a heading row with optional actions, then its body. */
+export function Panel({ id, title, detail, actions, children, className }: { id: string; title: string; detail?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn("placeholder-panel min-w-0 overflow-hidden rounded-3xl", className)} aria-labelledby={id}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <h2 id={id} className="text-sm font-medium">{title}</h2>
+          {detail && <div className="mt-1 truncate text-xs text-muted-foreground">{detail}</div>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </div>
+      <div className="p-3 sm:p-5">{children}</div>
+    </section>
+  )
+}
+
+export const labelClass = "text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+
+export function Segmented<T extends string>({ label, value, options, onChange, disabled }: {
+  label: string
+  value: T
+  options: { value: T; label: string; disabled?: boolean; title?: string }[]
+  onChange: (value: T) => void
+  disabled?: boolean
+}) {
+  return (
+    <fieldset disabled={disabled}>
+      <legend className={labelClass}>{label}</legend>
+      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            disabled={option.disabled}
+            title={option.title}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function Slider({ label, value, min, max, step = 1, suffix = "", hint, onChange, disabled }: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step?: number
+  suffix?: string
+  hint?: string
+  onChange: (value: number) => void
+  disabled?: boolean
+}) {
+  const id = React.useId()
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className={labelClass}>{label}</label>
+        <span className="font-mono text-[11px] text-foreground tabular-nums">{value}{suffix}</span>
+      </div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className="mt-2.5 w-full accent-foreground disabled:opacity-40" />
+      {hint && <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+export function SelectField({ label, value, options, onChange, disabled }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean }) {
+  const id = React.useId()
+  return (
+    <div>
+      <label htmlFor={id} className={labelClass}>{label}</label>
+      <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}
+        className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-xs text-foreground outline-none focus:border-primary disabled:opacity-40 dark:[color-scheme:dark]">
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </div>
+  )
+}
+
+export function Toggle({ label, description, checked, onChange, disabled }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+      <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{description}</span></span>
+      <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-muted")}><span className={cn("absolute top-0.5 size-4 rounded-full shadow-sm transition-transform", checked ? "translate-x-[18px] bg-primary-foreground" : "translate-x-0.5 bg-white dark:bg-foreground/80")} /></span>
+    </button>
+  )
+}
+
+export function Note({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "error" }) {
+  return (
+    <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-5", tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={tone === "error" ? "alert" : undefined}>
+      {children}
+    </p>
+  )
+}
+
+export function ProgressBar({ value, label, className }: { value: number; label: string; className?: string }) {
+  const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
+  return (
+    <div className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
+    </div>
+  )
+}
+
+export function PrivacyNote({ children = "Everything happens in this browser tab. Your recording is never uploaded." }: { children?: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+      <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+      <span>{children}</span>
+    </div>
+  )
+}
+
+/** The dashed drop target shown before a file is chosen. */
+export function DropZone({ title, hint, action, onChoose, onFiles, icon }: { title: string; hint: string; action: string; onChoose: () => void; onFiles: (files: FileList) => void; icon?: React.ReactNode }) {
+  const [dragging, setDragging] = React.useState(false)
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
+      className={cn("group flex min-h-[280px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[320px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
+    >
+      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">{icon ?? <FileAudio className="size-6" aria-hidden="true" />}</span>
+      <span className="mt-5 text-base font-medium text-foreground">{title}</span>
+      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <ActionLabel className="mt-5">{action}</ActionLabel>
+    </button>
+  )
+}
+
+/** A hidden file input plus the Replace / Remove buttons for the chosen file. */
+export function useFilePicker(accept: string, label: string, onFile: (file: File) => void) {
+  const ref = React.useRef<HTMLInputElement>(null)
+  const choose = React.useCallback(() => ref.current?.click(), [])
+  const take = React.useCallback((list: FileList | null) => {
+    const file = Array.from(list ?? []).find((item) => item.size > 0) ?? list?.[0]
+    if (file) onFile(file)
+  }, [onFile])
+  const input = <input ref={ref} className="sr-only" type="file" accept={accept} aria-label={label} tabIndex={-1} onChange={(event) => { take(event.target.files); event.target.value = "" }} />
+  return { choose, take, input }
+}
+
+export function FileActions({ onReplace, onRemove, disabled, noun }: { onReplace: () => void; onRemove: () => void; disabled?: boolean; noun: string }) {
+  return (
+    <>
+      <ActionButton tone="secondary" size="md" onClick={onRemove} disabled={disabled} aria-label={`Remove ${noun}`}><Trash2 className="size-4" aria-hidden="true" /> Remove</ActionButton>
+      <ActionButton tone="secondary" size="md" onClick={onReplace} disabled={disabled}><Replace className="size-4" aria-hidden="true" /> Replace</ActionButton>
+    </>
+  )
+}
+
+export function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+/** "talk.final.mp3" → "talk.final" */
+export const stemOf = (name: string) => name.replace(/\.[^.]+$/, "") || "recording"
+
+export const AUDIO_ACCEPT = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba"
+export const VIDEO_ACCEPT = "video/*,.mp4,.m4v,.webm,.mov,.mkv"
+
+/**
+ * Plays a file in an <audio> or <video>: the object URL is made when the element mounts and revoked when it
+ * unmounts or the file changes, so previews never leak memory.
+ */
+export function useBlobSource(ref: React.RefObject<HTMLMediaElement | null>, blob: Blob | null) {
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element || !blob) return
+    const url = URL.createObjectURL(blob)
+    element.src = url
+    return () => {
+      element.removeAttribute("src")
+      element.load()
+      URL.revokeObjectURL(url)
+    }
+  }, [ref, blob])
+}

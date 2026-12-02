@@ -48,3 +48,6 @@ export const ConvertVideoPage = dynamic(() => import("@/features/video-tools/com
 export const VideoToGifPage = dynamic(() => import("@/features/video-tools/components/video-to-gif-page").then((m) => m.VideoToGifPage))
 export const ExtractAudioPage = dynamic(() => import("@/features/video-tools/components/extract-audio-page").then((m) => m.ExtractAudioPage))
 export const ExtractFramesPage = dynamic(() => import("@/features/video-tools/components/extract-frames-page").then((m) => m.ExtractFramesPage))
+export const SpeechToTextPage = dynamic(() => import("@/features/speech/components/speech-to-text-page").then((m) => m.SpeechToTextPage))
+export const AutoSubtitlesPage = dynamic(() => import("@/features/speech/components/auto-subtitles-page").then((m) => m.AutoSubtitlesPage))
+export const NoiseReductionPage = dynamic(() => import("@/features/speech/components/noise-reduction-page").then((m) => m.NoiseReductionPage))

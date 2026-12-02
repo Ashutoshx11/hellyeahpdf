@@ -25,7 +25,7 @@ export type FileFormat =
 
 export type Engine =
   | "pdf-lib" | "pdfjs" | "pdfium" | "qpdf" | "tesseract" | "libreoffice" | "docx"
-  | "canvas" | "webcodecs" | "ffmpeg" | "onnx" | "webrtc" | "browser"
+  | "canvas" | "webcodecs" | "ffmpeg" | "onnx" | "rnnoise" | "webrtc" | "browser"
 
 /** Browser features a tool needs; the UI checks them and explains when one is missing. */
 export type Capability = "web-workers" | "webassembly" | "shared-array-buffer" | "webrtc" | "camera" | "offscreen-canvas" | "webcodecs" | "webgpu"
