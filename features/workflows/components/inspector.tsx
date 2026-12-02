@@ -47,7 +47,7 @@ export function NodeInspector({ node, files, state, problem, output, disabled, r
       <p className="text-xs leading-5 text-muted-foreground">{entry.description}</p>
       <dl className="flex flex-wrap gap-1.5 text-[10.5px]">
         {entry.inputs.map((socket) => (
-          <div key={socket.id} className="rounded-full border border-border px-2 py-0.5"><dt className="sr-only">Takes</dt><dd>{socket.label}: {socket.accepts === "any" ? "any" : socket.accepts.map((type) => DATA_TYPE_LABEL[type]).join(" or ")}{socket.many ? " · several" : ""}</dd></div>
+          <div key={socket.id} className="rounded-full border border-border px-2 py-0.5"><dt className="sr-only">Takes</dt><dd>{entry.inputs.length > 1 ? `${socket.label}: ` : "Takes "}{socket.accepts === "any" ? "any files" : socket.accepts.map((type) => DATA_TYPE_LABEL[type]).join(" or ")}{socket.many ? ", several" : ""}</dd></div>
         ))}
         <div className="rounded-full border border-border px-2 py-0.5"><dt className="sr-only">Gives</dt><dd>{entry.output ? `Gives ${DATA_TYPE_LABEL[entry.output]}` : "Downloads the result"}</dd></div>
       </dl>

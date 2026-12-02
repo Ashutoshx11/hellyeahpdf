@@ -564,8 +564,8 @@ function Editor() {
         <span className="hidden text-[11px] text-muted-foreground tabular-nums @5xl:inline" role="status">
           {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ToolButton icon={LayoutList} label="Nodes" onClick={() => setPaletteOpen((open) => !open)} className="@3xl:hidden" pressed={paletteOpen} />
+        <div className="order-last flex w-full flex-wrap items-center gap-1.5 @3xl:order-none @3xl:w-auto">
+          <ToolButton icon={LayoutList} label="Nodes" onClick={() => setPaletteOpen((open) => !open)} className="@2xl:hidden" pressed={paletteOpen} />
           <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
           <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
           <ToolButton icon={Plus} label="New" collapse onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
@@ -573,20 +573,24 @@ function Editor() {
           <ToolButton icon={FileDown} label="Export" collapse onClick={exportGraph} disabled={running} />
           <ToolButton icon={FileUp} label="Import" collapse onClick={() => importInput.current?.click()} disabled={running} />
           <ToolButton icon={PanelRight} label="Details" iconOnly onClick={() => setPanelOpen((open) => !open)} className="@5xl:hidden" pressed={panelOpen} />
-          {running
-            ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
-            : <ActionButton size="sm" onClick={() => void run()} disabled={reading} aria-label="Run"><Play className="size-3.5" aria-hidden="true" /> Run</ActionButton>}
         </div>
+        {running
+          ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel" className="@3xl:order-last"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
+          : <ActionButton size="sm" onClick={() => void run()} disabled={reading} aria-label="Run" className="@3xl:order-last"><Play className="size-3.5" aria-hidden="true" /> Run</ActionButton>}
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        {(paletteOpen || panelOpen) && <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setPaletteOpen(false); setPanelOpen(false) }} className="absolute inset-0 z-20 bg-black/25 @3xl:hidden" />}
+        {/* A scrim behind whichever sheet is open, only while it is a sheet. */}
+        {(paletteOpen || panelOpen) && (
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setPaletteOpen(false); setPanelOpen(false) }}
+            className={`absolute inset-0 z-20 bg-black/25 ${panelOpen ? "@3xl:hidden" : "@2xl:hidden"}`} />
+        )}
 
         <aside
           aria-label="Nodes"
-          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @3xl:static @3xl:z-auto @3xl:flex @3xl:max-h-none @3xl:min-h-0 @3xl:w-64 @3xl:shrink-0 @3xl:rounded-none @3xl:border-t-0 @3xl:border-r @3xl:bg-transparent @3xl:shadow-none`}
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
         >
-          <div className="flex items-center justify-between px-4 pt-3 @3xl:hidden">
+          <div className="flex items-center justify-between px-4 pt-3 @2xl:hidden">
             <p className="text-sm font-semibold">Add a node</p>
             <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
           </div>
