@@ -101,11 +101,32 @@ After transcribing the video's sound, each cue can be edited:
 - Cues longer than two lines are split when they're made; after changing the line length, one button splits
   any that no longer fit.
 
-The `<video>` preview shows the current cue as an overlay, updated every frame while playing. Clicking a
-cue's number seeks to it. Exports: SRT and WebVTT.
+The `<video>` preview shows the current cue as an overlay, updated every frame while playing, in the burn-in
+style below. Clicking a cue's number seeks to it. Exports: SRT and WebVTT.
 
-**Planned, not built:** burning captions into the video. The page says so and suggests uploading the
-SRT/WebVTT alongside the video.
+**Open SRT or WebVTT** loads cues from a subtitle file instead of transcribing
+([`importSubtitles`](../lib/speech/model/cues.ts)): tags such as `<i>` and `{\an8}` are removed, lines are
+joined (the editor wraps them again) and cues with no text or backwards times are dropped. Nothing is downloaded.
+
+### Burn into the video
+
+[`burn-captions.tsx`](../features/speech/components/burn-captions.tsx) re-encodes the whole video with the edited
+cues drawn on every frame, through the media engine's `edit` job ([`model/burn.ts`](../lib/speech/model/burn.ts)
+builds it):
+
+- **Style**: text size (2–15% of the picture's height), text colour, a dark box behind the text (off: the
+  text gets a dark outline instead) and position (bottom or top, 6% from the edge). The preview uses the same font,
+  size, colour, box and place.
+- **Format**: MP4 (H.264 and AAC) or WebM (VP9 and Opus), at the source's size, frame rate and length. The
+  picture's bitrate is the "high" compress preset, never above the source's own.
+- **Progress and cancel**. Cancel stops the media worker straight away; nothing is kept.
+- Each cue is wrapped at **Characters per line**, as in the SRT and WebVTT files; a line still wider than 90% of
+  the frame wraps again.
+
+The captions are drawn by the WebCodecs renderer (`lib/media/worker/render.ts`) with
+[`paintCaption`](../lib/media/model/captions.ts), so this needs WebCodecs video encoding (recent Chrome, Edge,
+Safari). Without it, the page says so and the SRT and WebVTT downloads still work. The ffmpeg fallback can't draw
+captions, so it's never used for this.
 
 ## Noise Reduction
 
@@ -138,8 +159,10 @@ sample for sample and has exactly its length.
 
 ## Tests
 
-- `tests/features/speech/speech-model.test.ts` (`npm test`): SRT/VTT/TXT/JSON, cue edits, the WAV
-  writer/reader, resampling, dry/wet mixing, frame delay compensation, noise floor and model sizes.
+- `tests/features/speech/speech-model.test.ts` (`npm test`): SRT/VTT/TXT/JSON, opening subtitle files, cue
+  edits, the WAV writer/reader, resampling, dry/wet mixing, frame delay compensation, noise floor and model sizes.
+- `tests/features/speech/burn.test.ts` and `tests/media/captions.test.ts`: the burn job, caption timing, wrapping,
+  layout and painting, and that burned-in captions only run on WebCodecs.
 - `tests/browser/speech.spec.ts` (Playwright) covers:
   - Real Whisper Tiny on [`tests/fixtures/speech/jfk.ogg`](../tests/fixtures/speech) (public domain) and its WebM.
   - The consent dialog, with no request before acceptance.
@@ -148,6 +171,9 @@ sample for sample and has exactly its length.
   - Cancel.
   - Undecodable files.
   - Subtitle editing and exports.
+  - Burning captions into a generated video from an SRT file: MP4 and WebM keep the size and length; at a cue's
+    time the box and the text colour are where the layout says, and between cues the frame is untouched.
+    Cancel, and the message for a browser without WebCodecs.
   - Denoise on generated audio: noise down more than 10 dB, length kept, 0% strength equals the original.
   - The phone layout.
 
