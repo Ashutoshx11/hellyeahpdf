@@ -296,7 +296,7 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       const [dx, dy] = steps[event.key]
       const by = event.shiftKey ? 10 : 1
       editor.commit((current) => updateLayer(current, layer.id, (item) => ({ x: Math.round(item.x + dx * by), y: Math.round(item.y + dy * by) })), `nudge:${layer.id}`)
-    } else if ((event.key === "Delete" || event.key === "Backspace") && layer) {
+    } else if ((event.key === "Delete" || event.key === "Backspace") && layer && !layer.locked) {
       event.preventDefault()
       editor.commit((current) => removeLayer(current, layer.id))
       editor.select(null)
@@ -317,7 +317,7 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
   const shown = selected ? findLayer(doc, selected.id) : undefined
   const outline = shown ? corners(shown).map((point) => documentToScreen(view, point)) : null
   const percent = Math.round(view.zoom * 100)
-  const label = `Design canvas, ${doc.width} by ${doc.height} pixels. ${shown ? `${shown.name} selected. Arrow keys move it (Shift for 10 px), Delete removes it.` : "Click a layer to select it."}`
+  const label = `Design canvas, ${doc.width} by ${doc.height} pixels. ${shown ? shown.locked ? `${shown.name} selected (locked).` : `${shown.name} selected. Arrow keys move it (Shift for 10 px), Delete removes it.` : "Click a layer to select it."}`
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

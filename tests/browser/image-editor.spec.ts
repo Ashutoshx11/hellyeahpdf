@@ -310,7 +310,7 @@ test("stays responsive with 20 layers on a 4000×3000 photo, exports it at full 
   await row(page, "big").locator("button[data-layer-select]").click()
   await setRange(properties(page).getByLabel("Grayscale"), 100)
   await row(page, "big").getByRole("button", { name: "Lock big" }).click()
-  for (const name of await layerNames(page)) if (name !== "big") await row(page, name).getByRole("button", { name: `Hide ${name}` }).click()
+  for (const name of await layerNames(page)) if (name && name !== "big") await row(page, name).getByRole("button", { name: `Hide ${name}` }).click()
   expectColor(await previewPixel(page, [500, 1500]), [54, 54, 54], 6)
   expectColor(await previewPixel(page, [3500, 1500]), [18, 18, 18], 6)
 
