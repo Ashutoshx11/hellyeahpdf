@@ -8,9 +8,9 @@ import { MediaEngine } from "@/lib/media/engine"
 import { MediaCancelledError } from "@/lib/media/model/errors"
 import type { MediaPath, MediaProbe, MediaStage, PcmAudio } from "@/lib/media/model/types"
 
-import type { Analysis } from "../model/analysis"
+import type { Analysis } from "@/lib/audio/analysis"
 import { CHUNK_SECONDS, type AudioFormat } from "../model/jobs"
-import type { Placement } from "../model/render"
+import type { Placement } from "@/lib/audio/render"
 import type { AudioWorkerReply, AudioWorkerRequest } from "./audio-protocol"
 
 type Body = AudioWorkerRequest extends infer R ? (R extends { id: number } ? Omit<R, "id"> : never) : never

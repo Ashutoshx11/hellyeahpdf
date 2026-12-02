@@ -4,15 +4,15 @@ import * as React from "react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { WHISPER_RATE } from "../model/audio"
-import { cuesFromChunks, type Cue } from "../model/cues"
+import { WHISPER_RATE } from "@/lib/speech/model/audio"
+import { cuesFromChunks, type Cue } from "@/lib/speech/model/cues"
 import {
   downloadBytes, getWhisperModel, MAX_TRANSCRIBE_SECONDS, overallDownload, resolveDevice, SPEECH_DEFAULTS,
   type SpeechDevice, type SpeechSettings, type WhisperModel,
-} from "../model/whisper"
-import { decodeAudio } from "../lib/decode"
-import { hasWebGpu, modelCacheState, removeCachedModel, type ModelCacheState } from "../lib/model-cache"
-import { CancelledError, Transcriber } from "../lib/transcriber"
+} from "@/lib/speech/model/whisper"
+import { decodeAudio } from "@/lib/speech/runtime/decode"
+import { hasWebGpu, modelCacheState, removeCachedModel, type ModelCacheState } from "@/lib/speech/runtime/model-cache"
+import { CancelledError, Transcriber } from "@/lib/speech/runtime/transcriber"
 
 export type Transcript = {
   cues: Cue[]

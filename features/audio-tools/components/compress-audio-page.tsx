@@ -15,7 +15,7 @@ import {
   AUDIO_FORMAT_LABEL, AUDIO_FORMATS, audioFormatPath, BITRATE_PRESETS, clampBitrate, COMPRESS_AUDIO_DEFAULTS, compressAudioJob, estimateAudioBytes, fixedRate, isLossless, keepsOriginal, LOUDNESS_TARGETS,
   type AudioFormat, type ChannelChoice, type CompressAudioOptions, type SampleRateChoice,
 } from "../model/jobs"
-import { normalisationGain } from "../model/loudness"
+import { normalisationGain } from "@/lib/audio/loudness"
 import { AudioFilesPanel, BatchActions } from "./audio-files-panel"
 import { AudioToolLayout, EngineNote, SettingsPanel } from "./audio-tool-ui"
 

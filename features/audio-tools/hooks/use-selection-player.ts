@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { fadeCurve } from "../model/render"
+import { fadeCurve } from "@/lib/audio/render"
 
 /**
  * Plays part of a file in an <audio> element: from `start`, stopping at `end`, with the fades heard as volume

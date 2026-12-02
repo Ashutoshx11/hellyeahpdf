@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { analyse, AudioAnalyser, ENVELOPE_HOP } from "../../../features/audio-tools/model/analysis.ts"
+import { analyse, AudioAnalyser, ENVELOPE_HOP } from "../../../lib/audio/analysis.ts"
 import { peaksForWidth } from "../../../components/media-tools/waveform-peaks.ts"
 import { audioFormatPath, audioOutputName, chunkRanges, clampBitrate, COMPRESS_AUDIO_DEFAULTS, compressAudioJob, estimateAudioBytes, keepsOriginal, maxPcmSeconds, pcmLimitError, sameFormat } from "../../../features/audio-tools/model/jobs.ts"
-import { LoudnessMeter, normalisationGain } from "../../../features/audio-tools/model/loudness.ts"
-import { fadeCurve, mergeFormat, mixInto, render, resample, sequence, spansToParts } from "../../../features/audio-tools/model/render.ts"
-import { detectSilence, keptSpans, SILENCE_DEFAULTS, spanKey } from "../../../features/audio-tools/model/silence.ts"
+import { LoudnessMeter, normalisationGain } from "../../../lib/audio/loudness.ts"
+import { fadeCurve, mergeFormat, mixInto, render, resample, sequence, spansToParts } from "../../../lib/audio/render.ts"
+import { detectSilence, keptSpans, SILENCE_DEFAULTS, spanKey } from "../../../lib/audio/silence.ts"
 import type { MediaCapabilities, MediaProbe } from "../../../lib/media/model/types.ts"
 
 const RATE = 8_000

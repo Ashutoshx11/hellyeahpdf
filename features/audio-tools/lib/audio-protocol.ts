@@ -1,4 +1,4 @@
-import type { Placement } from "../model/render.ts"
+import type { Placement } from "../../../lib/audio/render.ts"
 
 /** Page → audio worker. Each request gets one reply, in order. */
 export type AudioWorkerRequest = { id: number } & (

@@ -11,9 +11,9 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import {
   activeCueIndex, fitCues, formatTimestamp, LINE_LENGTH, mergeWithNext, NUDGE_SECONDS, nudgeCue, removeCue, setCueText, splitCue, toSrt, toVtt, wrapText, type Cue,
-} from "../model/cues"
-import { languageName } from "../model/whisper"
-import { useTranscription, type Transcript } from "../hooks/use-transcription"
+} from "@/lib/speech/model/cues"
+import { languageName } from "@/lib/speech/model/whisper"
+import { useTranscription, type Transcript } from "@/components/media-tools/use-transcription"
 import { DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, SettingsPanel, Slider, SpeechToolLayout, stemOf, useBlobSource, useFilePicker, VIDEO_ACCEPT } from "./speech-ui"
 import { ConsentDialog, LENGTH_NOTE, LiveTranscript, RunControls, SpeechNotes, WhisperSettings } from "./whisper-controls"
 

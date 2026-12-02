@@ -4,8 +4,8 @@
  * costs one piece of memory to analyse, and only the output to render.
  */
 
-import { AudioAnalyser } from "../model/analysis.ts"
-import { mixInto, resample, type Placement } from "../model/render.ts"
+import { AudioAnalyser } from "../../../lib/audio/analysis.ts"
+import { mixInto, resample, type Placement } from "../../../lib/audio/render.ts"
 import type { AudioWorkerReply, AudioWorkerRequest } from "./audio-protocol.ts"
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<AudioWorkerRequest>) => void) | null; postMessage: (message: AudioWorkerReply, transfer?: Transferable[]) => void }
