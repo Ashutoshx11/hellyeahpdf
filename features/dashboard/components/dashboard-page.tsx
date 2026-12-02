@@ -62,7 +62,6 @@ import {
   PiScissors,
   PiShareNetwork,
   PiSignature,
-  PiSparkle,
 } from "react-icons/pi"
 
 function SoonTag({ inverted = false }: { inverted?: boolean }) {
@@ -92,7 +91,8 @@ const categories = [
   "Image",
   "Video",
   "Audio",
-  "Scan & Workflow",
+  "Workflow",
+  "Scan & OCR",
   "Page Management",
   "Edit & Annotate",
   "Convert → PDF",
@@ -108,7 +108,8 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
   Image: "[--tool-accent:#c0619a]",
   Video: "[--tool-accent:#7b68d6]",
   Audio: "[--tool-accent:#2e9b8c]",
-  "Scan & Workflow": "[--tool-accent:#3996a2]",
+  Workflow: "[--tool-accent:#3996a2]",
+  "Scan & OCR": "[--tool-accent:#3996a2]",
   "Page Management": "[--tool-accent:#c58b3b]",
   "Edit & Annotate": "[--tool-accent:#dd626c]",
   "Convert → PDF": "[--tool-accent:#4a86c5]",
@@ -122,18 +123,17 @@ const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[
 
 type HomeTool = { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }
 
-// The working Image, Video and Audio tools, straight from the registry, so the home lists them as they're added.
-const studioCategory = { image: "Image", video: "Video", audio: "Audio" } as const
-const studioToolsOnHome: HomeTool[] = (["image", "video", "audio"] as const).flatMap((studio) =>
+// The working Image, Video, Audio and Workflow tools, straight from the registry, so the home lists them as they're added.
+const studioCategory = { image: "Image", video: "Video", audio: "Audio", workflow: "Workflow" } as const
+const studioToolsOnHome: HomeTool[] = (["image", "video", "audio", "workflow"] as const).flatMap((studio) =>
   studioTools(studio).map((tool) => ({ name: tool.name, description: tool.description, category: studioCategory[studio], href: tool.route!, icon: registryIcons[tool.icon] })),
 )
 
 const professionalTools: HomeTool[] = [
   ...studioToolsOnHome,
-  // Scan & Workflow
-  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
-  { name: "OCR PDF", description: "Make scanned PDFs searchable and copy their text.", category: "Scan & Workflow", href: "/tools/ocr-pdf", icon: PiTextT },
-  { name: "PDF Workflow Builder", description: "Combine repeatable PDF actions into one workflow.", category: "Scan & Workflow", href: "/tools/workflow-builder", icon: PiSparkle },
+  // Scan & OCR
+  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & OCR", href: "/tools/scan-document", icon: PiScan },
+  { name: "OCR PDF", description: "Make scanned PDFs searchable and copy their text.", category: "Scan & OCR", href: "/tools/ocr-pdf", icon: PiTextT },
 
   // Page Management
   { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/merge-pdfs", icon: PiFiles },
