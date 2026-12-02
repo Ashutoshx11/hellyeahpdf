@@ -11,6 +11,7 @@ import { OfficeToPdfPage } from "@/features/office-to-pdf/components/office-to-p
 import { PdfToWordPage } from "@/features/pdf-to-word/components/pdf-to-word-page"
 import { TextToPdfPage } from "@/features/text-to-pdf/components/text-to-pdf-page"
 import { OcrPdfPage } from "@/features/ocr-pdf/components/ocr-pdf-page"
+import { P2pSharePage } from "@/features/p2p-share/components/p2p-share-page"
 import { EditMetadataPage } from "@/features/edit-metadata/components/edit-metadata-page"
 import { PdfToImagesPage } from "@/features/pdf-to-images/components/pdf-to-images-page"
 import { ProtectPdfPage } from "@/features/protect-pdf/components/protect-pdf-page"
@@ -88,6 +89,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pdf-to-word") return <PdfToWordPage key={route.path} route={route} />
   if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
+  if (route.path === "/tools/p2p-share") return <P2pSharePage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 

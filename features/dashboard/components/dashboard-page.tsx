@@ -182,9 +182,9 @@ const professionalTools: { name: string; description: string; category: Exclude<
   { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase, planned: true },
 
   // Collaborate & Share
-  { name: "P2P File Share", description: "Send any file directly to another browser — no server, no upload, 100% private.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiShareNetwork },
-  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiPresentation },
-  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiArrowUpRight },
+  { name: "P2P File Share", description: "Send any file straight to another device, encrypted. Nothing is uploaded.", category: "Collaborate & Share", href: "/tools/p2p-share", icon: PiShareNetwork },
+  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiPresentation, planned: true },
+  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiArrowUpRight, planned: true },
 ]
 
 export function DashboardContent() {
