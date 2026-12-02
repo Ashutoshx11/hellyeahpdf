@@ -64,3 +64,5 @@ next-env.d.ts
 /public/tesseract/
 /public/onnxruntime/
 /public/harfbuzz/
+# Generated from the pinned @ffmpeg/core by predev/prebuild (~31 MB).
+/public/ffmpeg/

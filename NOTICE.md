@@ -18,3 +18,12 @@ Remove Background, Upscale Image and Remove Objects download their model the fir
 pinned Hugging Face files, and run it with onnxruntime-web (MIT). The models are ISNet (Apache-2.0),
 Real-ESRGAN general x4v3 (BSD-3-Clause) and MI-GAN (MIT); `features/image-tools/MODELS.md` lists the exact
 files, sources and sizes. None of them is distributed with this repository.
+
+## Media engine
+
+The video and audio tools use [Mediabunny](https://github.com/Vanilagy/mediabunny) and `@mediabunny/aac-encoder`
+(MPL-2.0; the AAC encoder wraps LGPL-2.1 code) with the browser's WebCodecs, and [gifenc](https://github.com/mattdesl/gifenc) (MIT).
+When WebCodecs can't handle a file they fall back to [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
+(`@ffmpeg/core` 0.12.10, GPL-2.0-or-later, built from FFmpeg with libx264, LAME, Opus and others). It is served unmodified
+from `public/ffmpeg/<version>/`, whose `NOTICE.txt` points to its source and build scripts. GPL-2.0-or-later is
+compatible with this project's AGPL-3.0.

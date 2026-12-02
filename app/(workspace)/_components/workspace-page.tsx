@@ -10,11 +10,15 @@ import {
   CollagePage,
   ComparePdfsPage,
   CompressImagePage,
+  CompressVideoPage,
   ConvertImagePage,
+  ConvertVideoPage,
   CropImagePage,
   DashboardContent,
   EditMetadataPage,
   EditPdfPage,
+  ExtractAudioPage,
+  ExtractFramesPage,
   GstFilingPrepPage,
   GstInvoicePage,
   ImageEditorPage,
@@ -43,6 +47,7 @@ import {
   TextToPdfPage,
   UnlockPdfPage,
   UpscaleImagePage,
+  VideoToGifPage,
   WorkflowBuilderPage,
 } from "./tool-pages"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -123,6 +128,11 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/remove-background") return <RemoveBackgroundPage route={route} />
   if (route.path === "/tools/upscale-image") return <UpscaleImagePage route={route} />
   if (route.path === "/tools/remove-object") return <RemoveObjectPage route={route} />
+  if (route.path === "/tools/compress-video") return <CompressVideoPage route={route} />
+  if (route.path === "/tools/convert-video") return <ConvertVideoPage route={route} />
+  if (route.path === "/tools/video-to-gif") return <VideoToGifPage route={route} />
+  if (route.path === "/tools/extract-audio") return <ExtractAudioPage route={route} />
+  if (route.path === "/tools/extract-frames") return <ExtractFramesPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 

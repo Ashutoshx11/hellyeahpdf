@@ -1,6 +1,7 @@
 import { imageTools } from "./image-tools.ts"
 import { pdfTools } from "./pdf-tools.ts"
 import { plannedTools } from "./planned-tools.ts"
+import { videoTools } from "./video-tools.ts"
 import { categories, studios } from "./studios.ts"
 import type { Category, FileFormat, Studio, StudioId, Tool } from "./types.ts"
 
@@ -15,7 +16,7 @@ export const BRAND = {
 } as const
 
 /** Every tool, working and planned. */
-export const tools: Tool[] = [...pdfTools, ...imageTools, ...plannedTools]
+export const tools: Tool[] = [...pdfTools, ...imageTools, ...videoTools, ...plannedTools]
 
 const byId = new Map(tools.map((tool) => [tool.id, tool]))
 const byRoute = new Map<string, Tool>(tools.filter((tool) => tool.route).map((tool) => [tool.route!, tool]))
@@ -65,7 +66,7 @@ const EXTENSIONS: Record<string, FileFormat[]> = {
   pdf: ["pdf"],
   jpg: ["image", "jpg"], jpeg: ["image", "jpg"], png: ["image", "png"], webp: ["image", "webp"], avif: ["image", "avif"], gif: ["image", "gif"],
   bmp: ["image", "bmp"], heic: ["image", "heic"], heif: ["image", "heic"], tif: ["image", "tiff"], tiff: ["image", "tiff"], svg: ["image", "svg"],
-  mp4: ["video", "mp4"], m4v: ["video", "mp4"], webm: ["video", "webm"], mov: ["video", "mov"],
+  mp4: ["video", "mp4"], m4v: ["video", "mp4"], webm: ["video", "webm"], mov: ["video", "mov"], mkv: ["video"], avi: ["video"],
   mp3: ["audio", "mp3"], wav: ["audio", "wav"], ogg: ["audio", "ogg"], oga: ["audio", "ogg"], m4a: ["audio", "m4a"], aac: ["audio", "m4a"],
   doc: ["office", "docx"], docx: ["office", "docx"], xls: ["office", "xlsx"], xlsx: ["office", "xlsx"], ppt: ["office", "pptx"], pptx: ["office", "pptx"],
   odt: ["office", "odt"], ods: ["office", "odt"], odp: ["office", "odt"], rtf: ["office", "docx"],

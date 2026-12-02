@@ -22,6 +22,7 @@ const eslintConfig = defineConfig([
     "public/libreoffice/**",
     "public/tesseract/**",
     "public/harfbuzz/**",
+    "public/ffmpeg/**",
     "public/sw.js",
     "test-results/**",
     "playwright-report/**",

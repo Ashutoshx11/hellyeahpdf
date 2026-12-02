@@ -11,11 +11,6 @@ const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
 
-  planned("video", "video-convert", "compress-video", "Compress Video", "Make videos smaller to share.", "PiArrowsIn", VID, VID, ["webcodecs", "ffmpeg"], ["reduce size", "mp4"]),
-  planned("video", "video-convert", "convert-video", "Convert Video", "Change videos between MP4, WebM and MOV.", "PiArrowsClockwise", VID, VID, ["ffmpeg"], ["mp4", "webm", "mov"]),
-  planned("video", "video-convert", "video-to-gif", "Video to GIF", "Turn a clip into a GIF.", "PiGif", VID, ["gif"], ["ffmpeg"], ["gif maker"]),
-  planned("video", "video-convert", "extract-audio", "Extract Audio", "Save the soundtrack of a video.", "PiMusicNotes", VID, AUD, ["ffmpeg"], ["mp3 from video"]),
-  planned("video", "video-convert", "extract-frames", "Extract Frames", "Save frames from a video as images.", "PiFilmStrip", VID, IMG, ["webcodecs"], ["screenshots", "stills"]),
   planned("video", "video-edit", "trim-video", "Trim & Crop Video", "Cut clips to length and frame.", "PiScissors", VID, VID, ["ffmpeg"], ["cut", "crop"]),
   planned("video", "video-edit", "merge-videos", "Merge Videos", "Join clips into one video.", "PiCopySimple", VID, VID, ["ffmpeg"], ["combine", "join"]),
   planned("video", "video-edit", "video-speed", "Change Speed", "Speed up or slow down a video.", "PiTimer", VID, VID, ["ffmpeg"], ["slow motion", "timelapse"]),

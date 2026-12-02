@@ -43,3 +43,8 @@ export const ImageEditorPage = dynamic(() => import("@/features/image-editor/com
 export const RemoveBackgroundPage = dynamic(() => import("@/features/image-tools/components/remove-background-page").then((m) => m.RemoveBackgroundPage))
 export const UpscaleImagePage = dynamic(() => import("@/features/image-tools/components/upscale-image-page").then((m) => m.UpscaleImagePage))
 export const RemoveObjectPage = dynamic(() => import("@/features/image-tools/components/remove-object-page").then((m) => m.RemoveObjectPage))
+export const CompressVideoPage = dynamic(() => import("@/features/video-tools/components/compress-video-page").then((m) => m.CompressVideoPage))
+export const ConvertVideoPage = dynamic(() => import("@/features/video-tools/components/convert-video-page").then((m) => m.ConvertVideoPage))
+export const VideoToGifPage = dynamic(() => import("@/features/video-tools/components/video-to-gif-page").then((m) => m.VideoToGifPage))
+export const ExtractAudioPage = dynamic(() => import("@/features/video-tools/components/extract-audio-page").then((m) => m.ExtractAudioPage))
+export const ExtractFramesPage = dynamic(() => import("@/features/video-tools/components/extract-frames-page").then((m) => m.ExtractFramesPage))
