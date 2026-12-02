@@ -8,6 +8,8 @@ import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/graphics/tool-cards/tool-card-graphics"
 import { ToolCard } from "@/components/registry/tool-card"
+import { registryIcons } from "@/components/registry/registry-icon"
+import { studioTools } from "@/lib/registry"
 import { toolGridClassName } from "@/components/workspace/page-layout"
 import type { IconType } from "react-icons"
 import {
@@ -87,6 +89,9 @@ const quickTools: { name: string; href: string; icon: IconType; accent: string; 
 
 const categories = [
   "All",
+  "Image",
+  "Video",
+  "Audio",
   "Scan & Workflow",
   "Page Management",
   "Edit & Annotate",
@@ -100,6 +105,9 @@ const categories = [
 type Category = (typeof categories)[number]
 
 const categoryAccent: Record<Exclude<Category, "All">, string> = {
+  Image: "[--tool-accent:#c0619a]",
+  Video: "[--tool-accent:#7b68d6]",
+  Audio: "[--tool-accent:#2e9b8c]",
   "Scan & Workflow": "[--tool-accent:#3996a2]",
   "Page Management": "[--tool-accent:#c58b3b]",
   "Edit & Annotate": "[--tool-accent:#dd626c]",
@@ -112,7 +120,16 @@ const categoryAccent: Record<Exclude<Category, "All">, string> = {
 
 const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
 
-const professionalTools: { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }[] = [
+type HomeTool = { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }
+
+// The working Image, Video and Audio tools, straight from the registry, so the home lists them as they're added.
+const studioCategory = { image: "Image", video: "Video", audio: "Audio" } as const
+const studioToolsOnHome: HomeTool[] = (["image", "video", "audio"] as const).flatMap((studio) =>
+  studioTools(studio).map((tool) => ({ name: tool.name, description: tool.description, category: studioCategory[studio], href: tool.route!, icon: registryIcons[tool.icon] })),
+)
+
+const professionalTools: HomeTool[] = [
+  ...studioToolsOnHome,
   // Scan & Workflow
   { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & Workflow", href: "/tools/scan-document", icon: PiScan },
   { name: "OCR PDF", description: "Make scanned PDFs searchable and copy their text.", category: "Scan & Workflow", href: "/tools/ocr-pdf", icon: PiTextT },
@@ -208,23 +225,23 @@ export function DashboardContent() {
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
         <section aria-labelledby="dashboard-heading">
           <h1 id="dashboard-heading" className="max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
-            Your PDFs,
+            Your files,
             <br />
             <span className="dashboard-title-accent">finally simple.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            Edit, sign, merge, split, compress and convert PDFs, plus GST invoices and filing prep, without uploading a thing. No accounts, no watermarks, no surprises.
+            Edit PDFs, photos, video and audio right in your browser: sign, convert, compress, trim, caption and more, without uploading a thing. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
             <PiMagnifyingGlass className="size-[19px] shrink-0" aria-hidden="true" />
-            <span className="sr-only">Search PDF tools</span>
+            <span className="sr-only">Search tools</span>
             <input
               ref={searchRef}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="What do you want to do with your PDF?"
+              placeholder="What do you want to do?"
               className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
             />
             <kbd className="hidden rounded-md border border-border bg-background/40 px-2 py-1 text-[10px] leading-none text-muted-foreground sm:block">CTRL K</kbd>
@@ -327,13 +344,13 @@ export function DashboardContent() {
               <span className="inline-block size-1.5 rounded-full bg-primary" aria-hidden="true" />
               <span>Full Toolkit</span>
               <span aria-hidden="true">·</span>
-              <span>67 Tools</span>
+              <span>{professionalTools.filter((tool) => !tool.planned).length} Tools</span>
             </div>
             <h2 id="professional-tools-heading" className="mt-2.5 text-[28px] sm:text-[32px] font-semibold tracking-[-0.04em] text-foreground">
-              Professional PDF Tools
+              Every tool
             </h2>
             <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-              All-in-one free PDF toolkit. 67 tools, no watermark, no sign-up, works offline.
+              PDF, image, video and audio tools in one place. No watermark, no sign-up, and nothing is uploaded.
             </p>
           </div>
 
@@ -342,7 +359,7 @@ export function DashboardContent() {
             <div
               className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none] sm:[-webkit-mask-image:none]"
               role="tablist"
-              aria-label="PDF tool categories"
+              aria-label="Tool categories"
             >
               {categories.map((category) => {
                 const isSelected = activeCategory === category
