@@ -5,20 +5,16 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   PiArrowRight,
-  PiBookOpen as BookOpen,
   PiCaretDown as ChevronDown,
   PiClockCounterClockwise as Clock3,
-  PiHandHeart as HandHeart,
   PiHouse,
-  PiInfo as Info,
   PiMagnifyingGlass as Search,
-  PiMegaphone as Megaphone,
   PiStar as Star,
 } from "react-icons/pi"
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { useActiveStudio } from "@/components/workspace/studio-rail"
-import { BRAND, getStudio, searchTools, studioCategories, studios, studioTools, tools, type Category, type StudioId, type Tool } from "@/lib/registry"
+import { BRAND, getStudio, searchTools, studioCategories, studios, studioTools, type Category, type StudioId, type Tool } from "@/lib/registry"
 
 const linkClassName =
   "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
@@ -30,18 +26,11 @@ const childLinkClassName =
   "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
 
 const headingClassName = "mt-3 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]"
-// Divides one section of the list from the next.
-const dividerClassName = "mx-1.5 mt-3 h-px bg-border/70"
 
 const workspaceLinks = [
   { title: "Home", href: "/dashboard", icon: PiHouse },
   { title: "Recent files", href: "/recent-files", icon: Clock3 },
   { title: "Starred", href: "/starred", icon: Star },
-]
-
-const resources = [
-  { title: "Technical Blog", href: "/technical-blog", icon: BookOpen },
-  { title: `About ${BRAND.name}`, href: "/about", icon: Info },
 ]
 
 type Group = { category: Category; tools: Tool[]; working: number }
@@ -245,35 +234,6 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
               </>
             )}
 
-            <div className={dividerClassName} aria-hidden="true" />
-            <div className={headingClassName}>Resources</div>
-            <ul className="flex w-full min-w-0 flex-col gap-1">
-              {resources.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} onClick={handleNavigate} data-active={pathname === item.href} aria-current={pathname === item.href ? "page" : undefined} className={linkClassName}>
-                    <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.title}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className={dividerClassName} aria-hidden="true" />
-            <div className={headingClassName}>Support</div>
-            <ul className="flex w-full min-w-0 flex-col gap-1">
-              <li>
-                <Link href="/sponsor" onClick={handleNavigate} data-active={pathname === "/sponsor"} aria-current={pathname === "/sponsor" ? "page" : undefined} className={linkClassName}>
-                  <Megaphone className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Sponsor a slot</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/donate" onClick={handleNavigate} data-active={pathname === "/donate"} aria-current={pathname === "/donate" ? "page" : undefined} className={`${linkClassName} text-destructive hover:bg-destructive/10 hover:text-destructive`}>
-                  <HandHeart className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Donate</span>
-                </Link>
-              </li>
-            </ul>
-            <p className="px-1.5 pt-4 pb-3 text-[10px] leading-4 text-muted-foreground/70">{tools.filter((tool) => tool.status === "available").length} tools that work today, all open source.</p>
           </nav>
         </div>
 
