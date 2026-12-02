@@ -5,7 +5,33 @@ function createPdfWorker() {
   return new Worker(new URL("../../../workers/pdf-transform.worker.ts", import.meta.url), { type: "module", name: "hell-yeah-pdf" })
 }
 
-type PendingJob = { request: PdfJobRequest; reject: (error: DocumentJobError) => void; cleanup: () => void }
+let prefetched = false
+
+/**
+ * Loads the worker's code once while the page is idle, then stops that worker, so the first real job doesn't
+ * wait for it to download. Jobs still get a fresh worker each; none is left running.
+ */
+export function prefetchPdfWorker() {
+  if (prefetched || typeof window === "undefined" || typeof Worker === "undefined") return
+  prefetched = true
+  const start = () => {
+    let worker: Worker
+    try { worker = createPdfWorker() } catch { return }
+    const stop = () => { clearTimeout(timer); worker.terminate() }
+    const timer = setTimeout(stop, 15_000)
+    // An empty message is answered with "invalid-request" once the engine code has loaded and run.
+    worker.addEventListener("message", stop, { once: true })
+    worker.addEventListener("error", stop, { once: true })
+    worker.postMessage(null)
+  }
+  if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 3_000 })
+  else setTimeout(start, 1_000)
+}
+
+// Only tool pages that run PDF jobs import this module, so this warms the worker exactly where it will be used.
+prefetchPdfWorker()
+
+type PendingJob ={ request: PdfJobRequest; reject: (error: DocumentJobError) => void; cleanup: () => void }
 
 export class PdfWorkerClient {
   private pending: PendingJob | null = null
