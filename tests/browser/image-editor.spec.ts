@@ -344,3 +344,156 @@ test("stays responsive with 20 layers on a 4000×3000 photo, exports it at full 
   expectColor(decoded.pixels[1], [18, 18, 18])
   expectColor(decoded.pixels[2], [54, 54, 54])
 })
+
+/** A PNG in four flat quarters: red top left, green top right, blue bottom left, white bottom right. */
+async function quarters(page: Page, width: number, height: number) {
+  const base64 = await page.evaluate(async ({ width, height }) => {
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext("2d")!
+    const colours = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+    colours.forEach((colour, index) => {
+      context.fillStyle = colour
+      context.fillRect((index % 2) * (width / 2), Math.floor(index / 2) * (height / 2), width / 2, height / 2)
+    })
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())
+    let binary = ""
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+    return btoa(binary)
+  }, { width, height })
+  return Buffer.from(base64, "base64")
+}
+
+/** Every pixel of an exported PNG, as rgba rows. */
+async function allPixels(page: Page, bytes: Uint8Array) {
+  return page.evaluate(async (base64) => {
+    const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([data]))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext("2d")!
+    context.drawImage(bitmap, 0, 0)
+    return { width: bitmap.width, height: bitmap.height, data: [...context.getImageData(0, 0, bitmap.width, bitmap.height).data] }
+  }, Buffer.from(bytes).toString("base64"))
+}
+
+const GREEN = [0, 255, 0, 255]
+const WHITE = [255, 255, 255, 255]
+const CLEAR = [0, 0, 0, 0]
+
+test("crop an image layer without losing it, crop the canvas to it, export exact pixels, undo, and keep it through a project file", async ({ page }) => {
+  await page.goto("/tools/image-editor")
+  await hydrated(page, "Choose an image to start from")
+  await page.locator('input[aria-label="Choose an image to start from"]').setInputFiles({ name: "quarters.png", mimeType: "image/png", buffer: await quarters(page, 400, 200) })
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 400 × 200")
+  const panel = properties(page)
+  const field = (label: string) => panel.getByLabel(label, { exact: true })
+
+  // Keep the right half's middle: image pixels x 200–399, y 50–149. The kept part stays where it was.
+  await field("Crop left").fill("200")
+  await expect(field("Crop width")).toHaveValue("200")
+  await field("Crop top").fill("50")
+  await field("Crop height").fill("100")
+  await expect(field("X")).toHaveValue("200")
+  await expect(field("Y")).toHaveValue("50")
+  await expect(field("Width")).toHaveValue("200")
+  await expect(field("Height")).toHaveValue("100")
+  await expect.poll(() => previewPixel(page, [100, 100])).not.toEqual([255, 0, 0])
+
+  // The whole canvas, exported: only the kept part is drawn, to the pixel.
+  const wide = await allPixels(page, (await exportImage(page, "PNG", "1×")).bytes)
+  expect([wide.width, wide.height]).toEqual([400, 200])
+  const at = (image: { width: number; data: number[] }, x: number, y: number) => image.data.slice((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)
+  expect(at(wide, 200, 50)).toEqual(GREEN)
+  expect(at(wide, 399, 99)).toEqual(GREEN)
+  expect(at(wide, 200, 100)).toEqual(WHITE)
+  expect(at(wide, 399, 149)).toEqual(WHITE)
+  for (const [x, y] of [[199, 50], [200, 49], [200, 150], [100, 100], [0, 0]]) expect(at(wide, x, y), `${x},${y}`).toEqual(CLEAR)
+
+  // Crop the canvas to the layer: 200 × 100, every pixel green above white.
+  await page.getByRole("button", { name: "Crop canvas to selection" }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 200 × 100")
+  await expect(field("X")).toHaveValue("0")
+  await expect(field("Y")).toHaveValue("0")
+  const exact = async () => {
+    const image = await allPixels(page, (await exportImage(page, "PNG", "1×")).bytes)
+    expect([image.width, image.height]).toEqual([200, 100])
+    for (let y = 0; y < 100; y++) {
+      for (let x = 0; x < 200; x++) {
+        const pixel = at(image, x, y)
+        const want = y < 50 ? GREEN : WHITE
+        if (pixel.some((value, channel) => value !== want[channel])) throw new Error(`pixel ${x},${y} is ${pixel}, not ${want}`)
+      }
+    }
+  }
+  await exact()
+
+  // Crop on the canvas with a handle: the right edge 50 document pixels in is 50 image pixels at this scale.
+  await panel.getByRole("button", { name: "Crop on canvas" }).click()
+  await expect(panel.getByRole("button", { name: "Done cropping" })).toHaveAttribute("aria-pressed", "true")
+  const handle = (await page.locator('[data-crop-handle="e"]').boundingBox())!
+  const zoom = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-zoom"))
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + handle.width / 2 - 50 * zoom, handle.y + handle.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect(field("Crop width")).toHaveValue("150")
+  await expect(field("Width")).toHaveValue("150")
+  await expect(field("X")).toHaveValue("0")
+  // The cut-away part stays on the image: the overlay shows the whole image while cropping.
+  await expect(page.locator("[data-crop]")).toBeVisible()
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("Enter")
+  await expect(page.locator("[data-crop]")).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: "Crop on canvas" })).toHaveAttribute("aria-pressed", "false")
+
+  // Undo: the handle drag, then the canvas crop, then the three crop fields.
+  await page.keyboard.press("Control+z")
+  await expect(field("Crop width")).toHaveValue("200")
+  await page.keyboard.press("Control+z")
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 400 × 200")
+  for (let step = 0; step < 3; step++) await page.keyboard.press("Control+z")
+  await expect(field("Crop left")).toHaveValue("0")
+  await expect(field("Crop width")).toHaveValue("400")
+  await expect(field("Crop height")).toHaveValue("200")
+  await expect(field("Width")).toHaveValue("400")
+  await expect.poll(() => previewPixel(page, [100, 50])).toEqual([255, 0, 0])
+  for (let step = 0; step < 4; step++) await page.keyboard.press("Control+Shift+z")
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 200 × 100")
+  await expect(field("Crop width")).toHaveValue("200")
+
+  // Through a project file (format 2), the crop and the canvas come back exactly.
+  const project = await download(page, () => page.getByRole("button", { name: "Save project" }).click())
+  const { default: JSZip } = await import("jszip")
+  const json = JSON.parse(await (await JSZip.loadAsync(project.bytes)).file("project.json")!.async("string"))
+  expect(json.version).toBe(2)
+  expect(json.document.layers[0].crop).toEqual({ x: 200, y: 50, width: 200, height: 100 })
+  await page.getByRole("button", { name: "New design" }).click()
+  await page.getByRole("button", { name: /Square post/ }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("Square post · 1080 × 1080")
+  await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "quarters.hyimage", mimeType: "application/zip", buffer: Buffer.from(project.bytes) })
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 200 × 100")
+  await rows(page).first().click()
+  await expect(field("Crop left")).toHaveValue("200")
+  await expect(field("Crop top")).toHaveValue("50")
+  await exact()
+  // Moving the crop up shows rows that were cut away: nothing was thrown out.
+  await field("Crop top").fill("0")
+  await expect(field("Crop height")).toHaveValue("100")
+  await expect(field("Y")).toHaveValue("-50")
+
+  // Double-clicking an image starts cropping; Escape finishes.
+  const box = (await page.getByTestId("editor-canvas").boundingBox())!
+  const panX = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-pan-x"))
+  const panY = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-pan-y"))
+  const now = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-zoom"))
+  await page.mouse.dblclick(box.x + panX + 100 * now, box.y + panY + 30 * now)
+  await expect(page.locator("[data-crop]")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("[data-crop]")).toHaveCount(0)
+
+  // Fit the canvas around every visible layer: a rectangle out to the right grows it.
+  await page.getByRole("button", { name: "Rectangle", exact: true }).click()
+  await field("X").fill("250")
+  await field("Y").fill("10")
+  await page.getByRole("button", { name: "Fit canvas to layers" }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("quarters · 290 × 100")
+})

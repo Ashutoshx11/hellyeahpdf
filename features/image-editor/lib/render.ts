@@ -4,7 +4,8 @@
  * original file on export). The caller sets the base transform: document pixels → device pixels.
  */
 
-import type { BlendMode, EditorDocument, ImageLayer, Layer, ShapeLayer, TextLayer } from "../model/document.ts"
+import { cropOf } from "../model/crop.ts"
+import type { AssetInfo, BlendMode, EditorDocument, ImageLayer, Layer, ShapeLayer, TextLayer } from "../model/document.ts"
 import { adjustPixels, blurPixels, canvasFilter, colorFilter, isNeutral } from "../model/filters.ts"
 import { canvasFont, lineAdvance, wrapText } from "../model/text.ts"
 
@@ -63,44 +64,54 @@ export function renderDocument(context: Context2D, doc: EditorDocument, sourceFo
     context.translate(layer.x + layer.width / 2, layer.y + layer.height / 2)
     if (layer.rotation) context.rotate((layer.rotation * Math.PI) / 180)
     if (layer.flipX || layer.flipY) context.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1)
-    drawLayer(context, layer, sourceFor, scale)
+    drawLayer(context, layer, sourceFor, scale, doc.assets)
     context.restore()
   }
 }
 
-function drawLayer(context: Context2D, layer: Layer, sourceFor: SourceFor, scale: number) {
-  if (layer.type === "image") return drawImage(context, layer, sourceFor, scale)
+function drawLayer(context: Context2D, layer: Layer, sourceFor: SourceFor, scale: number, assets: Record<string, AssetInfo>) {
+  if (layer.type === "image") return drawImage(context, layer, sourceFor, scale, assets[layer.assetId])
   if (layer.type === "text") return drawText(context, layer)
   return drawShape(context, layer)
 }
 
-function drawImage(context: Context2D, layer: ImageLayer, sourceFor: SourceFor, scale: number) {
+function drawImage(context: Context2D, layer: ImageLayer, sourceFor: SourceFor, scale: number, asset: AssetInfo | undefined) {
   const source = sourceFor(layer)
   if (!source) return
   const { width: w, height: h } = layer
+  // The crop is in the original's pixels; the bitmap drawn may be a smaller preview of it.
+  const crop = layer.crop && asset ? cropOf(layer, asset) : null
+  const kx = asset ? source.width / asset.width : 1
+  const ky = asset ? source.height / asset.height : 1
+  const part = crop ? { x: crop.x * kx, y: crop.y * ky, width: crop.width * kx, height: crop.height * ky } : { x: 0, y: 0, width: source.width, height: source.height }
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = "high"
   if (isNeutral(layer.adjustments)) {
-    context.drawImage(source.image, -w / 2, -h / 2, w, h)
+    context.drawImage(source.image, part.x, part.y, part.width, part.height, -w / 2, -h / 2, w, h)
     return
   }
   if (canvasFiltersWork()) {
     context.filter = canvasFilter(layer.adjustments, layer.adjustments.blur * scale)
-    context.drawImage(source.image, -w / 2, -h / 2, w, h)
+    context.drawImage(source.image, part.x, part.y, part.width, part.height, -w / 2, -h / 2, w, h)
     context.filter = "none"
     return
   }
-  // No canvas filters: the same adjustments done on the pixels, cached per bitmap and settings.
-  const adjusted = adjustedCopy(source, layer)
+  // No canvas filters: the same adjustments done on the pixels, cached per bitmap and settings. Uncropped, the
+  // blur's spill around the edges is drawn too; cropped, the part is cut from the blurred copy.
+  const adjusted = adjustedCopy(source, layer, part.width / w)
+  if (crop) {
+    context.drawImage(adjusted.canvas, adjusted.pad + part.x, adjusted.pad + part.y, part.width, part.height, -w / 2, -h / 2, w, h)
+    return
+  }
   const unit = w / source.width
   context.drawImage(adjusted.canvas, -w / 2 - adjusted.pad * unit, -h / 2 - adjusted.pad * (h / source.height), w + adjusted.pad * 2 * unit, h + adjusted.pad * 2 * (h / source.height))
 }
 
 const adjustedCache = new WeakMap<object, { key: string; canvas: OffscreenCanvas | HTMLCanvasElement; pad: number }>()
 
-function adjustedCopy(source: ImageSource, layer: ImageLayer) {
+function adjustedCopy(source: ImageSource, layer: ImageLayer, bitmapPerLayerPixel: number) {
   // Blur is in layer pixels; on the bitmap it's scaled by how much the bitmap is shrunk or stretched.
-  const sigma = Math.round(layer.adjustments.blur * (source.width / layer.width) * 10) / 10
+  const sigma = Math.round(layer.adjustments.blur * bitmapPerLayerPixel * 10) / 10
   const key = `${colorFilter(layer.adjustments).join(" ")}|${sigma}`
   const cached = adjustedCache.get(source.image as object)
   if (cached?.key === key) return cached

@@ -22,6 +22,8 @@ export function useEditor() {
   const [history, setHistory] = React.useState<History<EditorDocument> | null>(null)
   const [draft, setDraft] = React.useState<EditorDocument | null>(null)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
+  // The image layer being cropped on the canvas, if any.
+  const [cropId, setCropId] = React.useState<string | null>(null)
   const [phase, setPhase] = React.useState<"loading" | "start" | "editing">("loading")
   const [assetsVersion, setAssetsVersion] = React.useState(0)
   const [fontsVersion, setFontsVersion] = React.useState(0)
@@ -31,6 +33,7 @@ export function useEditor() {
 
   const doc = draft ?? history?.present ?? null
   const selected = doc && selectedId ? doc.layers.find((layer) => layer.id === selectedId) : undefined
+  const cropping = selected && selected.id === cropId && selected.type === "image" && !selected.locked && selected.visible ? selected : undefined
 
   React.useEffect(() => assets.subscribe(() => setAssetsVersion((version) => version + 1)), [assets])
 
@@ -97,8 +100,17 @@ export function useEditor() {
     setDraft(null)
     setHistory(createHistory(fitTextHeights(next)))
     setSelectedId(select)
+    setCropId(null)
     setPhase("editing")
   }, [assets])
+
+  /** Selecting another layer (or none) ends cropping. */
+  const select = React.useCallback((id: string | null) => {
+    setSelectedId(id)
+    setCropId((current) => (current === id ? current : null))
+  }, [])
+  const startCrop = React.useCallback((id: string) => { setSelectedId(id); setCropId(id) }, [])
+  const endCrop = React.useCallback(() => setCropId(null), [])
 
   const showStart = React.useCallback(() => setPhase("start"), [])
   const resume = React.useCallback(() => { if (history) setPhase("editing") }, [history])
@@ -110,7 +122,10 @@ export function useEditor() {
     phase,
     selected,
     selectedId: selected ? selectedId : null,
-    select: setSelectedId,
+    select,
+    cropping,
+    startCrop,
+    endCrop,
     commit,
     preview,
     cancelPreview,

@@ -5,7 +5,8 @@ import { Maximize, Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { duplicateLayer, findLayer, removeLayer, updateLayer, type EditorDocument, type Layer } from "../model/document"
+import { boxForCrop, cropLayer, cropOf, dragCropHandle, fullFrame, imageHandle, imagePoint, moveCrop, type Frame } from "../model/crop"
+import { duplicateLayer, findLayer, removeLayer, updateLayer, type EditorDocument, type ImageLayer, type Layer } from "../model/document"
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -15,6 +16,7 @@ import {
   handlePoint,
   handlesFor,
   hitTest,
+  hitsLayer,
   resizeLayer,
   rotateLayer,
   screenToDocument,
@@ -36,6 +38,8 @@ type Drag =
   | { kind: "rotate"; base: EditorDocument; layer: Layer; origin: Point }
   | { kind: "pan"; view: View; origin: Point }
   | { kind: "pinch"; view: View; distance: number; middle: Point }
+  | { kind: "crop"; base: EditorDocument; layer: ImageLayer; frame: Frame; handle: Handle }
+  | { kind: "crop-move"; base: EditorDocument; layer: ImageLayer; frame: Frame; origin: Point }
 
 const SNAP_PX = 6
 /** Room kept for the zoom controls when fitting. */
@@ -77,7 +81,16 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
   const dark = React.useSyncExternalStore(subscribeToTheme, isDark, () => false)
   const dragRef = React.useRef<Drag | null>(null)
   const pointers = React.useRef(new Map<number, Point>())
-  const { selected, assetsVersion } = editor
+  const { selected, assetsVersion, cropping } = editor
+  const cropAsset = cropping ? doc.assets[cropping.assetId] : undefined
+  // While cropping, the whole image is drawn (the part cut away is dimmed by the overlay).
+  const cropFrame = cropping && cropAsset ? fullFrame(cropping, cropAsset) : null
+  const drawn = React.useMemo(
+    () => (cropping && cropFrame ? updateLayer(doc, cropping.id, { x: cropFrame.x, y: cropFrame.y, width: cropFrame.width, height: cropFrame.height, crop: undefined }) : doc),
+    // The frame follows from the layer, which is part of the document.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [doc, cropping?.id],
+  )
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1)
 
   // Follow the box's size (the sidebar can be resized, hidden or the window changed).
@@ -140,12 +153,12 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       sheet.beginPath()
       sheet.rect(0, 0, doc.width, doc.height)
       sheet.clip()
-      renderDocument(sheet, doc, (layer) => assets.preview(layer.assetId))
+      renderDocument(sheet, drawn, (layer) => assets.preview(layer.assetId))
       sheet.restore()
       context.drawImage(composite, 0, 0)
     })
     return () => cancelAnimationFrame(frame)
-  }, [doc, view, size, dpr, dark, assets, assetsVersion])
+  }, [doc, drawn, view, size, dpr, dark, assets, assetsVersion])
 
   // Redraw when a web font finishes loading.
   const [, setFontTick] = React.useState(0)
@@ -201,6 +214,19 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
 
     const handle = (event.target as Element).closest?.("[data-handle]")?.getAttribute("data-handle")
     const at = screenToDocument(view, point)
+    if (cropping && cropFrame && cropAsset && event.button === 0 && !spaceDown) {
+      const cropHandle = (event.target as Element).closest?.("[data-crop-handle]")?.getAttribute("data-crop-handle")
+      if (cropHandle) {
+        dragRef.current = { kind: "crop", base: doc, layer: cropping, frame: cropFrame, handle: cropHandle as Handle }
+        return
+      }
+      if (hitsLayer({ ...cropping, ...cropFrame } as Layer, at)) {
+        dragRef.current = { kind: "crop-move", base: doc, layer: cropping, frame: cropFrame, origin: imagePoint(cropFrame, cropAsset, cropping, at) }
+        return
+      }
+      // A press outside the image finishes cropping, then acts as usual.
+      editor.endCrop()
+    }
     if (handle && selected && !selected.locked) {
       dragRef.current = handle === "rotate"
         ? { kind: "rotate", base: doc, layer: selected, origin: at }
@@ -259,6 +285,15 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       editor.preview(updateLayer(drag.base, drag.layer.id, resizeLayer(drag.layer, drag.handle, at, event.shiftKey)))
     } else if (drag.kind === "rotate") {
       editor.preview(updateLayer(drag.base, drag.layer.id, { rotation: rotateLayer(drag.layer, drag.origin, at, event.shiftKey) }))
+    } else if (drag.kind === "crop" || drag.kind === "crop-move") {
+      const asset = drag.base.assets[drag.layer.assetId]
+      if (!asset) return
+      const start = cropOf(drag.layer, asset)
+      const pointer = imagePoint(drag.frame, asset, drag.layer, at)
+      const crop = drag.kind === "crop"
+        ? dragCropHandle(start, imageHandle(drag.handle, drag.layer), pointer, asset, event.shiftKey)
+        : moveCrop(start, pointer.x - drag.origin.x, pointer.y - drag.origin.y, asset)
+      editor.preview(updateLayer(drag.base, drag.layer.id, { ...boxForCrop(drag.frame, asset, crop, drag.layer), crop: cropLayer(drag.layer, asset, crop).crop }))
     }
   }
 
@@ -300,6 +335,9 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       event.preventDefault()
       editor.commit((current) => removeLayer(current, layer.id))
       editor.select(null)
+    } else if ((event.key === "Escape" || event.key === "Enter") && cropping) {
+      event.preventDefault()
+      editor.endCrop()
     } else if (event.key === "Escape") {
       editor.select(null)
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && layer) {
@@ -317,7 +355,7 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
   const shown = selected ? findLayer(doc, selected.id) : undefined
   const outline = shown ? corners(shown).map((point) => documentToScreen(view, point)) : null
   const percent = Math.round(view.zoom * 100)
-  const label = `Design canvas, ${doc.width} by ${doc.height} pixels. ${shown ? shown.locked ? `${shown.name} selected (locked).` : `${shown.name} selected. Arrow keys move it (Shift for 10 px), Delete removes it.` : "Click a layer to select it."}`
+  const label = `Design canvas, ${doc.width} by ${doc.height} pixels. ${cropping ? `Cropping ${cropping.name}: drag the handles, or drag inside to move the crop. Enter or Escape finishes.` : shown ? shown.locked ? `${shown.name} selected (locked).` : `${shown.name} selected. Arrow keys move it (Shift for 10 px), Delete removes it.` : "Click a layer to select it."}`
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -338,6 +376,8 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
         onDoubleClick={(event) => {
           const hit = hitTest(doc, screenToDocument(view, local(event)), 4 / view.zoom)
           if (hit?.type === "text") { editor.select(hit.id); onEditText() }
+          else if (cropping) editor.endCrop()
+          else if (hit?.type === "image") editor.startCrop(hit.id)
         }}
         onContextMenu={(event) => event.preventDefault()}
         className={cn(
@@ -358,7 +398,8 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
           <rect x={docRect.tl.x - 0.5} y={docRect.tl.y - 0.5} width={docRect.br.x - docRect.tl.x + 1} height={docRect.br.y - docRect.tl.y + 1} fill="none" className="stroke-border" strokeWidth={1} />
           {guides.x !== null && <line x1={documentToScreen(view, { x: guides.x, y: 0 }).x} x2={documentToScreen(view, { x: guides.x, y: 0 }).x} y1={docRect.tl.y} y2={docRect.br.y} stroke="#ec4899" strokeWidth={1} data-guide="x" />}
           {guides.y !== null && <line y1={documentToScreen(view, { x: 0, y: guides.y }).y} y2={documentToScreen(view, { x: 0, y: guides.y }).y} x1={docRect.tl.x} x2={docRect.br.x} stroke="#ec4899" strokeWidth={1} data-guide="y" />}
-          {shown && outline && (
+          {cropping && cropFrame && <CropOverlay layer={cropping} frame={cropFrame} view={view} />}
+          {shown && outline && !cropping && (
             <g data-selection={shown.id}>
               <polygon points={outline.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#0ea5e9" strokeWidth={1.5} strokeDasharray={shown.locked ? "4 3" : undefined} />
               {!shown.locked && <SelectionHandles layer={shown} view={view} />}
@@ -419,6 +460,36 @@ function SelectionHandles({ layer, view }: { layer: Layer; view: View }) {
         )
       })}
     </>
+  )
+}
+
+/** The crop on the canvas: the cut-away part of the image dimmed, the kept part outlined, with eight handles. */
+function CropOverlay({ layer, frame, view }: { layer: ImageLayer; frame: Frame; view: View }) {
+  const path = (points: Point[]) => `M${points.map((point) => { const screen = documentToScreen(view, point); return `${screen.x},${screen.y}` }).join("L")}Z`
+  const whole = path(corners({ ...frame }))
+  const kept = corners(layer)
+  const thirds = [1 / 3, 2 / 3].flatMap((share) => [
+    [toDocument(layer, { x: layer.width * (share - 0.5), y: -layer.height / 2 }), toDocument(layer, { x: layer.width * (share - 0.5), y: layer.height / 2 })],
+    [toDocument(layer, { x: -layer.width / 2, y: layer.height * (share - 0.5) }), toDocument(layer, { x: layer.width / 2, y: layer.height * (share - 0.5) })],
+  ].map(([a, b]) => [documentToScreen(view, a), documentToScreen(view, b)]))
+  return (
+    <g data-crop={layer.id}>
+      <path d={`${whole} ${path(kept)}`} fillRule="evenodd" fill="rgba(0, 0, 0, 0.55)" />
+      {thirds.map(([a, b], index) => <line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgba(255, 255, 255, 0.45)" strokeWidth={1} />)}
+      <path d={path(kept)} fill="none" stroke="white" strokeWidth={1.5} />
+      <path d={whole} fill="none" stroke="#0ea5e9" strokeWidth={1} strokeDasharray="4 3" />
+      {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as Handle[]).map((handle) => {
+        const point = documentToScreen(view, toDocument(layer, handlePoint(layer, handle)))
+        const corner = handle.length === 2
+        return (
+          <g key={handle} data-crop-handle={handle} className="pointer-events-auto" style={{ cursor: cursorFor(handle, layer.rotation) }}>
+            <rect x={point.x - 12} y={point.y - 12} width={24} height={24} fill="transparent" />
+            <rect x={point.x - (corner ? 6 : 5)} y={point.y - (corner ? 6 : 3)} width={corner ? 12 : 10} height={corner ? 12 : 6} rx={1.5} fill="white" stroke="#0f172a" strokeWidth={1.5}
+              transform={`rotate(${layer.rotation + (handle === "e" || handle === "w" ? 90 : 0)} ${point.x} ${point.y})`} />
+          </g>
+        )
+      })}
+    </g>
   )
 }
 

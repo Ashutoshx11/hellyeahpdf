@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Crop as CropIcon, FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-react"
 
 import {
   ADJUSTMENT_LIMITS,
@@ -18,6 +18,7 @@ import {
   type ShapeLayer,
   type TextLayer,
 } from "../model/document"
+import { cropLayer, cropOf, type Crop } from "../model/crop"
 import { isNeutral } from "../model/filters"
 import { FONTS } from "../model/text"
 import type { Editor } from "../hooks/use-editor"
@@ -68,6 +69,7 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
         </fieldset>
         {layer.locked && <p className="text-[10px] leading-4 text-muted-foreground">Locked: unlock it in the layer list to move or resize it.</p>}
       </Section>
+      {layer.type === "image" && doc.assets[layer.assetId] && <CropProperties layer={layer} editor={editor} set={set} />}
       {layer.type === "image" && <ImageProperties layer={layer} set={set} />}
       {layer.type === "text" && <TextProperties layer={layer} set={set} textRef={textRef} />}
       {layer.type === "shape" && <ShapeProperties layer={layer} set={set} />}
@@ -76,6 +78,41 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
 }
 
 type Setter = (patch: LayerPatch, key?: string) => void
+
+const CROP_FIELDS: { key: keyof Crop; label: string }[] = [
+  { key: "x", label: "Crop left" },
+  { key: "y", label: "Crop top" },
+  { key: "width", label: "Crop width" },
+  { key: "height", label: "Crop height" },
+]
+
+/** The crop in the image's own pixels, the button that crops on the canvas, and a reset. Nothing is cut away. */
+function CropProperties({ layer, editor, set }: { layer: ImageLayer; editor: Editor; set: Setter }) {
+  const asset = editor.doc!.assets[layer.assetId]
+  const crop = cropOf(layer, asset)
+  const active = editor.cropping?.id === layer.id
+  return (
+    <Section
+      title="Crop"
+      action={<IconButton label="Reset crop" disabled={!layer.crop || layer.locked} className="size-7" onClick={() => set(cropLayer(layer, asset, { x: 0, y: 0, width: asset.width, height: asset.height }))}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
+    >
+      <fieldset disabled={layer.locked || !layer.visible} className="space-y-3 disabled:opacity-50">
+        <button type="button" aria-pressed={active} onClick={() => (active ? editor.endCrop() : editor.startCrop(layer.id))}
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary/50 aria-pressed:bg-primary/10">
+          <CropIcon className="size-3.5" aria-hidden="true" /> {active ? "Done cropping" : "Crop on canvas"}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {CROP_FIELDS.map((field) => (
+            <NumberInput key={field.key} label={field.label} value={crop[field.key]} min={field.key === "x" || field.key === "y" ? 0 : 1}
+              max={field.key === "x" || field.key === "width" ? asset.width : asset.height} suffix="px"
+              onChange={(value) => set(cropLayer(layer, asset, { [field.key]: value }), `crop-${field.key}`)} />
+          ))}
+        </div>
+      </fieldset>
+      <p className="text-[10px] leading-4 text-muted-foreground">In the image’s own pixels ({asset.width} × {asset.height}). The whole image is kept, so a crop can be widened again. Double-click an image to crop it.</p>
+    </Section>
+  )
+}
 
 function ImageProperties({ layer, set }: { layer: ImageLayer; set: Setter }) {
   const adjust = (key: keyof Adjustments, value: number) => set({ adjustments: { ...layer.adjustments, [key]: value } }, `adjust-${key}`)

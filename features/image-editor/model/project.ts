@@ -3,7 +3,8 @@
  * are dropped, and a broken file is refused with a reason instead of opening half a design.
  *
  * Project file format (`.hyimage`, see docs/image-editor.md): a ZIP with
- *   project.json      { "format": "hellyeah-image-editor", "version": 1, "document": EditorDocument }
+ *   project.json      { "format": "hellyeah-image-editor", "version": 2, "document": EditorDocument }
+ * Version 1 files (before crops) open as they are.
  *   assets/<assetId>  the original bytes of each image, typed by document.assets[assetId].type
  */
 
@@ -23,6 +24,7 @@ import {
   type FontId,
   type Layer,
 } from "./document.ts"
+import { cleanCrop, isFullCrop } from "./crop.ts"
 import { FONTS } from "./text.ts"
 
 export const PROJECT_FORMAT = "hellyeah-image-editor"
@@ -46,6 +48,9 @@ const color = (value: unknown, fallback: string) => (isHexColor(value) ? value.t
 const ID = /^[a-z0-9-]{1,64}$/i
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/avif"])
 
+/** Formats this editor opens: 1 (no crops) and 2. Both read the same way; a crop is simply absent in 1. */
+export const PROJECT_VERSIONS = [1, DOCUMENT_VERSION]
+
 export function serializeProject(doc: EditorDocument): string {
   return JSON.stringify({ format: PROJECT_FORMAT, version: DOCUMENT_VERSION, document: doc })
 }
@@ -55,7 +60,11 @@ export function parseProject(json: string): EditorDocument {
   let value: unknown
   try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t an Image Editor project: project.json isn’t valid JSON.") }
   if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t an Image Editor project.")
-  if (value.version !== DOCUMENT_VERSION) throw new ProjectError(`This project was saved by a newer version of the editor (format ${String(value.version)}).`)
+  if (!PROJECT_VERSIONS.includes(value.version as number)) {
+    throw new ProjectError(typeof value.version === "number" && value.version > DOCUMENT_VERSION
+      ? `This project was saved by a newer version of the editor (format ${value.version}).`
+      : `This project’s format (${String(value.version)}) isn’t one this editor knows.`)
+  }
   return parseDocument(value.document)
 }
 
@@ -117,7 +126,9 @@ function parseLayer(raw: unknown, assets: Record<string, AssetInfo>): Layer | nu
     if (typeof raw.assetId !== "string" || !assets[raw.assetId]) return null
     const source = isObject(raw.adjustments) ? raw.adjustments : {}
     const adjustments = Object.fromEntries((Object.keys(NO_ADJUSTMENTS) as (keyof Adjustments)[]).map((key) => [key, clamp(finite(source[key], NO_ADJUSTMENTS[key]), ADJUSTMENT_LIMITS[key].min, ADJUSTMENT_LIMITS[key].max)])) as Adjustments
-    return { ...base, type: "image", assetId: raw.assetId, adjustments }
+    const asset = assets[raw.assetId]
+    const crop = isObject(raw.crop) ? cleanCrop(raw.crop, asset) : null
+    return { ...base, type: "image", assetId: raw.assetId, adjustments, ...(crop && !isFullCrop(crop, asset) ? { crop } : {}) }
   }
   if (raw.type === "text") {
     return {

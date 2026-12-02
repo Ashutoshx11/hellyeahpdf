@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Circle, Download, FilePlus2, FolderOpen, ImageIcon, LoaderCircle, LockKeyhole, Minus, Redo2, Save, Square, Type, Undo2, X } from "lucide-react"
+import { Circle, Crop, Download, FilePlus2, FolderOpen, Frame, ImageIcon, LoaderCircle, LockKeyhole, Minus, Redo2, Save, Square, Type, Undo2, X } from "lucide-react"
 
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -20,6 +20,7 @@ import {
   type EditorDocument,
   type ShapeKind,
 } from "../model/document"
+import { cropCanvas, layersBounds } from "../model/crop"
 import { PROJECT_EXTENSION, fileStem } from "../model/project"
 import { IMAGE_ACCEPT, imageType, measureImage } from "../lib/assets"
 import { packProject, unpackProject } from "../lib/project-file"
@@ -196,6 +197,16 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
     editor.select(layer.id)
   }
 
+  /** The canvas cut to the selected layer's bounds, or fitted around every visible layer. */
+  function fitCanvas(ids?: string[]) {
+    editor.endCrop()
+    editor.commit((current) => {
+      const rect = layersBounds(current, ids)
+      return rect ? cropCanvas(current, rect) : current
+    })
+  }
+  const hasVisible = doc.layers.some((layer) => layer.visible)
+
   async function saveProject() {
     setSaving(true)
     try {
@@ -246,6 +257,11 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <button type="button" className={tool} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
         <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        <div className="flex items-center gap-0.5" role="group" aria-label="Canvas size">
+          <button type="button" className={tool} onClick={() => editor.selected && fitCanvas([editor.selected.id])} disabled={!editor.selected} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layer"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Crop to selection</span></button>
+          <button type="button" className={tool} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Fit to layers</span></button>
+        </div>
         <div className="ml-auto flex items-center gap-0.5">
           <button type="button" className={tool} onClick={editor.showStart} title="Start a new design" aria-label="New design"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
           <button type="button" className={tool} onClick={onOpenProject} disabled={busy} title="Open a project file" aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
