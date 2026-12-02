@@ -369,10 +369,10 @@ test("leaving the page mid-batch stops its worker", async ({ page }) => {
 
 test("the Image Studio lists its working tools", async ({ page }) => {
   await page.goto("/image")
-  for (const name of ["Compress Images", "Convert Images", "Resize Images", "Crop Images", "Remove Image Metadata", "Passport Photo", "Collage Maker", "Image to SVG", "Image Editor"]) {
+  for (const name of ["Compress Images", "Convert Images", "Resize Images", "Crop Images", "Remove Image Metadata", "Passport Photo", "Collage Maker", "Image to SVG", "Image Editor", "Remove Background", "Upscale Image", "Remove Objects"]) {
     await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", /\/tools\//)
   }
-  await expect(page.getByText(/9 working tools/)).toBeVisible()
+  await expect(page.getByText(/12 working tools/)).toBeVisible()
 })
 
 test("an image tool keeps its images and results after leaving the page and after a reload", async ({ page }) => {
