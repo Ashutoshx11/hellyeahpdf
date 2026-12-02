@@ -249,3 +249,32 @@ test("the background is the colour most often on the edge, and the SVG gets a cl
   assert.ok(!svg.includes("desc="))
   assert.throws(() => finishSvg("nope", { width: 1, height: 1 }, { width: 1, height: 1 }))
 })
+
+test("tracing a red square on white gives red and white shapes, and removing the background drops the white", async () => {
+  const { traceToSvg } = await import("../../../features/image-tools/lib/trace.ts")
+  const make = () => {
+    const width = 60
+    const height = 40
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const inside = x >= 20 && x < 40 && y >= 10 && y < 30
+      data.set(inside ? [220, 20, 30, 255] : [255, 255, 255, 255], (y * width + x) * 4)
+    }
+    return { width, height, data, source: { width: 600, height: 400 } }
+  }
+  const stages: number[] = []
+  const full = traceToSvg(make(), { ...TRACE_DEFAULTS, colors: 2, smoothing: 0 }, (value) => stages.push(value))
+  assert.ok(full.svg.includes('width="600" height="400" viewBox="0 0 60 40"'))
+  assert.ok(full.svg.includes('fill="rgb(220,20,30)"'))
+  assert.ok(full.svg.includes('fill="rgb(255,255,255)"'))
+  assert.equal(full.colors, 2)
+  assert.ok(full.paths >= 2)
+  assert.equal(full.removed, undefined)
+  assert.ok(stages.every((value, index) => index === 0 || value >= stages[index - 1]), "progress only goes forward")
+
+  const cut = traceToSvg(make(), { ...TRACE_DEFAULTS, colors: 2, smoothing: 0, removeBackground: true })
+  assert.ok(cut.svg.includes('fill="rgb(220,20,30)"'))
+  assert.ok(!cut.svg.includes('fill="rgb(255,255,255)"'))
+  assert.equal(cut.removed, "rgb(255, 255, 255)")
+  assert.equal(cut.colors, 1)
+})
