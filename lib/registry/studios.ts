@@ -5,7 +5,7 @@ export const studios: Studio[] = [
     description: "Every PDF tool in one place: organise pages, edit and annotate, convert to and from PDF, and protect documents, all on this device." },
   { id: "image", name: "Image Studio", route: "/image", icon: "PiImageBroken", status: "available", tagline: "Compress, convert, resize and edit images.",
     description: "Image tools that run in your browser: compression, format conversion, resizing, cropping and cleanup." },
-  { id: "video", name: "Video Studio", route: "/video", icon: "PiFilmSlate", status: "planned", tagline: "Trim, convert, compress and caption video.",
+  { id: "video", name: "Video Studio", route: "/video", icon: "PiFilmSlate", status: "available", tagline: "Trim, convert, compress and caption video.",
     description: "Video tools for everyday edits: compress and convert, trim and merge, captions, GIFs and social formats." },
   { id: "audio", name: "Audio Studio", route: "/audio", icon: "PiWaveform", status: "planned", tagline: "Clean up, convert and transcribe audio.",
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },

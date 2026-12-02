@@ -102,6 +102,26 @@ test("the Image Studio's create tools work, each with its own page, and are no l
   assert.equal(studioForPath("/tools/image-to-svg"), "image")
 })
 
+test("the Video Studio's first tools work on the media engine, each with its own page, and the studio is open", () => {
+  const ids = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames"]
+  const video = studioTools("video")
+  assert.deepEqual(video.map((tool) => tool.id), ids)
+  for (const tool of video) {
+    assert.equal(tool.route, `/tools/${tool.id}`)
+    assert.equal(getWorkspaceRoute(tool.route!)?.kind, "tool")
+    assert.ok(tool.batch && tool.execution === "local" && tool.engine.includes("webcodecs") && tool.engine.includes("ffmpeg"), tool.id)
+  }
+  assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, 5, "listed once, not also as planned")
+  assert.equal(studios.find((studio) => studio.id === "video")?.status, "available")
+  assert.equal(getWorkspaceRoute("/video")?.planned, undefined)
+  assert.equal(searchTools("mov to mp4")[0].id, "convert-video")
+  assert.equal(searchTools("gif maker")[0].id, "video-to-gif")
+  assert.equal(searchTools("video to mp3")[0].id, "extract-audio")
+  const forClips = toolsForFiles([{ name: "a.mov", type: "video/quicktime" }, { name: "b.mkv", type: "" }]).map((tool) => tool.id)
+  for (const id of ids) assert.ok(forClips.includes(id), id)
+  assert.equal(studioForPath("/tools/extract-frames"), "video")
+})
+
 test("pages know their studio", () => {
   assert.equal(studioForPath("/tools/merge-pdfs"), "pdf")
   assert.equal(studioForPath("/tools/page-management"), "pdf")
