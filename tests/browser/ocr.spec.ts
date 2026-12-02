@@ -84,3 +84,68 @@ test("PDF to Word offers OCR for a scan and writes the recognised text", async (
   expect(words).toContain("meeting")
   expect(words).toContain("budget")
 })
+
+async function holdTransformWorker(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __holdTransform: boolean; __held: number; __releaseTransform: () => void }
+    w.__holdTransform = false
+    w.__held = 0
+    const queue: Array<() => void> = []
+    w.__releaseTransform = () => { w.__holdTransform = false; queue.splice(0).forEach((send) => send()) }
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      private held: boolean
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        this.held = options?.name === "hell-yeah-pdf"
+      }
+      postMessage(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions) {
+        const send = () => super.postMessage(message, transfer as Transferable[])
+        if (this.held && w.__holdTransform) { w.__held++; queue.push(send) } else send()
+      }
+    }
+  })
+}
+
+test("Cancel while the searchable layer is being written downloads nothing", async ({ page }) => {
+  test.setTimeout(180_000)
+  await holdTransformWorker(page)
+  const downloads: string[] = []
+  page.on("download", (file) => downloads.push(file.suggestedFilename()))
+  await page.goto("/tools/ocr-pdf")
+  await page.getByLabel("Choose a scanned PDF").setInputFiles(await scannedPdf(page, ["Quarterly invoice summary", "Payment received in full"]))
+  await expect(page.getByText("1 page")).toBeVisible()
+
+  await page.evaluate(() => { (window as unknown as { __holdTransform: boolean }).__holdTransform = true })
+  await page.getByRole("button", { name: "Make searchable" }).click()
+  await page.waitForFunction(() => (window as unknown as { __held: number }).__held === 1, undefined, { timeout: 120_000 })
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByText("Cancelled. Nothing was downloaded.")).toBeVisible({ timeout: 3_000 })
+
+  await page.evaluate(() => (window as unknown as { __releaseTransform: () => void }).__releaseTransform())
+  await page.waitForTimeout(3_000)
+  expect(downloads).toEqual([])
+  await expect(page.getByText(/words read on/)).toHaveCount(0)
+
+  const output = await download(page, () => page.getByRole("button", { name: "Make searchable" }).click())
+  expect(output.name).toBe("scan-searchable.pdf")
+})
+
+test("Cancel while the OCR engine loads stops at once", async ({ page, context }) => {
+  test.setTimeout(120_000)
+  const downloads: string[] = []
+  page.on("download", (file) => downloads.push(file.suggestedFilename()))
+  await context.route("**/tesseract/7.0.0/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 20_000))
+    await route.continue().catch(() => undefined)
+  })
+  await page.goto("/tools/ocr-pdf")
+  await page.getByLabel("Choose a scanned PDF").setInputFiles(await scannedPdf(page, ["Quarterly invoice summary"]))
+  await expect(page.getByText("1 page")).toBeVisible()
+  await page.getByRole("button", { name: "Make searchable" }).click()
+  await expect(page.getByText("Loading the OCR engine")).toBeVisible()
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByText("Cancelled. Nothing was downloaded.")).toBeVisible({ timeout: 3_000 })
+  expect(downloads).toEqual([])
+  await context.unroute("**/tesseract/7.0.0/**")
+})

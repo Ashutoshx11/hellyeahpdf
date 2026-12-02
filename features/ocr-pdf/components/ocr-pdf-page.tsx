@@ -74,6 +74,8 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
       const words = pages.reduce((sum, page) => sum + page.lines.reduce((count, line) => count + line.words.length, 0), 0)
       let pdf: Result["pdf"] = null
       let note: string | null = null
+      const cancelLayer = () => clientRef.current?.cancel()
+      abort.signal.addEventListener("abort", cancelLayer, { once: true })
       try {
         const response = await client().run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, operation: "pdf.add-text-layer", pages, sources: [{ id: source.id, file: source.file }] })
         if ("artifact" in response) {
@@ -84,7 +86,10 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
       } catch (caught) {
         // Text the PDF fonts can't carry still comes out as a text file.
         note = documentError(caught).message
+      } finally {
+        abort.signal.removeEventListener("abort", cancelLayer)
       }
+      if (abort.signal.aborted) throw new DOMException("Cancelled", "AbortError")
       const made: Result = { pdf, text, words, recognised: pages.length, skipped: skipped.length, note }
       setResult(made)
       if (pdf) downloadPdfArtifact(pdf.blob, pdf.fileName)
