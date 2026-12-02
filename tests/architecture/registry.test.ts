@@ -106,8 +106,8 @@ test("the Video Studio's tools work on the media engine, each with its own page,
   const convertIds = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames"]
   const editIds = ["trim-video", "merge-videos", "video-speed", "social-resize-video"]
   const ids = [...convertIds, ...editIds]
-  // Automatic Subtitles is a speech tool; it has its own test below.
-  const video = studioTools("video").filter((tool) => tool.id !== "auto-subtitles")
+  // Automatic Subtitles is a speech tool and the Video Editor a timeline; each has its own test below.
+  const video = studioTools("video").filter((tool) => tool.id !== "auto-subtitles" && tool.id !== "video-editor")
   assert.deepEqual(video.map((tool) => tool.id), ids)
   for (const tool of video) {
     assert.equal(tool.route, `/tools/${tool.id}`)
@@ -116,8 +116,6 @@ test("the Video Studio's tools work on the media engine, each with its own page,
   }
   assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, ids.length, "listed once, not also as planned")
   for (const id of editIds) assert.equal(tools.find((tool) => tool.id === id)?.category, "video-edit", id)
-  // What's still to come in the Edit category stays planned, with no page.
-  for (const id of ["video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
   assert.equal(studios.find((studio) => studio.id === "video")?.status, "available")
   assert.equal(getWorkspaceRoute("/video")?.planned, undefined)
   assert.equal(searchTools("mov to mp4")[0].id, "convert-video")
@@ -159,7 +157,7 @@ test("the speech tools work, each with its own page, and open the Audio and Vide
   const forVideo = toolsForFiles([{ name: "clip.mp4", type: "video/mp4" }]).map((tool) => tool.id)
   assert.ok(forVideo.includes("auto-subtitles") && forVideo.includes("speech-to-text"))
   // What isn't built stays planned.
-  for (const id of ["podcast-editor", "video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
+  for (const id of ["podcast-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
 })
 
 test("the Audio Studio's first tools work on the media engine, each with its own page, and the studio is open", () => {
@@ -186,6 +184,26 @@ test("the Audio Studio's first tools work on the media engine, each with its own
   assert.ok(!forRecordings.includes("remove-silence"), "one recording at a time")
   assert.ok(toolsForFiles([{ name: "talk.mp4", type: "video/mp4" }]).some((tool) => tool.id === "remove-silence"), "a video's sound")
   assert.equal(studioForPath("/tools/remove-silence"), "audio")
+})
+
+test("the Video Editor is a working timeline tool with its own page, in the Video Studio's Timeline Editor category", () => {
+  const editor = tools.filter((tool) => tool.id === "video-editor")
+  assert.equal(editor.length, 1, "listed once, not also as planned")
+  const tool = editor[0]
+  assert.equal(tool.status, "available")
+  assert.equal(tool.studio, "video")
+  assert.equal(tool.category, "video-timeline")
+  assert.equal(tool.route, "/tools/video-editor")
+  assert.equal(getWorkspaceRoute("/tools/video-editor")?.kind, "tool")
+  assert.equal(getWorkspaceRoute("/tools/video-editor")?.planned, undefined)
+  assert.ok(tool.execution === "local" && tool.engine.includes("webcodecs") && tool.requires.includes("webcodecs"))
+  assert.deepEqual(tool.outputs, ["mp4", "webm"])
+  assert.ok(studioTools("video").some((item) => item.id === "video-editor"))
+  assert.equal(studioForPath("/tools/video-editor"), "video")
+  assert.equal(searchTools("multitrack")[0].id, "video-editor")
+  assert.equal(searchTools("video editor")[0].id, "video-editor")
+  const forMix = toolsForFiles([{ name: "a.mp4", type: "video/mp4" }, { name: "song.mp3", type: "audio/mpeg" }, { name: "logo.png", type: "image/png" }]).map((item) => item.id)
+  assert.ok(forMix.includes("video-editor"))
 })
 
 test("pages know their studio", () => {

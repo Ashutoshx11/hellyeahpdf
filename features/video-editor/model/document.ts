@@ -558,7 +558,10 @@ export function clampTransform(transform: Transform): Transform {
 /** Each side 0–0.9, and at least 5% of the picture left each way. */
 export function clampCrop(crop: Crop): Crop {
   const side = (value: number) => clamp(Number.isFinite(value) ? value : 0, 0, 0.9)
-  let { left, right, top, bottom } = { left: side(crop.left), right: side(crop.right), top: side(crop.top), bottom: side(crop.bottom) }
+  const left = side(crop.left)
+  const top = side(crop.top)
+  let right = side(crop.right)
+  let bottom = side(crop.bottom)
   if (left + right > 0.95) right = Math.max(0, 0.95 - left)
   if (top + bottom > 0.95) bottom = Math.max(0, 0.95 - top)
   return { left: round(left), top: round(top), right: round(right), bottom: round(bottom) }

@@ -11,8 +11,6 @@ const AUD: FileFormat[] = ["audio"]
 
 export const plannedTools: Tool[] = [
 
-  planned("video", "video-timeline", "video-editor", "Video Editor", "Multitrack timeline with transitions and keyframes.", "PiMonitorPlay", VID, VID, ["webcodecs"], ["timeline", "editor"]),
-
   planned("audio", "audio-enhance", "podcast-editor", "Podcast Editor", "Edit episodes and make audiograms.", "PiMicrophone", AUD, ["audio", "video"], ["webcodecs"], ["audiogram", "episode"]),
 
   planned("product", "product-video", "launch-video", "Launch Video", "Cinematic product launch videos and trailers from templates.", "PiRocketLaunch", ["image", "video"], VID, ["webcodecs"], ["trailer", "announcement"]),
