@@ -102,24 +102,35 @@ test("the Image Studio's create tools work, each with its own page, and are no l
   assert.equal(studioForPath("/tools/image-to-svg"), "image")
 })
 
-test("the Video Studio's first tools work on the media engine, each with its own page, and the studio is open", () => {
-  const ids = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames"]
-  const video = studioTools("video").filter((tool) => tool.category === "video-convert")
+test("the Video Studio's tools work on the media engine, each with its own page, and the studio is open", () => {
+  const convertIds = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames"]
+  const editIds = ["trim-video", "merge-videos", "video-speed", "social-resize-video"]
+  const ids = [...convertIds, ...editIds]
+  // Automatic Subtitles is a speech tool; it has its own test below.
+  const video = studioTools("video").filter((tool) => tool.id !== "auto-subtitles")
   assert.deepEqual(video.map((tool) => tool.id), ids)
   for (const tool of video) {
     assert.equal(tool.route, `/tools/${tool.id}`)
     assert.equal(getWorkspaceRoute(tool.route!)?.kind, "tool")
     assert.ok(tool.batch && tool.execution === "local" && tool.engine.includes("webcodecs") && tool.engine.includes("ffmpeg"), tool.id)
   }
-  assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, 5, "listed once, not also as planned")
+  assert.equal(tools.filter((tool) => ids.includes(tool.id)).length, ids.length, "listed once, not also as planned")
+  for (const id of editIds) assert.equal(tools.find((tool) => tool.id === id)?.category, "video-edit", id)
+  // What's still to come in the Edit category stays planned, with no page.
+  for (const id of ["video-editor"]) assert.equal(tools.find((tool) => tool.id === id)?.status, "planned", id)
   assert.equal(studios.find((studio) => studio.id === "video")?.status, "available")
   assert.equal(getWorkspaceRoute("/video")?.planned, undefined)
   assert.equal(searchTools("mov to mp4")[0].id, "convert-video")
   assert.equal(searchTools("gif maker")[0].id, "video-to-gif")
   assert.equal(searchTools("video to mp3")[0].id, "extract-audio")
+  assert.equal(searchTools("slow motion")[0].id, "video-speed")
+  assert.equal(searchTools("instagram story")[0].id, "social-resize-video")
+  assert.equal(searchTools("stitch clips")[0].id, "merge-videos")
+  assert.ok(searchTools("crop").some((tool) => tool.id === "trim-video"))
   const forClips = toolsForFiles([{ name: "a.mov", type: "video/quicktime" }, { name: "b.mkv", type: "" }]).map((tool) => tool.id)
   for (const id of ids) assert.ok(forClips.includes(id), id)
   assert.equal(studioForPath("/tools/extract-frames"), "video")
+  assert.equal(studioForPath("/tools/merge-videos"), "video")
 })
 
 test("the speech tools work, each with its own page, and open the Audio and Video studios", () => {

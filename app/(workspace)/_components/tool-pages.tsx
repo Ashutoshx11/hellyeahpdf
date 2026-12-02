@@ -51,3 +51,7 @@ export const ExtractFramesPage = dynamic(() => import("@/features/video-tools/co
 export const SpeechToTextPage = dynamic(() => import("@/features/speech/components/speech-to-text-page").then((m) => m.SpeechToTextPage))
 export const AutoSubtitlesPage = dynamic(() => import("@/features/speech/components/auto-subtitles-page").then((m) => m.AutoSubtitlesPage))
 export const NoiseReductionPage = dynamic(() => import("@/features/speech/components/noise-reduction-page").then((m) => m.NoiseReductionPage))
+export const TrimVideoPage = dynamic(() => import("@/features/video-tools/components/trim-video-page").then((m) => m.TrimVideoPage))
+export const MergeVideosPage = dynamic(() => import("@/features/video-tools/components/merge-videos-page").then((m) => m.MergeVideosPage))
+export const VideoSpeedPage = dynamic(() => import("@/features/video-tools/components/video-speed-page").then((m) => m.VideoSpeedPage))
+export const SocialResizePage = dynamic(() => import("@/features/video-tools/components/social-resize-page").then((m) => m.SocialResizePage))

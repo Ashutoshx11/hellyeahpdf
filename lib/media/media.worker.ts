@@ -9,7 +9,10 @@ import { choosePath, sizeLimitError } from "./model/paths.ts"
 import { sniffFfmpegContainer } from "./model/sniff.ts"
 import type { MediaJob, MediaPath, MediaProbe, MediaResult, MediaStage } from "./model/types.ts"
 import type { MediaReply, MediaRequest } from "./protocol.ts"
+import { chooseEditPath } from "./model/video-edit.ts"
 import * as ffmpeg from "./worker/ffmpeg.ts"
+import * as ffmpegEdit from "./worker/ffmpeg-edit.ts"
+import * as render from "./worker/render.ts"
 import * as webcodecs from "./worker/webcodecs.ts"
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<MediaRequest>) => void) | null; postMessage: (message: MediaReply, transfer?: Transferable[]) => void }
@@ -33,6 +36,7 @@ async function runOn(path: MediaPath, file: File | null, job: MediaJob, info: Me
       : await webcodecs.encodeAudio(job.pcm, job.container, job.bitrate, work)
     return { kind: "encode-audio", blob, path }
   }
+  if (job.kind === "concat") throw new MediaJobError("Joining clips runs through runConcat.")
   if (!file || !info) throw new MediaJobError("No file was given.")
   switch (job.kind) {
     case "probe":
@@ -55,6 +59,43 @@ async function runOn(path: MediaPath, file: File | null, job: MediaJob, info: Me
       const pcm = path === "ffmpeg" ? await ffmpeg.decodeAudio(file, job.range, info, work, loading) : await webcodecs.decodeAudio(file, job.range, info.duration, work)
       return { kind: "decode-audio", pcm, path }
     }
+    case "edit": {
+      const made = path === "ffmpeg" ? await ffmpegEdit.edit(file, job, info, work, loading) : await render.edit(file, job, info, work)
+      if (path === "ffmpeg" && job.cut === "keyframe") {
+        // ffmpeg starts a copied cut on the keyframe before the start; the result's own length says where.
+        const out = await webcodecs.probeWithMediabunny(made.blob).catch(() => null)
+        if (out) Object.assign(made, { duration: out.duration, start: Math.max(0, made.start + made.duration - out.duration) })
+      }
+      return { kind: "edit", ...made, container: job.container, cut: job.cut, path }
+    }
+  }
+}
+
+/** Joining clips: each is read first, then one engine runs the lot (ffmpeg if any clip needs it). */
+async function runConcat(job: Extract<MediaJob, { kind: "concat" }>, caps: Awaited<ReturnType<typeof detectMediaCapabilities>>, report: (stage: MediaStage, value: number) => void): Promise<MediaResult> {
+  const clips: { file: File; probe: MediaProbe }[] = []
+  for (const [index, clip] of job.clips.entries()) {
+    try {
+      clips.push({ file: clip.file, probe: await probe(clip.file, (value) => report("loading-engine", value)) })
+    } catch (error) {
+      if (error instanceof MediaJobError) throw new MediaJobError(`Clip ${index + 1} (${clip.file.name ?? "untitled"}): ${error.message}`)
+      throw error
+    }
+  }
+  const choice = chooseEditPath(job, clips.map((clip) => clip.probe), caps)
+  if (!choice.path) throw new MediaJobError(choice.reason)
+  const total = clips.reduce((sum, clip) => sum + clip.file.size, 0)
+  const tooBig = sizeLimitError(total, choice.path)
+  if (tooBig) throw new MediaJobError(tooBig)
+  const work = (value: number) => report("processing", value)
+  const loading = (value: number) => report("loading-engine", value)
+  const viaFfmpeg = async () => ({ kind: "concat" as const, ...(await ffmpegEdit.concat(clips, job, work, loading)), container: job.container, path: "ffmpeg" as const })
+  if (choice.path === "ffmpeg") return viaFfmpeg()
+  try {
+    return { kind: "concat", ...(await render.concat(clips, job, work)), container: job.container, path: "webcodecs" }
+  } catch (error) {
+    if (!caps.webassembly || error instanceof MediaJobError || sizeLimitError(total, "ffmpeg")) throw error
+    return viaFfmpeg()
   }
 }
 
@@ -62,6 +103,7 @@ async function handle({ id, file, job }: MediaRequest) {
   const report = (stage: MediaStage, value: number) => scope.postMessage({ id, type: "progress", stage, value })
   report("reading", 0)
   const caps = await detectMediaCapabilities()
+  if (job.kind === "concat") return runConcat(job, caps, report)
   const info = job.kind === "encode-audio" || !file ? null : await probe(file, (value) => report("loading-engine", value))
   if (job.kind === "probe") return runOn(info!.reader, file, job, info, report)
 

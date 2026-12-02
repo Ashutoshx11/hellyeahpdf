@@ -3,6 +3,10 @@
  * only, so it crosses the worker boundary as it is and works in Node tests.
  */
 
+import type { ConcatJob, ConcatResult, EditJob, EditResult } from "./edit-types.ts"
+
+export type * from "./edit-types.ts"
+
 /** Which engine ran a job. WebCodecs uses the browser's (often hardware) codecs; ffmpeg is WebAssembly. */
 export type MediaPath = "webcodecs" | "ffmpeg"
 
@@ -92,6 +96,8 @@ export type MediaJob =
   | { kind: "frames"; timestamps: number[]; format: FrameFormat; quality: number; maxWidth?: number }
   | { kind: "decode-audio"; range?: TimeRange; sampleRate?: number; channels?: number }
   | { kind: "encode-audio"; pcm: PcmAudio; container: "wav" | "m4a" | "weba" | "mp3"; bitrate?: number }
+  | EditJob
+  | ConcatJob
 
 export type FrameFormat = "png" | "jpeg" | "webp"
 
@@ -123,6 +129,8 @@ export type MediaResult =
   | { kind: "frames"; frames: Required<Pick<MediaOutput, "blob" | "width" | "height" | "time">>[]; path: MediaPath }
   | { kind: "decode-audio"; pcm: PcmAudio; path: MediaPath }
   | { kind: "encode-audio"; blob: Blob; path: MediaPath }
+  | EditResult
+  | ConcatResult
 
 /** Progress from a running job. `value` is 0–1; `stage` says what's happening, in words people use. */
 export type MediaProgress = { value: number; stage: MediaStage }
