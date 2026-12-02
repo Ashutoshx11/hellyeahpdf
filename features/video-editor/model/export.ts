@@ -34,7 +34,7 @@ export function videoBitrate(width: number, height: number, fps: number) {
 export function exportBlocker(format: ExportFormat, caps: MediaCapabilities | null): string | null {
   if (!caps) return "Checking what this browser can encode…"
   if (!caps.webcodecs) return "Exporting from the timeline needs WebCodecs, which this browser doesn’t have. Current Chrome, Edge and Safari 17 or later have it."
-  const { video, audio, label } = { ...FORMATS[format], label: FORMATS[format].label }
+  const { video, audio, label } = FORMATS[format]
   if (!caps.videoEncode.includes(video)) return `This browser can’t encode ${video === "avc" ? "H.264" : "VP9"} video, so it can’t make ${label}. Try the other format.`
   const encodesAudio = audio === "aac" ? caps.audioEncode.includes("aac") || caps.aacFallback : caps.audioEncode.includes("opus")
   if (!encodesAudio) return `This browser can’t encode ${audio === "aac" ? "AAC" : "Opus"} sound, so it can’t make ${label}. Try the other format.`

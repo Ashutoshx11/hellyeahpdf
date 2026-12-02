@@ -229,6 +229,8 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const onClipPointerDown = React.useCallback((event: React.PointerEvent, clip: Clip, kind: Drag["kind"]) => {
     if (event.button !== 0) return
     select(clip.id)
+    // The clip takes the focus (so Delete, S and the arrows act on it), even from a text field.
+    ;(event.target as HTMLElement).closest<HTMLElement>("[data-clip-id]")?.focus({ preventScroll: true })
     const found = findClip(doc, clip.id)
     if (!found || found.track.locked) return
     event.preventDefault()
@@ -326,7 +328,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         </div>
       </div>
       <div className="flex min-w-0">
-        <div className="w-[118px] shrink-0 border-r border-border bg-card/60">
+        <div className="w-[120px] shrink-0 @3xl:w-[150px] border-r border-border bg-card/60">
           <div className="border-b border-border" style={{ height: RULER }} />
           {doc.tracks.map((track) => (
             <TrackHeader
@@ -341,7 +343,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
             />
           ))}
         </div>
-        <div ref={scroller} className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller">
+        <div ref={scroller} className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller" data-zoom={zoom}>
           <div ref={content} className="relative" style={{ width: contentWidth }}>
             <Ruler zoom={zoom} from={visibleFrom} to={visibleTo} onScrub={scrub} />
             {doc.tracks.map((track) => (
