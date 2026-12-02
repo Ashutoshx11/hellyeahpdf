@@ -75,7 +75,7 @@ export function mergeSessionReducer(state: MergeState, action: MergeAction): Mer
       return {
         ...state, sources, job: null, progress: null,
         error: errors ? `${errors} PDF${errors === 1 ? " needs" : "s need"} attention. Remove the highlighted file${errors === 1 ? "" : "s"} or retry reading.` : null,
-        notice: errors ? null : "PDFs read locally. Arrange the files, then merge.",
+        notice: errors ? null : sources.length < 2 ? "PDF read locally. Add one more PDF to merge." : "PDFs read locally. Arrange the files, then merge.",
       }
     }
     case "failure":

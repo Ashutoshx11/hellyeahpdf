@@ -13,6 +13,11 @@ export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donat
       { heading: "Why we built it", body: PLACEHOLDER },
       { heading: "Who we are", body: PLACEHOLDER },
       { heading: "Contact", body: PLACEHOLDER, links: [{ label: "Email", href: PLACEHOLDER }, { label: "GitHub", href: "https://github.com/Ashutoshx7/hellyeahpdf" }] },
+      {
+        heading: "Licence and source code",
+        body: "Hell Yeah PDF is free software under the GNU Affero General Public License v3.0. You can read, run, change and share its source code.",
+        links: [{ label: "Source code", href: "https://github.com/Ashutoshx7/hellyeahpdf" }, { label: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }],
+      },
     ],
   },
   "/technical-blog": {
@@ -37,6 +42,7 @@ export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donat
 
 /** Third-party engines bundled with the app, with their licences (shown on About for attribution). */
 export const CREDITS: Array<{ name: string; use: string; license: string; href: string }> = [
+  { name: "BentoPDF", use: "Tool designs and approaches this project learns from and adapts", license: "AGPL-3.0", href: "https://github.com/alam00000/bentopdf" },
   { name: "pdf.js", use: "Previews, PDF to Images, PDF to Word", license: "Apache-2.0", href: "https://github.com/mozilla/pdf.js" },
   { name: "pdf-lib", use: "Page tools, merging, compression, filing", license: "MIT", href: "https://github.com/Hopding/pdf-lib" },
   { name: "qpdf (qpdf-wasm)", use: "Unlock and Protect", license: "Apache-2.0 (wrapper ISC)", href: "https://github.com/qpdf/qpdf" },

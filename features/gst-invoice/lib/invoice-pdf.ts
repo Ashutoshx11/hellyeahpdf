@@ -3,6 +3,13 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { pdfSafe, wrapText } from "../../../lib/document-runtime/writers/pdf-text.ts"
 import { amountInWords, calculateGstInvoice, stateName, type GstBuyer, type GstInvoiceData, type GstSeller } from "../model/gst-invoice.ts"
 
+/** "2026-12-02" (from a date input) → "02/12/2026", the DD/MM/YYYY form used on Indian invoices. */
+export function indianDate(iso: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : iso || "—"
+}
+
+
 /** Writes the invoice from one captured snapshot; totals come from that same snapshot so the PDF cannot disagree with it. */
 export async function buildInvoicePdf(data: GstInvoiceData) {
   const totals = calculateGstInvoice(data)
@@ -36,7 +43,7 @@ export async function buildInvoicePdf(data: GstInvoiceData) {
   line()
   y -= 22
   draw(`Invoice No: ${data.invoice.invoiceNumber}`, margin, 9, true)
-  draw(`Date: ${data.invoice.invoiceDate || "—"}`, 360, 9)
+  draw(`Date: ${indianDate(data.invoice.invoiceDate)}`, 360, 9)
   y -= 16
   draw(`Place of supply: ${stateName(data.invoice.placeOfSupply) || "—"}`, margin, 9)
   draw(`Reverse charge: ${data.invoice.reverseCharge ? "Yes" : "No"}`, 360, 9)

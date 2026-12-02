@@ -205,7 +205,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
                 onCopy={(id) => { const placement = placements.find((item) => item.id === id); if (placement) void copyToEveryPage(placement) }}
               />
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                {current ? "Click the page to put your signature there. Drag it to move it, or its corner to resize it." : "Create a signature on the right, then click the page to place it."}
+                {current ? "Click the page to put your signature there. Drag it to move it, or its corner to resize it." : <><span className="lg:hidden">Create a signature above, then tap the page to place it.</span><span className="hidden lg:inline">Create a signature on the right, then click the page to place it.</span></>}
               </p>
             </>
           ) : (
@@ -220,7 +220,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
+        <aside className="order-first h-fit space-y-4 rounded-3xl lg:order-none border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
           <SignatureMaker onCreate={addSignature} />
 
           {signatures.length > 0 && (

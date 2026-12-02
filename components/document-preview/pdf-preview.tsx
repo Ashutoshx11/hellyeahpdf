@@ -86,7 +86,7 @@ function DocumentView({ source, onRetry }: { source: PreviewSource; onRetry: () 
       <button type="button" className={control} aria-label="Next PDF page" disabled={!document || pageNumber >= count} onClick={() => goToPage(pageNumber + 1)}><PiCaretRight aria-hidden="true" /></button>
       <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
       <button type="button" className={control} aria-label="Zoom out PDF" disabled={!document || (zoom !== "fit" && zoom <= 0.25)} onClick={() => setZoom((value) => Math.max(0.25, (value === "fit" ? 1 : value) - 0.25))}><PiMagnifyingGlassMinus className="size-3.5" aria-hidden="true" /></button>
-      <select aria-label="PDF zoom" className={`${control} w-[76px] px-1.5`} disabled={!document} value={zoom} onChange={(event) => setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value))}>
+      <select aria-label="PDF zoom" className={`${control} w-[92px] px-1.5`} disabled={!document} value={zoom} onChange={(event) => setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value))}>
         <option value="fit">Fit width</option>{[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3].map((value) => <option key={value} value={value}>{Math.round(value * 100)}%</option>)}
       </select>
       <button type="button" className={control} aria-label="Zoom in PDF" disabled={!document || (zoom !== "fit" && zoom >= 3)} onClick={() => setZoom((value) => Math.min(3, (value === "fit" ? 1 : value) + 0.25))}><PiMagnifyingGlassPlus className="size-3.5" aria-hidden="true" /></button>
