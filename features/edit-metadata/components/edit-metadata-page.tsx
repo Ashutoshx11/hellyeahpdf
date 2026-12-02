@@ -10,6 +10,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 const empty: PdfMetadata = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" }
 const fields: Array<[keyof PdfMetadata, string, string]> = [
@@ -143,9 +144,9 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
         <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
           <h2 className="text-base font-semibold">Save</h2>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here.</p>
-          <button type="button" onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+          <ActionButton onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} className="mt-5 w-full">
             {busy === "saving" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Save details
-          </button>
+          </ActionButton>
           <button type="button" onClick={() => void save(true)} disabled={!source || Boolean(busy)} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-xs font-semibold hover:bg-accent disabled:cursor-not-allowed disabled:opacity-35">
             <Eraser className="size-3.5" aria-hidden="true" /> Remove all metadata
           </button>

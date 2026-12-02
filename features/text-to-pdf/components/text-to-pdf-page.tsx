@@ -8,6 +8,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 
@@ -81,7 +82,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
           <div className="flex items-center justify-between gap-3">
             <h2 id="text-source-heading" className="text-sm font-medium">Your text</h2>
             <input ref={inputRef} type="file" className="sr-only" aria-label="Open a text file" accept=".txt,.md,.csv,.log,.json,.xml,text/plain,text/markdown" onChange={(event) => { void openFile(event.target.files); event.target.value = "" }} />
-            <button type="button" onClick={() => inputRef.current?.click()} className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent"><FileUp className="size-3.5" aria-hidden="true" /> Open a file</button>
+            <ActionButton tone="secondary" size="sm" onClick={() => inputRef.current?.click()}><FileUp className="size-3.5" aria-hidden="true" /> Open a file</ActionButton>
           </div>
           <textarea
             aria-label="Text to turn into a PDF"
@@ -102,9 +103,9 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
           {seg("Size", fontSize, [[10, "10 pt"], [11, "11 pt"], [12, "12 pt"], [14, "14 pt"]], setFontSize)}
           {seg("Page", pageSize, [["a4", "A4"], ["letter", "US Letter"]], setPageSize)}
           <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[10px] leading-4 text-muted-foreground">Long lines wrap; blank lines are kept. ₹, Greek and Cyrillic switch to DejaVu Sans automatically, and Hindi to Noto Sans Devanagari, with its letters joined properly. Other Indian scripts aren’t supported yet.</p>
-          <button type="button" onClick={() => void create()} disabled={!text.trim() || busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+          <ActionButton onClick={() => void create()} disabled={!text.trim() || busy} className="w-full">
             {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} {busy ? "Creating…" : "Create PDF"}
-          </button>
+          </ActionButton>
           {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {output && !error && (
             <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">

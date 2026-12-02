@@ -9,6 +9,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Item = { id: string; file: File; status: "waiting" | "converting" | "done" | "failed"; output?: File; pages?: number; error?: string }
 
@@ -120,7 +121,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="office-files-heading">
           <div className="flex items-center justify-between gap-3">
             <h2 id="office-files-heading" className="text-sm font-medium">Your documents</h2>
-            {items.length > 0 && <button type="button" onClick={() => inputRef.current?.click()} disabled={running} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-40"><Upload className="size-4" aria-hidden="true" /> Add documents</button>}
+            {items.length > 0 && <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}><Upload className="size-4" aria-hidden="true" /> Add documents</ActionButton>}
           </div>
           <input ref={inputRef} className="sr-only" type="file" multiple aria-label="Choose documents to convert" accept={OFFICE_EXTENSIONS.map((extension) => `.${extension}`).join(",")} onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
           {items.length === 0 ? (
@@ -168,14 +169,14 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${engine.total ? (engine.loaded / engine.total) * 100 : 5}%` }} /></div>
             </div>
           )}
-          <button type="button" onClick={() => void convertAll()} disabled={running || !items.some((item) => item.status !== "done")} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+          <ActionButton onClick={() => void convertAll()} disabled={running || !items.some((item) => item.status !== "done")} className="mt-6 w-full">
             {running ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
             {running ? (engine ? "Preparing converter…" : "Converting…") : "Convert to PDF"}
-          </button>
+          </ActionButton>
           {done.length > 0 && !running && (
-            <button type="button" onClick={() => void downloadAll()} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold hover:bg-accent">
+            <ActionButton tone="secondary" size="md" onClick={() => void downloadAll()} className="mt-2 w-full">
               <Download className="size-4" aria-hidden="true" /> {done.length > 1 ? `Download ${done.length} PDFs (ZIP)` : `Download ${done[0].output!.name}`}
-            </button>
+            </ActionButton>
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {!isolated && <p className="mt-3 text-[11px] leading-4 text-amber-700 dark:text-amber-300" role="status">Getting the converter ready… if this doesn’t clear, reload the page.</p>}

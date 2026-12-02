@@ -25,9 +25,10 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 
-test("type a signature, place it, copy it to every page and download the signed PDF", async ({ page }) => {
+test("type a signature, place it, copy it to every page and download the signed PDF", async ({ page, baseURL }) => {
   const external: string[] = []
-  page.on("request", (request) => { const url = request.url(); if (!/^(http:\/\/(127\.0\.0\.1|localhost)|blob:|data:)/.test(url)) external.push(url) })
+  const site = new URL(baseURL!).origin
+  page.on("request", (request) => { const url = request.url(); if (!url.startsWith(site) && !/^(blob|data):/.test(url)) external.push(url) })
   await page.goto("/tools/sign-pdf")
   await page.getByLabel("Choose a PDF to sign").setInputFiles(await contract(2))
   await expect(page.getByText("Page 1 of 2")).toBeVisible()

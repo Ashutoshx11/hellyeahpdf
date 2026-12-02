@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 
 import { WorkflowCanvas, workspaceHeader } from "./workflow-canvas"
+import { ActionButton } from "@/components/ui/action-button"
 
 const storageKey = "hell-yeah-pdf-workflows"
 const storageEvent = "hell-yeah-pdf-workflows-changed"
@@ -173,12 +174,12 @@ function ScanRecipeBuilder({ title }: { title: React.ReactNode }) {
       <header className={workspaceHeader}>
         {title}
         <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={saveWorkflow} className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[11px] font-semibold hover:bg-accent">
+          <ActionButton tone="secondary" size="sm" onClick={saveWorkflow}>
             <Save className="size-3.5" aria-hidden="true" /> Save
-          </button>
-          <button type="button" onClick={startWorkflow} disabled={!steps.length} className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-35">
+          </ActionButton>
+          <ActionButton size="sm" onClick={startWorkflow} disabled={!steps.length}>
             Start scanning <ArrowRight className="size-3.5" aria-hidden="true" />
-          </button>
+          </ActionButton>
         </div>
       </header>
 

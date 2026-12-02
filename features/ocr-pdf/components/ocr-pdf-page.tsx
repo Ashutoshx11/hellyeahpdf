@@ -13,6 +13,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; words: number; recognised: number; skipped: number; note: string | null }
 
@@ -170,11 +171,11 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
           {busy === "ocr" ? (
-            <button type="button" onClick={() => abortRef.current?.abort()} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-accent"><Square className="size-3.5" aria-hidden="true" /> Cancel</button>
+            <ActionButton tone="secondary" onClick={() => abortRef.current?.abort()} className="w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
           ) : (
-            <button type="button" onClick={() => void run()} disabled={!source || Boolean(busy)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+            <ActionButton onClick={() => void run()} disabled={!source || Boolean(busy)} className="w-full">
               <Download className="size-4" aria-hidden="true" /> Make searchable
-            </button>
+            </ActionButton>
           )}
           {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {result && !error && source && (

@@ -4,6 +4,7 @@ import * as React from "react"
 import { KeyRound, LockKeyhole } from "lucide-react"
 
 import type { AskPassword } from "@/lib/document-runtime/jobs/unlock-sources"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Pending = { fileName: string; retry: boolean; resolve: (password: string | null) => void }
 
@@ -66,8 +67,8 @@ function PasswordDialog({ pending, onFinish }: { pending: Pending; onFinish: (pa
         {pending.retry && <p id={`${titleId}-error`} role="alert" className="mt-2 text-[11px] text-destructive">That password didn’t work. Check it and try again.</p>}
         <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Used only on this device to open the file. It isn’t saved or sent anywhere.</p>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => onFinish(null)} className="h-9 rounded-xl border border-border px-3 text-xs font-medium hover:bg-accent">Skip this file</button>
-          <button type="submit" disabled={!password} className="h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40">Unlock</button>
+          <ActionButton tone="secondary" size="md" onClick={() => onFinish(null)}>Skip this file</ActionButton>
+          <ActionButton size="md" type="submit" disabled={!password}>Unlock</ActionButton>
         </div>
       </form>
     </div>

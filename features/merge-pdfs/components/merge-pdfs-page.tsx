@@ -14,6 +14,7 @@ import { chooseMergePreview, mergePreviewSources, selectedMergePreview, type Mer
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { useMergePdfs } from "../hooks/use-merge-pdfs"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -57,7 +58,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
                 ? `${state.sources.length} ${state.sources.length === 1 ? "file" : "files"} · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
                 : "Add two or more PDFs, then arrange them in the exact order you want."}</p>
             </div>
-            {state.sources.length > 0 && <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</button>}
+            {state.sources.length > 0 && <ActionButton tone="secondary" size="md" disabled={busy} onClick={() => inputRef.current?.click()}><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</ActionButton>}
           </div>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple disabled={busy} className="sr-only" aria-label="Choose PDFs to merge" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
 
@@ -75,7 +76,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
                   <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><PiUploadSimple className="size-6" aria-hidden="true" /></span>
                   <span className="mt-5 text-base font-medium text-foreground">Drop PDFs here</span>
                   <span className="mt-2 text-sm leading-6 text-muted-foreground">or choose up to 30 files from this device</span>
-                  <span className="mt-5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Choose PDFs</span>
+                  <ActionLabel className="mt-5">Choose PDFs</ActionLabel>
                   <span className="mt-4 text-[10px] text-muted-foreground">250 MB per file · 500 MB combined</span>
                 </span>
               </button>
@@ -123,7 +124,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
 
           <SoftPillButton type="button" variant="primary" roundedClassName="rounded-xl" className="mt-6 w-full text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-35" contentClassName="flex h-11 items-center justify-center gap-2 px-4" disabled={!canMerge} onClick={merge}><PiDownloadSimple className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.merge" ? "Merging…" : "Merge & download"}</SoftPillButton>
           {busy && <SoftPillButton type="button" roundedClassName="rounded-xl" className="mt-2 w-full text-sm font-medium" contentClassName="flex h-11 items-center justify-center gap-2 px-4" onClick={cancel}><PiX className="size-4" aria-hidden="true" />Cancel</SoftPillButton>}
-          {!busy && unreadCount > 0 && <button type="button" onClick={retryReading} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border px-3 py-2.5 text-xs font-medium hover:bg-accent"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</button>}
+          {!busy && unreadCount > 0 && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</ActionButton>}
 
           {state.error && <p role="alert" className="mt-3 rounded-xl border border-foreground/20 bg-foreground/[0.04] px-3 py-2.5 text-xs leading-5 text-foreground [overflow-wrap:anywhere]">{state.error}</p>}
           {state.notice && !state.error && <p role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-5 text-muted-foreground">{state.output ? <PiCheckCircle className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" /> : <PiInfo className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}{state.notice}</p>}

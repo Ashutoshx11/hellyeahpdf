@@ -10,6 +10,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Permissions = { allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
 const permissionLabels: Array<[keyof Permissions, string]> = [["allowPrinting", "Allow printing"], ["allowCopying", "Allow copying text"], ["allowEditing", "Allow editing"]]
@@ -174,10 +175,10 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
 
           {source && problems.length > 0 && (password || confirm) && <p className="mt-4 text-[11px] leading-4 text-amber-700 dark:text-amber-300">{problems[0]}</p>}
-          <button type="button" onClick={() => void protect()} disabled={!canProtect} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+          <ActionButton onClick={() => void protect()} disabled={!canProtect} className="mt-5 w-full">
             {busy === "protecting" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <LockKeyhole className="size-4" aria-hidden="true" />}
             {busy === "protecting" ? "Protecting…" : "Protect & download"}
-          </button>
+          </ActionButton>
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {done && !error && (
             <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">

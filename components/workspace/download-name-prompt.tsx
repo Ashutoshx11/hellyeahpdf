@@ -4,6 +4,7 @@ import * as React from "react"
 import { FilePen } from "lucide-react"
 
 import { namedFile, registerDownloadNamer, splitFileName } from "@/lib/document-runtime/exports/download-name"
+import { ActionButton } from "@/components/ui/action-button"
 
 type Request = { id: number; suggested: string; save: (fileName: string) => void }
 
@@ -65,7 +66,7 @@ function NameDialog({ request, onDone }: { request: Request; onDone: () => void 
           </span>
         </label>
         <div className="mt-5 flex justify-end">
-          <button type="submit" className="h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90">Download</button>
+          <ActionButton size="md" type="submit">Download</ActionButton>
         </div>
       </form>
     </div>

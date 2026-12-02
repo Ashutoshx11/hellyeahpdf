@@ -8,6 +8,7 @@ import { getWorkspaceRoute, type WorkspaceRoute } from "@/lib/navigation/workspa
 import {
   clearHistory, historyEnabledSnapshot, historySnapshot, parseHistory, parseStarred, setHistoryEnabled, starredSnapshot, subscribeToLibrary, toggleStarred,
 } from "@/lib/workspace/library"
+import { ActionButton } from "@/components/ui/action-button"
 
 function Header({ route }: { route: WorkspaceRoute }) {
   return (
@@ -69,7 +70,7 @@ export function RecentFilesPage({ route }: { route: WorkspaceRoute }) {
           Remember the names of files I download
         </label>
         <span className="flex-1 text-[11px] text-muted-foreground">Only names, tools and times are kept, in this browser. The files themselves are never stored.</span>
-        {history.length > 0 && <button type="button" onClick={clearHistory} className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 font-medium hover:bg-accent"><PiTrash className="size-3.5" aria-hidden="true" /> Clear history</button>}
+        {history.length > 0 && <ActionButton tone="secondary" size="sm" onClick={clearHistory}><PiTrash className="size-3.5" aria-hidden="true" /> Clear history</ActionButton>}
       </div>
       {history.length ? (
         <ol className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card/50" aria-label="Recently downloaded files">

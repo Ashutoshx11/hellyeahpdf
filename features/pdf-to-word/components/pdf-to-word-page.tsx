@@ -15,6 +15,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
+import { ActionButton } from "@/components/ui/action-button"
 
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
@@ -190,11 +191,11 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
             </div>
           )}
           {busy === "converting" ? (
-            <button type="button" onClick={() => { cancelledRef.current = true; abortRef.current?.abort() }} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-accent"><Square className="size-3.5" aria-hidden="true" /> Cancel</button>
+            <ActionButton tone="secondary" onClick={() => { cancelledRef.current = true; abortRef.current?.abort() }} className="mt-6 w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
           ) : (
-            <button type="button" onClick={() => void convert()} disabled={!source || Boolean(busy)} className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35">
+            <ActionButton onClick={() => void convert()} disabled={!source || Boolean(busy)} className="mt-6 w-full">
               <Download className="size-4" aria-hidden="true" /> {format === "txt" ? "Save as text" : "Convert to Word"}
-            </button>
+            </ActionButton>
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {scanned && !busy && (
@@ -206,7 +207,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
                   return <button key={key} type="button" aria-pressed={ocrLanguages.join("+") === key} onClick={() => setOcrLanguages(option.value)} className={`min-h-8 rounded-lg border px-2 text-[10px] font-medium ${ocrLanguages.join("+") === key ? "border-primary/40 bg-primary/10" : "border-border text-muted-foreground"}`}>{option.label}</button>
                 })}
               </div>
-              <button type="button" onClick={() => void convert(true)} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:opacity-90">Read with OCR</button>
+              <ActionButton size="md" onClick={() => void convert(true)} className="w-full">Read with OCR</ActionButton>
               <p className="text-[10px] leading-4 text-muted-foreground">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</p>
             </div>
           )}
