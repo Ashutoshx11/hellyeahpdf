@@ -230,5 +230,5 @@ test("the ffmpeg core URL is pinned to the installed package", () => {
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"))
   assert.equal(pkg.dependencies["@ffmpeg/core"], FFMPEG_CORE_VERSION)
   const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8")
-  assert.match(config, /tesseract\|ffmpeg\)/, "served with immutable caching")
+  assert.match(config, /:engine\([^)]*\|ffmpeg[|)]/, "served with immutable caching")
 })
