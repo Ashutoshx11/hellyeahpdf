@@ -1,0 +1,288 @@
+import { readFile } from "node:fs/promises"
+import { expect, test, type Download, type Locator, type Page } from "@playwright/test"
+
+// The Image Editor end to end: a design made of a generated image, text and shapes is reordered, hidden,
+// faded and blended, undone and redone, then exported and checked pixel by pixel against the composition
+// (and against the canvas on screen). Reloading must bring the design back from IndexedDB.
+
+const errors = new WeakMap<Page, string[]>()
+test.beforeEach(({ page }) => {
+  const list: string[] = []
+  errors.set(page, list)
+  page.on("pageerror", (error) => list.push(error.message))
+})
+test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
+
+type Rgb = [number, number, number]
+
+/** A PNG made by the page's own canvas: left half red, right half blue. */
+async function splitImage(page: Page, width: number, height: number) {
+  const base64 = await page.evaluate(async ({ width, height }) => {
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext("2d")!
+    context.fillStyle = "#ff0000"
+    context.fillRect(0, 0, width / 2, height)
+    context.fillStyle = "#0000ff"
+    context.fillRect(width / 2, 0, width / 2, height)
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())
+    let binary = ""
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+    return btoa(binary)
+  }, { width, height })
+  return Buffer.from(base64, "base64")
+}
+
+/** Decodes an image in the page: its size and the colour at each point. */
+async function decode(page: Page, bytes: Uint8Array, points: [number, number][]) {
+  return page.evaluate(async ({ base64, points }) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes]))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext("2d")!
+    context.drawImage(bitmap, 0, 0)
+    return { width: bitmap.width, height: bitmap.height, pixels: points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3)) }
+  }, { base64: Buffer.from(bytes).toString("base64"), points })
+}
+
+/** The colour the on-screen canvas shows at a document point. */
+async function previewPixel(page: Page, point: [number, number]) {
+  return page.evaluate(([x, y]) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="editor-canvas"] canvas')!
+    const zoom = Number(canvas.dataset.zoom)
+    const dpr = Number(canvas.dataset.dpr)
+    const sx = Math.round((x * zoom + Number(canvas.dataset.panX)) * dpr)
+    const sy = Math.round((y * zoom + Number(canvas.dataset.panY)) * dpr)
+    return [...canvas.getContext("2d")!.getImageData(sx, sy, 1, 1).data].slice(0, 3)
+  }, point)
+}
+
+function expectColor(actual: number[], expected: Rgb, tolerance = 4) {
+  for (let channel = 0; channel < 3; channel++) expect(Math.abs(actual[channel] - expected[channel]), `${actual} ≈ ${expected}`).toBeLessThanOrEqual(tolerance)
+}
+
+async function hydrated(page: Page, label: string) {
+  await page.waitForFunction((label) => {
+    const input = document.querySelector(`input[aria-label="${label}"]`)
+    return Boolean(input && Object.keys(input).some((key) => key.startsWith("__reactProps")))
+  }, label)
+}
+
+async function bytesOf(download: Download) {
+  return new Uint8Array(await readFile((await download.path())!))
+}
+
+async function download(page: Page, click: () => Promise<void>) {
+  const [file] = await Promise.all([page.waitForEvent("download"), click()])
+  return { name: file.suggestedFilename(), bytes: await bytesOf(file) }
+}
+
+/** Range inputs can't be typed into; set them the way a drag does. */
+async function setRange(input: Locator, value: number) {
+  await input.evaluate((element, value) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+    setter.call(element, String(value))
+    element.dispatchEvent(new Event("input", { bubbles: true }))
+    element.dispatchEvent(new Event("change", { bubbles: true }))
+  }, value)
+}
+
+const rows = (page: Page) => page.locator("li[data-layer-name]")
+const layerNames = (page: Page) => rows(page).evaluateAll((items) => items.map((item) => item.getAttribute("data-layer-name")))
+const row = (page: Page, name: string) => page.locator(`li[data-layer-name="${name}"]`)
+const properties = (page: Page) => page.getByTestId("layer-properties")
+
+async function createDocument(page: Page, width: number, height: number) {
+  await page.goto("/tools/image-editor")
+  await hydrated(page, "Choose an image to start from")
+  const form = page.getByRole("form", { name: "Custom size" })
+  await form.getByLabel("Width", { exact: true }).fill(String(width))
+  await form.getByLabel("Height", { exact: true }).fill(String(height))
+  await form.getByRole("button", { name: `Create ${width} × ${height}` }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText(`Untitled design · ${width} × ${height}`)
+  await hydrated(page, "Choose images to add")
+}
+
+async function exportImage(page: Page, format: "PNG" | "JPG" | "WebP", scale: "1×" | "2×") {
+  await page.getByRole("button", { name: "Export", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Export image" })
+  await dialog.getByRole("button", { name: `Export as ${format}` }).click()
+  await dialog.getByRole("button", { name: scale === "1×" ? "Actual size" : "Double size" }).click()
+  const result = await download(page, () => dialog.getByRole("button", { name: /^Download / }).click())
+  await expect(dialog.getByRole("status")).toContainText("Exported")
+  await dialog.getByRole("button", { name: "Close export" }).click()
+  return result
+}
+
+test("compose layers, reorder, hide, fade and blend, undo and redo, export exactly what's shown, and restore after reload", async ({ page }) => {
+  await createDocument(page, 400, 300)
+  await expect(page.getByText("Add an image, text or a shape from the toolbar.")).toBeVisible()
+
+  // A 200×100 image lands centred at (100, 100): red on the left half, blue on the right.
+  await page.locator('input[aria-label="Choose images to add"]').setInputFiles({ name: "split.png", mimeType: "image/png", buffer: await splitImage(page, 200, 100) })
+  await expect(row(page, "split")).toBeVisible()
+  // The default rectangle is 120×120, centred: (140, 90) to (260, 210).
+  await page.getByRole("button", { name: "Rectangle", exact: true }).click()
+  await properties(page).getByLabel("Fill colour").fill("#00ff00")
+  await page.getByRole("button", { name: "Text", exact: true }).click()
+  await properties(page).getByRole("textbox", { name: "Text", exact: true }).fill("Hidden words")
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "split"])
+
+  // Drag the rectangle to the bottom of the stack by its grip…
+  const grip = row(page, "Rectangle").locator("[data-layer-grip]")
+  const target = await row(page, "split").boundingBox()
+  const from = (await grip.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2, target!.y + target!.height + 6, { steps: 8 })
+  await page.mouse.up()
+  expect(await layerNames(page)).toEqual(["Text", "split", "Rectangle"])
+  // …and bring it back above the image from the keyboard.
+  await row(page, "Rectangle").locator("button[data-layer-select]").focus()
+  await page.keyboard.press("Alt+ArrowUp")
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "split"])
+  await expect(row(page, "Rectangle").locator("button[data-layer-select]")).toBeFocused()
+
+  // Hide the text, fade the rectangle to 50% and multiply it.
+  await row(page, "Text").getByRole("button", { name: "Hide Text" }).click()
+  await expect(row(page, "Text")).toHaveAttribute("data-hidden", "true")
+  await row(page, "Rectangle").locator("button[data-layer-select]").click()
+  await setRange(properties(page).getByLabel("Opacity"), 50)
+  const blend = properties(page).getByLabel("Blend mode")
+  await blend.selectOption("multiply")
+
+  // Undo the blend, then the opacity; redo both.
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(blend).toHaveValue("normal")
+  await page.keyboard.press("Control+z")
+  await expect(properties(page).getByText("100%")).toBeVisible()
+  await page.keyboard.press("Control+Shift+z")
+  await page.getByRole("button", { name: "Redo" }).click()
+  await expect(blend).toHaveValue("multiply")
+  await expect(properties(page).getByText("50%", { exact: true })).toBeVisible()
+
+  // Expected colours: white background; green×red multiplied is black, so 50% of it over red is dark red.
+  const expected: [[number, number], Rgb][] = [
+    [[20, 20], [255, 255, 255]], // background
+    [[110, 150], [255, 0, 0]], // image only (left of the rectangle)
+    [[290, 150], [0, 0, 255]], // image only (right of the rectangle)
+    [[200, 95], [128, 255, 128]], // 50% green multiplied over white
+    [[150, 150], [128, 0, 0]], // 50% black over red (the hidden text would be here)
+    [[250, 150], [0, 0, 128]], // 50% black over blue
+  ]
+  for (const [point, color] of expected) expectColor(await previewPixel(page, point), color, 6)
+
+  const png = await exportImage(page, "PNG", "1×")
+  expect(png.name).toBe("Untitled-design.png")
+  const decoded = await decode(page, png.bytes, expected.map(([point]) => point))
+  expect([decoded.width, decoded.height]).toEqual([400, 300])
+  expected.forEach(([, color], index) => expectColor(decoded.pixels[index], color))
+
+  const double = await exportImage(page, "PNG", "2×")
+  expect(double.name).toBe("Untitled-design@2x.png")
+  const big = await decode(page, double.bytes, expected.map(([[x, y]]) => [x * 2, y * 2]))
+  expect([big.width, big.height]).toEqual([800, 600])
+  expected.forEach(([, color], index) => expectColor(big.pixels[index], color))
+
+  const jpg = await exportImage(page, "JPG", "1×")
+  expect(jpg.name).toBe("Untitled-design.jpg")
+  expect([...jpg.bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+  const lossy = await decode(page, jpg.bytes, [[20, 20], [110, 150], [250, 150]])
+  expect([lossy.width, lossy.height]).toEqual([400, 300])
+  expectColor(lossy.pixels[0], [255, 255, 255], 8)
+  expectColor(lossy.pixels[1], [255, 0, 0], 16)
+  expectColor(lossy.pixels[2], [0, 0, 128], 16)
+
+  // Autosave: reload and the whole design is back, image included.
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
+  await page.reload()
+  await expect(rows(page)).toHaveCount(3)
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "split"])
+  await expect(row(page, "Text")).toHaveAttribute("data-hidden", "true")
+  await row(page, "Rectangle").locator("button[data-layer-select]").click()
+  await expect(properties(page).getByLabel("Blend mode")).toHaveValue("multiply")
+  await expect.poll(() => previewPixel(page, [110, 150])).toEqual([255, 0, 0])
+  expectColor(await previewPixel(page, [150, 150]), [128, 0, 0], 6)
+})
+
+test("start from an image, move, scale and nudge layers, Delete only on the canvas, and save and reopen a project file", async ({ page }) => {
+  await page.goto("/tools/image-editor")
+  await hydrated(page, "Choose an image to start from")
+  await page.locator('input[aria-label="Choose an image to start from"]').setInputFiles({ name: "holiday.png", mimeType: "image/png", buffer: await splitImage(page, 640, 480) })
+  await expect(page.getByTestId("document-summary")).toHaveText("holiday · 640 × 480")
+  expect(await layerNames(page)).toEqual(["holiday"])
+
+  // Add a rectangle and drag it on the canvas.
+  await page.getByRole("button", { name: "Rectangle", exact: true }).click()
+  const x = properties(page).getByLabel("X", { exact: true })
+  const width = properties(page).getByLabel("Width", { exact: true })
+  await expect(x).toHaveValue("224")
+  const box = (await page.getByTestId("editor-canvas").boundingBox())!
+  const zoom = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-zoom"))
+  const panX = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-pan-x"))
+  const panY = Number(await page.locator('[data-testid="editor-canvas"] canvas').getAttribute("data-pan-y"))
+  const screen = (dx: number, dy: number) => ({ x: box.x + panX + dx * zoom, y: box.y + panY + dy * zoom })
+  // Centre of the 192×192 rectangle is (320, 240); drag it 80 document pixels left (no snapping nearby).
+  const start = screen(320, 240)
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x - 80 * zoom, start.y, { steps: 6 })
+  await page.mouse.up()
+  await expect(x).toHaveValue("144")
+
+  // Scale from the bottom-right handle with Shift to keep it square.
+  const handle = page.locator('[data-handle="se"]')
+  const corner = (await handle.boundingBox())!
+  await page.keyboard.down("Shift")
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(corner.x + corner.width / 2 + 48 * zoom, corner.y + corner.height / 2 + 10 * zoom, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.up("Shift")
+  await expect(width).toHaveValue("240")
+  await expect(properties(page).getByLabel("Height", { exact: true })).toHaveValue("240")
+
+  // Arrow keys nudge while the canvas has focus; Shift moves 10.
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Shift+ArrowRight")
+  await expect(x).toHaveValue("155")
+
+  // Backspace in a text field edits the text, never deletes the layer.
+  await page.getByRole("button", { name: "Text", exact: true }).click()
+  const text = properties(page).getByRole("textbox", { name: "Text", exact: true })
+  await text.fill("Hello!")
+  await text.press("Backspace")
+  await expect(text).toHaveValue("Hello")
+  await page.keyboard.press("Delete")
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "holiday"])
+  // On the canvas, Delete removes the selected layer.
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("Delete")
+  expect(await layerNames(page)).toEqual(["Rectangle", "holiday"])
+  await page.keyboard.press("Control+z")
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "holiday"])
+
+  // The app's own shortcuts still work here.
+  await page.keyboard.press("Control+k")
+  const palette = page.getByRole("dialog", { name: "Search everything" })
+  await expect(palette).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(palette).toBeHidden()
+
+  // Save the project, start something else, then open the project file again.
+  const project = await download(page, () => page.getByRole("button", { name: "Save project" }).click())
+  expect(project.name).toBe("holiday.hyimage")
+  expect(Buffer.from(project.bytes.subarray(0, 2)).toString()).toBe("PK")
+  await page.getByRole("button", { name: "New design" }).click()
+  await page.getByRole("button", { name: /Square post/ }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("Square post · 1080 × 1080")
+  expect(await layerNames(page)).toEqual([])
+  await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "holiday.hyimage", mimeType: "application/zip", buffer: Buffer.from(project.bytes) })
+  await expect(page.getByTestId("document-summary")).toHaveText("holiday · 640 × 480")
+  expect(await layerNames(page)).toEqual(["Text", "Rectangle", "holiday"])
+  await expect.poll(() => previewPixel(page, [20, 20])).toEqual([255, 0, 0])
+
+  // A file that isn't a project is refused with a reason.
+  await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "broken.hyimage", mimeType: "application/zip", buffer: Buffer.from("not a zip") })
+  await expect(page.getByRole("alert").filter({ hasText: "isn’t an Image Editor project" })).toBeVisible()
+})
