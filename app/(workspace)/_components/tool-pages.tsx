@@ -39,3 +39,4 @@ export const RemoveImageMetadataPage = dynamic(() => import("@/features/image-to
 export const PassportPhotoPage = dynamic(() => import("@/features/image-tools/components/passport-photo-page").then((m) => m.PassportPhotoPage))
 export const CollagePage = dynamic(() => import("@/features/image-tools/components/collage-page").then((m) => m.CollagePage))
 export const ImageToSvgPage = dynamic(() => import("@/features/image-tools/components/image-to-svg-page").then((m) => m.ImageToSvgPage))
+export const ImageEditorPage = dynamic(() => import("@/features/image-editor/components/image-editor-page").then((m) => m.ImageEditorPage))

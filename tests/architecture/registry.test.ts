@@ -53,19 +53,25 @@ test("a studio is marked available exactly when it has a working tool", () => {
 })
 
 test("the first Image Studio tools work, each with its own page, and the studio is open", () => {
-  const ids = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
-  const image = studioTools("image").filter((tool) => tool.category === "image-optimize")
+  const batchIds = ["compress-image", "convert-image", "resize-image", "crop-image", "remove-image-metadata"]
+  const ids = [...batchIds, "image-editor"]
+  const image = studioTools("image").filter((tool) => tool.category === "image-optimize" || tool.category === "image-edit")
   assert.deepEqual(image.map((tool) => tool.id), ids)
   for (const tool of image) {
     assert.equal(tool.route, `/tools/${tool.id}`)
     assert.equal(getWorkspaceRoute(tool.route!)?.studio, "image")
-    assert.ok(tool.batch && tool.execution === "local" && tool.requires.includes("web-workers"), tool.id)
+    assert.equal(tool.execution, "local", tool.id)
   }
+  for (const tool of image.filter((item) => batchIds.includes(item.id))) assert.ok(tool.batch && tool.requires.includes("web-workers"), tool.id)
+  const editor = image.find((tool) => tool.id === "image-editor")!
+  assert.equal(editor.category, "image-edit")
+  assert.equal(searchTools("layers")[0].id, "image-editor")
+  assert.ok(!tools.some((tool) => tool.id === "image-editor" && tool.status === "planned"), "no longer planned")
   assert.equal(studios.find((studio) => studio.id === "image")?.status, "available")
   assert.equal(searchTools("exif")[0].id, "remove-image-metadata")
   assert.equal(searchTools("resize")[0].id, "resize-image")
   const forPhotos = toolsForFiles([{ name: "a.png", type: "image/png" }, { name: "b.webp", type: "image/webp" }]).map((tool) => tool.id)
-  for (const id of ids) assert.ok(forPhotos.includes(id), id)
+  for (const id of batchIds) assert.ok(forPhotos.includes(id), id)
   assert.equal(getWorkspaceRoute("/image")?.planned, undefined)
 })
 
