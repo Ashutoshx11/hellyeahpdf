@@ -247,12 +247,13 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
           <div className="flex shrink-0 flex-wrap gap-0.5 border-b border-border px-2 py-1.5" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
             {TABS.map((item) => (
               <button key={item.id} type="button" role="tab" id={`${ids}-tab-${item.id}`} aria-controls={`${ids}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}
-                className={cn("h-11 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:px-2", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("h-11 min-w-11 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:min-w-0 @4xl:px-2", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {item.label}
               </button>
             ))}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${tab}`}>
+          {/* The shared segmented choices get 40px+ targets here too while the editor is stacked. */}
+          <div className="min-h-0 flex-1 overflow-y-auto [&_fieldset_button]:min-h-11 @4xl:[&_fieldset_button]:min-h-9" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${tab}`}>
             {tab === "clip" && <ClipPanel editor={editor} doc={doc} />}
             {tab === "episode" && <EpisodePanel editor={editor} doc={doc} />}
             {tab === "chapters" && <ChaptersPanel editor={editor} doc={doc} />}

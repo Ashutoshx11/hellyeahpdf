@@ -87,7 +87,7 @@ export function ExportDialog({ doc, media, onClose }: { doc: VideoProject; media
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
           }
         }}
-        className="max-h-[100svh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:rounded-2xl"
+        className="max-h-[100svh] w-full max-w-md overflow-y-auto rounded-t-2xl [&_fieldset_button]:min-h-11 @4xl:[&_fieldset_button]:min-h-9 border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:rounded-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Export video</h2>

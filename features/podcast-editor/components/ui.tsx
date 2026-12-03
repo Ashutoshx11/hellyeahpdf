@@ -55,7 +55,7 @@ export function NumberBox({ label, value, min, max, step = 0.1, suffix, onCommit
   return (
     <label className={cn("block min-w-0", className)}>
       <span className={labelClass}>{label}</span>
-      <span className="mt-1.5 flex h-11 items-center rounded-lg @4xl:h-8 border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
+      <span className="mt-1.5 flex items-center rounded-lg @4xl:h-8 border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
         <input
           type="number"
           inputMode="decimal"
@@ -68,7 +68,7 @@ export function NumberBox({ label, value, min, max, step = 0.1, suffix, onCommit
           onBlur={() => { setFocused(false); commit() }}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-          className="h-full min-w-0 flex-1 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
+          className="h-11 min-w-0 flex-1 bg-transparent font-mono @4xl:h-full text-[11px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
         />
         {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
       </span>
