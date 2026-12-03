@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Copy, Eye, EyeOff, Film, Lock, LockOpen, Music, Plus, Scissors, SquareSplitHorizontal, Trash2, Volume2, VolumeX, X, ZoomIn } from "lucide-react"
+import { ChevronLeft, ChevronRight, Copy, Eye, EyeOff, ImageIcon, ListMusic, ListVideo, Lock, LockOpen, Pause, Play, Plus, Scissors, SkipBack, SkipForward, SquareSplitHorizontal, Trash2, Type, Volume2, VolumeX, X, ZoomIn } from "lucide-react"
 
 import { ClipHandle, ClipLabel, Lane, Playhead as PlayheadLine, Ruler as TimeRuler, SnapGuide, TIMELINE_GUTTER, TimelineClip, ZoomControl, useTimelineZoomGestures, type ClipTone } from "@/components/media-tools/timeline"
 import { cn } from "@/lib/utils"
@@ -12,16 +12,19 @@ import {
   type Clip, type Track, type TransitionKind, type VideoProject, type ZoomRegion,
 } from "../model/document"
 import { SNAP_PX, snapMove, snapPoints, snapTime } from "../model/snapping"
-import { clampZoom, DEFAULT_ZOOM, pxToTime, timeToPx, zoomAround, zoomToFit, ZOOM_RANGE } from "../model/timeline-scale"
+import { clampZoom, DEFAULT_ZOOM, pxToTime, stepFrames, timecode, timeToPx, zoomAround, zoomToFit, ZOOM_RANGE } from "../model/timeline-scale"
 import type { VideoEditor } from "../hooks/use-video-editor"
 import type { PreviewPlayer } from "../lib/preview-player"
+import { divider, toolButton } from "./ui"
+import styles from "./video-editor.module.css"
 
 /** The drag type for media dragged from the bin. */
 export const MEDIA_DRAG = "application/x-hellyeah-media"
 
-// Lane and ruler heights are CSS variables set on the timeline: taller below the editor's @4xl width, where every
-// control is a 40px touch target, and compact once the panels sit side by side.
-const SIZES = "[--lane:64px] [--ruler:44px] @4xl:[--lane:52px] @4xl:[--ruler:36px]"
+// Lane and ruler heights are CSS variables set on the timeline: every lane the same height, taller below the editor's
+// @4xl width, where the track buttons are 44 px touch targets under the track's name, and compact (one row) once the
+// panels sit side by side.
+const SIZES = "[--lane:64px] [--ruler:40px] @4xl:[--lane:40px] @4xl:[--ruler:36px]"
 /** Space before time zero (see the shared timeline parts). */
 const GUTTER = TIMELINE_GUTTER
 
@@ -37,7 +40,9 @@ export function usePlaying(player: PreviewPlayer | null) {
   return React.useSyncExternalStore(player?.subscribe ?? noop, player?.getRate ?? zero, zero) !== 0
 }
 
-const KIND_TONE: Record<Clip["kind"], ClipTone> = { video: "sky", image: "amber", text: "violet", audio: "mint" }
+/** One hue per lane kind (video.module.css): pictures on video tracks, titles, sound, and the Zoom lane. */
+const KIND_TONE: Record<Clip["kind"], ClipTone> = { video: "mint", image: "mint", text: "violet", audio: "mint" }
+const KIND_COLOR: Record<Clip["kind"], string> = { video: "var(--ve-video)", image: "var(--ve-video)", text: "var(--ve-title)", audio: "var(--ve-audio)" }
 
 export function clipLabel(doc: VideoProject, clip: Clip) {
   return clip.kind === "text" ? clip.text.split("\n")[0] || "Title" : doc.assets[clip.assetId]?.name ?? "Missing file"
@@ -90,6 +95,7 @@ const ClipBlock = React.memo(function ClipBlock({ clip, label, zoom, selected, l
       data-transition={clip.transition ? `${clip.transition.kind}:${clip.transition.duration}` : undefined}
       onPointerDown={(event) => onPointerDown(event, clip, "move")}
       className="flex items-center"
+      style={{ "--clip": KIND_COLOR[clip.kind] } as React.CSSProperties}
     >
       {clip.transition && (
         <span
@@ -98,7 +104,11 @@ const ClipBlock = React.memo(function ClipBlock({ clip, label, zoom, selected, l
           aria-hidden="true"
         />
       )}
-      <ClipLabel className={cn(clip.transition && "pl-3.5")}>{label}</ClipLabel>
+      <ClipLabel className={cn("flex items-center gap-1", clip.transition && "pl-3.5")}>
+        {clip.kind === "image" && <ImageIcon className="size-3 shrink-0 opacity-70" aria-hidden="true" />}
+        {clip.kind === "text" && <Type className="size-3 shrink-0 opacity-70" aria-hidden="true" />}
+        <span className="min-w-0 truncate">{label}</span>
+      </ClipLabel>
       {clip.kind !== "text" && clip.motion.filter((key) => key.time >= 0 && key.time <= clip.duration).map((key) => (
         <span
           key={key.time}
@@ -132,7 +142,7 @@ const ZoomBlock = React.memo(function ZoomBlock({ region, zoom, selected, onPoin
     <TimelineClip
       role="button"
       tabIndex={0}
-      tone="coral"
+      tone="sky"
       left={timeToPx(region.start, zoom)}
       width={width}
       selected={selected}
@@ -142,10 +152,11 @@ const ZoomBlock = React.memo(function ZoomBlock({ region, zoom, selected, onPoin
       data-duration={region.duration.toFixed(3)}
       onPointerDown={(event) => onPointerDown(event, region, "move")}
       className="flex items-center"
+      style={{ "--clip": "var(--ve-zoom)" } as React.CSSProperties}
     >
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeIn) }} />
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 bg-[linear-gradient(270deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeOut) }} />
-      <ClipLabel className="flex items-center gap-1"><ZoomIn className="size-3 shrink-0" aria-hidden="true" />{label}</ClipLabel>
+      <ClipLabel className="flex items-center gap-1"><ZoomIn className="size-3 shrink-0 opacity-70" aria-hidden="true" /><span className="min-w-0 truncate">{label}</span></ClipLabel>
       {width > 18 && (
         <>
           <ClipHandle edge="start" data-trim="start" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, region, "start") }} />
@@ -191,44 +202,70 @@ function Ruler({ player, duration, zoom, from, to, onScrub }: { player: PreviewP
   )
 }
 
-function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
-  const button = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground @4xl:size-6"
+/**
+ * A lane's name and buttons, left of the lane. Side by side: one row (a hue dot, the name, then 24 px buttons).
+ * Stacked: the name over a row of 44 px buttons.
+ */
+function LaneHeader({ name, hue, children, testName }: { name: string; hue: string; children: React.ReactNode; testName: string }) {
   return (
-    <div className="flex flex-col justify-center gap-0.5 px-2" style={{ height: "var(--lane)" }} data-track-header={track.name}>
-      <span className="flex min-w-0 items-center gap-1.5 px-1" title={track.name}>
-        {track.kind === "video" ? <Film className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Music className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
-        <span className="min-w-0 truncate text-[11px] font-medium">{track.name}</span>
+    <div className={cn(hue, "flex flex-col justify-center gap-0.5 px-3 @4xl:flex-row @4xl:items-center @4xl:justify-start @4xl:gap-2 @4xl:pr-1.5")} style={{ height: "var(--lane)" }} data-track-header={testName}>
+      <span className="flex min-w-0 items-center gap-2 @4xl:flex-1" title={name}>
+        <span className={styles.dot} aria-hidden="true" />
+        <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{name}</span>
       </span>
-      <span className="flex items-center">
-      <button type="button" className={button} aria-pressed={track.muted} aria-label={`${track.muted ? "Unmute" : "Mute"} ${track.name}`} title={track.muted ? "Unmute" : "Mute"} onClick={() => onChange({ muted: !track.muted })}>
-        {track.muted ? <VolumeX className="size-3" aria-hidden="true" /> : <Volume2 className="size-3" aria-hidden="true" />}
-      </button>
-      {track.kind === "video" && (
-        <button type="button" className={button} aria-pressed={track.hidden} aria-label={`${track.hidden ? "Show" : "Hide"} ${track.name}`} title={track.hidden ? "Show" : "Hide"} onClick={() => onChange({ hidden: !track.hidden })}>
-          {track.hidden ? <EyeOff className="size-3" aria-hidden="true" /> : <Eye className="size-3" aria-hidden="true" />}
-        </button>
-      )}
-      <button type="button" className={button} aria-pressed={track.locked} aria-label={`${track.locked ? "Unlock" : "Lock"} ${track.name}`} title={track.locked ? "Unlock" : "Lock"} onClick={() => onChange({ locked: !track.locked })}>
-        {track.locked ? <Lock className="size-3" aria-hidden="true" /> : <LockOpen className="size-3" aria-hidden="true" />}
-      </button>
-      {canRemove && (
-        <button type="button" className={button} aria-label={`Remove ${track.name}`} title="Remove track" onClick={onRemove}><X className="size-3" aria-hidden="true" /></button>
-      )}
-      </span>
+      <span className="-ml-3 flex items-center @4xl:ml-0">{children}</span>
     </div>
   )
 }
 
-function ZoomHeader({ onAdd }: { onAdd: () => void }) {
-  const button = "flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-6 @4xl:px-1.5"
+const laneButton = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground @4xl:size-6"
+
+function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
   return (
-    <div className="flex flex-col justify-center gap-0.5 px-2" style={{ height: "var(--lane)" }} data-track-header="Zoom">
-      <span className="flex min-w-0 items-center gap-1.5 px-1">
-        <ZoomIn className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 truncate text-[11px] font-medium">Zoom</span>
-      </span>
-      <span className="flex items-center">
-        <button type="button" className={button} onClick={onAdd} aria-label="Add a zoom region at the playhead" title="Add a zoom region at the playhead (Z)" aria-keyshortcuts="Z"><Plus className="size-3" aria-hidden="true" /> Add</button>
+    <LaneHeader name={track.name} hue={track.kind === "video" ? styles.videoLane : styles.audioLane} testName={track.name}>
+      <button type="button" className={laneButton} aria-pressed={track.muted} aria-label={`${track.muted ? "Unmute" : "Mute"} ${track.name}`} title={track.muted ? "Unmute" : "Mute"} onClick={() => onChange({ muted: !track.muted })}>
+        {track.muted ? <VolumeX className="size-3" aria-hidden="true" /> : <Volume2 className="size-3" aria-hidden="true" />}
+      </button>
+      {track.kind === "video" && (
+        <button type="button" className={laneButton} aria-pressed={track.hidden} aria-label={`${track.hidden ? "Show" : "Hide"} ${track.name}`} title={track.hidden ? "Show" : "Hide"} onClick={() => onChange({ hidden: !track.hidden })}>
+          {track.hidden ? <EyeOff className="size-3" aria-hidden="true" /> : <Eye className="size-3" aria-hidden="true" />}
+        </button>
+      )}
+      <button type="button" className={laneButton} aria-pressed={track.locked} aria-label={`${track.locked ? "Unlock" : "Lock"} ${track.name}`} title={track.locked ? "Unlock" : "Lock"} onClick={() => onChange({ locked: !track.locked })}>
+        {track.locked ? <Lock className="size-3" aria-hidden="true" /> : <LockOpen className="size-3" aria-hidden="true" />}
+      </button>
+      {canRemove
+        ? <button type="button" className={laneButton} aria-label={`Remove ${track.name}`} title="Remove track" onClick={onRemove}><X className="size-3" aria-hidden="true" /></button>
+        : <span className="hidden size-6 shrink-0 @4xl:block" aria-hidden="true" />}
+    </LaneHeader>
+  )
+}
+
+function ZoomHeader({ onAdd }: { onAdd: () => void }) {
+  return (
+    <LaneHeader name="Zoom" hue={styles.zoomLane} testName="Zoom">
+      <button type="button" className={cn(laneButton, "w-auto gap-1 px-2 text-[11px] @4xl:w-auto @4xl:px-1.5")} onClick={onAdd} aria-label="Add a zoom region at the playhead" title="Add a zoom region at the playhead (Z)" aria-keyshortcuts="Z"><Plus className="size-3" aria-hidden="true" /> Add</button>
+    </LaneHeader>
+  )
+}
+
+/** Play, frame steps, start and end, and where the playhead is. */
+function Transport({ player, doc, className }: { player: PreviewPlayer | null; doc: VideoProject; className?: string }) {
+  const time = usePlayhead(player)
+  const playing = usePlaying(player)
+  const duration = projectDuration(doc)
+  return (
+    <div className={cn("flex min-w-0 items-center gap-0.5", className)} role="group" aria-label="Playback">
+      <button type="button" className={toolButton} aria-label="Go to start" title="Start (Home)" onClick={() => player?.seek(0)}><SkipBack className="size-3.5" aria-hidden="true" /></button>
+      <button type="button" className={toolButton} aria-label="Previous frame" title="Previous frame (←)" onClick={() => { player?.pause(); player?.seek(stepFrames(player?.time ?? 0, doc.fps, -1)) }}><ChevronLeft className="size-4" aria-hidden="true" /></button>
+      <button type="button" className="mx-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-30 disabled:hover:scale-100 @4xl:size-8"
+        aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause (Space or K)" : "Play (Space or L)"} disabled={duration <= 0} onClick={() => player?.toggle()} data-testid="play-toggle">
+        {playing ? <Pause className="size-3.5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-3.5" fill="currentColor" aria-hidden="true" />}
+      </button>
+      <button type="button" className={toolButton} aria-label="Next frame" title="Next frame (→)" onClick={() => { player?.pause(); player?.seek(stepFrames(player?.time ?? 0, doc.fps, 1)) }}><ChevronRight className="size-4" aria-hidden="true" /></button>
+      <button type="button" className={toolButton} aria-label="Go to end" title="End (End)" onClick={() => player?.seek(duration)}><SkipForward className="size-3.5" aria-hidden="true" /></button>
+      <span className="pl-2 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+        <span className="text-foreground" data-testid="timecode">{timecode(time, doc.fps)}</span> / {timecode(duration, doc.fps)}
       </span>
     </div>
   )
@@ -414,34 +451,43 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const visibleFrom = pxToTime(view.left - GUTTER, zoom)
   const visibleTo = pxToTime(view.left + view.width - GUTTER, zoom)
   const kinds = { video: doc.tracks.filter((track) => track.kind === "video").length, audio: doc.tracks.filter((track) => track.kind === "audio").length }
-  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-7 @4xl:min-w-7 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const selectedLocked = selectedId ? (findZoom(doc, selectedId) ? false : findClip(doc, selectedId)?.track.locked) : true
+  /** A timeline tool: its name shows when the timeline is wide enough, else it's an icon with a tooltip. */
+  const tool = (label: string, icon: React.ReactNode, run: () => void, title: string, options: { keys?: string; disabled?: boolean } = {}) => (
+    <button type="button" className={toolButton} onClick={run} disabled={options.disabled} aria-label={label} title={title} aria-keyshortcuts={options.keys}>
+      {icon}<span className="hidden @[88rem]:inline" aria-hidden="true">{label}</span>
+    </button>
+  )
+  /** What an empty lane is for, kept at the left of the visible part of the lane. */
+  const hint = (text: string) => <span className={styles.hint} style={{ left: Math.max(0, view.left - GUTTER) + 12 }}>{text}</span>
 
   return (
-    <section className={cn("flex min-w-0 flex-col border-t border-border bg-card/30", SIZES)} aria-label="Timeline">
-      <div className="flex flex-wrap items-center gap-1 border-b border-border/70 px-3 py-1.5" role="toolbar" aria-label="Timeline tools">
-        <button type="button" className={tool} onClick={actions.split} title="Split at the playhead (S)" aria-keyshortcuts="S"><Scissors className="size-3.5" aria-hidden="true" /> Split</button>
-        <button type="button" className={tool} onClick={() => actions.remove(false)} disabled={!selectedId || selectedLocked} title="Delete the clip (Delete)" aria-keyshortcuts="Delete"><Trash2 className="size-3.5" aria-hidden="true" /> Delete</button>
-        <button type="button" className={tool} onClick={() => actions.remove(true)} disabled={!selectedId || selectedLocked} title="Delete and close the gap (Shift Delete)" aria-keyshortcuts="Shift+Delete"><SquareSplitHorizontal className="size-3.5" aria-hidden="true" /> Ripple delete</button>
-        <button type="button" className={tool} onClick={actions.duplicate} disabled={!selectedId || selectedLocked} title="Duplicate (Ctrl D)" aria-keyshortcuts="Control+D"><Copy className="size-3.5" aria-hidden="true" /> Duplicate</button>
-        <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />
-        <button type="button" className={tool} onClick={() => commit(addTrack(doc, "video"))} title="Add a video track"><Plus className="size-3.5" aria-hidden="true" /> Video track</button>
-        <button type="button" className={tool} onClick={() => commit(addTrack(doc, "audio"))} title="Add an audio track"><Plus className="size-3.5" aria-hidden="true" /> Audio track</button>
-        <div className="ml-auto flex items-center gap-3">
-          <span className="hidden text-[11px] text-muted-foreground @6xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Alt</kbd> drag without snapping</span>
-          <span className="hidden text-[11px] text-muted-foreground @7xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Ctrl + scroll</kbd> zoom</span>
-          <ZoomControl
-            zoom={zoom}
-            range={ZOOM_RANGE}
-            onZoom={zoomTo}
-            onFit={() => { const element = scroller.current; setZoom(zoomToFit(duration || 10, (element?.clientWidth ?? 800) - GUTTER)); if (element) element.scrollLeft = 0 }}
-            fit="Fit"
-            buttonClassName={tool}
-          />
+    <section className={cn("flex min-w-0 flex-col border-t border-border bg-card", SIZES)} aria-label="Timeline">
+      {/* Side by side, one row: edit tools, the transport in the middle, timeline zoom on the right. Stacked: the
+          transport first, then the tools in a strip that scrolls sideways, with the zoom beside it. */}
+      <div className="flex flex-wrap items-center gap-x-2 border-b border-border px-2 py-1 @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <Transport player={player} doc={doc} className="order-1 basis-full @4xl:order-none @4xl:basis-auto" />
+        <div className="order-2 -ml-2 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto border-t border-border py-1 pr-6 pl-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] [scrollbar-width:none] @4xl:order-first @4xl:ml-0 @4xl:overflow-visible @4xl:border-t-0 @4xl:p-0 @4xl:[mask-image:none]" role="toolbar" aria-label="Timeline tools">
+          {tool("Split", <Scissors className="size-3.5" aria-hidden="true" />, actions.split, "Split at the playhead (S)", { keys: "S" })}
+          {tool("Delete", <Trash2 className="size-3.5" aria-hidden="true" />, () => actions.remove(false), "Delete the clip (Delete)", { keys: "Delete", disabled: !selectedId || selectedLocked })}
+          {tool("Ripple delete", <SquareSplitHorizontal className="size-3.5" aria-hidden="true" />, () => actions.remove(true), "Delete and close the gap (Shift Delete)", { keys: "Shift+Delete", disabled: !selectedId || selectedLocked })}
+          {tool("Duplicate", <Copy className="size-3.5" aria-hidden="true" />, actions.duplicate, "Duplicate (Ctrl D)", { keys: "Control+D", disabled: !selectedId || selectedLocked })}
+          {divider}
+          {tool("Video track", <ListVideo className="size-3.5" aria-hidden="true" />, () => commit(addTrack(doc, "video")), "Add a video track")}
+          {tool("Audio track", <ListMusic className="size-3.5" aria-hidden="true" />, () => commit(addTrack(doc, "audio")), "Add an audio track")}
         </div>
+        <ZoomControl
+          className="order-2 shrink-0 @4xl:order-none @4xl:justify-self-end"
+          zoom={zoom}
+          range={ZOOM_RANGE}
+          onZoom={zoomTo}
+          onFit={() => { const element = scroller.current; setZoom(zoomToFit(duration || 10, (element?.clientWidth ?? 800) - GUTTER)); if (element) element.scrollLeft = 0 }}
+          fit="Fit"
+          buttonClassName={toolButton}
+        />
       </div>
       <div className="flex min-w-0">
-        <div className="w-[184px] shrink-0 border-r border-border/70 pb-2 @4xl:w-[150px]">
+        <div className="w-[176px] shrink-0 border-r border-border/70 pb-2 @4xl:w-[168px]">
           <div className="border-b border-border/70" style={{ height: "var(--ruler)" }} />
           <ZoomHeader onAdd={() => actions.addZoom()} />
           {doc.tracks.map((track) => (
@@ -466,7 +512,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
               role="group"
               aria-label="Zoom lane"
               title="Double-click to add a zoom region"
-              className="[&>span:first-child]:bg-[color-mix(in_oklab,var(--timeline-coral)_7%,var(--timeline-lane))]"
+              className={cn(styles.zoomLane, styles.band)}
               onPointerDown={(event) => {
                 if (event.target !== event.currentTarget || event.button !== 0) return
                 select(null)
@@ -474,15 +520,16 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
               }}
               onDoubleClick={(event) => { if (event.target === event.currentTarget) actions.addZoom(timeAt(event.clientX)) }}
             >
-              {doc.zooms.map((region) => (
+              {doc.zooms.length ? doc.zooms.map((region) => (
                 <ZoomBlock key={region.id} region={region} zoom={zoom} selected={region.id === selectedId} onPointerDown={onZoomPointerDown} />
-              ))}
+              )) : hint("Press Z or double-click to zoom in here")}
             </Lane>
             {doc.tracks.map((track) => (
               <Lane
                 key={track.id}
                 locked={track.locked}
                 dimmed={track.hidden}
+                className={cn(track.kind === "video" ? styles.videoLane : styles.audioLane, styles.band)}
                 style={{ height: "var(--lane)" }}
                 data-track-id={track.id}
                 data-track-name={track.name}
@@ -494,9 +541,9 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
                 onDragOver={(event) => { if (event.dataTransfer.types.includes(MEDIA_DRAG)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
                 onDrop={(event) => dropMedia(event, track)}
               >
-                {track.clips.map((clip) => (
+                {track.clips.length ? track.clips.map((clip) => (
                   <ClipBlock key={clip.id} clip={clip} label={clipLabel(doc, clip)} zoom={zoom} selected={clip.id === selectedId} locked={track.locked} onPointerDown={onClipPointerDown} />
-                ))}
+                )) : hint(track.kind === "video" ? "Drag a video or image here, or press T for a title" : "Drag music or sound here")}
               </Lane>
             ))}
             {guide !== null && <SnapGuide x={timeToPx(guide, zoom)} />}
