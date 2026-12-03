@@ -284,7 +284,7 @@ export function PosBillingPage() {
           </button>
           <div className="flex items-center gap-1">
             <div className="mr-1 hidden items-center gap-1 sm:flex" aria-label="Checkout progress">
-              {(["sale", "payment", "receipt"] as PosStage[]).map((item, index) => <span key={item} className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] font-medium capitalize transition-colors duration-75 ${stage === item ? "text-foreground" : "text-muted-foreground/65"}`}><span className={`size-1 rounded-full ${stage === item ? "bg-foreground" : "bg-border"}`} />{index + 1}. {item}</span>)}
+              {(["sale", "payment", "receipt"] as PosStage[]).map((item, index) => <span key={item} className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] font-medium capitalize transition-colors duration-75 ${stage === item ? "text-foreground" : "text-muted-foreground"}`}><span className={`size-1 rounded-full ${stage === item ? "bg-foreground" : "bg-border"}`} />{index + 1}. {item}</span>)}
             </div>
             <span className="mx-1 hidden h-4 w-px bg-border/80 sm:block" aria-hidden="true" />
             <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[10px] font-medium text-muted-foreground outline-none transition-[background-color,color,transform] duration-75 hover:bg-foreground/[0.055] hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-white/[0.06]" onClick={() => setHeldOpen(true)}><PiClockCounterClockwise className="size-3.5" aria-hidden="true" /><span className="hidden sm:inline">Held{heldBills.length ? ` ${heldBills.length}` : ""}</span></button>

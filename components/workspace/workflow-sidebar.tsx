@@ -54,8 +54,8 @@ export function WorkflowSidebar({ query, pathname, onNavigate, linkClassName, he
         {savedShown.length > SHOWN && (
           <li><Link href="/workflow" onClick={onNavigate} className={linkClassName}><span className="pl-6 text-[11.5px]">All {savedShown.length} workflows</span></Link></li>
         )}
-        {query && savedShown.length === 0 && <li className="px-2.5 py-1 text-[11.5px] text-muted-foreground/70">No saved workflows match.</li>}
-        {!query && saved.length === 0 && <li className="px-2.5 py-1 text-[11.5px] leading-4 text-muted-foreground/70">Saved workflows appear here.</li>}
+        {query && savedShown.length === 0 && <li className="px-2.5 py-1 text-[11.5px] text-muted-foreground">No saved workflows match.</li>}
+        {!query && saved.length === 0 && <li className="px-2.5 py-1 text-[11.5px] leading-4 text-muted-foreground">Saved workflows appear here.</li>}
       </ul>
 
       {templates.length > 0 && (
@@ -83,7 +83,7 @@ export function WorkflowSidebar({ query, pathname, onNavigate, linkClassName, he
                 <Link href={builderLinks.nodes(category.id)} onClick={follow} className={linkClassName} title={category.description}>
                   <span className="ml-1 size-2 shrink-0 rounded-full" style={{ background: `var(--wf-${category.id})` }} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate pl-0.5">{category.name}</span>
-                  <span className="text-[10px] tabular-nums text-muted-foreground/80">{count}</span>
+                  <span className="text-[10px] tabular-nums text-muted-foreground">{count}</span>
                 </Link>
               </li>
             ))}

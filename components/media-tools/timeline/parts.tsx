@@ -75,7 +75,7 @@ export function PlayheadHead({ x, className }: { x: number; className?: string }
   )
 }
 
-/** The playhead: a 2 px line with a soft glow, so it stays findable over light and dark clips alike, and its pin. */
+/** The playhead: a 2 px line with a thin keyline in the page colour and a soft glow, so it stays findable over light and dark clips alike (and over violet titles), and its pin. */
 export function Playhead({ x, time, className, head = true, testId = "playhead" }: {
   x: number
   time: number
@@ -86,7 +86,7 @@ export function Playhead({ x, time, className, head = true, testId = "playhead" 
 }) {
   return (
     <div className={cn("pointer-events-none absolute top-0 bottom-0 z-20", className)} style={{ left: x }} data-testid={testId ?? undefined} data-time={testId ? time.toFixed(3) : undefined} aria-hidden="true">
-      <span className="absolute bottom-0 -left-px w-0.5 rounded-full bg-[var(--timeline-playhead)] shadow-[0_0_10px_color-mix(in_oklab,var(--timeline-playhead)_50%,transparent)]" style={{ top: head ? PLAYHEAD_HEAD - 1 : 0 }} />
+      <span className="absolute bottom-0 -left-px w-0.5 rounded-full bg-[var(--timeline-playhead)] shadow-[0_0_0_1px_color-mix(in_oklab,var(--background)_70%,transparent),0_0_10px_color-mix(in_oklab,var(--timeline-playhead)_45%,transparent)]" style={{ top: head ? PLAYHEAD_HEAD - 1 : 0 }} />
       {head && <PlayheadHead x={0} />}
     </div>
   )
