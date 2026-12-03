@@ -86,7 +86,7 @@ export function Playhead({ x, time, className, head = true, testId = "playhead" 
 }) {
   return (
     <div className={cn("pointer-events-none absolute top-0 bottom-0 z-20", className)} style={{ left: x }} data-testid={testId ?? undefined} data-time={testId ? time.toFixed(3) : undefined} aria-hidden="true">
-      <span className="absolute bottom-0 -left-px w-0.5 rounded-full bg-[var(--timeline-playhead)] shadow-[0_0_10px_color-mix(in_oklab,var(--timeline-playhead)_50%,transparent)]" style={{ top: PLAYHEAD_HEAD - 1 }} />
+      <span className="absolute bottom-0 -left-px w-0.5 rounded-full bg-[var(--timeline-playhead)] shadow-[0_0_10px_color-mix(in_oklab,var(--timeline-playhead)_50%,transparent)]" style={{ top: head ? PLAYHEAD_HEAD - 1 : 0 }} />
       {head && <PlayheadHead x={0} />}
     </div>
   )

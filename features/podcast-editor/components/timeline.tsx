@@ -250,6 +250,8 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
           </Ruler>
         </div>
 
+        {/* The lanes hold the playhead line, so it ends at the last track instead of running through Add track. */}
+        <div className="relative">
         {doc.tracks.map((track) => (
           <div key={track.id} className="flex" style={{ height: row }}>
             <TrackHeader editor={editor} track={track} width={header} compact={narrow} onAddAudio={() => onAddAudio(track.id)} canRemove={doc.tracks.length > 1} />
@@ -298,6 +300,9 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
             </Lane>
           </div>
         ))}
+          {guide !== null && <SnapGuide x={header + GUTTER + guide * pps} className="z-[24]" />}
+          <Playhead x={header + GUTTER + editor.playhead * pps} time={editor.playhead} head={false} className="z-[25]" />
+        </div>
 
         <div className="sticky left-0 flex flex-wrap items-center gap-1.5 px-3 py-2.5" style={{ width: Math.min(view.width, header + GUTTER + laneWidth) }}>
           <span className="mr-0.5 text-[11px] text-muted-foreground">Add track</span>
@@ -311,8 +316,6 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
           })}
         </div>
 
-        {guide !== null && <SnapGuide x={header + GUTTER + guide * pps} className="z-[24]" />}
-        <Playhead x={header + GUTTER + editor.playhead * pps} time={editor.playhead} head={false} className="z-[25]" />
       </div>
     </div>
   )
