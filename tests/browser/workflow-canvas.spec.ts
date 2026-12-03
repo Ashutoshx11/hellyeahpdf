@@ -447,3 +447,48 @@ test("Delete and Backspace edit text fields without removing nodes; Ctrl+K and C
   await expect(toggle).not.toHaveAttribute("aria-pressed", before!)
   await expect(page.locator(".react-flow__node")).toHaveCount(4)
 })
+
+test("by keyboard: Tab reaches the toolbar, the node list and the settings; Enter adds the focused node", async ({ page }) => {
+  await blankCanvas(page)
+  const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))
+  // Every button on the page says what it does, icon-only ones included.
+  expect(await page.locator("main button").evaluateAll((buttons) => buttons.filter((button) => !(button.getAttribute("aria-label") || button.textContent?.trim())).map((button) => button.outerHTML))).toEqual([])
+
+  await page.getByLabel("Workflow name").focus()
+  const order: Array<string | null | undefined> = []
+  for (let step = 0; step < 6; step++) { await page.keyboard.press("Tab"); order.push(await focusedLabel()) }
+  expect(order).toEqual(["New", "Save", "Export", "Import", "Run", "Search nodes"])
+
+  // The node list: Down enters it, Enter adds the focused node.
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("button", { name: "Add PDF input", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(node(page, "input-pdf")).toHaveCount(1)
+  // Up from the first node goes back to search; a search and Down, Enter adds the match after the selected node.
+  await page.keyboard.press("ArrowUp")
+  await expect(page.getByRole("searchbox", { name: "Search nodes" })).toBeFocused()
+  await page.keyboard.type("compress")
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("button", { name: "Add Compress", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(node(page, "compress")).toHaveCount(1)
+  await expect(edges(page)).toHaveCount(1)
+  await page.getByRole("searchbox", { name: "Search nodes" }).fill("")
+  await page.getByRole("button", { name: "Add PDF input", exact: true }).focus()
+  await page.keyboard.press("End")
+  await expect(page.getByRole("complementary", { name: "Nodes" }).locator("button[data-node-option]").last()).toBeFocused()
+
+  // The list is a single Tab stop: the next Tab goes to the canvas, where a focused node shows a ring.
+  await page.keyboard.press("Tab")
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest(".react-flow")))).toBe(true)
+  for (let step = 0; step < 6 && !(await page.evaluate(() => document.activeElement?.classList.contains("react-flow__node"))); step++) await page.keyboard.press("Tab")
+  const focusedNode = page.locator(".react-flow__node:focus")
+  await expect(focusedNode).toHaveCount(1)
+  expect(await focusedNode.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid")
+
+  // Enter selects it and its settings follow it in the Tab order.
+  await page.keyboard.press("Enter")
+  await expect(settings(page).getByRole("heading", { level: 2 })).not.toHaveText("This workflow")
+  for (let step = 0; step < 20 && !(await settings(page).evaluate((aside) => aside.contains(document.activeElement))); step++) await page.keyboard.press("Tab")
+  await expect.poll(() => settings(page).evaluate((aside) => aside.contains(document.activeElement))).toBe(true)
+})

@@ -4,7 +4,7 @@ import * as React from "react"
 
 import { getOption, type Field, type NodeOptions } from "../model/nodes"
 
-const control = "w-full min-w-0 rounded-lg border border-border bg-background/50 text-foreground outline-none focus:border-foreground/40 disabled:opacity-50"
+const control = "w-full min-w-0 rounded-lg border border-border bg-background/50 text-foreground outline-none focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
 const sizes = { compact: "h-7 px-2 text-[11px]", full: "h-9 px-3 text-xs" } as const
 
 /**

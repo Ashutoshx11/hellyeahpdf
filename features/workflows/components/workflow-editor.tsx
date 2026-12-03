@@ -5,7 +5,7 @@ import "@xyflow/react/dist/style.css"
 import * as React from "react"
 import Link from "next/link"
 import {
-  Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useConnection, useReactFlow,
+  Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useConnection, useNodesInitialized, useReactFlow,
   type Connection as FlowConnection, type Edge, type EdgeChange, type FinalConnectionState, type NodeChange,
 } from "@xyflow/react"
 import {
@@ -40,6 +40,14 @@ type Message = { tone: "info" | "error"; text: string }
 
 const NODE_WIDTH = 236
 const FIT = { padding: 0.12, maxZoom: 1 } as const
+// An editor narrower than this (a phone, or a tablet beside the sidebar; @2xl, where the node list becomes a sheet)
+// rarely fits a whole workflow at a size you can read.
+const NARROW_EDITOR = 672
+// A narrow editor shows the whole workflow down to MIN_FIT_ZOOM; one that needs less opens at READABLE_ZOOM
+// (node names about 10px) instead.
+const MIN_FIT_ZOOM = 0.7
+const READABLE_ZOOM = 0.8
+const EDGE_GAP = 20
 const HISTORY_LIMIT = 100
 
 // The open workflow stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
@@ -50,6 +58,8 @@ const settled = (statuses: StatusMap): StatusMap => Object.fromEntries(Object.en
   .map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
 
 const isEditable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+/** Whether a panel is currently shown over the canvas (a sheet on small screens) rather than beside it. */
+const isSheet = (element: HTMLElement) => getComputedStyle(element).position === "absolute"
 const slug = (value: string) => value.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "workflow"
 
 function subscribeToTheme(callback: () => void) {
@@ -101,6 +111,12 @@ function Editor() {
   const pickTarget = React.useRef<string | null>(null)
   const hintTimer = React.useRef<number | undefined>(undefined)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
+  const editorRef = React.useRef<HTMLDivElement>(null)
+  const canvasRef = React.useRef<HTMLDivElement>(null)
+  const paletteRef = React.useRef<HTMLElement>(null)
+  const panelRef = React.useRef<HTMLElement>(null)
+  const nodesToggle = React.useRef<HTMLButtonElement>(null)
+  const detailsToggle = React.useRef<HTMLButtonElement>(null)
 
   const enginesLoad = React.useRef<Promise<BrowserExecutors> | null>(null)
   // The PDF and image engines (pdf.js, its worker, pdf-lib) load on first use, not with the canvas.
@@ -154,6 +170,37 @@ function Editor() {
     clearRun()
   }
 
+  /**
+   * Shows the workflow: all of it when it fits at a readable size, which is always the case on a wide screen.
+   * In a narrow editor a larger one opens at a readable zoom from its first nodes (or around `focus`), to pan from.
+   */
+  const frame = React.useCallback((focus?: string) => {
+    const canvas = canvasRef.current
+    const ids = graphRef.current.nodes.map((node) => node.id)
+    if (!canvas || !ids.length || (editorRef.current?.clientWidth ?? 0) >= NARROW_EDITOR) return void flow.fitView(FIT)
+    const { clientWidth: width, clientHeight: height } = canvas
+    const box = flow.getNodesBounds(ids)
+    const fits = Math.min(width / (box.width * (1 + 2 * FIT.padding)), height / (box.height * (1 + 2 * FIT.padding)))
+    if (fits >= MIN_FIT_ZOOM) return void flow.fitView(FIT)
+    const zoom = READABLE_ZOOM
+    const node = focus ? flow.getInternalNode(focus) : undefined
+    if (node) {
+      const { x, y } = node.internals.positionAbsolute
+      return void flow.setCenter(x + (node.measured.width ?? NODE_WIDTH) / 2, y + (node.measured.height ?? 0) / 2, { zoom })
+    }
+    const tall = box.height * zoom + 2 * EDGE_GAP > height
+    void flow.setViewport({ zoom, x: EDGE_GAP - box.x * zoom, y: tall ? EDGE_GAP - box.y * zoom : (height - box.height * zoom) / 2 - box.y * zoom })
+  }, [flow])
+
+  // The first view, once the nodes have their sizes (a draft or a link may replace the starter before then).
+  const nodesReady = useNodesInitialized()
+  const framed = React.useRef(false)
+  React.useLayoutEffect(() => {
+    if (!nodesReady || framed.current) return
+    framed.current = true
+    frame()
+  }, [nodesReady, frame])
+
   /** Replaces the whole workflow (open, template, import, new): history and files start over. */
   const replaceGraph = React.useCallback((next: WorkflowGraph, note?: string) => {
     abortRef.current?.abort()
@@ -166,8 +213,8 @@ function Editor() {
     setSelectedEdges(new Set())
     setShowProblems(false)
     setMessage(note ? { tone: "info", text: note } : null)
-    window.setTimeout(() => flow.fitView(FIT), 60)
-  }, [flow, setGraph, setFiles, clearRun, syncSteps])
+    window.setTimeout(() => frame(), 60)
+  }, [frame, setGraph, setFiles, clearRun, syncSteps])
 
   /* ---------------------------------------------- autosave and links in */
 
@@ -178,7 +225,7 @@ function Editor() {
         const draft = parseGraph(JSON.parse(readStore(WORKFLOW_KEYS.draft) ?? "null"))
         if (!draft.ok) return
         setGraph(draft.graph)
-        window.setTimeout(() => flow.fitView(FIT), 60)
+        window.setTimeout(() => frame(), 60)
       } catch { /* no draft */ }
     }
 
@@ -216,7 +263,7 @@ function Editor() {
       window.removeEventListener("hashchange", followLink)
       window.removeEventListener(BUILDER_INTENT_EVENT, followLink)
     }
-  }, [flow, replaceGraph, setGraph])
+  }, [frame, replaceGraph, setGraph])
 
   // Declared after the effect above so a reload reads the draft before this writes the starter over it.
   React.useEffect(() => {
@@ -248,8 +295,8 @@ function Editor() {
     })
     setSelected(new Set([node.id]))
     setSelectedEdges(new Set())
-    setPaletteOpen(false)
-    if (!position) window.setTimeout(() => flow.fitView(FIT), 30)
+    closeSheets()
+    if (!position) window.setTimeout(() => frame(node.id), 30)
   }
 
   const removeElements = React.useCallback((nodeIds: string[], edgeIds: string[]) => {
@@ -380,6 +427,7 @@ function Editor() {
       setMessage(results.length
         ? { tone: failed ? "error" : "info", text: `${failed ? `${failed} step${failed === 1 ? "" : "s"} failed; the rest finished. ` : "Done. "}${results.length} download${results.length === 1 ? "" : "s"} ready.` }
         : { tone: "error", text: "Nothing finished. Select a failed node to see why." })
+      setPaletteOpen(false)
       setPanelOpen(true)
     } catch (caught) {
       setMessage({ tone: "error", text: documentError(caught).message })
@@ -417,6 +465,27 @@ function Editor() {
     replaceGraph(result.graph, [`Imported “${result.graph.name}”.`, ...result.notes].join(" "))
   }
 
+  /* ------------------------------------------------------------- sheets */
+
+  // On small screens the node list and the settings are sheets over the canvas, one at a time. Opening one from
+  // its button moves focus into it; closing it while focus is inside hands focus back to that button.
+  function toggleSheet(which: "nodes" | "details") {
+    const opening = which === "nodes" ? !paletteOpen : !panelOpen
+    setPaletteOpen(which === "nodes" && opening)
+    setPanelOpen(which === "details" && opening)
+    const sheet = which === "nodes" ? paletteRef : panelRef
+    if (opening) window.requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }))
+  }
+
+  function closeSheets() {
+    const active = document.activeElement
+    const back = paletteRef.current?.contains(active) && isSheet(paletteRef.current) ? nodesToggle.current
+      : panelRef.current?.contains(active) && isSheet(panelRef.current) ? detailsToggle.current : null
+    setPaletteOpen(false)
+    setPanelOpen(false)
+    if (back?.checkVisibility()) back.focus()
+  }
+
   /* ----------------------------------------------------------- keyboard */
 
   React.useEffect(() => {
@@ -431,7 +500,7 @@ function Editor() {
         event.preventDefault()
         setSelected(new Set(graphRef.current.nodes.map((node) => node.id)))
       } else if (key === "escape") {
-        setSelected(new Set()); setSelectedEdges(new Set()); setPaletteOpen(false); setPanelOpen(false)
+        setSelected(new Set()); setSelectedEdges(new Set()); closeSheets()
       }
     }
     window.addEventListener("keydown", onKey)
@@ -548,7 +617,7 @@ function Editor() {
   const canRedo = steps.redo > 0
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
+    <div ref={editorRef} className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
       {passwordDialog}
       <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label={inputLabel(focused?.kind)} onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
       <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Import workflow file" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
@@ -561,20 +630,20 @@ function Editor() {
         <input
           aria-label="Workflow name" value={graph.name} maxLength={120} disabled={running}
           onChange={(event) => setGraph({ ...graphRef.current, name: event.target.value })}
-          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30"
+          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         <span className="hidden text-[11px] text-muted-foreground tabular-nums @5xl:inline" role="status">
           {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
         </span>
         <div className="order-last flex w-full flex-wrap items-center gap-1.5 @3xl:order-none @3xl:w-auto">
-          <ToolButton icon={LayoutList} label="Nodes" onClick={() => setPaletteOpen((open) => !open)} className="@2xl:hidden" pressed={paletteOpen} />
+          <ToolButton ref={nodesToggle} icon={LayoutList} label="Nodes" collapse="narrow" onClick={() => toggleSheet("nodes")} className="@2xl:hidden" expanded={paletteOpen} controls="workflow-nodes" />
           <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
           <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
-          <ToolButton icon={Plus} label="New" collapse onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
-          <ToolButton icon={Save} label="Save" collapse onClick={save} disabled={running} />
-          <ToolButton icon={FileDown} label="Export" collapse onClick={exportGraph} disabled={running} />
-          <ToolButton icon={FileUp} label="Import" collapse onClick={() => importInput.current?.click()} disabled={running} />
-          <ToolButton icon={PanelRight} label="Details" iconOnly onClick={() => setPanelOpen((open) => !open)} className="@5xl:hidden" pressed={panelOpen} />
+          <ToolButton icon={Plus} label="New" collapse="wide" onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
+          <ToolButton icon={Save} label="Save" collapse="wide" onClick={save} disabled={running} />
+          <ToolButton icon={FileDown} label="Export" collapse="wide" onClick={exportGraph} disabled={running} />
+          <ToolButton icon={FileUp} label="Import" collapse="wide" onClick={() => importInput.current?.click()} disabled={running} />
+          <ToolButton ref={detailsToggle} icon={PanelRight} label="Details" iconOnly onClick={() => toggleSheet("details")} className="@5xl:hidden" expanded={panelOpen} controls="workflow-details" />
         </div>
         {running
           ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel" className="@3xl:order-last"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
@@ -584,24 +653,31 @@ function Editor() {
       <div className="relative flex min-h-0 flex-1">
         {/* A scrim behind whichever sheet is open, only while it is a sheet. */}
         {(paletteOpen || panelOpen) && (
-          <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setPaletteOpen(false); setPanelOpen(false) }}
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={closeSheets}
             className={`absolute inset-0 z-20 bg-black/25 ${panelOpen ? "@3xl:hidden" : "@2xl:hidden"}`} />
         )}
 
         <aside
+          ref={paletteRef}
+          id="workflow-nodes"
           aria-label="Nodes"
-          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
+          tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === "Escape" && paletteOpen) { event.stopPropagation(); closeSheets() } }}
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 outline-none bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
         >
           <div className="flex items-center justify-between px-4 pt-3 @2xl:hidden">
             <p className="text-sm font-semibold">Add a node</p>
-            <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
+            <button type="button" onClick={closeSheets} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
           </div>
           <NodePalette onAdd={(kind) => addNode(kind)} disabled={running} focusCategory={focusCategory} />
         </aside>
 
         <div
+          ref={canvasRef}
           className="workflow-flow relative min-w-0 flex-1"
           data-testid="workflow-canvas"
+          // Enter or Space on a focused node selects it (React Flow); like a click, that also opens its settings sheet.
+          onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && (event.target as HTMLElement).classList.contains("react-flow__node")) setPanelOpen(true) }}
           onDragOver={(event) => { if (event.dataTransfer.types.includes(NODE_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
           onDrop={(event) => {
             const kind = event.dataTransfer.getData(NODE_DRAG_TYPE)
@@ -633,8 +709,6 @@ function Editor() {
             snapToGrid
             snapGrid={[20, 20]}
             colorMode={dark ? "dark" : "light"}
-            fitView
-            fitViewOptions={FIT}
             minZoom={0.2}
             maxZoom={1.75}
             connectionRadius={28}
@@ -661,8 +735,12 @@ function Editor() {
         </div>
 
         <aside
+          ref={panelRef}
+          id="workflow-details"
           aria-label="Node settings"
-          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-popover p-4 shadow-2xl
+          tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === "Escape" && panelOpen) { event.stopPropagation(); closeSheets() } }}
+          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl outline-none border-t border-border bg-popover p-4 shadow-2xl
             @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-3 @3xl:max-h-none @3xl:w-80 @3xl:rounded-2xl @3xl:border
             @5xl:static @5xl:block @5xl:w-80 @5xl:shrink-0 @5xl:rounded-none @5xl:border-0 @5xl:border-l @5xl:bg-transparent @5xl:shadow-none`}
         >
@@ -681,7 +759,7 @@ function Editor() {
               onDuplicate={() => duplicate([focused.id])}
               onDelete={() => removeElements([focused.id], [])}
               onDownload={(output) => void deliver(output)}
-              onClose={() => { setPanelOpen(false); setSelected(new Set()) }}
+              onClose={() => { closeSheets(); setSelected(new Set()) }}
             />
           ) : (
             <WorkflowOverview
@@ -736,16 +814,24 @@ function ConnectionHint({ hint, graph }: { hint: string | null; graph: WorkflowG
   )
 }
 
-function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", pressed }: {
-  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: boolean; className?: string; pressed?: boolean
-}) {
+// A button that shows only its icon below a width: "narrow" keeps the label from about 390px up, "wide" on large screens.
+const COLLAPSE = {
+  narrow: { button: "w-8 justify-center @[22rem]:w-auto @[22rem]:px-3", label: "hidden @[22rem]:inline" },
+  wide: { button: "w-8 justify-center @5xl:w-auto @5xl:px-3", label: "hidden @5xl:inline" },
+} as const
+
+const ToolButton = React.forwardRef<HTMLButtonElement, {
+  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: keyof typeof COLLAPSE; className?: string
+  /** For a button that opens a sheet: whether it is open, and its id. */
+  expanded?: boolean; controls?: string
+}>(function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", expanded, controls }, ref) {
   return (
     <button
-      type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed}
-      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? "w-8 justify-center @5xl:w-auto @5xl:px-3" : "px-3"} ${className}`}
+      ref={ref} type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-expanded={expanded} aria-controls={controls}
+      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? COLLAPSE[collapse].button : "px-3"} ${className}`}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {!iconOnly && <span className={collapse ? "hidden @5xl:inline" : ""}>{label}</span>}
+      {!iconOnly && <span className={collapse ? COLLAPSE[collapse].label : ""}>{label}</span>}
     </button>
   )
-}
+})

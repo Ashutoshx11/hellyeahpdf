@@ -17,12 +17,34 @@ function matches(kind: NodeKind, query: string) {
   return `${entry.name} ${entry.description} ${entry.keywords ?? ""} ${category}`.toLowerCase().includes(query)
 }
 
-/** Every node, searchable and grouped by category. Drag one onto the canvas, or click to add it. */
+/**
+ * Every node, searchable and grouped by category. Drag one onto the canvas, or click to add it.
+ * The list is one Tab stop: arrow keys, Home and End move through it, and Enter or Space adds the focused node.
+ */
 export function NodePalette({ onAdd, disabled, focusCategory, autoFocus }: { onAdd: (kind: NodeKind) => void; disabled: boolean; focusCategory?: NodeCategoryId | null; autoFocus?: boolean }) {
   const [query, setQuery] = React.useState("")
   const normalized = query.trim().toLowerCase()
   const groups = NODE_CATEGORIES.map((category) => ({ category, kinds: nodesInCategory(category.id).filter((kind) => matches(kind, normalized)) })).filter((group) => group.kinds.length)
   const listRef = React.useRef<HTMLDivElement>(null)
+  const searchRef = React.useRef<HTMLInputElement>(null)
+  const visible = groups.flatMap((group) => group.kinds)
+  const [current, setCurrent] = React.useState<NodeKind | null>(null)
+  const tabStop = current && visible.includes(current) ? current : visible[0]
+
+  function options() {
+    return [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button[data-node-option]") ?? [])]
+  }
+
+  function onListKey(event: React.KeyboardEvent) {
+    const all = options()
+    const index = all.indexOf(event.target as HTMLButtonElement)
+    if (index < 0) return
+    const next = event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? all.length - 1 : null
+    if (next === null) return
+    event.preventDefault()
+    if (next < 0) return searchRef.current?.focus()
+    all[Math.min(next, all.length - 1)].focus()
+  }
 
   React.useEffect(() => {
     if (focusCategory) listRef.current?.querySelector(`[data-category="${focusCategory}"]`)?.scrollIntoView({ block: "start" })
@@ -30,12 +52,13 @@ export function NodePalette({ onAdd, disabled, focusCategory, autoFocus }: { onA
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <label className="mx-3 mt-3 flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 focus-within:border-foreground/40">
+      <label className="mx-3 mt-3 flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 focus-within:border-foreground/40 focus-within:ring-2 focus-within:ring-ring/30">
         <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search nodes" aria-label="Search nodes" autoFocus={autoFocus}
+        <input ref={searchRef} type="search" value={query}
+          onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); (options().find((item) => item.dataset.nodeOption === tabStop) ?? options()[0])?.focus() } }} onChange={(event) => setQuery(event.target.value)} placeholder="Search nodes" aria-label="Search nodes" autoFocus={autoFocus}
           className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/60" />
       </label>
-      <div ref={listRef} className="sidebar-scroll mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div ref={listRef} onKeyDown={onListKey} className="sidebar-scroll mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {groups.map(({ category, kinds }) => (
           <section key={category.id} data-category={category.id} aria-label={category.name} className="pt-2">
             <h3 className="flex items-center gap-2 px-2 py-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
@@ -49,13 +72,16 @@ export function NodePalette({ onAdd, disabled, focusCategory, autoFocus }: { onA
                   <li key={kind}>
                     <button
                       type="button"
+                      data-node-option={kind}
+                      tabIndex={kind === tabStop ? 0 : -1}
+                      onFocus={() => setCurrent(kind)}
                       draggable={!disabled}
                       disabled={disabled}
                       onDragStart={(event) => { event.dataTransfer.setData(NODE_DRAG_TYPE, kind); event.dataTransfer.effectAllowed = "copy" }}
                       onClick={() => onAdd(kind)}
                       aria-label={`Add ${entry.name}`}
                       title={entry.description}
-                      className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-accent/70 disabled:opacity-40"
+                      className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left outline-none hover:bg-accent/70 focus-visible:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-40"
                     >
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ color: categoryColor(category.id), background: `color-mix(in srgb, ${categoryColor(category.id)} 12%, transparent)` }}>
                         <RegistryIcon name={entry.icon} className="size-3.5" />
@@ -73,7 +99,7 @@ export function NodePalette({ onAdd, disabled, focusCategory, autoFocus }: { onA
         ))}
         {groups.length === 0 && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No nodes match “{query.trim()}”.</p>}
       </div>
-      <p className="shrink-0 border-t border-border px-4 py-2.5 text-[10.5px] leading-4 text-muted-foreground">Drag onto the canvas or click to add. With a node selected, a click connects the new one after it.</p>
+      <p className="shrink-0 border-t border-border px-4 py-2.5 text-[10.5px] leading-4 text-muted-foreground">Drag onto the canvas, or tap or press Enter to add. With a node selected, the new one is connected after it.</p>
     </div>
   )
 }
