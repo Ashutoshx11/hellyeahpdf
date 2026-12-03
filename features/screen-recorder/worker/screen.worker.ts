@@ -8,8 +8,10 @@
  *   "Suggest zooms".
  * - export: renders the finished video frame by frame with the same drawing code as the preview (render/draw.ts)
  *   and encodes it with WebCodecs through Mediabunny (the shared media engine's library): MP4 (H.264/AAC), WebM
- *   (VP9/Opus) or GIF (gifenc, as lib/media does). Sound is the recording's and the microphone's, cut and
- *   time-stretched to match the picture, mixed at 48 kHz.
+ *   (VP9/Opus) or GIF (gifenc, as lib/media does). Every take is read with its own decoders and drawn with the
+ *   frame composer the preview uses (render/frame.ts: takes, title cards, crossfades). Sound is each take's
+ *   recording and microphone, cut and time-stretched to match the picture, plus the background music with its
+ *   fades and ducking (model/music.ts), mixed at 48 kHz.
  */
 
 import {
@@ -21,11 +23,14 @@ import { PcmConverter, TimeStretcher } from "../../../lib/media/model/time-stret
 import { encodeGif } from "../../../lib/media/worker/gif.ts"
 import { blobTarget, ensureAac, openInput } from "../../../lib/media/worker/webcodecs.ts"
 import { outputSize } from "../model/layout.ts"
-import type { ScreenProject } from "../model/project.ts"
+import { musicGain, musicPosition, planMusic, voiceSources, type MusicPlan } from "../model/music.ts"
+import type { ScreenProject, Source } from "../model/project.ts"
 import { diffFrames, toGrey, type ActivitySample } from "../model/suggest.ts"
 import { rampProgramAt, rampSourceAt } from "../model/ramps.ts"
+import { clipAt, isTake, joinGain, placedSources, type Join, type Placed, type TakeClip } from "../model/takes.ts"
 import { programDuration, programToSource, type Segment } from "../model/timeline.ts"
-import { drawComposition, makeScene, pictureOf, type Picture, type Pictures } from "../render/draw.ts"
+import { pictureOf, type Picture, type Pictures } from "../render/draw.ts"
+import { drawFrame, frameClips, makeComposition } from "../render/clips.ts"
 import { MAX_GIF_FRAMES, type Exported, type ExportSettings, type WorkerReply, type WorkerRequest } from "./protocol.ts"
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null; postMessage: (message: WorkerReply, transfer?: Transferable[]) => void }
@@ -76,7 +81,7 @@ async function prepare(blob: Blob, remux: boolean) {
 
 /* ------------------------------------------------------------------ peaks */
 
-async function peaks(blob: Blob, perSecond: number) {
+async function peaks(blob: Blob, perSecond: number, quiet = false) {
   const input = openInput(blob)
   try {
     const track = await input.getPrimaryAudioTrack()
@@ -100,7 +105,7 @@ async function peaks(blob: Blob, perSecond: number) {
           if (mix[index] < min[bucket]) min[bucket] = mix[index]
           if (mix[index] > max[bucket]) max[bucket] = mix[index]
         }
-        report(Math.min(0.99, sample.timestamp / duration))
+        if (!quiet) report(Math.min(0.99, sample.timestamp / duration))
       } finally {
         sample.close()
       }
@@ -296,14 +301,17 @@ class SegmentVoice {
 
 type AudioInput = { track: InputAudioTrack; offset: number; gain: number }
 
-/** The finished video's sound, segment by segment, handed out in blocks as the frames are made. */
+/**
+ * The finished video's sound, segment by segment, handed out in blocks as the frames are made: each segment is the
+ * sound of the take it belongs to (`inputs`), dipped across crossfades, with the background music mixed in.
+ */
 class Soundtrack {
   private index = 0
   private voices: SegmentVoice[] = []
   private done = 0
   position = 0
 
-  constructor(private segs: Segment[], private inputs: AudioInput[]) {}
+  constructor(private segs: Segment[], private inputs: (segment: Segment) => AudioInput[], private joins: Join[], private music: MusicTrack | null) {}
 
   private bounds(segment: Segment) {
     return { first: Math.round(segment.programStart * RATE), last: Math.round(segment.programEnd * RATE) }
@@ -317,7 +325,7 @@ class Soundtrack {
       const segment = this.segs[this.index]
       const { first, last } = this.bounds(segment)
       if (!this.voices.length && this.done === 0) {
-        this.voices = this.inputs.map((input) => new SegmentVoice(input.track, segment.sourceStart - input.offset, segment.sourceEnd - input.offset, segment.speed, input.gain, segment.toSpeed))
+        this.voices = this.inputs(segment).map((input) => new SegmentVoice(input.track, segment.sourceStart - input.offset, segment.sourceEnd - input.offset, segment.speed, input.gain, segment.toSpeed))
       }
       const length = last - first
       const take = Math.min(count - at, length - this.done)
@@ -338,6 +346,13 @@ class Soundtrack {
         this.index++
       }
     }
+    if (this.joins.some((join) => join.fade > 0)) {
+      for (let index = 0; index < count; index++) {
+        const gain = joinGain(this.joins, (this.position + index) / RATE)
+        if (gain < 1) { mix[0][index] *= gain; mix[1][index] *= gain }
+      }
+    }
+    this.music?.mixInto(mix, this.position, count)
     this.position += count
     return mix
   }
@@ -347,10 +362,66 @@ class Soundtrack {
   }
 }
 
+/** The background music, decoded once (as much as the video needs) and laid under the video with its gain curve. */
+class MusicTrack {
+  private constructor(private planes: Float32Array[], private plan: MusicPlan) {}
+
+  static async open(input: Input, plan: MusicPlan, total: number) {
+    const track = await input.getPrimaryAudioTrack()
+    if (!track || !(await track.canDecode())) throw new JobError(`This browser can’t decode the music “${plan.music.file.name}”.`)
+    const length = Math.min(plan.music.file.duration, total + 1)
+    const frames = Math.ceil(length * RATE)
+    const planes = [new Float32Array(frames), new Float32Array(frames)]
+    const converter = new PcmConverter(await track.getSampleRate(), RATE, 2)
+    let at = 0
+    const add = (chunk: Float32Array[]) => {
+      const count = Math.min(chunk[0]?.length ?? 0, frames - at)
+      if (count <= 0) return
+      for (let channel = 0; channel < 2; channel++) planes[channel].set(chunk[Math.min(channel, chunk.length - 1)].subarray(0, count), at)
+      at += count
+    }
+    for await (const sample of new AudioSampleSink(track).samples(0, length)) {
+      try {
+        const chunk = Array.from({ length: sample.numberOfChannels }, (_, channel) => {
+          const plane = new Float32Array(sample.numberOfFrames)
+          sample.copyTo(plane, { planeIndex: channel, format: "f32-planar" })
+          return plane
+        })
+        add(converter.push(chunk))
+      } finally {
+        sample.close()
+      }
+      if (at >= frames) break
+    }
+    add(converter.flush())
+    // Shorter than its stated length (rounding): the music's real end.
+    return new MusicTrack(at < frames ? planes.map((plane) => plane.subarray(0, at)) : planes, plan)
+  }
+
+  mixInto(mix: Float32Array[], position: number, count: number) {
+    const length = this.planes[0].length
+    if (!length) return
+    for (let index = 0; index < count; index++) {
+      const program = (position + index) / RATE
+      const at = musicPosition(this.plan.music, program)
+      if (at === null) continue
+      const frame = this.plan.music.loop ? Math.round(at * RATE) % length : Math.round(at * RATE)
+      if (frame >= length) continue
+      const gain = musicGain(this.plan, program)
+      mix[0][index] += this.planes[0][frame] * gain
+      mix[1][index] += this.planes[1][frame] * gain
+    }
+  }
+}
+
+/** The frames one take is needed for (playing, or held during a crossfade), with the take's time at each. */
+type TakeFrames = { placed: Placed<TakeClip>; frames: number[]; times: number[]; next: number; screen: FrameReader | null; camera: FrameReader | null; pictures: { screen: Picture | null; camera: Picture | null } }
+
 async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, settings: ExportSettings): Promise<Exported> {
-  const scene = makeScene(doc)
+  const composition = makeComposition(doc)
+  const scene = composition.scene
   const duration = programDuration(scene.segs)
-  if (!doc.sources.screen || duration <= 0) throw new JobError("There’s nothing to export: the whole recording is cut.")
+  if (!composition.placed.length || duration <= 0) throw new JobError("There’s nothing to export: the whole recording is cut.")
   const gif = settings.format === "gif"
   const fps = settings.fps
   const size = gif ? gifSize(doc, settings.size) : outputSize(doc.style, settings.size)
@@ -378,30 +449,58 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
       images.set(id, pictureOf(bitmap, bitmap.width, bitmap.height))
     }
     const times = Array.from({ length: frames }, (_, frame) => programToSource(scene.segs, frame / fps))
-    const reader = async (id: string | undefined, offset: number, name: string) => {
-      const input = open(id)
+
+    // Which frames each take is drawn in, and at what time.
+    const takes = new Map<string, TakeFrames>()
+    const need = (placed: Placed, frame: number, time: number) => {
+      if (!isTake(placed)) return
+      let entry = takes.get(placed.clip.id)
+      if (!entry) takes.set(placed.clip.id, (entry = { placed, frames: [], times: [], next: 0, screen: null, camera: null, pictures: { screen: null, camera: null } }))
+      entry.frames.push(frame)
+      entry.times.push(time)
+    }
+    for (let frame = 0; frame < frames; frame++) {
+      const { main, blend } = frameClips(composition, times[frame])
+      if (main) need(main, frame, times[frame])
+      if (blend) need(blend.clip, frame, blend.time)
+    }
+    const reader = async (source: Source | null, list: number[]) => {
+      const input = source ? open(source.id) : null
       const track = input ? await input.getPrimaryVideoTrack() : null
-      if (!track) return null
-      if (!(await track.canDecode())) throw new JobError(`This browser can’t decode the video in “${name}”.`)
+      if (!source || !track) return null
+      if (!(await track.canDecode())) throw new JobError(`This browser can’t decode the video in “${source.name}”.`)
       const first = await track.getFirstTimestamp()
       const end = (await track.computeDuration()) - 1e-4
-      const made = new FrameReader(new VideoSampleSink(track), times.map((time) => Math.max(first, Math.min(end, time - offset + 1e-4))))
+      const made = new FrameReader(new VideoSampleSink(track), list.map((time) => Math.max(first, Math.min(end, time - source.offset + 1e-4))))
       readers.push(made)
       return made
     }
-    const screen = await reader(doc.sources.screen.id, 0, doc.sources.screen.name)
-    if (!screen) throw new JobError("The recording has no picture in it.")
-    const camera = doc.sources.camera && doc.style.camera.visible ? await reader(doc.sources.camera.id, doc.sources.camera.offset, doc.sources.camera.name) : null
+    for (const entry of takes.values()) {
+      const [screen, ...rest] = placedSources(entry.placed)
+      entry.screen = await reader(screen, entry.times)
+      if (!entry.screen) throw new JobError(`“${screen.name}” has no picture in it.`)
+      const camera = rest.find((source) => source.kind === "camera") ?? null
+      entry.camera = camera && doc.style.camera.visible ? await reader(camera, entry.times) : null
+    }
 
     const canvas = new OffscreenCanvas(size.width, size.height)
     const context = canvas.getContext("2d", { alpha: false, willReadFrequently: gif })
     if (!context) throw new JobError("This browser can’t draw video frames in a worker.")
     let layer: OffscreenCanvas | null = null
+    let blendLayer: OffscreenCanvas | null = null
     const scratch = () => (layer ??= new OffscreenCanvas(size.width, size.height))
+    const pictures = (clipId: string | null): Pictures => {
+      const entry = clipId ? takes.get(clipId) : undefined
+      return { screen: entry?.pictures.screen ?? null, camera: entry?.pictures.camera ?? null, images }
+    }
     const draw = async (frame: number) => {
-      const [screenSample, cameraSample] = await Promise.all([screen.next(), camera ? camera.next() : null])
-      const pictures: Pictures = { screen: screenSample ? samplePicture(screenSample) : null, camera: cameraSample ? samplePicture(cameraSample) : null, images }
-      drawComposition(context, scene, pictures, { width: size.width, height: size.height, time: times[frame], fps, scratch })
+      for (const entry of takes.values()) {
+        if (entry.frames[entry.next] !== frame) continue
+        entry.next++
+        const [screenSample, cameraSample] = await Promise.all([entry.screen ? entry.screen.next() : null, entry.camera ? entry.camera.next() : null])
+        entry.pictures = { screen: screenSample ? samplePicture(screenSample) : null, camera: cameraSample ? samplePicture(cameraSample) : null }
+      }
+      drawFrame(context, composition, pictures, { width: size.width, height: size.height, time: times[frame], fps, scratch, blendLayer: () => (blendLayer ??= new OffscreenCanvas(size.width, size.height)) })
     }
 
     if (gif) {
@@ -418,16 +517,35 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
       return { blob: result.blob, width: size.width, height: size.height, duration: frames / fps, frames: result.frames, hasAudio: false }
     }
 
-    const audioInputs: AudioInput[] = []
-    const addAudio = async (id: string | undefined, offset: number, gain: number) => {
-      if (!id || gain <= 0) return
-      const input = open(id)
-      const track = input ? await input.getPrimaryAudioTrack() : null
-      if (track && (await track.canDecode())) audioInputs.push({ track, offset, gain })
+    // Each take's sound: its recording (when it has sound) and its microphone, at the project's volumes.
+    const takeAudio = new Map<string, AudioInput[]>()
+    for (const placed of composition.placed) {
+      if (!isTake(placed)) continue
+      const list: AudioInput[] = []
+      for (const source of placedSources(placed)) {
+        const gain = source.kind === "screen" ? (source.hasAudio ? doc.style.screenVolume : 0) : source.kind === "mic" ? doc.style.micVolume : 0
+        if (gain <= 0) continue
+        const track = await open(source.id)?.getPrimaryAudioTrack()
+        if (track && (await track.canDecode())) list.push({ track, offset: source.offset, gain })
+      }
+      takeAudio.set(placed.clip.id, list)
     }
-    if (doc.sources.screen.hasAudio) await addAudio(doc.sources.screen.id, 0, doc.style.screenVolume)
-    if (doc.sources.mic) await addAudio(doc.sources.mic.id, doc.sources.mic.offset, doc.style.micVolume)
-    const hasAudio = audioInputs.length > 0
+    // Ducking reads the voice's level the way the preview does: from each voice's peaks.
+    let music: MusicTrack | null = null
+    if (doc.music) {
+      const musicInput = open(doc.music.file.id)
+      if (!musicInput) throw new JobError(`The music “${doc.music.file.name}” is missing.`)
+      const levels: Record<string, { min: Float32Array; max: Float32Array; perSecond: number }> = {}
+      if (doc.music.duck.on) {
+        for (const voice of voiceSources(doc)) {
+          const blob = media[voice.id]
+          if (blob && !levels[voice.id]) levels[voice.id] = await peaks(blob, 100, true)
+        }
+      }
+      const plan = planMusic(doc, scene.segs, levels, duration)
+      if (plan) music = await MusicTrack.open(musicInput, plan, duration)
+    }
+    const hasAudio = [...takeAudio.values()].some((list) => list.length > 0) || music !== null
     const mp4 = settings.format === "mp4"
     if (hasAudio && mp4) await ensureAac()
 
@@ -440,7 +558,11 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
       const audioSource = hasAudio ? new AudioSampleSource({ codec: mp4 ? "aac" : "opus", quality: new Quality({ bitrate: 160_000 }) }) : null
       if (audioSource) output.addAudioTrack(audioSource)
       await output.start()
-      soundtrack = hasAudio ? new Soundtrack(scene.segs, audioInputs) : null
+      const inputsFor = (segment: Segment) => {
+        const placed = clipAt(composition.placed, (segment.sourceStart + segment.sourceEnd) / 2)
+        return placed ? takeAudio.get(placed.clip.id) ?? [] : []
+      }
+      soundtrack = hasAudio ? new Soundtrack(scene.segs, inputsFor, composition.joins, music) : null
       const total = Math.round((frames / fps) * RATE)
       const pump = async (until: number) => {
         if (!soundtrack || !audioSource) return

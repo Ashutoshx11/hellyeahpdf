@@ -34,6 +34,8 @@ export type ScreenLayout = {
   screen: Rect
   /** The part of the recording shown, in its own pixels. */
   source: Rect
+  /** Where the middle of the space the frame is fitted into is, in canvas pixels. */
+  center: Point
 }
 
 const screenShape = (ratio: number): Size => (ratio >= 1 ? { width: 1000, height: 1000 / ratio } : { width: 1000 * ratio, height: 1000 })
@@ -57,18 +59,24 @@ function envelopeBounds(size: Size, tilts: Tilt[]): Rect {
   return boundsOf(corners)
 }
 
+/** The space inside the padding, in canvas pixels. */
+export function paddedRoom(doc: ScreenProject, width: number, height: number): Rect {
+  const pad = (Math.min(30, Math.max(0, doc.style.padding)) / 100) * Math.min(width, height)
+  return { x: pad, y: pad, width: Math.max(1, width - pad * 2), height: Math.max(1, height - pad * 2) }
+}
+
 /**
- * Lays the frame out inside the padding. With the 3D camera on, it's sized so the screen fits at every angle the
+ * Lays the frame out inside the padding (or inside `space`, a split screen's half, model/split.ts). With the 3D camera on, it's sized so the screen fits at every angle the
  * look can take (it doesn't breathe as the camera moves); `weight` blends from the flat layout to that one when the
  * 3D camera only applies during zooms.
  */
-export function screenLayout(doc: ScreenProject, width: number, height: number, weight: number): ScreenLayout {
+export function screenLayout(doc: ScreenProject, width: number, height: number, weight: number, space: Rect = paddedRoom(doc, width, height)): ScreenLayout {
   const look = lookOf(doc.style)
   const recording = doc.sources.screen
   const source = sourceRect(look.crop, doc.style.inset, recording?.width || 1920, recording?.height || 1080)
   const screen = screenShape(source.width / Math.max(1, source.height))
-  const pad = (Math.min(30, Math.max(0, doc.style.padding)) / 100) * Math.min(width, height)
-  const room = { width: Math.max(1, width - pad * 2), height: Math.max(1, height - pad * 2) }
+  const room = { width: Math.max(1, space.width), height: Math.max(1, space.height) }
+  const center = { x: space.x + space.width / 2, y: space.y + space.height / 2 }
   const size = geometryFor(look, screen, 0).size
   const flatK = Math.min(room.width / size.width, room.height / size.height)
   const w = layoutWeight(look, weight)
@@ -82,13 +90,13 @@ export function screenLayout(doc: ScreenProject, width: number, height: number, 
     shift = { x: (bounds.x + bounds.width / 2) * w, y: (bounds.y + bounds.height / 2) * w }
   }
   const geometry = geometryFor(look, screen, at1080(doc.style.radius, width, height) / k)
-  const at = (point: Point) => ({ x: width / 2 + k * (point.x - geometry.size.width / 2 - shift.x), y: height / 2 + k * (point.y - geometry.size.height / 2 - shift.y) })
+  const at = (point: Point) => ({ x: center.x + k * (point.x - geometry.size.width / 2 - shift.x), y: center.y + k * (point.y - geometry.size.height / 2 - shift.y) })
   const corner = at(geometry.screen)
-  return { geometry, k, shift, source, screen: { x: corner.x, y: corner.y, width: geometry.screen.width * k, height: geometry.screen.height * k } }
+  return { geometry, k, shift, source, center, screen: { x: corner.x, y: corner.y, width: geometry.screen.width * k, height: geometry.screen.height * k } }
 }
 
 /** Where the recording sits with the camera at rest (no zoom): for zoom targets and notes. */
-export const framedScreenRect = (doc: ScreenProject, width: number, height: number) => screenLayout(doc, width, height, 0).screen
+export const framedScreenRect = (doc: ScreenProject, width: number, height: number, space?: Rect) => screenLayout(doc, width, height, 0, space).screen
 
 /** Reused between calls: the flat framed screen, painted once per frame and warped for each motion-blur sample. */
 export type FrameCache = { sprite?: { canvas: OffscreenCanvas | HTMLCanvasElement; resolution: number; pad: number } }
@@ -122,17 +130,17 @@ function drawShadow(ctx: Ctx, polygons: Point[][], blur: number, offset: number,
   ctx.restore()
 }
 
-/** Draws the framed recording at `tilt`, with the zoom `camera` on top. */
-export function drawFramedScreen(ctx: Ctx, doc: ScreenProject, picture: Painter | null, camera: Camera, tilt: Tilt, weight: number, width: number, height: number, cache: FrameCache = {}) {
+/** Draws the framed recording at `tilt`, with the zoom `camera` on top; `space`: fitted into this box instead of the padded frame (a split screen). */
+export function drawFramedScreen(ctx: Ctx, doc: ScreenProject, picture: Painter | null, camera: Camera, tilt: Tilt, weight: number, width: number, height: number, cache: FrameCache = {}, space?: Rect) {
   const look = lookOf(doc.style)
-  const layout = screenLayout(doc, width, height, weight)
-  const { geometry, k, shift, source } = layout
+  const layout = screenLayout(doc, width, height, weight, space)
+  const { geometry, k, shift, source, center } = layout
   const zoom = cameraTransform(camera, layout.screen, width, height)
   const project = makeProjection(geometry.size, tilt, PERSPECTIVE)
   const half = { x: geometry.size.width / 2, y: geometry.size.height / 2 }
   const toCanvas = (point: Point): Point => {
     const p = project({ x: point.x - half.x, y: point.y - half.y })
-    return { x: (width / 2 + k * (p.x - shift.x)) * zoom.scale + zoom.tx, y: (height / 2 + k * (p.y - shift.y)) * zoom.scale + zoom.ty }
+    return { x: (center.x + k * (p.x - shift.x)) * zoom.scale + zoom.tx, y: (center.y + k * (p.y - shift.y)) * zoom.scale + zoom.ty }
   }
 
   const shadow = SHADOWS[doc.style.shadow]
