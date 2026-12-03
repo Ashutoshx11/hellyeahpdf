@@ -13,7 +13,7 @@ import { at1080, cameraRect, coverCrop, frameRect, gradientLine, insetSource, SH
 import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
 import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
 import { captionCues } from "../model/transcript.ts"
-import { cameraAt, cameraTransform, EASINGS, programZooms, type Camera, type Rect } from "../model/zoom.ts"
+import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -41,10 +41,18 @@ const ANIMATION = 0.35
 const SHUTTER = 0.5
 const BLUR_SAMPLES = 5
 
-export type DrawOptions = { width: number; height: number; time: number; fps: number; scratch?: () => OffscreenCanvas | HTMLCanvasElement | null }
+export type DrawOptions = {
+  width: number
+  height: number
+  time: number
+  fps: number
+  scratch?: () => OffscreenCanvas | HTMLCanvasElement | null
+  /** Ignore zooms (the preview shows the whole frame while a zoom's target is being picked). */
+  wide?: boolean
+}
 
 /** Draws the frame at source time `time` onto `context`, which is `width`×`height`. */
-export function drawComposition(context: Context2D, scene: Scene, pictures: Pictures, { width, height, time, fps, scratch }: DrawOptions) {
+export function drawComposition(context: Context2D, scene: Scene, pictures: Pictures, { width, height, time, fps, scratch, wide = false }: DrawOptions) {
   const { doc, segs } = scene
   const program = sourceToProgram(segs, time)
   context.setTransform(1, 0, 0, 1, 0, 0)
@@ -52,8 +60,8 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = "high"
 
-  const camera = cameraAt(scene.zooms, program)
-  const blur = doc.style.motionBlur ? motionSamples(scene, program, camera, fps) : []
+  const camera = wide ? WIDE : cameraAt(scene.zooms, program)
+  const blur = doc.style.motionBlur && !wide ? motionSamples(scene, program, camera, fps) : []
   drawBackground(context, doc, pictures, width, height)
   drawScreen(context, doc, pictures.screen, camera, width, height)
   if (blur.length) {

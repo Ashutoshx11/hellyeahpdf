@@ -1,0 +1,212 @@
+/*
+ * The Screen Recorder's own styles: the slider, the "candy" timeline (after OpenScreen's editor: solid lane colours
+ * with dark ink, a halo ring on the selected item, a violet playhead) and the stage's vignette.
+ */
+
+.root {
+  --sr-clip: #10b981;
+  --sr-zoom: #3b82f6;
+  --sr-speed: #f97316;
+  --sr-cut: #ef4444;
+  --sr-camera: #a855f7;
+  --sr-note: #eab308;
+  --sr-playhead: #6c55ff;
+  --sr-ink: #0b1220;
+  --sr-glow: 14%;
+}
+
+:global(.dark) .root {
+  --sr-glow: 32%;
+}
+
+/* ------------------------------------------------------------------ slider */
+
+.slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--sr-clip) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
+}
+.slider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.slider::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--sr-clip);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.slider:focus-visible {
+  outline: none;
+}
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sr-clip) 45%, transparent);
+}
+
+/* ------------------------------------------------------------------- stage */
+
+.stage {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
+    color-mix(in oklab, var(--muted) 35%, var(--background));
+}
+
+.canvas {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px -12px rgb(0 0 0 / 0.35);
+}
+
+/* ---------------------------------------------------------------- timeline */
+
+.pill {
+  --c: var(--sr-clip);
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 2px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c) 72%, white), var(--c));
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--c) var(--sr-glow), transparent);
+  color: var(--sr-ink);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.pill:active {
+  cursor: grabbing;
+}
+.pill[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c);
+  z-index: 3;
+}
+.pill:focus-visible {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--ring);
+}
+.zoom { --c: var(--sr-zoom); }
+.speed { --c: var(--sr-speed); }
+.camera { --c: var(--sr-camera); }
+.note { --c: var(--sr-note); }
+.cut {
+  --c: var(--sr-cut);
+  z-index: 2;
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-cut) 88%, white) 0 5px, var(--sr-cut) 5px 10px);
+  color: #fff;
+}
+.hidden {
+  --c: var(--sr-camera);
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-camera) 30%, transparent) 0 5px, transparent 5px 10px);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sr-camera) 60%, transparent);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 1;
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 28%;
+  bottom: 28%;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.pill:hover .handle::after,
+.pill[aria-pressed="true"] .handle::after {
+  opacity: 0.45;
+}
+
+.clip {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--sr-clip) 72%, white), var(--sr-clip));
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--sr-clip) var(--sr-glow), transparent);
+  color: var(--sr-ink);
+}
+.groove {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--sr-playhead);
+  box-shadow: 0 0 6px color-mix(in oklab, var(--sr-playhead) 50%, transparent);
+  pointer-events: none;
+  z-index: 6;
+}
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--sr-playhead);
+}
+
+.guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--sr-zoom);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.recDot {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
