@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import {
-  FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Magnet, Maximize2, Pause, Play, Redo2, Save, Scissors, SkipBack, Square, Undo2, X, ZoomIn, ZoomOut,
+  FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Magnet, Maximize2, Pause, Play, Redo2, Save, Scissors, SkipBack, Square, Undo2, X,
 } from "lucide-react"
 
+import { ZoomControl } from "@/components/media-tools/timeline"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { formatTime } from "@/lib/media/model/formats"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -19,9 +20,11 @@ import { packProject } from "../lib/projects"
 import { usePodcastEditor, type PodcastEditor, type SaveState } from "../hooks/use-podcast-editor"
 import { ChaptersPanel, ClipPanel, EpisodePanel } from "./edit-panels"
 import { AudiogramPanel, ExportPanel } from "./output-panels"
-import { Timeline, type TimelineHandle } from "./timeline"
+import { MAX_ZOOM, MIN_ZOOM, Timeline, type TimelineHandle } from "./timeline"
 import { TranscriptPanel } from "./transcript-panel"
 import { ProgressBar } from "./ui"
+
+const ZOOM_RANGE = { min: MIN_ZOOM, max: MAX_ZOOM }
 
 const AUDIO_ACCEPT = "audio/*,video/mp4,video/webm,video/quicktime,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm,.mp4,.mov"
 const PROJECT_ACCEPT = `${PROJECT_EXTENSION},application/zip`
@@ -200,9 +203,15 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
           <Scissors className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline">Split</span>
         </button>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-        <button type="button" className={tool} onClick={() => timeline.current?.zoomBy(1 / 1.5)} aria-label="Zoom out" title="Zoom out"><ZoomOut className="size-3.5" aria-hidden="true" /></button>
-        <button type="button" className={tool} onClick={() => timeline.current?.zoomBy(1.5)} aria-label="Zoom in" title="Zoom in"><ZoomIn className="size-3.5" aria-hidden="true" /></button>
-        <button type="button" className={tool} onClick={() => timeline.current?.fit()} aria-label="Fit the episode" title="Fit the episode"><Maximize2 className="size-3.5" aria-hidden="true" /></button>
+        <ZoomControl
+          zoom={zoom}
+          range={ZOOM_RANGE}
+          onZoom={(value) => timeline.current?.zoomTo(value)}
+          onFit={() => timeline.current?.fit()}
+          fit={<Maximize2 className="size-3.5" aria-hidden="true" />}
+          fitLabel="Fit the episode"
+          buttonClassName={tool}
+        />
         <button type="button" className={cn(tool, snapping && "text-foreground")} onClick={() => setSnapping((on) => !on)} aria-pressed={snapping} aria-label="Snapping" title="Snap to clip edges, chapters and the playhead"><Magnet className="size-3.5" aria-hidden="true" /></button>
         <div className="ml-auto flex items-center gap-0.5">
           <button type="button" className={tool} onClick={() => { if (!doc.clips.length || window.confirm("Start a new episode? The current one is replaced (save it as a project first to keep it).")) editor.newEpisode() }} title="Start a new episode" aria-label="New episode"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
