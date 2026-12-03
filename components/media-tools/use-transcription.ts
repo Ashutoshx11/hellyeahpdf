@@ -38,7 +38,8 @@ export type RunState = {
   language?: string
 }
 
-export type ConsentRequest = { model: WhisperModel; device: SpeechDevice; bytes: number; answer: (yes: boolean) => void }
+/** `title` and `purpose` change the prompt's wording for other models (such as caption translation). */
+export type ConsentRequest = { model: Pick<WhisperModel, "name" | "repo" | "license">; device: SpeechDevice; bytes: number; answer: (yes: boolean) => void; title?: string; purpose?: string }
 
 /** Everything a speech page needs to run Whisper: settings, model status, consent, progress and cancel. */
 export function useTranscription(prefix: string) {
@@ -91,13 +92,14 @@ export function useTranscription(prefix: string) {
     return { ok, fetching: true }
   }
 
-  async function transcribe(file: File): Promise<Transcript | null> {
+  /** `override`: a task or language for this run only (the Screen Recorder translates its captions this way). */
+  async function transcribe(file: File, override: Partial<Pick<SpeechSettings, "task" | "language">> = {}): Promise<Transcript | null> {
     if (running || consent) return null
     setError(null)
     setNotice(null)
     const target = model
     const on = device
-    const { language, task } = settings
+    const { language, task } = { ...settings, ...override }
     const ticket = ++runs.current
     const stopped = () => runs.current !== ticket
     const loaded: Record<string, number> = {}
