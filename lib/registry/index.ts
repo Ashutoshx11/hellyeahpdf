@@ -12,7 +12,7 @@ export { categories, studios }
 
 export const BRAND = {
   name: "HellYeah",
-  tagline: "Everything you need to create, edit and convert.",
+  tagline: "Create, edit and convert anything.",
   description: "Free, open-source tools for PDFs, images and more that run in your browser. Your files stay on your device.",
   repository: "https://github.com/Ashutoshx7/hellyeahpdf",
 } as const
