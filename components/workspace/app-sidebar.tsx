@@ -18,15 +18,15 @@ import { WorkflowSidebar } from "@/components/workspace/workflow-sidebar"
 import { BRAND, getStudio, searchTools, studioCategories, studios, studioTools, type Category, type StudioId, type Tool } from "@/lib/registry"
 
 const linkClassName =
-  "group/link flex h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1 text-sm text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+  "group/link flex min-h-9 w-full items-center gap-3 overflow-hidden rounded-lg px-2 py-1.5 text-sm leading-5 text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
 
 const sectionHeaderClassName =
-  "group/section flex h-9 w-full select-none items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] font-medium text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] active:bg-sidebar-accent/80 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+  "group/section flex min-h-9 w-full select-none items-center gap-2 overflow-hidden rounded-lg px-2 py-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] active:bg-sidebar-accent/80 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 
 const childLinkClassName =
-  "group/child flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
+  "group/child flex min-h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2 py-1.5 text-[12.5px] leading-[18px] text-muted-foreground outline-none transition-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent/80 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground"
 
-const headingClassName = "mt-3 mb-1 flex h-8 items-center px-1.5 text-xs font-semibold text-[var(--heading)]"
+const headingClassName = "mt-3 mb-1 flex h-8 items-center px-2 text-xs font-semibold text-[var(--heading)]"
 
 const workspaceLinks = [
   { title: "Home", href: "/dashboard", icon: PiHouse },
@@ -57,7 +57,7 @@ function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChil
       aria-hidden={!expanded}
     >
       <div className="min-h-0 overflow-hidden">
-        <ul id={id} className="ml-[18px] flex flex-col gap-0.5 border-l border-border/70 pb-1 pl-2">
+        <ul id={id} className="ml-[15px] flex flex-col gap-0.5 border-l border-border/70 pb-1 pl-1.5">
           {children}
         </ul>
       </div>
@@ -68,17 +68,17 @@ function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChil
 function ToolLink({ tool, pathname, tabbable, onNavigate }: { tool: Tool; pathname: string; tabbable: boolean; onNavigate: () => void }) {
   if (tool.status !== "available" || !tool.route) {
     return (
-      <span className="flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground" aria-label={`${tool.name} (planned)`}>
+      <span className="flex min-h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2 py-1.5 text-[12.5px] leading-[18px] text-muted-foreground" aria-label={`${tool.name} (planned)`} title="Planned — not built yet">
         <RegistryIcon name={tool.icon} className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{tool.name}</span>
-        <span className="text-[9.5px] tracking-wide uppercase">Planned</span>
+        <span className="line-clamp-2 min-w-0 flex-1 break-words">{tool.name}</span>
+        <span className="size-[5px] shrink-0 rounded-full bg-muted-foreground/60" aria-hidden="true" />
       </span>
     )
   }
   return (
     <Link href={tool.route} onClick={onNavigate} tabIndex={tabbable ? undefined : -1} data-active={pathname === tool.route} aria-current={pathname === tool.route ? "page" : undefined} className={childLinkClassName}>
       <RegistryIcon name={tool.icon} className="size-3.5 shrink-0" />
-      <span className="truncate">{tool.name}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 break-words">{tool.name}</span>
     </Link>
   )
 }
@@ -129,16 +129,16 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
       inert={!isOpen || undefined}
     >
       <div className="flex min-h-0 flex-1 flex-col p-2">
-        <div className="flex shrink-0 items-center gap-2.5 px-2 pt-3 pb-3">
+        <div className="flex shrink-0 items-center gap-2.5 px-2.5 pt-3 pb-2.5">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">{studio ? studio.name : BRAND.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{studio ? studio.tagline : BRAND.tagline}</p>
+            <p className="truncate text-[15px] leading-5 font-semibold tracking-tight text-foreground">{studio ? studio.name : BRAND.name}</p>
+            <p className="mt-0.5 text-[11.5px] leading-4 text-pretty text-muted-foreground">{studio ? studio.tagline : BRAND.tagline}</p>
           </div>
         </div>
 
-        <div className="m-1 mb-0 shrink-0 border-b border-border px-3">
+        <div className="mx-0.5 shrink-0 border-b border-border px-2">
           <div className="flex items-center">
-            <Search className="-ml-[3px] mr-3 size-4 text-muted-foreground" aria-hidden="true" />
+            <Search className="mr-3 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               type="search"
               aria-label="Search tools"
@@ -151,13 +151,13 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
         </div>
 
         <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-20px),transparent)]">
-          <nav aria-label={studio ? `${studio.name} navigation` : "Workspace navigation"} className="relative flex w-full min-w-0 flex-col p-2">
+          <nav aria-label={studio ? `${studio.name} navigation` : "Workspace navigation"} className="relative flex w-full min-w-0 flex-col px-0.5 py-2">
             {studio ? (
               <>
                 <Link href={studio.route} onClick={handleNavigate} data-active={pathname === studio.route} aria-current={pathname === studio.route ? "page" : undefined} className={linkClassName}>
                   <RegistryIcon name={studio.icon} className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">All {studio.name} tools</span>
-                  <PiArrowRight className="size-3.5 opacity-60" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">All tools</span>
+                  <PiArrowRight className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
                 </Link>
                 <div className={headingClassName}>Tools</div>
                 <ul className="flex w-full min-w-0 flex-col gap-1">
@@ -173,8 +173,12 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                         <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                           <RegistryIcon name={group.category.icon} className="size-4" />
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-left">{group.category.shortName ?? group.category.name}</span>
-                        <span className="text-[10px] tabular-nums text-muted-foreground">{group.working || "Planned"}</span>
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words text-left">{group.category.shortName ?? group.category.name}</span>
+                        {group.working ? (
+                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{group.working}</span>
+                        ) : (
+                          <span className="shrink-0 rounded-full border border-border px-1.5 text-[10px] leading-4 font-normal text-muted-foreground">Planned</span>
+                        )}
                         <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
                           <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${group.expanded ? "rotate-180" : ""}`} aria-hidden="true" />
                         </span>
@@ -223,7 +227,11 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                             <Link href={item.route} onClick={handleNavigate} className={linkClassName}>
                               <RegistryIcon name={item.icon} className="size-4 shrink-0" />
                               <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                              <span className="text-[10px] tabular-nums text-muted-foreground">{count || "Planned"}</span>
+                              {count ? (
+                                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{count}</span>
+                              ) : (
+                                <span className="shrink-0 rounded-full border border-border px-1.5 text-[10px] leading-4 text-muted-foreground">Planned</span>
+                              )}
                             </Link>
                           </li>
                         )
