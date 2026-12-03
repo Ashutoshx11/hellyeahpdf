@@ -23,6 +23,10 @@ comment.
 - The Screen Recorder's zoom maths (the depth presets, the cubic-bezier and spring easings, log-space scale
   interpolation, chained zooms that pan instead of zooming out) and the idea behind its suggested zooms.
 - The Video Editor's zoom easing curves (`lib/media/model/motion.ts`).
+- The Screen Recorder's 3D camera (`features/screen-recorder/model/camera3d.ts`): the "screen turned left/right"
+  angles and the orbit's numbers (±22° azimuth, 4° resting elevation, ±12° up and down), the orbit posed by a zoom's
+  focus point, and a layout sized for the whole orbit so the screen doesn't breathe, from OpenScreen's
+  `docs/3d-effects-v2.md`. The perspective mesh it's drawn with is this project's own (from Device Mockups).
 
 None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the Screen Recorder's
 wallpapers are CSS gradients made for this project.
