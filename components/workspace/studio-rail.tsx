@@ -8,6 +8,7 @@ import { PiClockCounterClockwise, PiGithubLogo, PiHouse, PiMagnifyingGlass, PiSi
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { BRAND, studioForPath, studios, studioTools } from "@/lib/registry"
 import { cn } from "@/lib/utils"
 
@@ -114,6 +115,9 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
             <PiGithubLogo className="size-[18px]" aria-hidden="true" />
           </a>
         </RailTip>
+        {/* Theme, Boring Mode, file memory and offline use; the menu opens beside the rail. */}
+        <WorkspaceSettings side="right" align="end" triggerClassName={cn(itemClass, "data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground")}
+          wrapTrigger={(trigger) => <RailTip label="Settings">{trigger}</RailTip>} />
       </nav>
     </TooltipProvider>
   )

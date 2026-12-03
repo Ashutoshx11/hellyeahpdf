@@ -80,40 +80,52 @@ function CropControls({ doc, shot, commit }: { doc: DesignDocument; shot: Shot; 
 
 /* ----------------------------------------------------------- style tiles */
 
-/** Six looks for a plain card, from its edge (light or dark, thin or full) and its shadow. */
+/**
+ * Six looks, after Screenshot Studio's: none, a frosted glass border (light or dark), a thin outline, or a solid
+ * mat (white or dark). Each sets the border's width, strength and colour; the sliders under the tiles fine-tune them.
+ */
 const STYLES = [
-  { id: "default", label: "Default", patch: { edge: 0, edgeTone: "light", shadow: 55 } },
-  { id: "glass-light", label: "Glass light", patch: { edge: 60, edgeTone: "light", shadow: 35 } },
-  { id: "glass-dark", label: "Glass dark", patch: { edge: 60, edgeTone: "dark", shadow: 35 } },
-  { id: "outline", label: "Outline", patch: { edge: 30, edgeTone: "light", shadow: 0 } },
-  { id: "border", label: "Border", patch: { edge: 100, edgeTone: "light", shadow: 55 } },
-  { id: "border-dark", label: "Border dark", patch: { edge: 100, edgeTone: "dark", shadow: 55 } },
+  { id: "default", label: "Default", patch: { border: 0, edge: 0, edgeTone: "light", shadow: 55 } },
+  { id: "glass-light", label: "Glass light", patch: { border: 3, edge: 35, edgeTone: "light", shadow: 45 } },
+  { id: "glass-dark", label: "Glass dark", patch: { border: 3, edge: 40, edgeTone: "dark", shadow: 45 } },
+  { id: "outline", label: "Outline", patch: { border: 1, edge: 55, edgeTone: "light", shadow: 20 } },
+  { id: "border", label: "Border", patch: { border: 4, edge: 100, edgeTone: "light", shadow: 55 } },
+  { id: "border-dark", label: "Border dark", patch: { border: 4, edge: 100, edgeTone: "dark", shadow: 55 } },
 ] as const satisfies readonly { id: string; label: string; patch: Partial<HeroLook> }[]
 type StyleId = (typeof STYLES)[number]["id"]
 
-/** The tile that best describes a look, so a tile stays selected while its shadow or edge is fine-tuned. */
+/** The tile that best describes a look, so a tile stays selected while its width or strength is fine-tuned. */
 export function styleOf(look: HeroLook): StyleId {
-  if (look.edge === 0) return "default"
-  if (look.edgeTone === "dark") return look.edge >= 80 ? "border-dark" : "glass-dark"
-  if (look.edge >= 80) return "border"
-  return look.shadow <= 5 && look.edge <= 45 ? "outline" : "glass-light"
+  if (look.border === 0 || look.edge === 0) return "default"
+  if (look.edgeTone === "dark") return look.edge >= 90 ? "border-dark" : "glass-dark"
+  if (look.edge >= 90) return "border"
+  return look.border <= 1.5 ? "outline" : "glass-light"
 }
 
+const PREVIEW: Record<StyleId, { padding: number; background: string } | null> = {
+  "default": null,
+  "glass-light": { padding: 4, background: "rgb(255 255 255 / 0.4)" },
+  "glass-dark": { padding: 4, background: "rgb(0 0 0 / 0.4)" },
+  "outline": { padding: 2, background: "rgb(255 255 255 / 0.6)" },
+  "border": { padding: 5, background: "#ffffff" },
+  "border-dark": { padding: 5, background: "#18181b" },
+}
+
+/** A white card on a grey backdrop, in the border the style draws. */
 function StylePreview({ id }: { id: StyleId }) {
   const dark = id === "glass-dark" || id === "border-dark"
-  const ring: Record<StyleId, React.CSSProperties> = {
-    "default": { boxShadow: "0 6px 14px -4px rgb(0 0 0 / 0.35)" },
-    "glass-light": { boxShadow: "0 0 0 3px rgb(255 255 255 / 0.55), 0 6px 12px -6px rgb(0 0 0 / 0.3)" },
-    "glass-dark": { boxShadow: "0 0 0 3px rgb(0 0 0 / 0.4), 0 6px 12px -6px rgb(0 0 0 / 0.3)" },
-    "outline": { boxShadow: "0 0 0 1.5px rgb(255 255 255 / 0.9)" },
-    "border": { boxShadow: "0 0 0 4px #fff, 0 8px 14px -4px rgb(0 0 0 / 0.35)" },
-    "border-dark": { boxShadow: "0 0 0 4px #1c1c1f, 0 8px 14px -4px rgb(0 0 0 / 0.35)" },
-  }
+  const wrap = PREVIEW[id]
+  const card = (
+    <span className="relative block size-full rounded-[6px] bg-white">
+      <span className="absolute top-[10%] left-[10%] h-[6%] w-[35%] rounded-full bg-zinc-300" />
+      <span className="absolute top-[24%] left-[10%] h-[30%] w-[50%] rounded-[3px] bg-zinc-200" />
+    </span>
+  )
   return (
-    <span className="absolute inset-0" style={{ background: dark ? "linear-gradient(135deg,#a1a1aa,#71717a)" : "linear-gradient(135deg,#e4e4e7,#c4c4cc)" }}>
-      <span className="absolute top-[24%] left-[24%] h-full w-full rounded-[7px] bg-white" style={ring[id]}>
-        <span className="absolute top-[10%] left-[10%] h-[6%] w-[35%] rounded-full bg-zinc-300" />
-        <span className="absolute top-[24%] left-[10%] h-[30%] w-[50%] rounded-[3px] bg-zinc-200" />
+    <span className="absolute inset-0" style={{ background: dark ? "linear-gradient(135deg,#a1a1aa,#6b6b74)" : "linear-gradient(135deg,#e4e4e7,#bdbdc6)" }}>
+      <span className="absolute top-[22%] left-[22%] h-full w-full shadow-[0_6px_14px_-4px_rgb(0_0_0/0.35)]"
+        style={{ borderRadius: 6 + (wrap?.padding ?? 0), padding: wrap?.padding ?? 0, background: wrap?.background }}>
+        {card}
       </span>
     </span>
   )
@@ -177,7 +189,8 @@ export function DesignTab({ editor, doc, onAddShot, onReplaceShot, onCutout }: {
   const setLook = setLookOf(commit)
   const kind = frameKindOf(look)
   const croppingShot = doc.shots.find((shot) => shot.id === cropping)
-  const plain = doc.hero === "code" || (doc.hero === "shots" && kind === "none")
+  // Cards, code cards and browser windows can take a border; devices have their own body.
+  const bordered = doc.hero === "code" || (doc.hero === "shots" && kind !== "device")
   const rounded = doc.hero === "code" || (doc.hero === "shots" && kind !== "device")
   const radiusId = CORNERS.find((corner) => corner.radius === look.radius)?.id ?? null
   return (
@@ -238,53 +251,54 @@ export function DesignTab({ editor, doc, onAddShot, onReplaceShot, onCutout }: {
         </PanelSection>
       )}
 
-      {doc.hero !== "none" && (
+      {doc.hero === "shots" && kind === "browser" && (
+        <PanelSection id="design-window" title="Window">
+          <PresetGrid label="Window" columns={2}>
+            {([["browser-light", "Light"], ["browser-dark", "Dark"]] as const).map(([frame, label]) => (
+              <PresetTile key={frame} label={label} aspect="wide" selected={look.frame === frame} onSelect={() => setLook({ frame })}><WindowPreview dark={frame === "browser-dark"} /></PresetTile>
+            ))}
+          </PresetGrid>
+          {doc.shots[0] && (
+            <Field label="Address">
+              <input className={field} value={doc.shots[0].address} placeholder="yourproduct.com" maxLength={120}
+                onChange={(event) => commit((current) => updateShot(current, current.shots[0].id, { address: event.target.value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") }), "address")} />
+            </Field>
+          )}
+        </PanelSection>
+      )}
+
+      {doc.hero === "shots" && kind === "device" && (
+        <PanelSection id="design-device" title="Device">
+          <PresetGrid label="Device" columns={2}>
+            {FRAMES.filter((frame) => !frame.id.startsWith("browser") && frame.id !== "card").map((frame) => (
+              <PresetTile key={frame.id} label={frame.label} aspect="wide" selected={look.frame === frame.id} onSelect={() => setLook({ frame: frame.id })}><DevicePreview id={frame.id} /></PresetTile>
+            ))}
+          </PresetGrid>
+          <Choice label="Finish" value={look.finish} options={[{ value: "graphite", label: "Graphite" }, { value: "silver", label: "Silver" }]} onChange={(finish) => setLook({ finish })} />
+        </PanelSection>
+      )}
+
+      {bordered && (
         <PanelSection id="design-style" title="Style">
-          {plain && (
-            <PresetGrid label="Style">
-              {STYLES.map((style) => (
-                <PresetTile key={style.id} label={style.label} selected={styleOf(look) === style.id} testId={`style-${style.id}`} onSelect={() => setLook(style.patch)}>
-                  <StylePreview id={style.id} />
-                </PresetTile>
-              ))}
-            </PresetGrid>
-          )}
-          {doc.hero === "shots" && kind === "browser" && (
+          <PresetGrid label="Style">
+            {STYLES.map((style) => (
+              <PresetTile key={style.id} label={style.label} selected={styleOf(look) === style.id} testId={`style-${style.id}`} onSelect={() => setLook(style.patch)}>
+                <StylePreview id={style.id} />
+              </PresetTile>
+            ))}
+          </PresetGrid>
+          {styleOf(look) !== "default" && (
             <>
-              <PresetGrid label="Window" columns={2}>
-                {([["browser-light", "Light"], ["browser-dark", "Dark"]] as const).map(([frame, label]) => (
-                  <PresetTile key={frame} label={label} aspect="wide" selected={look.frame === frame} onSelect={() => setLook({ frame })}><WindowPreview dark={frame === "browser-dark"} /></PresetTile>
-                ))}
-              </PresetGrid>
-              {doc.shots[0] && (
-                <Field label="Address">
-                  <input className={field} value={doc.shots[0].address} placeholder="yourproduct.com" maxLength={120}
-                    onChange={(event) => commit((current) => updateShot(current, current.shots[0].id, { address: event.target.value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") }), "address")} />
-                </Field>
-              )}
+              <SliderField label="Border width" value={look.border} min={0.5} max={12} step={0.5} format={(value) => value.toFixed(1)} onChange={(border) => setLook({ border }, "border")} />
+              <SliderField label="Border opacity" value={look.edge} min={5} max={100} step={1} format={pct} onChange={(edge) => setLook({ edge }, "edge")} />
+              <Choice label="Border colour" value={look.edgeTone} options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} onChange={(edgeTone) => setLook({ edgeTone })} />
             </>
-          )}
-          {doc.hero === "shots" && kind === "device" && (
-            <>
-              <PresetGrid label="Device" columns={2}>
-                {FRAMES.filter((frame) => !frame.id.startsWith("browser") && frame.id !== "card").map((frame) => (
-                  <PresetTile key={frame.id} label={frame.label} aspect="wide" selected={look.frame === frame.id} onSelect={() => setLook({ frame: frame.id })}><DevicePreview id={frame.id} /></PresetTile>
-                ))}
-              </PresetGrid>
-              <Choice label="Finish" value={look.finish} options={[{ value: "graphite", label: "Graphite" }, { value: "silver", label: "Silver" }]} onChange={(finish) => setLook({ finish })} />
-            </>
-          )}
-          {plain && (
-            <More id="design-style-more">
-              <SliderField label="Edge" value={look.edge} min={0} max={100} step={1} format={pct} onChange={(edge) => setLook({ edge }, "edge")} />
-              <Choice label="Edge colour" value={look.edgeTone} options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} onChange={(edgeTone) => setLook({ edgeTone })} />
-            </More>
           )}
         </PanelSection>
       )}
 
       {rounded && (
-        <PanelSection id="design-border" title="Border">
+        <PanelSection id="design-corners" title="Corners">
           <PresetGrid label="Corners">
             {CORNERS.map((corner) => (
               <PresetTile key={corner.id} label={corner.label} selected={radiusId === corner.id} onSelect={() => setLook({ radius: corner.radius })}>

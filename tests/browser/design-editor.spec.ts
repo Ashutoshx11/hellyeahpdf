@@ -105,7 +105,7 @@ test("clicking Design Studio opens the editor, not a page of cards", async ({ pa
   // The editor opens with the studio sidebar folded, and the top bar's actions stay clear of the corner buttons.
   await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0)
   const exportBox = (await page.getByTestId("open-export").boundingBox())!
-  for (const name of [/Switch to (light|dark) mode/, "Workspace settings"]) {
+  for (const name of [/Switch to (light|dark) mode/]) {
     const corner = (await page.getByRole("button", { name }).boundingBox())!
     expect(exportBox.x + exportBox.width, `Export clears ${name}`).toBeLessThan(corner.x)
   }
@@ -366,6 +366,16 @@ test("the 3D pad places and tilts the screenshot from the keyboard, and style an
   const flat = await pixels()
   await page.getByTestId("style-border-dark").click()
   await expect(page.getByTestId("style-border-dark")).toHaveAttribute("aria-checked", "true")
+  // The style is a real border around the image, and its width can be changed.
+  const width = page.getByRole("slider", { name: "Border width" })
+  await expect(width).toHaveValue("4")
+  await page.waitForTimeout(200)
+  const thin = await pixels()
+  await width.focus()
+  await page.keyboard.press("End")
+  await expect(width).toHaveValue("12")
+  await page.waitForTimeout(200)
+  expect(changed(thin, await pixels()), "a wider border changed the canvas").toBeGreaterThan(1)
   await page.getByTestId("layout-rise").click()
   await expect(page.getByTestId("layout-rise")).toHaveAttribute("aria-checked", "true")
   await page.waitForTimeout(200)

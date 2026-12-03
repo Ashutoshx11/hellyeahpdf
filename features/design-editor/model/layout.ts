@@ -78,7 +78,7 @@ export function layoutStack(canvas: Size, padding: number, footprints: Size[]): 
 export function placeHero(look: HeroLook, sizes: Size[], canvas: Size, pose: Pose = REST, frameOverride?: FrameId): HeroItem[] {
   if (!sizes.length) return []
   const frame = frameOverride ?? look.frame
-  const geometries = sizes.map((size) => frameGeometry(frame, screenSize(frame, size), look.radius))
+  const geometries = sizes.map((size) => frameGeometry(frame, screenSize(frame, size), look.radius, look.border))
   const base = { x: look.tilt.x + pose.tilt.x, y: look.tilt.y + pose.tilt.y, z: look.tilt.z + pose.tilt.z }
   const tilts = tiltsFor(sizes.length, base, look.arrangement)
   const projected = geometries.map((geometry, index) => projectedCorners(geometry.size, tilts[index]))
