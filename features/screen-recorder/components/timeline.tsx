@@ -374,7 +374,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
         </div>
       </div>
 
-      <div className={cn(styles.lanes, "flex min-h-0 [--lane:44px] @4xl:[--lane:30px]")}>
+      <div className="flex min-h-0 [--lane:44px] @4xl:[--lane:30px]">
         <div className="shrink-0 border-r border-border bg-card" style={{ width: GUTTER }} aria-hidden="true">
           <div className="h-8 border-b border-border @4xl:h-6" />
           {laneLabels.map((lane) => (

@@ -1,48 +1,53 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, ImagePlus, Trash2, Upload } from "lucide-react"
+import { ArrowLeft, AudioLines, Captions, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
 
-import { cn } from "@/lib/utils"
+import { PanelTabs } from "@/components/studio-editor/kit"
 
-import { DEFAULT_WALLPAPER } from "../model/layout"
-import { WallpaperPicker } from "@/components/graphics/wallpaper-picker"
-import { MAX_SPEED, MIN_SPEED, type Annotation, type Aspect, type Background, type CameraPosition, type CameraStyle, type Resolution, type ScreenProject, type Shadow, type Style, type ZoomEasing } from "../model/project"
+import { MAX_SPEED, MIN_SPEED, type Annotation, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
 import { setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { clipsOf, removeClip } from "../model/takes"
 import { CaptionsPanel } from "./captions-panel"
-import { ChromaSection, LooksGallery, LookSections } from "./look-panel"
 import { CameraModeChoice, ClipEditor, MusicPanel } from "./full-video"
-import { Choice, ColorRow, More, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
+import { PlayerContext } from "./player-context"
+import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
 
-type Tab = "style" | "camera" | "captions" | "music"
+type Tab = "zoom" | "captions" | "audio"
+const TABS = [
+  { value: "zoom", label: "Zoom", icon: ZoomIn },
+  { value: "captions", label: "Captions", icon: Captions },
+  { value: "audio", label: "Audio", icon: AudioLines },
+] as const
 
-export function Inspector({ editor, doc, onNotice }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void }) {
-  const [tab, setTab] = React.useState<Tab>("style")
-  if (editor.selection?.lane === "clip") return <ClipEditor editor={editor} doc={doc} id={editor.selection.id} />
-  if (editor.selection) return <ItemEditor editor={editor} doc={doc} />
+/** What the right panel's Zoom tab can do: add a zoom at the playhead, or look for places to zoom. */
+export type ZoomActions = { addZoom: () => void; suggestZooms: () => void; suggesting: boolean }
+
+/** The right panel: Zoom · Captions · Audio, or the selected timeline item's settings. */
+export function Inspector({ editor, doc, onNotice, zoomActions }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; zoomActions: ZoomActions }) {
+  const [tab, setTab] = React.useState<Tab>("zoom")
+  const panelId = "sr-inspector-panel"
+  let body: React.ReactNode
+  if (editor.selection?.lane === "clip") body = <ClipEditor editor={editor} doc={doc} id={editor.selection.id} />
+  else if (editor.selection) body = <ItemEditor editor={editor} doc={doc} />
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="sticky top-0 z-10 border-b border-border bg-card/95 p-2 backdrop-blur" role="tablist" aria-label="Settings">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-foreground/[0.05] p-0.5">
-          {(["style", "camera", "captions", "music"] as Tab[]).map((value) => (
-            <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-              className={cn("h-10 rounded-md text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7", tab === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-              {value === "style" ? "Style" : value === "camera" ? "Camera" : value === "captions" ? "Captions" : "Music"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div role="tabpanel" className="divide-y divide-border/70">
-        {tab === "style" && <StylePanel editor={editor} doc={doc} onNotice={onNotice} />}
-        {tab === "camera" && <CameraPanel editor={editor} doc={doc} onNotice={onNotice} />}
-        {tab === "captions" && <CaptionsPanel editor={editor} doc={doc} onNotice={onNotice} />}
-        {tab === "music" && <MusicPanel editor={editor} doc={doc} onNotice={onNotice} />}
-      </div>
-    </div>
+    <aside aria-label="Properties" className="flex h-full min-h-0 flex-col bg-card/30">
+      {body ?? (
+        <>
+          <div className="shrink-0 border-b border-border p-3">
+            <PanelTabs label="Settings" idBase="sr-inspector" panelId={panelId} value={tab} tabs={TABS} onChange={setTab} />
+          </div>
+          <div id={panelId} role="tabpanel" aria-labelledby={`sr-inspector-tab-${tab}`} className="min-h-0 flex-1 @4xl:overflow-y-auto @4xl:overscroll-contain @4xl:[scrollbar-gutter:stable]">
+            {tab === "zoom" && <ZoomPanel editor={editor} doc={doc} actions={zoomActions} />}
+            {tab === "captions" && <CaptionsPanel editor={editor} doc={doc} onNotice={onNotice} />}
+            {tab === "audio" && <AudioPanel editor={editor} doc={doc} onNotice={onNotice} />}
+          </div>
+        </>
+      )}
+    </aside>
   )
 }
 
@@ -53,131 +58,57 @@ function useStyle(editor: ScreenEditor, doc: ScreenProject) {
   return { live, set }
 }
 
-function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void }) {
-  const { live, set } = useStyle(editor, doc)
-  const style = doc.style
-  const background = style.background
-  const imageInput = React.useRef<HTMLInputElement>(null)
-  const kind = background.kind
-
-  async function chooseImage(file: File) {
-    try {
-      const asset = await editor.addImage(file)
-      editor.commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, style: { ...value.style, background: { kind: "image", assetId: asset.id } } }))
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "The image couldn’t be used.", true)
-    }
-  }
-
-  const setBackground = (next: Background) => set({ background: next })
+/** The project's zooms, to jump to and edit, and how zooms move. */
+function ZoomPanel({ editor, doc, actions }: { editor: ScreenEditor; doc: ScreenProject; actions: ZoomActions }) {
+  const { set } = useStyle(editor, doc)
+  const player = React.useContext(PlayerContext)
   return (
     <>
-      <LooksGallery editor={editor} doc={doc} />
-      <Section title="Background">
-        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose a background image" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseImage(file) }} />
-        <Choice<Background["kind"]> label="Kind" hideLabel value={kind} onChange={(value) => {
-          if (value === kind) return
-          if (value === "wallpaper") setBackground({ kind: "wallpaper", id: DEFAULT_WALLPAPER })
-          else if (value === "solid") setBackground({ kind: "solid", color: "#111827" })
-          else if (value === "gradient") setBackground({ kind: "gradient", from: "#6366f1", to: "#ec4899", angle: 135 })
-          else imageInput.current?.click()
-        }} options={[{ value: "wallpaper", label: "Wallpaper" }, { value: "solid", label: "Colour" }, { value: "gradient", label: "Gradient" }, { value: "image", label: "Image" }]} />
-        {kind === "wallpaper" && (
-          <WallpaperPicker value={background.kind === "wallpaper" ? background.id : null} onChange={(id) => setBackground({ kind: "wallpaper", id })} />
-        )}
-        {background.kind === "solid" && <ColorRow label="Colour" value={background.color} onChange={(color) => setBackground({ kind: "solid", color })} swatches={["#ffffff", "#f4f4f5", "#111827", "#0b0d12", "#1e3a8a", "#064e3b", "#7c2d12", "#581c87"]} />}
-        {background.kind === "gradient" && (
-          <>
-            <ColorRow label="From" value={background.from} onChange={(from) => setBackground({ ...background, from })} swatches={["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#111827"]} />
-            <ColorRow label="To" value={background.to} onChange={(to) => setBackground({ ...background, to })} swatches={["#ec4899", "#8b5cf6", "#22d3ee", "#facc15", "#f97316", "#374151"]} />
-            <SliderRow label="Angle" value={background.angle} min={0} max={360} step={5} format={(value) => `${value}°`} onChange={(angle) => live({ background: { ...background, angle } })} onCommit={(angle) => set({ background: { ...background, angle } })} />
-          </>
-        )}
-        {background.kind === "image" && (
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{doc.images[background.assetId]?.name}</span>
-            <button type="button" className={softButton} onClick={() => imageInput.current?.click()}><Upload className="size-3.5" aria-hidden="true" /> Replace</button>
-          </div>
+      <Section id="zooms" title="Zooms" action={<span className="text-[11px] text-muted-foreground tabular-nums">{doc.zooms.length}</span>}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button type="button" className={softButton} onClick={actions.addZoom} title="Add a zoom at the playhead"><Plus className="size-3.5" aria-hidden="true" /> Add zoom</button>
+          <button type="button" className={softButton} onClick={actions.suggestZooms} disabled={actions.suggesting} title="Look for places where the picture changes in one area">
+            <Sparkles className="size-3.5" aria-hidden="true" /> {actions.suggesting ? "Looking…" : "Auto-find"}
+          </button>
+        </div>
+        {doc.zooms.length ? (
+          <ul className="space-y-1" data-testid="zoom-list">
+            {doc.zooms.map((zoom, index) => (
+              <li key={zoom.id}>
+                <button type="button" onClick={() => { player?.pause(); player?.seek(zoom.start); editor.select({ lane: "zoom", id: zoom.id }) }}
+                  className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-foreground/[0.02] px-2.5 text-left text-[12px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--timeline-sky)] text-[11px] font-semibold text-[var(--timeline-ink)] tabular-nums">{index + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium tabular-nums">{zoom.scale}×</span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{clock(zoom.start)}–{clock(zoom.end)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] leading-4 text-muted-foreground">No zooms yet. Add one at the playhead (Z), or let the editor find the places where the picture changes.</p>
         )}
       </Section>
-
-      <Section title="Frame">
-        <SliderRow label="Padding" value={style.padding} min={0} max={25} step={0.5} format={(value) => `${value}%`} onChange={(padding) => live({ padding })} onCommit={(padding) => set({ padding })} />
-        <SliderRow label="Roundness" value={style.radius} min={0} max={60} format={(value) => `${value}px`} onChange={(radius) => live({ radius })} onCommit={(radius) => set({ radius })} />
-        <Choice<Shadow> label="Shadow" value={style.shadow} onChange={(shadow) => set({ shadow })} options={[{ value: "none", label: "None" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]} />
-        <More id="frame" label="Inset">
-          <SliderRow label="Inset" value={style.inset} min={0} max={15} step={0.5} format={(value) => `${value}%`} onChange={(inset) => live({ inset })} onCommit={(inset) => set({ inset })} />
-        </More>
+      <Section id="zoom-motion" title="Motion">
+        <SwitchRow label="Motion blur on zooms" checked={doc.style.motionBlur} onChange={(motionBlur) => set({ motionBlur })} />
+        <p className="text-[11px] leading-4 text-muted-foreground">Pick a zoom on the timeline to set its depth, easing and target. The 3D camera is under Frame.</p>
       </Section>
-
-      <LookSections editor={editor} doc={doc} />
-
-      <Section title="Output">
-        <Choice<Aspect> label="Aspect ratio" value={style.aspect} onChange={(aspect) => set({ aspect })} options={(["16:9", "9:16", "1:1", "4:3"] as Aspect[]).map((value) => ({ value, label: value }))} />
-        <Choice<Resolution> label="Resolution" value={style.resolution} onChange={(resolution) => set({ resolution })} options={[{ value: 720, label: "720p" }, { value: 1080, label: "1080p" }, { value: 1440, label: "1440p" }, { value: 2160, label: "4K" }]} />
-        <SwitchRow label="Motion blur on zooms" checked={style.motionBlur} onChange={(motionBlur) => set({ motionBlur })} />
-      </Section>
-
-      {(doc.sources.screen?.hasAudio || doc.sources.mic) && (
-        <Section title="Sound">
-          {doc.sources.screen?.hasAudio && <SliderRow label="Recording" value={Math.round(style.screenVolume * 100)} min={0} max={200} step={5} format={(value) => `${value}%`} onChange={(value) => live({ screenVolume: value / 100 })} onCommit={(value) => set({ screenVolume: value / 100 })} />}
-          {doc.sources.mic && <SliderRow label="Microphone" value={Math.round(style.micVolume * 100)} min={0} max={200} step={5} format={(value) => `${value}%`} onChange={(value) => live({ micVolume: value / 100 })} onCommit={(value) => set({ micVolume: value / 100 })} />}
-        </Section>
-      )}
     </>
   )
 }
 
-const POSITION_GRID: (CameraPosition | null)[] = ["top-left", "top", "top-right", "left", null, "right", "bottom-left", "bottom", "bottom-right"]
-
-function CameraPanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void }) {
-  const input = React.useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = React.useState(false)
-  const camera = doc.style.camera
-  const liveCam = (patch: Partial<CameraStyle>) => editor.preview({ ...(editor.present ?? doc), style: { ...(editor.present ?? doc).style, camera: { ...(editor.present ?? doc).style.camera, ...patch } } })
-  const setCam = (patch: Partial<CameraStyle>) => editor.commit((value) => ({ ...value, style: { ...value.style, camera: { ...value.style.camera, ...patch } } }))
-  const picker = <input ref={input} type="file" accept="video/*" className="sr-only" tabIndex={-1} aria-label="Choose a camera video" onChange={(event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (!file) return
-    setBusy(true)
-    editor.importCamera(file).catch((error: unknown) => onNotice(error instanceof Error ? error.message : "That video couldn’t be used.", true)).finally(() => setBusy(false))
-  }} />
-  if (!doc.sources.camera) {
-    return (
-      <Section title="Camera">
-        {picker}
-        <p className="text-[11px] leading-4 text-muted-foreground">This take has no camera. Turn the camera on before recording, or add a webcam video that starts with the recording.</p>
-        <button type="button" className={softButton} disabled={busy} onClick={() => input.current?.click()}><ImagePlus className="size-3.5" aria-hidden="true" /> {busy ? "Adding…" : "Add camera video"}</button>
-      </Section>
-    )
-  }
+/** Music under the video, and the recording's own sound levels. */
+function AudioPanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void }) {
+  const { live, set } = useStyle(editor, doc)
+  const style = doc.style
   return (
     <>
-      <Section title="Camera" action={<span className="max-w-32 truncate text-[11px] text-muted-foreground">{doc.sources.camera.name}</span>}>
-        {picker}
-        <SwitchRow label="Show camera" checked={camera.visible} onChange={(visible) => setCam({ visible })} />
-        <fieldset>
-          <legend className="mb-1.5 text-[11px] text-muted-foreground">Position</legend>
-          <div className="grid w-32 grid-cols-3 gap-1 rounded-lg bg-foreground/[0.04] p-1" role="radiogroup" aria-label="Camera position">
-            {POSITION_GRID.map((position, index) => position ? (
-              <button key={position} type="button" role="radio" aria-checked={camera.position === position} aria-label={position.replace("-", " ")} title={position.replace("-", " ")} onClick={() => setCam({ position })}
-                className="flex h-9 items-center justify-center rounded-md outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">
-                <span className={cn("size-2.5 rounded-full transition-colors", camera.position === position ? "bg-foreground" : "bg-foreground/20")} />
-              </button>
-            ) : <span key={index} />)}
-          </div>
-        </fieldset>
-        <SliderRow label="Size" value={camera.size} min={10} max={45} format={(value) => `${value}%`} onChange={(size) => liveCam({ size })} onCommit={(size) => setCam({ size })} />
-        <Choice label="Shape" value={camera.shape} onChange={(shape) => setCam({ shape })} options={[{ value: "circle", label: "Circle" }, { value: "rounded", label: "Rounded" }]} />
-        {camera.shape === "rounded" && <SliderRow label="Roundness" value={camera.roundness} min={0} max={50} format={(value) => `${value}%`} onChange={(roundness) => liveCam({ roundness })} onCommit={(roundness) => setCam({ roundness })} />}
-        <More id="camera" label="Mirror and border">
-          <SwitchRow label="Mirror" checked={camera.mirror} onChange={(mirror) => setCam({ mirror })} />
-          <SliderRow label="Border" value={camera.border} min={0} max={16} format={(value) => `${value}px`} onChange={(border) => liveCam({ border })} onCommit={(border) => setCam({ border })} />
-          {camera.border > 0 && <ColorRow label="Border colour" value={camera.borderColor} onChange={(borderColor) => setCam({ borderColor })} swatches={["#ffffff", "#0b0d12", "#10b981", "#3b82f6", "#f43f5e", "#f59e0b"]} />}
-        </More>
-      </Section>
-      <ChromaSection editor={editor} doc={doc} />
+      {(doc.sources.screen?.hasAudio || doc.sources.mic) && (
+        <Section id="sound" title="Sound">
+          {doc.sources.screen?.hasAudio && <SliderRow label="Recording" value={Math.round(style.screenVolume * 100)} min={0} max={200} step={5} format={(value) => `${value}%`} onChange={(value) => live({ screenVolume: value / 100 })} onCommit={(value) => set({ screenVolume: value / 100 })} />}
+          {doc.sources.mic && <SliderRow label="Microphone" value={Math.round(style.micVolume * 100)} min={0} max={200} step={5} format={(value) => `${value}%`} onChange={(value) => live({ micVolume: value / 100 })} onCommit={(value) => set({ micVolume: value / 100 })} />}
+        </Section>
+      )}
+      <MusicPanel editor={editor} doc={doc} onNotice={onNotice} />
     </>
   )
 }
@@ -255,8 +186,8 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
   }
 
   return (
-    <div className="flex min-h-0 flex-col" data-testid="item-editor">
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
+    <div className="flex min-h-0 flex-1 flex-col @4xl:overflow-y-auto" data-testid="item-editor">
+      <div className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 py-2 backdrop-blur">
         <button type="button" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" aria-label="Back to settings" title="Back (Esc)" onClick={close}><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
         <h2 className="text-[12px] font-semibold">{title}</h2>
         {range && <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{clock(range.start)}–{clock(range.end)}</span>}
@@ -264,7 +195,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
           <Trash2 className="size-3.5" aria-hidden="true" /> {selection.lane === "cut" ? "Restore" : selection.lane === "camera" ? "Show again" : "Delete"}
         </button>
       </div>
-      <div className="divide-y divide-border/70">{body}</div>
+      <div>{body}</div>
     </div>
   )
 }

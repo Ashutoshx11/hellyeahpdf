@@ -267,8 +267,8 @@ export function ClipEditor({ editor, doc, id }: { editor: ScreenEditor; doc: Scr
   }
   const lastTake = clip.kind === "take" && placed.filter((entry) => entry.clip.kind === "take").length === 1
   return (
-    <div className="flex min-h-0 flex-col" data-testid="clip-editor">
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
+    <div className="flex min-h-0 flex-1 flex-col @4xl:overflow-y-auto" data-testid="clip-editor">
+      <div className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 py-2 backdrop-blur">
         <button type="button" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" aria-label="Back to settings" title="Back (Esc)" onClick={close}><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
         <h2 className="text-[12px] font-semibold">{clip.kind === "take" ? `Take ${placed.filter((entry) => entry.clip.kind === "take").indexOf(item) + 1}` : "Title card"}</h2>
         <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{clip.kind === "take" ? clock(clip.out - clip.in) : `${clip.duration.toFixed(1)} s`}</span>
@@ -280,7 +280,7 @@ export function ClipEditor({ editor, doc, id }: { editor: ScreenEditor; doc: Scr
           </button>
         </span>
       </div>
-      <div className="divide-y divide-border/70">
+      <div>
         {clip.kind === "take" ? <TakeRows clip={clip} change={change} /> : (
           <>
             <Section title="Text">
