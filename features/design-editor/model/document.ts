@@ -36,6 +36,7 @@ export type Shot = { id: string; assetId: string; address: string; crop: Rect | 
 
 export type Finish = "graphite" | "silver"
 export type Arrangement = "row" | "fan" | "stack"
+export type EdgeTone = "light" | "dark"
 
 export type HeroLook = {
   frame: FrameId
@@ -57,6 +58,8 @@ export type HeroLook = {
   offsetY: number
   /** A thin light edge around a plain card (0 off – 100). */
   edge: number
+  /** The edge's colour: a light rim or a dark one. */
+  edgeTone: EdgeTone
 }
 
 export type CodeLanguage = "typescript" | "tsx" | "javascript" | "python" | "rust" | "go" | "bash" | "json" | "css" | "html" | "sql" | "java" | "swift" | "kotlin" | "ruby" | "php" | "yaml" | "markdown" | "c" | "cpp"
@@ -134,7 +137,7 @@ export const clampSide = (value: number) => clamp(Math.round(value), MIN_SIDE, M
 
 export const DEFAULT_LOOK: HeroLook = {
   frame: "browser-light", finish: "graphite", padding: 10, radius: 1.6, shadow: 55, tilt: { x: 0, y: 0, z: 0 },
-  arrangement: "row", gap: 4, scale: 100, offsetX: 0, offsetY: 0, edge: 0,
+  arrangement: "row", gap: 4, scale: 100, offsetX: 0, offsetY: 0, edge: 0, edgeTone: "light",
 }
 
 export const SAMPLE_CODE = `// Light work, done on your device
