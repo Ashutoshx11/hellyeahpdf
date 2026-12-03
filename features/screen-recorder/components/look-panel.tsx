@@ -12,7 +12,7 @@ import type { ScreenProject } from "../model/project"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { setCropping, useCropping } from "./look-store"
 import { PlayerContext } from "./player-context"
-import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow } from "./ui"
+import { Choice, ColorRow, More, Section, SliderRow, softButton, SwitchRow } from "./ui"
 
 /** Look changes: shown while dragging, one undo step when they land. */
 function useLook(editor: ScreenEditor, doc: ScreenProject) {
@@ -36,9 +36,9 @@ export function LookSections({ editor, doc }: { editor: ScreenEditor; doc: Scree
 
 export function LooksGallery({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject }) {
   return (
-    <Section title="Looks" action={<span className="text-[10px] text-muted-foreground">One click restyles everything</span>}>
-      {/* A strip that scrolls sideways when the screen is short (the inspector has little height), a grid when it's tall. */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1.5 [scrollbar-width:thin] [@media(min-height:880px)]:mx-0 [@media(min-height:880px)]:grid [@media(min-height:880px)]:grid-cols-2 [@media(min-height:880px)]:overflow-visible [@media(min-height:880px)]:px-0 [@media(min-height:880px)]:pb-0" role="radiogroup" aria-label="Looks" data-testid="looks">
+    <Section title="Looks">
+      {/* Two rows of four: every Look in view without scrolling. */}
+      <div className="-mx-1 grid grid-cols-4 gap-1" role="radiogroup" aria-label="Looks" data-testid="looks">
         {LOOK_PRESETS.map((preset) => (
           <LookCard key={preset.id} preset={preset} doc={doc} chosen={matchesPreset(doc.style, preset)} onPick={() => editor.commit((value) => withLookPreset(value, preset))} />
         ))}
@@ -50,13 +50,10 @@ export function LooksGallery({ editor, doc }: { editor: ScreenEditor; doc: Scree
 function LookCard({ preset, doc, chosen, onPick }: { preset: LookPreset; doc: ScreenProject; chosen: boolean; onPick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={chosen} onClick={onPick} data-testid={`look-${preset.id}`}
-      className={cn("group w-[116px] min-w-0 shrink-0 snap-start rounded-xl p-1 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(min-height:880px)]:w-auto",
+      className={cn("group min-w-0 rounded-lg p-1 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         chosen ? "bg-foreground/[0.07] ring-1 ring-inset ring-foreground/40" : "hover:bg-foreground/[0.04]")}>
       <LookThumbnail preset={preset} doc={doc} />
-      <span className="mt-1 flex items-center justify-between gap-1 px-1 pb-0.5">
-        <span className="truncate text-[11px] font-medium">{preset.name}</span>
-        {chosen && <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />}
-      </span>
+      <span className={cn("mt-1 block truncate px-0.5 text-center text-[11px] leading-4", chosen ? "font-semibold text-foreground" : "font-medium text-muted-foreground group-hover:text-foreground")}>{preset.name}</span>
     </button>
   )
 }
@@ -69,7 +66,7 @@ function LookThumbnail({ preset, doc }: { preset: LookPreset; doc: ScreenProject
   const canvas = React.useRef<HTMLCanvasElement>(null)
   const player = React.useContext(PlayerContext)
   const version = React.useMemo(() => withLookPreset(doc, preset), [doc, preset])
-  const size = outputSize(doc.style, 216)
+  const size = outputSize(doc.style, 144)
   React.useEffect(() => {
     const element = canvas.current
     if (!element || !player) return
@@ -92,7 +89,7 @@ function LookThumbnail({ preset, doc }: { preset: LookPreset; doc: ScreenProject
     const off = player.onDraw(schedule)
     return () => { off(); if (timer !== null) window.clearTimeout(timer) }
   }, [player, version, size.width, size.height])
-  return <canvas ref={canvas} className="block w-full rounded-lg bg-foreground/[0.06] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]" style={{ aspectRatio: `${size.width} / ${size.height}` }} aria-hidden="true" />
+  return <canvas ref={canvas} className="block w-full rounded-md bg-foreground/[0.06] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]" style={{ aspectRatio: `${size.width} / ${size.height}` }} aria-hidden="true" />
 }
 
 /* -------------------------------------------------------------------- frame */
@@ -115,7 +112,6 @@ function FrameSection({ editor, doc }: { editor: ScreenEditor; doc: ScreenProjec
       {(look.frame === "laptop" || look.frame === "monitor") && (
         <Choice<FrameFinish> label="Finish" value={look.finish} onChange={(finish) => set({ finish })} options={[{ value: "graphite", label: "Graphite" }, { value: "silver", label: "Silver" }]} />
       )}
-      {look.frame !== "none" && <p className="text-[11px] leading-4 text-muted-foreground">Padding, shadow and roundness above still apply; the laptop and monitor keep their own corners.</p>}
     </Section>
   )
 }
@@ -166,7 +162,7 @@ function CropSection({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject
   const pixels = cropToPixels(look.crop, source.width, source.height)
   const field = (key: "x" | "y" | "width" | "height", label: string) => (
     <label className="min-w-0">
-      <span className="mb-1 block text-[10px] text-muted-foreground">{label}</span>
+      <span className="mb-1 block text-[11px] text-muted-foreground">{label}</span>
       <input type="number" inputMode="numeric" value={pixels[key]} min={0} max={key === "x" || key === "width" ? source.width : source.height} step={1} data-testid={`crop-field-${key}`}
         onChange={(event) => {
           const value = Number(event.target.value)
@@ -177,7 +173,7 @@ function CropSection({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject
     </label>
   )
   return (
-    <Section title="Crop" action={<span className="text-[10px] text-muted-foreground tabular-nums">{source.width} × {source.height}</span>}>
+    <Section title="Crop" action={<span className="text-[11px] text-muted-foreground tabular-nums">{source.width} × {source.height}</span>}>
       <div className="flex gap-1.5">
         <button type="button" aria-pressed={cropping} onClick={() => setCropping(!cropping)} data-testid="crop-toggle"
           className={cn(softButton, "flex-1", cropping && "bg-foreground text-background hover:bg-foreground/90")}>
@@ -193,7 +189,7 @@ function CropSection({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject
         {field("width", "Width")}
         {field("height", "Height")}
       </div>
-      <p className="text-[11px] leading-4 text-muted-foreground">Pixels of the recording. Cut off the browser’s tabs or the taskbar; zooms and the inset work inside the crop.</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">In the recording’s pixels. Cut off a browser’s tabs or the taskbar.</p>
     </Section>
   )
 }
@@ -210,9 +206,11 @@ export function ChromaSection({ editor, doc }: { editor: ScreenEditor; doc: Scre
       {chroma.enabled && (
         <>
           <ColorRow label="Key colour" value={chroma.color} onChange={(color) => set({ chroma: { ...chroma, color } })} swatches={[DEFAULT_LOOK.chroma.color, "#00ff00", "#0047bb", "#0000ff"]} />
-          <SliderRow label="Tolerance" value={chroma.tolerance} min={0} max={100} format={(value) => `${value}%`} onChange={(tolerance) => live({ chroma: { ...chroma, tolerance } })} onCommit={(tolerance) => set({ chroma: { ...chroma, tolerance } })} />
-          <SliderRow label="Softness" value={chroma.softness} min={0} max={100} format={(value) => `${value}%`} onChange={(softness) => live({ chroma: { ...chroma, softness } })} onCommit={(softness) => set({ chroma: { ...chroma, softness } })} />
-          <p className="text-[11px] leading-4 text-muted-foreground">The person is cut out and floats over the video, with a soft shadow; the bubble’s border is left off. Light the screen evenly for clean edges.</p>
+          <More id="chroma" label="Fine-tune the key">
+            <SliderRow label="Tolerance" value={chroma.tolerance} min={0} max={100} format={(value) => `${value}%`} onChange={(tolerance) => live({ chroma: { ...chroma, tolerance } })} onCommit={(tolerance) => set({ chroma: { ...chroma, tolerance } })} />
+            <SliderRow label="Softness" value={chroma.softness} min={0} max={100} format={(value) => `${value}%`} onChange={(softness) => live({ chroma: { ...chroma, softness } })} onCommit={(softness) => set({ chroma: { ...chroma, softness } })} />
+          </More>
+          <p className="text-[11px] leading-4 text-muted-foreground">Light the green screen evenly for clean edges.</p>
         </>
       )}
     </Section>

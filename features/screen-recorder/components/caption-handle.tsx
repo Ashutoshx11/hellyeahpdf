@@ -41,7 +41,7 @@ export function CaptionHandle({ editor, doc, frame }: { editor: ScreenEditor; do
   return (
     <button
       type="button"
-      className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none items-center gap-1 rounded-full border border-white/90 bg-black/60 px-2 text-[10px] font-semibold text-white shadow-[0_1px_6px_rgba(0,0,0,0.4)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none items-center gap-1 rounded-full border border-white/90 bg-black/60 px-2 text-[11px] font-semibold text-white shadow-[0_1px_6px_rgba(0,0,0,0.4)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
       // Just above the caption block's middle line, so it doesn't hide the words.
       style={{ left: frame.left + look.x * frame.width, top: Math.max(14, frame.top + (look.y - lift) * frame.height) }}
       aria-label="Captions position: drag, or use the arrow keys"

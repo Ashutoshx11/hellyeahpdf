@@ -15,7 +15,7 @@ import { clipsOf, removeClip } from "../model/takes"
 import { CaptionsPanel } from "./captions-panel"
 import { ChromaSection, LooksGallery, LookSections } from "./look-panel"
 import { CameraModeChoice, ClipEditor, MusicPanel } from "./full-video"
-import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
+import { Choice, ColorRow, More, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
 
 type Tab = "style" | "camera" | "captions" | "music"
 
@@ -110,8 +110,10 @@ function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scre
       <Section title="Frame">
         <SliderRow label="Padding" value={style.padding} min={0} max={25} step={0.5} format={(value) => `${value}%`} onChange={(padding) => live({ padding })} onCommit={(padding) => set({ padding })} />
         <SliderRow label="Roundness" value={style.radius} min={0} max={60} format={(value) => `${value}px`} onChange={(radius) => live({ radius })} onCommit={(radius) => set({ radius })} />
-        <SliderRow label="Inset" value={style.inset} min={0} max={15} step={0.5} format={(value) => `${value}%`} onChange={(inset) => live({ inset })} onCommit={(inset) => set({ inset })} />
         <Choice<Shadow> label="Shadow" value={style.shadow} onChange={(shadow) => set({ shadow })} options={[{ value: "none", label: "None" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]} />
+        <More id="frame" label="Inset">
+          <SliderRow label="Inset" value={style.inset} min={0} max={15} step={0.5} format={(value) => `${value}%`} onChange={(inset) => live({ inset })} onCommit={(inset) => set({ inset })} />
+        </More>
       </Section>
 
       <LookSections editor={editor} doc={doc} />
@@ -151,14 +153,14 @@ function CameraPanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scr
     return (
       <Section title="Camera">
         {picker}
-        <p className="text-[11px] leading-5 text-muted-foreground">This take has no camera. Turn the camera on before recording, or add a webcam video that starts with the recording.</p>
+        <p className="text-[11px] leading-4 text-muted-foreground">This take has no camera. Turn the camera on before recording, or add a webcam video that starts with the recording.</p>
         <button type="button" className={softButton} disabled={busy} onClick={() => input.current?.click()}><ImagePlus className="size-3.5" aria-hidden="true" /> {busy ? "Adding…" : "Add camera video"}</button>
       </Section>
     )
   }
   return (
     <>
-      <Section title="Camera" action={<span className="max-w-32 truncate text-[10px] text-muted-foreground">{doc.sources.camera.name}</span>}>
+      <Section title="Camera" action={<span className="max-w-32 truncate text-[11px] text-muted-foreground">{doc.sources.camera.name}</span>}>
         {picker}
         <SwitchRow label="Show camera" checked={camera.visible} onChange={(visible) => setCam({ visible })} />
         <fieldset>
@@ -175,15 +177,13 @@ function CameraPanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scr
         <SliderRow label="Size" value={camera.size} min={10} max={45} format={(value) => `${value}%`} onChange={(size) => liveCam({ size })} onCommit={(size) => setCam({ size })} />
         <Choice label="Shape" value={camera.shape} onChange={(shape) => setCam({ shape })} options={[{ value: "circle", label: "Circle" }, { value: "rounded", label: "Rounded" }]} />
         {camera.shape === "rounded" && <SliderRow label="Roundness" value={camera.roundness} min={0} max={50} format={(value) => `${value}%`} onChange={(roundness) => liveCam({ roundness })} onCommit={(roundness) => setCam({ roundness })} />}
-        <SwitchRow label="Mirror" checked={camera.mirror} onChange={(mirror) => setCam({ mirror })} />
-        <SliderRow label="Border" value={camera.border} min={0} max={16} format={(value) => `${value}px`} onChange={(border) => liveCam({ border })} onCommit={(border) => setCam({ border })} />
-        {camera.border > 0 && <ColorRow label="Border colour" value={camera.borderColor} onChange={(borderColor) => setCam({ borderColor })} swatches={["#ffffff", "#0b0d12", "#10b981", "#3b82f6", "#f43f5e", "#f59e0b"]} />}
+        <More id="camera" label="Mirror and border">
+          <SwitchRow label="Mirror" checked={camera.mirror} onChange={(mirror) => setCam({ mirror })} />
+          <SliderRow label="Border" value={camera.border} min={0} max={16} format={(value) => `${value}px`} onChange={(border) => liveCam({ border })} onCommit={(border) => setCam({ border })} />
+          {camera.border > 0 && <ColorRow label="Border colour" value={camera.borderColor} onChange={(borderColor) => setCam({ borderColor })} swatches={["#ffffff", "#0b0d12", "#10b981", "#3b82f6", "#f43f5e", "#f59e0b"]} />}
+        </More>
       </Section>
       <ChromaSection editor={editor} doc={doc} />
-      <Section title="Timing">
-        <p className="text-[11px] leading-5 text-muted-foreground">Hide the camera for parts of the video with “Hide camera” on the timeline. It fades out and back in.</p>
-        {doc.cameraHidden.length > 0 && <p className="text-[11px] text-muted-foreground tabular-nums">{doc.cameraHidden.length} hidden part{doc.cameraHidden.length === 1 ? "" : "s"}</p>}
-      </Section>
     </>
   )
 }
@@ -216,7 +216,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
           <SliderRow label="Transition" value={zoom.ramp} min={0.2} max={2} step={0.05} format={(value) => `${value.toFixed(2)} s`} onChange={(ramp) => live({ ramp })} onCommit={(ramp) => update({ ramp })} />
         </Section>
         <Section title="Target">
-          <p className="text-[11px] leading-5 text-muted-foreground">Drag the box on the preview to choose what the zoom shows.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Drag the box on the preview.</p>
           <p className="font-mono text-[11px] text-muted-foreground tabular-nums" data-testid="zoom-target">{Math.round(zoom.x * 100)}% · {Math.round(zoom.y * 100)}%</p>
         </Section>
       </>
@@ -242,7 +242,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
     const cut = doc.cuts.find((item) => item.id === selection.id)!
     range = cut
     title = "Cut"
-    body = <Section title="Cut"><p className="text-[11px] leading-5 text-muted-foreground">This part is left out of the video. Drag its ends on the timeline, or restore it.</p></Section>
+    body = <Section title="Cut"><p className="text-[11px] leading-4 text-muted-foreground">This part is left out of the video. Drag its ends on the timeline, or restore it.</p></Section>
   } else if (selection.lane === "camera") {
     const hidden = doc.cameraHidden.find((item) => item.id === selection.id)!
     range = hidden
@@ -265,7 +265,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
       <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
         <button type="button" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" aria-label="Back to settings" title="Back (Esc)" onClick={close}><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
         <h2 className="text-[12px] font-semibold">{title}</h2>
-        {range && <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{clock(range.start)}–{clock(range.end)}</span>}
+        {range && <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{clock(range.start)}–{clock(range.end)}</span>}
         <button type="button" className="ml-auto flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium text-muted-foreground outline-none hover:bg-red-500/10 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-red-400 @4xl:h-7" onClick={remove} title="Delete (Del)">
           <Trash2 className="size-3.5" aria-hidden="true" /> {selection.lane === "cut" ? "Restore" : selection.lane === "camera" ? "Show again" : "Delete"}
         </button>
@@ -294,7 +294,6 @@ function AnnotationEditor({ editor, doc, annotation }: { editor: ScreenEditor; d
   const stick = (
     <Section title="During zooms">
       <SwitchRow label="Stick to the screen" checked={annotation.stick} onChange={(value) => update({ stick: value })} />
-      <p className="text-[11px] leading-5 text-muted-foreground">{annotation.stick ? "Moves with the zoom, so it stays on what it points at." : "Stays where it is on the finished frame."}</p>
     </Section>
   )
   if (annotation.kind === "text") {
@@ -319,7 +318,7 @@ function AnnotationEditor({ editor, doc, annotation }: { editor: ScreenEditor; d
     return (
       <>
         <Section title="Arrow">
-          <p className="text-[11px] leading-5 text-muted-foreground">Drag its two ends on the preview.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Drag its two ends on the preview.</p>
           <ColorRow label="Colour" value={annotation.color} onChange={(color) => update({ color })} />
           <SliderRow label="Thickness" value={annotation.width} min={2} max={24} format={(value) => `${value}px`} onChange={(width) => live({ width })} onCommit={(width) => update({ width })} />
         </Section>

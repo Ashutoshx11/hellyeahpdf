@@ -116,7 +116,7 @@ export function TranslationSection({ editor, doc, speech, source, onNotice }: {
           {targets.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </select>
       </label>
-      <p className="text-[10px] leading-4 text-muted-foreground" data-testid="translation-route">
+      <p className="text-[11px] leading-4 text-muted-foreground" data-testid="translation-route">
         {target === "en" ? "Whisper translates the speech into English itself." : viaWhisper ? `Whisper translates the speech into English, then ${model?.name} translates that.` : `${model?.name}.`}
         {model && <> Licence: {model.license.split(" (")[0]}.</>}
       </p>
@@ -145,7 +145,7 @@ export function TranslationSection({ editor, doc, speech, source, onNotice }: {
             <button type="button" className={softButton} onClick={() => save("srt")}><Download className="size-3.5" aria-hidden="true" /> {translation.language.toUpperCase()} SRT</button>
             <button type="button" className={softButton} onClick={() => save("vtt")}><Download className="size-3.5" aria-hidden="true" /> {translation.language.toUpperCase()} VTT</button>
           </div>
-          <p className="text-[10px] leading-4 text-muted-foreground">Made on this device by {translation.model}. Machine translation makes mistakes: read it through, and edit any phrase above.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Made on this device by {translation.model}. Machine translation makes mistakes: read it through, and edit any phrase above.</p>
         </>
       )}
     </Section>
@@ -158,7 +158,7 @@ function TranslatedCues({ translation, onChange }: { translation: CaptionTransla
     <ol className="max-h-[36svh] space-y-1.5 overflow-y-auto rounded-lg border border-border bg-background/40 p-2" data-testid="translated-cues" aria-label="Translated captions">
       {translation.cues.map((cue, index) => (
         <li key={`${cue.start}-${index}-${cue.text}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-          <span className="pt-1.5 text-[10px] text-muted-foreground tabular-nums">{clock(cue.start)}</span>
+          <span className="pt-1.5 text-[11px] text-muted-foreground tabular-nums">{clock(cue.start)}</span>
           <textarea
             defaultValue={cue.text}
             rows={Math.min(4, Math.max(1, Math.ceil(cue.text.length / 34)))}

@@ -68,7 +68,7 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
       <ConsentDialog request={consent} />
       <Section title="Transcript">
         {!source ? (
-          <p className="text-[11px] leading-5 text-muted-foreground">This take has no sound to transcribe. Record with the microphone or with tab audio.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">This take has no sound to transcribe. Record with the microphone or with tab audio.</p>
         ) : (
           <>
             <Choice<WhisperModelId> label="Model" value={settings.model} onChange={(value) => setSettings({ model: value })}
@@ -109,7 +109,7 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
             <button type="button" className={softButton} onClick={() => save("srt")}><Download className="size-3.5" aria-hidden="true" /> SRT</button>
             <button type="button" className={softButton} onClick={() => save("vtt")}><Download className="size-3.5" aria-hidden="true" /> VTT</button>
           </div>
-          <p className="text-[10px] leading-4 text-muted-foreground">Whisper times whole phrases; each word’s time within its phrase is estimated, so check cuts on the preview.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Whisper times whole phrases; each word’s time within its phrase is estimated, so check cuts on the preview.</p>
         </Section>
       )}
 
