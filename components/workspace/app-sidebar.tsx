@@ -14,6 +14,7 @@ import {
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { useActiveStudio } from "@/components/workspace/studio-rail"
+import { WorkflowSidebar } from "@/components/workspace/workflow-sidebar"
 import { BRAND, getStudio, searchTools, studioCategories, studios, studioTools, type Category, type StudioId, type Tool } from "@/lib/registry"
 
 const linkClassName =
@@ -45,10 +46,6 @@ function studioGroups(studio: StudioId): Group[] {
       return { category, tools: sorted, working: inCategory.filter((tool) => tool.status === "available").length }
     })
     .filter((group) => group.tools.length)
-    // Tools shared into this studio from elsewhere (the workflow builder in Workflow Studio).
-    .concat(own.some((tool) => tool.studio !== studio)
-      ? [{ category: { id: `${studio}-shared`, studio, name: "Also here", description: "", icon: "PiFlowArrow" }, tools: own.filter((tool) => tool.studio !== studio), working: own.filter((tool) => tool.studio !== studio).length }]
-      : [])
 }
 
 function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChildren<{ id: string; expanded: boolean }>) {
@@ -191,6 +188,9 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                   ))}
                 </ul>
                 {visibleGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">No matching tools.</p>}
+                {studio.id === "workflow" && (
+                  <WorkflowSidebar query={normalizedQuery} pathname={pathname} onNavigate={handleNavigate} linkClassName={childLinkClassName} headingClassName={headingClassName} />
+                )}
               </>
             ) : (
               <>

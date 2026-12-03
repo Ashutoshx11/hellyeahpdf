@@ -61,6 +61,7 @@ import {
   VideoSpeedPage,
   SocialResizePage,
   WorkflowBuilderPage,
+  WorkflowStudioPage,
 } from "./tool-pages"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { isAvailable, tools } from "@/lib/registry"
@@ -102,7 +103,7 @@ const pageManagementPaths = new Set([
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
-  if (route.kind === "studio") return <StudioPage route={route} />
+  if (route.kind === "studio") return route.studio === "workflow" ? <WorkflowStudioPage /> : <StudioPage route={route} />
   if (route.path === "/recent-files") return <RecentFilesPage route={route} />
   if (route.path === "/starred") return <StarredPage route={route} />
   if (["/about", "/technical-blog", "/sponsor", "/donate"].includes(route.path)) return <ContentPage route={route} />

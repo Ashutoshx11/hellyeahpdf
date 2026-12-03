@@ -47,7 +47,7 @@ import {
   Upload,
 } from "lucide-react"
 
-import { EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
+import { DEFAULT_PAGE_TOOL_OPTIONS as defaultOptions, EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
 import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -99,62 +99,6 @@ const toolConfigs: Record<PageToolSlug, {
   "page-labels": { icon: ListOrdered, eyebrow: "Number like a book", helper: "Set the page numbers a PDF viewer shows, such as i, ii, iii for the preface, then 1, 2, 3. The pages look the same.", action: "Save labels", minimumFiles: 1, maximumFiles: 1 },
 }
 
-const defaultOptions: PageToolOptions = {
-  splitMode: "every",
-  pageRange: "1-3, 4, 5-7",
-  reverseSecond: false,
-  pagesPerSheet: 2,
-  sheetSize: "a4",
-  sheetBorder: false,
-  bookletBinding: "left",
-  blankWhere: "end",
-  blankAfter: "",
-  blankEvery: 2,
-  blankCount: 1,
-  halvesCut: "vertical",
-  flipDirection: "horizontal",
-  pageOrder: "",
-  pageSize: "original",
-  cropMargin: 0,
-  zipMode: "originals",
-  minimumImageSize: 32,
-  compression: "balanced",
-  compressionTargetMb: 5,
-  stampPages: "all",
-  textColor: "#000000",
-  fontSize: 11,
-  startNumber: 1,
-  watermarkText: "CONFIDENTIAL",
-  watermarkLayout: "center",
-  watermarkSize: 56,
-  watermarkOpacity: 0.2,
-  watermarkAngle: 45,
-  numberFormat: "page-n-of-total",
-  numberPosition: "bottom-center",
-  headerFooter: { "top-left": "", "top-center": "", "top-right": "", "bottom-left": "{file}", "bottom-center": "", "bottom-right": "Page {n} of {total}" },
-  batesPrefix: "",
-  batesDigits: 6,
-  batesPosition: "bottom-right",
-  removePages: "",
-  extractPages: "",
-  keepLinks: true,
-  backgroundColor: "#fff6d6",
-  backsReversed: true,
-  combineDirection: "vertical",
-  combineGapMm: 0,
-  combineSeparator: false,
-  fitSize: "a4",
-  fitOrientation: "auto",
-  fitMode: "fit",
-  fitBackground: "#ffffff",
-  rotateAngle: 15,
-  overlayMode: "overlay",
-  overlayRepeat: true,
-  posterRows: 2,
-  posterColumns: 2,
-  posterOverlapMm: 10,
-  labelRules: [{ fromPage: 1, style: "decimal", prefix: "", start: 1 }],
-}
 
 const paperLabels: Record<PaperSize, string> = { a3: "A3", a4: "A4", a5: "A5", letter: "US Letter", legal: "US Legal" }
 const labelStyleNames: Record<PageLabelStyle, string> = {

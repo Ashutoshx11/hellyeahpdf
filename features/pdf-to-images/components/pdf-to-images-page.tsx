@@ -5,7 +5,7 @@ import { Check, Download, FileText, ImageDown, LoaderCircle, LockKeyhole, Shield
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
-import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
+import { renderPdfPages } from "@/lib/document-runtime/convert/pdf-pages"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -17,15 +17,8 @@ import { ActionButton } from "@/components/ui/action-button"
 type Format = "png" | "jpeg"
 type Output = { blob: Blob; fileName: string; count: number; width: number; height: number; capped: boolean }
 
-// Large enough for 300 DPI on A3; bigger pages are scaled down rather than failing to allocate.
-const MAXIMUM_PIXELS = 40_000_000
-
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
-}
-
-function canvasBlob(canvas: HTMLCanvasElement, format: Format) {
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("This browser could not encode the image.")), format === "png" ? "image/png" : "image/jpeg", 0.92))
 }
 
 export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
@@ -83,24 +76,12 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
     setProgress({ done: 0, total: selection.length })
     const abort = new AbortController()
     abortRef.current = abort
-    const task = openPdfPreview(source.file)
     try {
-      const document = await task.ready
-      const images: Array<{ name: string; blob: Blob }> = []
-      let size = { width: 0, height: 0 }
-      let capped = false
       const extension = format === "png" ? "png" : "jpg"
-      for (const [index, pageIndex] of selection.entries()) {
-        const canvas = window.document.createElement("canvas")
-        await document.renderPage({ canvas, pageNumber: pageIndex + 1, width: 1, zoom: dpi / 72, pixelRatio: 1, signal: abort.signal, maximumPixels: MAXIMUM_PIXELS })
-        // The canvas CSS size is the unscaled target; a smaller bitmap means the pixel cap applied.
-        if (canvas.width + 1 < parseFloat(canvas.style.width)) capped = true
-        if (index === 0) size = { width: canvas.width, height: canvas.height }
-        images.push({ name: `${stem(source.file.name)}-page-${pageIndex + 1}.${extension}`, blob: await canvasBlob(canvas, format) })
-        canvas.width = 0
-        canvas.height = 0
-        setProgress({ done: index + 1, total: selection.length })
-      }
+      const rendered = await renderPdfPages(source.file, { format, dpi, pages: selection, signal: abort.signal, onPage: (done, total) => setProgress({ done, total }) })
+      const images = rendered.map((page) => ({ name: `${stem(source.file.name)}-page-${page.pageNumber}.${extension}`, blob: page.blob }))
+      const size = rendered[0] ? { width: rendered[0].width, height: rendered[0].height } : { width: 0, height: 0 }
+      const capped = rendered.some((page) => page.capped)
 
       let result: Output
       if (images.length === 1) {
@@ -118,7 +99,6 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
     } catch (caught) {
       setError(abort.signal.aborted ? "Cancelled. Nothing was downloaded." : caught instanceof Error ? caught.message : "The pages could not be converted.")
     } finally {
-      task.dispose()
       abortRef.current = null
       setBusy(null)
     }

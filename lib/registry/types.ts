@@ -93,6 +93,4 @@ export type Tool = {
   keywords: string[]
   shortcut?: string
   status: Availability
-  /** Also listed in these studios (the workflow builder belongs to Workflow Studio and PDF Studio). */
-  alsoIn?: StudioId[]
 }

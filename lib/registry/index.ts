@@ -3,6 +3,7 @@ import { imageTools } from "./image-tools.ts"
 import { pdfTools } from "./pdf-tools.ts"
 import { plannedTools } from "./planned-tools.ts"
 import { videoTools } from "./video-tools.ts"
+import { workflowTools } from "./workflow-tools.ts"
 import { categories, studios } from "./studios.ts"
 import type { Category, FileFormat, Studio, StudioId, Tool } from "./types.ts"
 
@@ -17,7 +18,7 @@ export const BRAND = {
 } as const
 
 /** Every tool, working and planned. */
-export const tools: Tool[] = [...pdfTools, ...imageTools, ...videoTools, ...audioTools, ...plannedTools]
+export const tools: Tool[] = [...pdfTools, ...imageTools, ...videoTools, ...audioTools, ...workflowTools, ...plannedTools]
 
 const byId = new Map(tools.map((tool) => [tool.id, tool]))
 const byRoute = new Map<string, Tool>(tools.filter((tool) => tool.route).map((tool) => [tool.route!, tool]))
@@ -31,11 +32,9 @@ export const getCategory = (id: string) => categoryById.get(id)
 
 export const isAvailable = (tool: Tool) => tool.status === "available"
 
-/** A studio's tools, its own first and then those it shares, in registry order. */
+/** A studio's tools, in registry order. */
 export function studioTools(studio: StudioId, { includePlanned = false } = {}) {
-  const own = tools.filter((tool) => tool.studio === studio)
-  const shared = tools.filter((tool) => tool.alsoIn?.includes(studio))
-  return [...own, ...shared].filter((tool) => includePlanned || isAvailable(tool))
+  return tools.filter((tool) => tool.studio === studio && (includePlanned || isAvailable(tool)))
 }
 
 export function categoryTools(category: string, { includePlanned = false } = {}) {
@@ -46,7 +45,7 @@ export function studioCategories(studio: StudioId) {
   return categories.filter((category) => category.studio === studio)
 }
 
-/** A studio counts as available once it has one working tool of its own or shared into it. */
+/** A studio counts as available once it has one working tool. */
 export function studioIsAvailable(studio: Studio) {
   return studioTools(studio.id).length > 0
 }

@@ -9,7 +9,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { PageText } from "@/lib/document-runtime/preview/contracts"
-import { openPdfPreview } from "@/lib/document-runtime/preview/pdf-preview"
+import { readPdfPageTexts } from "@/lib/document-runtime/convert/pdf-pages"
 import { OCR_LANGUAGES, ocrPageText, recognizePdf, type OcrLanguage } from "@/lib/document-runtime/ocr/recognize"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
@@ -74,20 +74,9 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
       })
       return pages.map((page) => ocrPageText(page, dpi))
     }
-    const task = openPdfPreview(file)
-    try {
-      const document = await task.ready
-      setProgress({ done: 0, total: document.pageCount })
-      const pages: PageText[] = []
-      for (let number = 1; number <= document.pageCount; number += 1) {
-        if (cancelledRef.current) throw new Error("Cancelled. Nothing was downloaded.")
-        pages.push(await document.pageText(number))
-        setProgress({ done: number, total: document.pageCount })
-      }
-      return pages
-    } finally {
-      task.dispose()
-    }
+    const abort = new AbortController()
+    abortRef.current = abort
+    return readPdfPageTexts(file, { signal: abort.signal, onPage: (done, total) => setProgress({ done, total }) })
   }
 
   async function convert(withOcr = false) {

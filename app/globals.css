@@ -385,3 +385,90 @@
 .dark.expressive-mode .sidebar-cta:hover {
   background: linear-gradient(180deg, hsl(354 80% 58%), hsl(354 78% 50%) 56%, hsl(354 82% 42%));
 }
+
+/* ── Workflow Studio ───────────────────────────────────────────────────
+   Category colours for nodes and data-type colours for sockets. Muted enough to sit in the grey app,
+   lighter in dark mode so they keep their contrast. */
+:root {
+  --wf-input: hsl(205 70% 42%);
+  --wf-organize: hsl(32 80% 40%);
+  --wf-edit: hsl(14 70% 46%);
+  --wf-optimize: hsl(152 52% 34%);
+  --wf-secure: hsl(348 62% 46%);
+  --wf-convert: hsl(262 44% 52%);
+  --wf-image: hsl(186 62% 34%);
+  --wf-output: hsl(0 0% 22%);
+  --wf-type-pdf: hsl(354 62% 48%);
+  --wf-type-image: hsl(200 70% 44%);
+  --wf-type-text: hsl(40 80% 38%);
+  --wf-type-zip: hsl(270 42% 52%);
+  --wf-type-file: hsl(0 0% 46%);
+  --wf-ok: hsl(150 55% 34%);
+  --wf-warn: hsl(36 90% 38%);
+  --wf-fail: hsl(354 70% 46%);
+  --wf-run: hsl(210 80% 48%);
+}
+
+.dark {
+  --wf-input: hsl(205 75% 66%);
+  --wf-organize: hsl(36 85% 62%);
+  --wf-edit: hsl(16 80% 66%);
+  --wf-optimize: hsl(150 45% 58%);
+  --wf-secure: hsl(350 75% 70%);
+  --wf-convert: hsl(262 70% 76%);
+  --wf-image: hsl(186 55% 58%);
+  --wf-output: hsl(0 0% 86%);
+  --wf-type-pdf: hsl(354 75% 68%);
+  --wf-type-image: hsl(200 80% 66%);
+  --wf-type-text: hsl(42 85% 62%);
+  --wf-type-zip: hsl(270 60% 76%);
+  --wf-type-file: hsl(0 0% 64%);
+  --wf-ok: hsl(150 50% 58%);
+  --wf-warn: hsl(40 90% 60%);
+  --wf-fail: hsl(354 80% 68%);
+  --wf-run: hsl(210 90% 68%);
+}
+
+.workflow-flow .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color-default: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --xy-edge-stroke-default: color-mix(in srgb, var(--foreground) 34%, transparent);
+  --xy-edge-stroke-selected-default: var(--foreground);
+  --xy-edge-stroke-width-default: 1.75;
+  --xy-connectionline-stroke-default: var(--foreground);
+  --xy-minimap-background-color-default: var(--card);
+  --xy-minimap-mask-background-color-default: color-mix(in srgb, var(--background) 70%, transparent);
+  --xy-controls-button-background-color-default: var(--card);
+  --xy-controls-button-background-color-hover-default: var(--accent);
+  --xy-controls-button-color-default: var(--foreground);
+  --xy-controls-button-border-color-default: var(--border);
+  --xy-selection-background-color-default: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --xy-selection-border-default: 1px dashed color-mix(in srgb, var(--foreground) 40%, transparent);
+  --xy-attribution-background-color-default: transparent;
+}
+
+.workflow-flow .react-flow__minimap,
+.workflow-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
+}
+
+.workflow-flow .react-flow__attribution {
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.workflow-flow .react-flow__node {
+  cursor: default;
+}
+
+.workflow-flow .react-flow__edge.running path {
+  stroke: var(--wf-run);
+}
+
+.workflow-flow .react-flow__handle.connectingto.invalid,
+.workflow-flow .react-flow__handle.invalid {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-fail) 40%, transparent);
+}
