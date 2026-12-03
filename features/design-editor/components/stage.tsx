@@ -11,7 +11,6 @@ import { canvasFont, fillPadding } from "../model/text"
 import type { DesignEditor } from "../hooks/use-design-editor"
 import { heroLayout, heroShots, renderDesign } from "../lib/render"
 import styles from "./design-editor.module.css"
-import { softButton } from "./ui"
 
 /** Space kept around the canvas inside the stage, in CSS pixels. */
 const MARGIN = 24
@@ -250,14 +249,14 @@ export const Stage = React.forwardRef<StageHandle, {
         {editingLayer && <TextEditor key={editingLayer.id} layer={editingLayer} fit={fit} editor={editor} onDone={() => setEditing(null)} />}
         {empty && !dropping && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3" data-testid="empty-state">
-            <div className="pointer-events-auto flex max-w-[min(360px,100%)] flex-col items-center gap-2.5 rounded-2xl border border-white/25 bg-black/35 p-4 text-center text-white shadow-xl backdrop-blur-md">
-              <ImagePlus className="size-5 opacity-90" aria-hidden="true" />
+            <div className="pointer-events-auto flex max-w-[min(360px,100%)] flex-col items-center gap-2.5 rounded-2xl border border-border bg-popover/95 p-4 text-center text-popover-foreground shadow-xl backdrop-blur-md">
+              <ImagePlus className="size-5 text-muted-foreground" aria-hidden="true" />
               <p className="text-[13px] font-semibold">Drop a screenshot here</p>
-              <p className="hidden text-[11px] text-white/75 @lg:block">or paste one (Ctrl V). It stays on this device.</p>
-              <button type="button" onClick={onChoose} className="flex h-11 items-center gap-1.5 rounded-lg bg-white px-3 text-[12px] font-semibold text-zinc-900 outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/70 @4xl:h-8">Choose image</button>
+              <p className="hidden text-[11px] text-muted-foreground @lg:block">or paste one (Ctrl V). It stays on this device.</p>
+              <button type="button" onClick={onChoose} className="flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12px] font-semibold text-background outline-none hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover @4xl:h-8">Choose image</button>
               <div className="flex flex-wrap items-center justify-center gap-1">
-                <button type="button" onClick={onStartText} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-white/85 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 @4xl:h-8"><Type className="size-3.5" aria-hidden="true" /> Text only</button>
-                <button type="button" onClick={onStartCode} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-white/85 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 @4xl:h-8"><Code2 className="size-3.5" aria-hidden="true" /> Code image</button>
+                <button type="button" onClick={onStartText} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8"><Type className="size-3.5" aria-hidden="true" /> Text only</button>
+                <button type="button" onClick={onStartCode} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8"><Code2 className="size-3.5" aria-hidden="true" /> Code image</button>
               </div>
             </div>
           </div>

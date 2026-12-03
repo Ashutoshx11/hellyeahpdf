@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Copy, Crop, Eraser, ImagePlus, Pause, Play, RefreshCcw, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Copy, Crop, Eraser, ExternalLink, ImagePlus, Pause, Play, RefreshCcw, RotateCcw, Trash2 } from "lucide-react"
 
 import { WallpaperPicker } from "@/components/graphics/wallpaper-picker"
 import { cn } from "@/lib/utils"
@@ -58,6 +58,11 @@ export function Inspector({ editor, doc, tab, onTab, playing, onPlay, onAddShot,
 }
 
 /* --------------------------------------------------------------- content */
+
+const QUICK_EDITS = [
+  { label: "Compress", href: "/tools/compress-image" }, { label: "Convert", href: "/tools/convert-image" }, { label: "Resize", href: "/tools/resize-image" },
+  { label: "Upscale", href: "/tools/upscale-image" }, { label: "Remove objects", href: "/tools/remove-object" }, { label: "Strip metadata", href: "/tools/remove-image-metadata" },
+]
 
 const rowButton = "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground @4xl:size-7"
 const shotSizeText = (doc: DesignDocument, shot: Shot) => { const info = doc.assets[shot.assetId]; return info ? `${info.width} × ${info.height}` : "" }
@@ -153,6 +158,16 @@ function ContentPanel({ editor, doc, onAddShot, onReplaceShot, onCutout }: { edi
               </ul>
             ) : <Hint>Drop, paste or choose a screenshot. Up to three make a layout.</Hint>}
             {croppingShot && <CropControls doc={doc} shot={croppingShot} commit={commit} />}
+            {doc.shots.length > 0 && (
+              <More id="design-quick-edits" label="Quick edits">
+                <Hint>Crop each screenshot here. Size is the canvas; format and compression are in Export. For the rest, the Image Studio opens in a new tab and this design stays as it is.</Hint>
+                <ul className="grid grid-cols-2 gap-1" data-testid="quick-edits">
+                  {QUICK_EDITS.map((tool) => (
+                    <li key={tool.href}><a href={tool.href} target="_blank" rel="noopener" className={cn(softButton, "w-full justify-start")}>{tool.label}<ExternalLink className="ml-auto size-3 opacity-60" aria-hidden="true" /></a></li>
+                  ))}
+                </ul>
+              </More>
+            )}
             {doc.shots.length < MAX_SHOTS && <button type="button" className={cn(softButton, "w-full")} onClick={onAddShot} data-testid="add-shot"><ImagePlus className="size-3.5" aria-hidden="true" /> {doc.shots.length ? "Add another" : "Choose screenshot"}</button>}
             {doc.shots.length > 1 && (
               <>
