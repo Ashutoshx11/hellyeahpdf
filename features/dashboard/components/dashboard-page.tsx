@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { isPlannedPath } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
-import { PdfScenicBackground } from "./graphics/pdf-scenic-background"
+import { StudioScenicBackground } from "./graphics/studio-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/graphics/tool-cards/tool-card-graphics"
 import { ToolCard } from "@/components/registry/tool-card"
@@ -220,7 +220,7 @@ export function DashboardContent() {
   return (
     <div className="relative isolate min-h-full text-foreground">
       <div className="dashboard-hero-background pointer-events-none absolute z-0 hidden lg:block" aria-hidden="true">
-        <PdfScenicBackground />
+        <StudioScenicBackground />
       </div>
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
         <section aria-labelledby="dashboard-heading">
