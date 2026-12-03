@@ -108,6 +108,132 @@ test("an imported recording gets a zoom, a background, a webcam bubble and text,
   expect(camera[0][1]).toBeGreaterThan(180)
 })
 
+/** The preview canvas's colour at a point given as fractions of the frame. */
+const previewPixel = (page: Page, fx: number, fy: number) => page.getByTestId("preview-canvas").evaluate((canvas: HTMLCanvasElement, [fx, fy]) => {
+  const data = canvas.getContext("2d")!.getImageData(Math.round(fx * canvas.width), Math.round(fy * canvas.height), 1, 1).data
+  return [data[0], data[1], data[2]]
+}, [fx, fy] as const)
+
+test("an arrow sticks to the screen during a zoom unless told not to", async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await importFile(page, await screenVideo(page, 4))
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("Home")
+  await page.getByRole("button", { name: "Zoom", exact: true }).click()
+  const picker = (await page.getByTestId("zoom-picker").boundingBox())!
+  await page.mouse.click(picker.x + picker.width * 0.3, picker.y + picker.height * 0.3)
+  await page.keyboard.press("Escape")
+
+  // A new arrow sticks by default, so inside the zoom it has moved off its place on the unzoomed frame.
+  await page.getByRole("button", { name: "Arrow", exact: true }).click()
+  const stick = page.getByRole("switch", { name: "Stick to the screen" })
+  await expect(stick).toHaveAttribute("aria-checked", "true")
+  // A second in, past the arrow's fade-in and inside the zoom.
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("Shift+ArrowRight")
+  const arrow = [244, 63, 94]
+  // The middle of the arrow's line on the unzoomed frame.
+  await expect.poll(async () => near(await previewPixel(page, 0.43, 0.4), arrow, 40)).toBe(false)
+  await page.screenshot({ path: "/tmp/claude-1000/gaps2/recorder-arrow-stuck.png" })
+
+  // Unstuck, it stays put on the finished frame however far the zoom goes.
+  await stick.click()
+  await expect(stick).toHaveAttribute("aria-checked", "false")
+  await expect.poll(async () => near(await previewPixel(page, 0.43, 0.4), arrow, 40)).toBe(true)
+  await page.screenshot({ path: "/tmp/claude-1000/gaps2/recorder-arrow-unstuck.png" })
+
+  // Text stays put by default.
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Text", exact: true }).click()
+  await expect(page.getByRole("switch", { name: "Stick to the screen" })).toHaveAttribute("aria-checked", "false")
+})
+
+/** The parts of a GIF that matter here: its size, its frames' delays and how often it loops (0: forever). */
+function readGif(bytes: Uint8Array) {
+  const text = (from: number, length: number) => String.fromCharCode(...bytes.subarray(from, from + length))
+  expect(text(0, 6)).toBe("GIF89a")
+  const word = (at: number) => bytes[at] | (bytes[at + 1] << 8)
+  const width = word(6)
+  const height = word(8)
+  let at = 13
+  if (bytes[10] & 0x80) at += 3 * 2 ** ((bytes[10] & 7) + 1)
+  const skipBlocks = () => { while (bytes[at] !== 0) at += bytes[at] + 1; at++ }
+  const delays: number[] = []
+  let loops: number | null = null
+  let frames = 0
+  while (at < bytes.length && bytes[at] !== 0x3b) {
+    if (bytes[at] === 0x21) {
+      const label = bytes[at + 1]
+      at += 2
+      if (label === 0xf9) delays.push(word(at + 2) * 10)
+      if (label === 0xff && text(at + 1, 11) === "NETSCAPE2.0") loops = word(at + 14)
+      skipBlocks()
+    } else if (bytes[at] === 0x2c) {
+      frames++
+      const packed = bytes[at + 9]
+      at += 10
+      if (packed & 0x80) at += 3 * 2 ** ((packed & 7) + 1)
+      at++ // LZW minimum code size
+      skipBlocks()
+    } else {
+      throw new Error(`Unexpected GIF block 0x${bytes[at].toString(16)} at ${at}`)
+    }
+  }
+  expect(bytes[at]).toBe(0x3b)
+  return { width, height, frames, delays, loops }
+}
+
+test("a GIF export has the chosen size, one frame per tick of its frame rate, and loops forever", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await importFile(page, await screenVideo(page, 3))
+  await page.getByTestId("export").click()
+  const dialog = page.getByRole("dialog", { name: "Export video" })
+  await dialog.getByRole("button", { name: "GIF", exact: true }).click()
+  await dialog.getByRole("button", { name: "480px" }).click()
+  await dialog.getByRole("button", { name: "10 fps" }).click()
+  await dialog.getByRole("button", { name: "Export GIF" }).click()
+  const result = dialog.getByTestId("export-result")
+  await expect(result).toBeVisible({ timeout: 90_000 })
+  const file = await downloadFrom(page, () => dialog.getByRole("button", { name: /^Download/ }).click())
+  expect(file.name).toBe("demo.gif")
+
+  const gif = readGif(file.bytes)
+  // 16:9 output, 480 px wide; 3 s at 10 fps.
+  expect([gif.width, gif.height]).toEqual([480, 270])
+  expect(gif.frames).toBe(30)
+  expect(Number(await result.getAttribute("data-frames"))).toBe(30)
+  expect(gif.delays).toHaveLength(30)
+  expect(new Set(gif.delays)).toEqual(new Set([100]))
+  expect(gif.loops).toBe(0)
+})
+
+test("Suggest zooms finds the one corner of a still screen that changes", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await importFile(page, await makeVideo(page, { container: "mp4", video: "avc", width: 1280, height: 720, seconds: 6, fps: 30, pattern: "corner" }))
+  await page.getByRole("button", { name: "Suggest zooms" }).click()
+  await expect(page.getByTestId("editor-notice")).toContainText("Suggested 1 zoom", { timeout: 60_000 })
+  const zooms = page.locator('[data-lane="zoom"]')
+  await expect(zooms).toHaveCount(1)
+
+  // It frames the box near the top right (x 82–96%, y 4–20% of the recording) around when it changed (2–3.5 s).
+  await zooms.first().click()
+  const [x, y] = (await page.getByTestId("zoom-target").innerText()).split("·").map((part) => parseInt(part, 10))
+  expect(x).toBeGreaterThanOrEqual(80)
+  expect(x).toBeLessThanOrEqual(97)
+  expect(y).toBeGreaterThanOrEqual(4)
+  expect(y).toBeLessThanOrEqual(22)
+  const label = (await zooms.first().getAttribute("aria-label"))!
+  const [start, end] = [...label.matchAll(/(\d+):(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]) * 60 + Number(match[2]))
+  expect(start).toBeGreaterThan(1)
+  expect(start).toBeLessThan(2.2)
+  expect(end).toBeGreaterThan(3.4)
+  expect(end).toBeLessThanOrEqual(5.2)
+})
+
 test("a project file saves and reopens, and the edit survives a reload", async ({ page }) => {
   test.setTimeout(120_000)
   await open(page)
@@ -189,3 +315,28 @@ test("a take interrupted by a reload is offered back and opens in the editor", a
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
   await expect(page.getByTestId("recover")).toHaveCount(0)
 })
+
+// With the app's sidebar open, a 1024–1279 px screen leaves the editor 672–895 px: preview and inspector go side by
+// side with the timeline below; narrower (a tablet) it stays one column.
+for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]] as const) {
+  test(`at ${width} px the preview and inspector are ${sideBySide ? "side by side" : "stacked"}, with nothing scrolling sideways`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await importFile(page, await screenVideo(page, 2))
+    const stage = (await page.getByTestId("stage").boundingBox())!
+    const inspector = (await page.getByRole("complementary", { name: "Properties" }).boundingBox())!
+    const timeline = (await page.getByTestId("play").boundingBox())!
+    if (sideBySide) {
+      expect(inspector.x).toBeGreaterThanOrEqual(stage.x + stage.width - 1)
+      expect(Math.abs(inspector.y - stage.y)).toBeLessThan(2)
+      expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
+      expect(stage.height).toBeGreaterThan(220)
+      await expect(page.getByRole("button", { name: "Wallpaper" })).toBeInViewport()
+    } else {
+      expect(inspector.y).toBeGreaterThan(stage.y + stage.height - 1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    await page.screenshot({ path: `/tmp/claude-1000/gaps2/recorder-layout-${width}.png` })
+  })
+}

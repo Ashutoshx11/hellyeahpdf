@@ -1,6 +1,6 @@
 /**
  * Draws one finished frame with Canvas 2D: the background, the recording in its rounded frame with a shadow and the
- * zoom applied, the camera bubble, annotations and captions. The preview on the page and the export worker call
+ * zoom applied, the camera bubble, annotations (those that stick to the screen moved with the zoom) and captions. The preview on the page and the export worker call
  * this same function, so the export matches the preview; only where the pictures come from differs (<video>
  * elements on the page, decoded VideoSamples in the worker).
  *
@@ -81,7 +81,8 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
     }
   }
   drawCamera(context, scene, pictures.camera, program, width, height)
-  for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height)
+  const pin = noteTransform(doc, camera, width, height)
+  for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height, annotation.stick ? pin : null)
   if (doc.style.captions.burn && scene.captions.length) {
     context.setTransform(1, 0, 0, 1, 0, 0)
     paintCaption(context, { kind: "captions", cues: scene.captions, style: doc.style.captions.style }, time, { width, height })
@@ -168,6 +169,21 @@ function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | n
   context.restore()
 }
 
+/** Where the camera moves a point of the unzoomed frame, both in fractions of the frame. */
+export type NoteTransform = { scale: number; tx: number; ty: number }
+const STILL: NoteTransform = { scale: 1, tx: 0, ty: 0 }
+
+/** How notes that stick to the screen move under `camera`: the recording's own transform, in frame fractions. */
+export function noteTransform(doc: ScreenProject, camera: Camera, width: number, height: number): NoteTransform {
+  if (camera.scale <= 1.0001) return STILL
+  const { scale, tx, ty } = cameraTransform(camera, screenRect(doc, width, height), width, height)
+  return { scale, tx: tx / width, ty: ty / height }
+}
+
+/** A point of the unzoomed frame (fractions) where it shows under `pin`, and back. */
+export const pinPoint = (pin: NoteTransform, x: number, y: number) => [x * pin.scale + pin.tx, y * pin.scale + pin.ty] as const
+export const unpinPoint = (pin: NoteTransform, x: number, y: number) => [(x - pin.tx) / pin.scale, (y - pin.ty) / pin.scale] as const
+
 function roundRect(context: Context2D, x: number, y: number, width: number, height: number, radius: number) {
   context.beginPath()
   context.roundRect(x, y, width, height, Math.max(0, Math.min(radius, width / 2, height / 2)))
@@ -226,8 +242,10 @@ const isLight = (hex: string) => {
   return ((value >> 16) & 255) * 0.299 + ((value >> 8) & 255) * 0.587 + (value & 255) * 0.114 > 150
 }
 
-function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation, pictures: Pictures, time: number, program: number, width: number, height: number) {
+/** Draws a note; `pin` moves a note that sticks to the screen with the zoom (its size stays as it is). */
+function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation, pictures: Pictures, time: number, program: number, width: number, height: number, pin: NoteTransform | null) {
   if (time < annotation.start || time > annotation.end) return
+  const [ax, ay] = pin ? pinPoint(pin, annotation.x, annotation.y) : [annotation.x, annotation.y]
   const start = sourceToProgram(scene.segs, annotation.start)
   const end = sourceToProgram(scene.segs, annotation.end)
   if (end <= start) return
@@ -243,8 +261,8 @@ function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation
     let text = annotation.text
     if (animation === "type") text = text.slice(0, Math.ceil(text.length * Math.min(1, shown / Math.min(1.5, 0.045 * text.length))))
     context.globalAlpha = Math.max(0, Math.min(1, fade))
-    const cx = annotation.x * width
-    const cy = annotation.y * height + (animation === "slide" ? (1 - into) * height * 0.04 : 0)
+    const cx = ax * width
+    const cy = ay * height + (animation === "slide" ? (1 - into) * height * 0.04 : 0)
     context.translate(cx, cy)
     if (animation === "pop") {
       const grow = 0.8 + 0.2 * Math.min(1, into)
@@ -276,10 +294,11 @@ function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation
     })
   } else if (annotation.kind === "arrow") {
     context.globalAlpha = Math.max(0, Math.min(1, shown / 0.2, left / 0.2))
-    const x1 = annotation.x * width
-    const y1 = annotation.y * height
-    const x2 = annotation.x2 * width
-    const y2 = annotation.y2 * height
+    const [bx, by] = pin ? pinPoint(pin, annotation.x2, annotation.y2) : [annotation.x2, annotation.y2]
+    const x1 = ax * width
+    const y1 = ay * height
+    const x2 = bx * width
+    const y2 = by * height
     const line = at1080(annotation.width, width, height)
     const head = line * 3.2
     const angle = Math.atan2(y2 - y1, x2 - x1)
@@ -306,7 +325,7 @@ function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation
       context.globalAlpha = Math.max(0, Math.min(1, shown / 0.25, left / 0.25))
       const w = annotation.width * width
       const h = (w * picture.height) / Math.max(1, picture.width)
-      picture.draw(context, 0, 0, picture.width, picture.height, annotation.x * width - w / 2, annotation.y * height - h / 2, w, h)
+      picture.draw(context, 0, 0, picture.width, picture.height, ax * width - w / 2, ay * height - h / 2, w, h)
     }
   }
   context.restore()

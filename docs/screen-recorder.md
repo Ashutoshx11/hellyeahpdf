@@ -12,11 +12,13 @@
 - **Zooms.** Depth 1.25× to 5×, transition length, easing (smooth spring, snappy, linear), and a target picked by dragging a box on the preview. Zooms closer than 1.5 s pan from one to the next instead of zooming out. Optional motion blur averages up to 5 sub-frame samples while the camera moves.
 - **Suggest zooms** compares downscaled frames (about 4 per second) and proposes zooms where the picture changes in one small area, such as typing, menus or a panel opening. It can't see the cursor, and this tool doesn't follow or restyle the cursor.
 - **Timeline.** Lanes for the clip (trim handles, cuts shown hatched), zooms, speed (0.25× to 4×, pitch kept), camera, notes and the sound's waveform. Drag to move or resize; edges snap to other items and the playhead, with a guide. Zoom with − / + / 0 or Ctrl + wheel.
-- **Notes.** Text (size, colour, bold, backdrop; none, fade, pop, slide or typewriter animation), arrows and images, moved on the preview and timed on the timeline.
+- **Notes.** Text (size, colour, bold, backdrop; none, fade, pop, slide or typewriter animation), arrows and images, moved on the preview and timed on the timeline. **Stick to the screen** (on by default for arrows and images, off for text) makes a note follow a zoom: it moves with the part of the recording it points at and keeps its size; off, it stays put on the finished frame. Positions are stored as they sit on the unzoomed frame, so the preview's handles and the export use the same mapping (`noteTransform` in `render/draw.ts`).
 - **Captions.** Whisper on this device (the speech tools' engine and model cache). The transcript is editable: select words and press Delete to cut that part of the video; do it again to put it back. Whisper times phrases, so word times inside a phrase are estimated. Download SRT or VTT, or burn captions into the export.
 - **Undo and redo** (Ctrl + Z, Ctrl + Shift + Z or Ctrl + Y); a drag is one step.
 - **Autosave** to IndexedDB (`hell-yeah-screen-recorder`) and **project files** (`.hyscreen`: a zip with `project.json` and the recordings and images).
 - **Export.** MP4 (H.264 + AAC) at 30 or 60 fps, or a GIF (480–960 px wide, 8–15 fps, up to 900 frames). Frames are composed on an OffscreenCanvas in a worker and encoded with WebCodecs through Mediabunny; without an H.264 encoder the tool renders VP9 and converts with ffmpeg.wasm. Progress and Cancel.
+
+Layout: one column on phones and tablets; preview and inspector side by side with the timeline below from 896 px of editor width. On a 1024–1279 px screen with the app's sidebar open (672–895 px for the editor) a compact version of that layout is used, with a 264 px inspector (`.workspace*` in `components/screen-recorder.module.css`).
 
 Shortcuts: Space play/pause, ← → step (Shift: 1 s), Home/End, Z zoom, C cut, S speed, T text, A arrow, [ and ] trim to the playhead, Delete removes the selected item, Esc deselects.
 
@@ -37,4 +39,4 @@ All times in the project are **source time** (seconds into the screen recording)
 | Preview player | `lib/player.ts` |
 | Worker: remux, waveform, activity, export | `worker/screen.worker.ts`, `lib/jobs.ts` |
 
-Tests: `tests/features/screen-recorder/model.test.ts` (model) and `tests/browser/screen-recorder.spec.ts` (recording with Chromium's fake devices, crash recovery, an imported file edited and exported to MP4 and checked frame by frame, project files and reload).
+Tests: `tests/features/screen-recorder/model.test.ts` (model) and `tests/browser/screen-recorder.spec.ts` (recording with Chromium’s fake devices, crash recovery, an imported file edited and exported to MP4 and checked frame by frame, a GIF export read back block by block for its size, frame count, delays and looping, Suggest zooms on a synthetic video where one corner changes, notes sticking to a zoom, project files and reload).

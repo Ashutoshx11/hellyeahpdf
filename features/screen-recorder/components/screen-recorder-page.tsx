@@ -8,7 +8,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
-import { clamp, createProject, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
+import { clamp, createProject, defaultStick, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
 import { addCut, freeSlot, programDuration, segments, setSpeed } from "../model/timeline"
 import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
@@ -109,8 +109,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         commit((value) => ({ ...value, speeds: setSpeed(value.speeds, slot.start, slot.end, 2, id) }))
         select({ lane: "speed", id })
       },
-      addText: () => addAnnotation((range) => ({ ...range, kind: "text", text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
-      addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 0.008 })),
+      addText: () => addAnnotation((range) => ({ ...range, kind: "text", stick: defaultStick("text"), text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
+      addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", stick: defaultStick("arrow"), x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 8 })),
       addImage: () => imageInput.current?.click(),
       hideCamera: () => {
         const slot = place(latest.current.doc.cameraHidden, 3)
@@ -163,7 +163,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
       const current = latest.current.doc
       const start = clamp(player?.getTime() ?? current.trim.start, current.trim.start, current.trim.end)
       const id = makeId()
-      commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, annotations: [...value.annotations, { id, kind: "image", assetId: asset.id, start, end: Math.min(current.trim.end, start + 3), x: 0.8, y: 0.2, width: 0.2 }] }))
+      commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, annotations: [...value.annotations, { id, kind: "image", stick: defaultStick("image"), assetId: asset.id, start, end: Math.min(current.trim.end, start + 3), x: 0.8, y: 0.2, width: 0.2 }] }))
       select({ lane: "annotation", id })
     } catch (caught) {
       setNotice({ text: caught instanceof Error ? caught.message : "Couldn’t add the image.", error: true })
@@ -296,14 +296,14 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
               onNotice={onNotice} />
           </div>
         ) : (
-          <div className="grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0">
+          <div className={cn(styles.workspace, "grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]")} data-testid="workspace">
+            <div className={cn(styles.workspacePreview, "order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
               <Stage editor={editor} doc={doc} onPlayer={onPlayer} />
             </div>
-            <aside className="order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l" aria-label="Properties">
+            <aside className={cn(styles.workspaceInspector, "order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l")} aria-label="Properties">
               <Inspector editor={editor} doc={doc} onNotice={onNotice} />
             </aside>
-            <div className="order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto">
+            <div className={cn(styles.workspaceTimeline, "order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto")}>
               <Timeline editor={editor} doc={doc} player={player} actions={actions} />
             </div>
           </div>

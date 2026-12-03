@@ -40,10 +40,15 @@ export type ZoomEasing = "smooth" | "snappy" | "linear"
 export type ZoomRegion = Range & { scale: number; x: number; y: number; easing: ZoomEasing; ramp: number }
 
 export type TextAnimation = "none" | "fade" | "pop" | "slide" | "type"
-/** Positions are fractions of the finished frame. */
-export type TextAnnotation = Range & { kind: "text"; text: string; x: number; y: number; size: number; color: string; bold: boolean; box: boolean; animation: TextAnimation }
-export type ArrowAnnotation = Range & { kind: "arrow"; x: number; y: number; x2: number; y2: number; color: string; width: number }
-export type ImageAnnotation = Range & { kind: "image"; assetId: string; x: number; y: number; width: number }
+/**
+ * Positions are fractions of the finished frame as it looks unzoomed. `stick`: the note sticks to the screen
+ * recording, so during a zoom it moves with what it points at (its size stays the same); otherwise it stays put
+ * on the finished frame.
+ */
+type Note = Range & { stick: boolean }
+export type TextAnnotation = Note & { kind: "text"; text: string; x: number; y: number; size: number; color: string; bold: boolean; box: boolean; animation: TextAnimation }
+export type ArrowAnnotation = Note & { kind: "arrow"; x: number; y: number; x2: number; y2: number; color: string; width: number }
+export type ImageAnnotation = Note & { kind: "image"; assetId: string; x: number; y: number; width: number }
 export type Annotation = TextAnnotation | ArrowAnnotation | ImageAnnotation
 
 export type Background =
@@ -139,6 +144,9 @@ export const DEFAULT_STYLE: Style = {
   screenVolume: 1,
   micVolume: 1,
 }
+
+/** Arrows and images point at things on the screen, so they stick to it unless told otherwise; text stays put. */
+export const defaultStick = (kind: Annotation["kind"]) => kind !== "text"
 
 export function makeId() {
   const bytes = new Uint8Array(8)

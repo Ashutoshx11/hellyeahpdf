@@ -9,7 +9,8 @@ import {
   addCut, isCut, keptRanges, placeRange, programDuration, programToSource, removeFromRanges, segments, setSpeed, sourceToProgram,
 } from "../../../features/screen-recorder/model/timeline.ts"
 import { captionCues, toggleWords, wordsFromPhrases } from "../../../features/screen-recorder/model/transcript.ts"
-import { cameraAt, cameraTransform, cubicBezier, defaultRamp, easeSpring, EASINGS, programZooms, scaleLerp } from "../../../features/screen-recorder/model/zoom.ts"
+import { noteTransform, pinPoint, screenRect, unpinPoint } from "../../../features/screen-recorder/render/draw.ts"
+import { cameraAt, cameraTransform, cubicBezier, defaultRamp, easeSpring, EASINGS, programZooms, scaleLerp, WIDE } from "../../../features/screen-recorder/model/zoom.ts"
 
 const close = (actual: number, expected: number, within = 1e-6, what = "") => assert.ok(Math.abs(actual - expected) <= within, `${what} ${actual} ≠ ${expected}`)
 
@@ -39,9 +40,9 @@ test("the project round-trips through project.json and damaged files are refused
     speeds: [{ id: "s1", start: 5, end: 8, speed: 2 }],
     zooms: [{ id: "z1", start: 9, end: 11, scale: 1.8, x: 0.3, y: 0.6, easing: "snappy", ramp: 0.9 }],
     annotations: [
-      { id: "a1", kind: "text", start: 1, end: 4, text: "Hello", x: 0.5, y: 0.2, size: 0.06, color: "#ffffff", bold: true, box: true, animation: "pop" },
-      { id: "a2", kind: "arrow", start: 1, end: 4, x: 0.1, y: 0.1, x2: 0.3, y2: 0.3, color: "#ff3366", width: 8 },
-      { id: "a3", kind: "image", start: 1, end: 4, assetId: "img-1", x: 0.8, y: 0.2, width: 0.1 },
+      { id: "a1", kind: "text", start: 1, end: 4, text: "Hello", x: 0.5, y: 0.2, size: 0.06, color: "#ffffff", bold: true, box: true, animation: "pop", stick: false },
+      { id: "a2", kind: "arrow", stick: true, start: 1, end: 4, x: 0.1, y: 0.1, x2: 0.3, y2: 0.3, color: "#ff3366", width: 8 },
+      { id: "a3", kind: "image", stick: false, start: 1, end: 4, assetId: "img-1", x: 0.8, y: 0.2, width: 0.1 },
     ],
     cameraHidden: [{ id: "h1", start: 12, end: 14 }],
     transcript: { words: [{ start: 1, end: 1.4, text: "Hi", phrase: 0 }], language: "en", model: "Whisper Tiny", source: "mic" },
@@ -49,6 +50,11 @@ test("the project round-trips through project.json and damaged files are refused
   const back = parseProject(serializeProject(doc))
   assert.deepEqual(back, doc)
   assert.deepEqual(assetIds(back).sort(), ["img-1", "screen-1"])
+
+  // Projects from before notes could stick to the screen: arrows and images stick, text stays put.
+  const old = parseDocument({ ...doc, annotations: doc.annotations.map(({ stick: _stick, ...rest }) => rest) })
+  assert.deepEqual(old.annotations.map((item) => item.stick), [false, true, true])
+  assert.throws(() => parseDocument({ ...doc, annotations: [{ ...doc.annotations[0], stick: "yes" }] }), /sticks to the screen/)
 
   assert.throws(() => parseProject("{"), ProjectError)
   assert.throws(() => parseProject(JSON.stringify({ format: "hellyeah-video-editor", version: 1, project: doc })), /isn’t a Screen Recorder project/)
@@ -64,6 +70,24 @@ test("images no longer used are dropped from the project", () => {
   assert.deepEqual(pruneImages(doc).images, {})
   const used = { ...doc, style: { ...doc.style, background: { kind: "image" as const, assetId: "a" } } }
   assert.equal(pruneImages(used), used)
+})
+
+test("a note that sticks to the screen moves with the zoom onto what it points at; others stay put", () => {
+  const doc = recorded()
+  const W = 1920
+  const H = 1080
+  assert.deepEqual(noteTransform(doc, WIDE, W, H), { scale: 1, tx: 0, ty: 0 })
+  const camera = { scale: 2, x: 0.4, y: 0.45 }
+  const pin = noteTransform(doc, camera, W, H)
+  close(pin.scale, 2)
+  // The point of the recording the zoom looks at, as a fraction of the unzoomed frame, lands in the middle.
+  const rect = screenRect(doc, W, H)
+  const [x, y] = pinPoint(pin, (rect.x + 0.4 * rect.width) / W, (rect.y + 0.45 * rect.height) / H)
+  close(x, 0.5, 1e-9, "x")
+  close(y, 0.5, 1e-9, "y")
+  const [bx, by] = unpinPoint(pin, ...pinPoint(pin, 0.31, 0.77))
+  close(bx, 0.31, 1e-12)
+  close(by, 0.77, 1e-12)
 })
 
 /* ---------------------------------------------------------- time mapping */

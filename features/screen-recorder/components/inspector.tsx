@@ -272,6 +272,12 @@ export function removeItem(doc: ScreenProject, lane: NonNullable<ScreenEditor["s
 function AnnotationEditor({ editor, doc, annotation }: { editor: ScreenEditor; doc: ScreenProject; annotation: Annotation }) {
   const update = (patch: Partial<Annotation>, key?: string) => editor.commit((value) => ({ ...value, annotations: value.annotations.map((item) => (item.id === annotation.id ? ({ ...item, ...patch } as Annotation) : item)) }), key)
   const live = (patch: Partial<Annotation>) => { const base = editor.present ?? doc; editor.preview({ ...base, annotations: base.annotations.map((item) => (item.id === annotation.id ? ({ ...item, ...patch } as Annotation) : item)) }) }
+  const stick = (
+    <Section title="During zooms">
+      <SwitchRow label="Stick to the screen" checked={annotation.stick} onChange={(value) => update({ stick: value })} />
+      <p className="text-[11px] leading-5 text-muted-foreground">{annotation.stick ? "Moves with the zoom, so it stays on what it points at." : "Stays where it is on the finished frame."}</p>
+    </Section>
+  )
   if (annotation.kind === "text") {
     return (
       <>
@@ -286,22 +292,29 @@ function AnnotationEditor({ editor, doc, annotation }: { editor: ScreenEditor; d
         <Section title="Animation">
           <Choice label="Animation" hideLabel value={annotation.animation} columns={5} onChange={(animation) => update({ animation })} options={[{ value: "none", label: "None" }, { value: "fade", label: "Fade" }, { value: "pop", label: "Pop" }, { value: "slide", label: "Slide" }, { value: "type", label: "Type" }]} />
         </Section>
+        {stick}
       </>
     )
   }
   if (annotation.kind === "arrow") {
     return (
-      <Section title="Arrow">
-        <p className="text-[11px] leading-5 text-muted-foreground">Drag its two ends on the preview.</p>
-        <ColorRow label="Colour" value={annotation.color} onChange={(color) => update({ color })} />
-        <SliderRow label="Thickness" value={annotation.width} min={2} max={24} format={(value) => `${value}px`} onChange={(width) => live({ width })} onCommit={(width) => update({ width })} />
-      </Section>
+      <>
+        <Section title="Arrow">
+          <p className="text-[11px] leading-5 text-muted-foreground">Drag its two ends on the preview.</p>
+          <ColorRow label="Colour" value={annotation.color} onChange={(color) => update({ color })} />
+          <SliderRow label="Thickness" value={annotation.width} min={2} max={24} format={(value) => `${value}px`} onChange={(width) => live({ width })} onCommit={(width) => update({ width })} />
+        </Section>
+        {stick}
+      </>
     )
   }
   return (
-    <Section title="Image">
-      <p className="truncate text-[11px] text-muted-foreground">{doc.images[annotation.assetId]?.name}</p>
-      <SliderRow label="Width" value={Math.round(annotation.width * 100)} min={3} max={80} format={(value) => `${value}%`} onChange={(value) => live({ width: value / 100 })} onCommit={(value) => update({ width: value / 100 })} />
-    </Section>
+    <>
+      <Section title="Image">
+        <p className="truncate text-[11px] text-muted-foreground">{doc.images[annotation.assetId]?.name}</p>
+        <SliderRow label="Width" value={Math.round(annotation.width * 100)} min={3} max={80} format={(value) => `${value}%`} onChange={(value) => live({ width: value / 100 })} onCommit={(value) => update({ width: value / 100 })} />
+      </Section>
+      {stick}
+    </>
   )
 }

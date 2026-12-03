@@ -10,7 +10,7 @@
 - **Clip settings** in the side panel: position (x, y, scale, rotation, opacity), crop on each side, speed (0.25× to 4×, pitch kept), volume (0–200 %), fade in and out, the length of stills and titles, and for titles the text, font (sans, serif or mono), bold, size, colour and an optional box with its colour and opacity.
 - **Transitions** on a clip that starts exactly where the previous clip on its track ends: **crossfade**, **dip to black** or **zoom through**, 0.1–5 s, never longer than the clips allow. The preview and the export draw them with the same code.
 - **Zoom regions** on the Zoom lane above the tracks (toolbar **Zoom**, the lane's **Add**, Z, or double-click the lane): a camera over the pictures that zooms into a target (1.1–4×), eases in and out over set times with a linear, ease, smooth or spring curve, and pans straight from one target to the next when two regions are less than a second apart. Drag a region to move it or its edges to trim it, with snapping. While one is selected and playback is paused, the preview shows the whole frame with the region's view on it: click, drag or use the arrow keys there to aim. Titles stay put. The maths is in `lib/media/model/motion.ts` (easing adapted from OpenScreen, MIT).
-- **Keyframes (Motion)** on video and image clips: Ken Burns presets (slow zoom in, zoom out, pan left, pan right) write ordinary keyframes over the clip, which can then be edited, added at the playhead or removed. A keyframe adds to the clip's position and multiplies its scale; keyframes stay on the same source frames when the clip is trimmed or split.
+- **Keyframes (Motion)** on video and image clips: Ken Burns presets (slow zoom in, zoom out, pan left, pan right) write ordinary keyframes over the clip, which can then be edited, added at the playhead or removed. In the inspector each key is one line (time, scale, x and y) with **Jump to key** and delete; click it to open its fields and easing (one key open at a time). A keyframe adds to the clip's position and multiplies its scale; keyframes stay on the same source frames when the clip is trimmed or split.
 - **Project settings:** name, size (1080p, 720p, vertical 1080 × 1920 or square 1080 × 1080), background colour and frame rate (24, 25, 30 or 60).
 - **Undo and redo** with Ctrl + Z and Ctrl + Shift + Z (or Ctrl + Y), up to 100 steps. A drag counts as one step.
 - **Export** to MP4 (H.264 and AAC) or WebM (VP9 and Opus) at the project size or half of it, at 24, 25, 30 or 60 fps. Progress is shown, and Cancel stops the worker at once. The file name comes from the project name, and the download goes into Recent files like every other tool's output.
@@ -160,6 +160,10 @@ The same check runs on what autosave restores, so a damaged saved project is rep
   - **Keyboard:** Delete in the title text field doesn't delete the clip, the shortcuts work, and Ctrl + K still opens search.
   - **Performance:** with 10 clips on the timeline, no frame while scrubbing or moving clips takes more than 250 ms.
   - **WebM:** a WebM export with a 2× clip, a dip to black and a clip dragged in from the media bin.
+- `tests/browser/video-zoom.spec.ts` (Playwright) on generated clips:
+  - **Zoom region:** a 2× zoom aimed at a corner magnifies the preview and the export inside it, and nothing outside it.
+  - **Ken Burns:** a pan preset writes keys that move the picture; the compact key list opens one key at a time, Jump to key moves the playhead, a key added at the playhead opens, and edits and undo show in the preview.
+  - **Zoom-through:** two box clips exported across a 1 s zoom-through; each clip's zoom, measured frame by frame from its box's edge, matches the model (outgoing 1→2.6×, incoming 1.35→1×) within 3%.
 
 ## Known limits
 
@@ -174,6 +178,6 @@ The same check runs on what autosave restores, so a damaged saved project is rep
 
 ## Planned
 
-- **Keyframes** (animating position, scale, opacity and volume over a clip). Not built: the document has no keyframe fields, and opening a project drops any it doesn't know.
+- **Keyframes for opacity and volume.** Position and scale keyframes are built (see Keyframes above); opacity and volume still change for the whole clip only.
 - Separating a video's sound onto its own audio track.
 - An ffmpeg.wasm export path for browsers without WebCodecs.

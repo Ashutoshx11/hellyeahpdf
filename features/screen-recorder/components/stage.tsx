@@ -5,11 +5,12 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 import type { Annotation, ScreenProject, ZoomRegion } from "../model/project"
-import { cameraTransform, type Rect } from "../model/zoom"
-import { annotationFont, screenRect } from "../render/draw"
+import { segments, sourceToProgram } from "../model/timeline"
+import { cameraAt, cameraTransform, programZooms, type Rect } from "../model/zoom"
+import { annotationFont, noteTransform, pinPoint, screenRect, unpinPoint, type NoteTransform } from "../render/draw"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { ScreenPlayer } from "../lib/player"
-import { usePlaying } from "./timeline"
+import { usePlayhead, usePlaying } from "./timeline"
 import styles from "./screen-recorder.module.css"
 
 const ASPECT_RATIO = (doc: ScreenProject) => {
@@ -20,7 +21,8 @@ const ASPECT_RATIO = (doc: ScreenProject) => {
 /**
  * The preview: the finished frame drawn live on a canvas, as big as fits. With a zoom selected (and paused) it shows
  * the whole frame and a box for what the zoom will show: drag it, or click, to pick the target. A selected
- * annotation gets handles to move it (and an arrow's two ends).
+ * annotation gets handles to move it (and an arrow's two ends); a note that sticks to the screen gets them where the
+ * zoom at the playhead shows it.
  */
 export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: ScreenProject; onPlayer: (player: ScreenPlayer | null) => void }) {
   const box = React.useRef<HTMLDivElement>(null)
@@ -28,6 +30,7 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
   const [player, setPlayer] = React.useState<ScreenPlayer | null>(null)
   const [size, setSize] = React.useState({ width: 0, height: 0 })
   const playing = usePlaying(player)
+  const playhead = usePlayhead(player)
   const ratio = ASPECT_RATIO(doc)
 
   React.useEffect(() => {
@@ -73,6 +76,8 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
   React.useEffect(() => { player?.setWide(picking) }, [player, picking])
 
   const frame = { left, top, width: cssW, height: cssH }
+  const timing = React.useMemo(() => { const segs = segments(doc); return { segs, zooms: programZooms(doc, segs) } }, [doc])
+  const pin = annotation?.stick && !picking && cssW > 0 ? noteTransform(doc, cameraAt(timing.zooms, sourceToProgram(timing.segs, playhead)), cssW, cssH) : NO_PIN
   return (
     <div ref={box} className={cn(styles.stage, "relative h-full min-h-0 w-full overflow-hidden")} data-testid="stage">
       <canvas
@@ -85,12 +90,13 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
         onClick={() => player?.toggle()}
       />
       {picking && zoom && cssW > 0 && <ZoomPicker editor={editor} doc={doc} zoom={zoom} frame={frame} />}
-      {annotation && !playing && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} />}
+      {annotation && !playing && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} pin={pin} />}
     </div>
   )
 }
 
 type Frame = { left: number; top: number; width: number; height: number }
+const NO_PIN: NoteTransform = { scale: 1, tx: 0, ty: 0 }
 
 /** Pointer drag that reports positions as fractions of the frame. */
 function useFrameDrag(frame: Frame, onMove: (x: number, y: number, first: boolean) => void, onEnd: () => void) {
@@ -176,7 +182,7 @@ function measureLines(font: string, lines: string[]) {
   return Math.max(...lines.map((line) => measurer!.measureText(line).width))
 }
 
-function AnnotationHandles({ editor, doc, annotation, frame }: { editor: ScreenEditor; doc: ScreenProject; annotation: Annotation; frame: Frame }) {
+function AnnotationHandles({ editor, doc, annotation, frame, pin }: { editor: ScreenEditor; doc: ScreenProject; annotation: Annotation; frame: Frame; pin: NoteTransform }) {
   const last = React.useRef<ScreenProject | null>(null)
   const grab = React.useRef<{ dx: number; dy: number } | null>(null)
   const change = (patch: Partial<Annotation>) => {
@@ -186,7 +192,9 @@ function AnnotationHandles({ editor, doc, annotation, frame }: { editor: ScreenE
     editor.preview(next)
   }
   const finish = () => { if (last.current) editor.commit(last.current); last.current = null; grab.current = null }
-  const body = useFrameDrag(frame, (x, y, first) => {
+  // The pointer is where the note shows; the note is stored where it sits on the unzoomed frame.
+  const body = useFrameDrag(frame, (sx, sy, first) => {
+    const [x, y] = unpinPoint(pin, sx, sy)
     if (first) { grab.current = { dx: x - annotation.x, dy: y - annotation.y }; return }
     const offset = grab.current ?? { dx: 0, dy: 0 }
     const nx = round(x - offset.dx)
@@ -194,10 +202,10 @@ function AnnotationHandles({ editor, doc, annotation, frame }: { editor: ScreenE
     if (annotation.kind === "arrow") change({ x: nx, y: ny, x2: round(annotation.x2 + nx - annotation.x), y2: round(annotation.y2 + ny - annotation.y) })
     else change({ x: nx, y: ny })
   }, finish)
-  const tip = useFrameDrag(frame, (x, y) => change({ x2: round(x), y2: round(y) } as Partial<Annotation>), finish)
-  const tail = useFrameDrag(frame, (x, y) => change({ x: round(x), y: round(y) }), finish)
+  const tip = useFrameDrag(frame, (sx, sy) => { const [x, y] = unpinPoint(pin, sx, sy); change({ x2: round(x), y2: round(y) } as Partial<Annotation>) }, finish)
+  const tail = useFrameDrag(frame, (sx, sy) => { const [x, y] = unpinPoint(pin, sx, sy); change({ x: round(x), y: round(y) }) }, finish)
 
-  const px = (fx: number, fy: number) => ({ left: frame.left + fx * frame.width, top: frame.top + fy * frame.height })
+  const px = (fx: number, fy: number) => { const [x, y] = pinPoint(pin, fx, fy); return { left: frame.left + x * frame.width, top: frame.top + y * frame.height } }
   const dot = "absolute size-4 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-[#eab308] shadow-[0_1px_4px_rgba(0,0,0,0.4)] active:cursor-grabbing"
 
   if (annotation.kind === "arrow") {
