@@ -27,6 +27,9 @@ comment.
   angles and the orbit's numbers (±22° azimuth, 4° resting elevation, ±12° up and down), the orbit posed by a zoom's
   focus point, and a layout sized for the whole orbit so the screen doesn't breathe, from OpenScreen's
   `docs/3d-effects-v2.md`. The perspective mesh it's drawn with is this project's own (from Device Mockups).
+- The Screen Recorder's keyboard shortcut model: bindings, conflict checks, formatting and merging saved choices with
+  the defaults (`features/screen-recorder/lib/shortcuts.ts`), and the idea of a caption translation kept beside the
+  transcript rather than rewriting it.
 
 None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the Screen Recorder's
 wallpapers are CSS gradients made for this project.
@@ -67,6 +70,11 @@ compatible with this project's AGPL-3.0.
 - RNNoise (BSD-3-Clause, © Xiph.Org, Mozilla, Jean-Marc Valin), built to WebAssembly by `@shiguredo/rnnoise-wasm` (Apache-2.0).
 - Whisper models are not shipped. They're downloaded from Hugging Face (`onnx-community/whisper-tiny`, `whisper-base`) only
   after the person agrees: OpenAI Whisper weights (MIT; Apache-2.0 on the model cards).
+- Caption translation models are not shipped either. The Screen Recorder downloads one from Hugging Face only after the
+  person agrees, pinned to a commit: OPUS-MT by the Language Technology Research Group at the University of Helsinki
+  (Jörg Tiedemann et al.), as ONNX exports by Xenova. `Xenova/opus-mt-en-de` (from `Helsinki-NLP/opus-mt-en-de`,
+  CC-BY-4.0), `Xenova/opus-mt-en-fr`, `opus-mt-en-es` and `opus-mt-en-it` (from the Helsinki-NLP models, Apache-2.0).
+  The licence is shown in the download prompt; the list is in `lib/speech/model/translation.ts`.
 - `tests/fixtures/speech/jfk.*`: John F. Kennedy's inaugural address (1961), a US government work in the public domain.
 
 ## Workflow Studio
