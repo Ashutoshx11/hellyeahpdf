@@ -11,7 +11,7 @@
 export const SHORTCUT_ACTIONS = [
   "playPause", "stepBack", "stepForward", "stepBackSecond", "stepForwardSecond", "goStart", "goEnd",
   "addZoom", "addCut", "addSpeed", "addText", "addArrow", "trimStart", "trimEnd", "deleteSelected", "deselect",
-  "undo", "redo", "timelineZoomIn", "timelineZoomOut", "timelineFit", "openShortcuts",
+  "undo", "redo", "timelineZoomIn", "timelineZoomOut", "timelineFit", "fullScreen", "openShortcuts",
 ] as const
 
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]
@@ -49,6 +49,7 @@ export const DEFAULT_SHORTCUTS: ShortcutsConfig = {
   timelineZoomIn: { key: "=" },
   timelineZoomOut: { key: "-" },
   timelineFit: { key: "0" },
+  fullScreen: { key: "f" },
   openShortcuts: { key: "?", shift: true },
 }
 
@@ -74,13 +75,14 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   timelineZoomIn: "Zoom the timeline in",
   timelineZoomOut: "Zoom the timeline out",
   timelineFit: "Fit the timeline",
+  fullScreen: "Full screen",
   openShortcuts: "Show keyboard shortcuts",
 }
 
 export const SHORTCUT_GROUPS: { title: string; actions: ShortcutAction[] }[] = [
   { title: "Playback", actions: ["playPause", "stepBack", "stepForward", "stepBackSecond", "stepForwardSecond", "goStart", "goEnd"] },
   { title: "Editing", actions: ["addZoom", "addCut", "addSpeed", "addText", "addArrow", "trimStart", "trimEnd", "deleteSelected", "deselect", "undo", "redo"] },
-  { title: "Timeline and help", actions: ["timelineZoomIn", "timelineZoomOut", "timelineFit", "openShortcuts"] },
+  { title: "Timeline, view and help", actions: ["timelineZoomIn", "timelineZoomOut", "timelineFit", "fullScreen", "openShortcuts"] },
 ]
 
 /** Keys that always work beside the configurable ones, and can't be given to another action. */

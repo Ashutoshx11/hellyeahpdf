@@ -8,6 +8,8 @@ import { ChevronDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+import { EditorLayoutContext, LayoutControls, PanelResizer, useEditorFullscreen, useFullscreenKey, usePanelPrefs, type EditorLayout } from "./layout"
+
 /**
  * The full-screen editor frame Design Studio and Product Studio share, after Screenshot Studio's editor
  * (Apache-2.0, see NOTICE.md): one top bar, a left panel of icon tabs and folding sections, the canvas on its own
@@ -18,8 +20,23 @@ import { cn } from "@/lib/utils"
 
 type IconType = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>
 
-/** The whole editor: top bar, left panel, canvas, right panel. Stacked below @4xl: canvas first, then the panels. */
-export function EditorFrame({ topBar, left, right, children, below, className, testId }: {
+const PANEL_COLUMNS = {
+  both: "@2xl:grid-cols-2 @4xl:grid-cols-[var(--ed-start,248px)_minmax(0,1fr)_var(--ed-end,264px)] @6xl:grid-cols-[var(--ed-start,272px)_minmax(0,1fr)_var(--ed-end,288px)] @7xl:grid-cols-[var(--ed-start,304px)_minmax(0,1fr)_var(--ed-end,320px)]",
+  // Both panels exist but one is hidden side by side: stacked still shows both, two across on a tablet.
+  bothStart: "@2xl:grid-cols-2 @4xl:grid-cols-[var(--ed-start,264px)_minmax(0,1fr)] @6xl:grid-cols-[var(--ed-start,288px)_minmax(0,1fr)] @7xl:grid-cols-[var(--ed-start,320px)_minmax(0,1fr)]",
+  bothEnd: "@2xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_var(--ed-end,280px)] @6xl:grid-cols-[minmax(0,1fr)_var(--ed-end,304px)] @7xl:grid-cols-[minmax(0,1fr)_var(--ed-end,320px)]",
+  bothNone: "@2xl:grid-cols-2 @4xl:grid-cols-1",
+  start: "@4xl:grid-cols-[var(--ed-start,264px)_minmax(0,1fr)] @6xl:grid-cols-[var(--ed-start,288px)_minmax(0,1fr)] @7xl:grid-cols-[var(--ed-start,320px)_minmax(0,1fr)]",
+  end: "@4xl:grid-cols-[minmax(0,1fr)_var(--ed-end,280px)] @6xl:grid-cols-[minmax(0,1fr)_var(--ed-end,304px)] @7xl:grid-cols-[minmax(0,1fr)_var(--ed-end,320px)]",
+  none: "@4xl:grid-cols-1",
+}
+
+/**
+ * The whole editor: top bar, left panel, canvas, right panel. Stacked below @4xl: canvas first, then the panels.
+ * Side by side, a person can hide either panel, swap their sides and drag their inner edges (remembered per editor in
+ * this browser as `layoutId`), and the whole frame can go full screen (F, or the top bar's button).
+ */
+export function EditorFrame({ topBar, left, right, children, below, className, testId, layoutId, leftLabel = "Left panel", rightLabel = "Right panel", fullscreenKey = true, fullscreenShortcut = "F" }: {
   topBar: React.ReactNode
   left?: React.ReactNode
   right?: React.ReactNode
@@ -29,35 +46,85 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
   below?: React.ReactNode
   className?: string
   testId?: string
+  /** Names the remembered panel layout; editors that share one share their layout. */
+  layoutId?: string
+  /** The panels' names in the Panels menu and on their resize handles. */
+  leftLabel?: string
+  rightLabel?: string
+  /** F toggles full screen; off for an editor whose own shortcuts handle it. */
+  fullscreenKey?: boolean
+  /** The full-screen key as the button's tooltip shows it. */
+  fullscreenShortcut?: string
 }) {
-  // Stacked with both panels, a tablet shows them side by side under the canvas.
-  const columns = left && right
-    ? "@2xl:grid-cols-2 @4xl:grid-cols-[248px_minmax(0,1fr)_264px] @6xl:grid-cols-[272px_minmax(0,1fr)_288px] @7xl:grid-cols-[304px_minmax(0,1fr)_320px]"
-    : left
-      ? "@4xl:grid-cols-[264px_minmax(0,1fr)] @6xl:grid-cols-[288px_minmax(0,1fr)] @7xl:grid-cols-[320px_minmax(0,1fr)]"
-      : right
-        ? "@4xl:grid-cols-[minmax(0,1fr)_280px] @6xl:grid-cols-[minmax(0,1fr)_304px] @7xl:grid-cols-[minmax(0,1fr)_320px]"
-        : "@4xl:grid-cols-1"
-  return (
-    // Stacked, the frame scrolls as one page (canvas, then the panels at their full height); side by side, each
-    // panel scrolls on its own.
-    <div className={cn("@container flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto bg-background @4xl:overflow-hidden", className)} data-testid={testId}>
-      <div className="flex flex-col @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-hidden">
-        {topBar}
-        <div className={cn("grid min-h-0 grid-cols-1 @4xl:flex-1", columns)}>
-          {left && <div className="order-2 min-h-0 border-t border-border @4xl:order-none @4xl:border-t-0 @4xl:border-r">{left}</div>}
-          <div className={cn("order-1 flex min-h-0 min-w-0 flex-col @4xl:order-none", left && right && "@2xl:col-span-2 @4xl:col-span-1")}>{children}</div>
-          {right && <div className={cn("order-3 min-h-0 border-t border-border @4xl:order-none @4xl:border-t-0 @4xl:border-l", left && "@2xl:border-l")}>{right}</div>}
-        </div>
-        {below}
+  const [prefs, update] = usePanelPrefs(layoutId ?? testId ?? "editor")
+  const fullscreen = useEditorFullscreen()
+  useFullscreenKey(fullscreenKey)
+  const grid = React.useRef<HTMLDivElement>(null)
+
+  const hasLeft = Boolean(left)
+  const hasRight = Boolean(right)
+  const swap = hasLeft && hasRight && prefs.swap
+  const showLeft = hasLeft && !prefs.hideLeft
+  const showRight = hasRight && !prefs.hideRight
+  // Which panel sits at each end side by side.
+  const showStart = swap ? showRight : showLeft
+  const showEnd = swap ? showLeft : showRight
+  const columns = hasLeft && hasRight
+    ? PANEL_COLUMNS[showStart && showEnd ? "both" : showStart ? "bothStart" : showEnd ? "bothEnd" : "bothNone"]
+    : PANEL_COLUMNS[showStart ? "start" : showEnd ? "end" : "none"]
+  const startWidth = swap ? prefs.rightWidth : prefs.leftWidth
+  const endWidth = swap ? prefs.leftWidth : prefs.rightWidth
+  const style = {
+    ...(startWidth !== undefined && { "--ed-start": `${startWidth}px` }),
+    ...(endWidth !== undefined && { "--ed-end": `${endWidth}px` }),
+  } as React.CSSProperties
+
+  const layout = React.useMemo<EditorLayout>(() => ({ fullscreen, fullscreenShortcut, prefs, update, hasLeft, hasRight, leftLabel, rightLabel }), [fullscreen, fullscreenShortcut, prefs, update, hasLeft, hasRight, leftLabel, rightLabel])
+
+  const panel = (side: "left" | "right", content: React.ReactNode, shown: boolean) => {
+    const atStart = (side === "left") !== swap
+    const key = side === "left" ? "leftWidth" : "rightWidth"
+    const cssVar = atStart ? "--ed-start" : "--ed-end"
+    return (
+      <div data-panel={side} className={cn(
+        "relative min-h-0 border-t border-border @4xl:border-t-0",
+        side === "left" ? "order-2" : "order-3",
+        side === "right" && hasLeft && "@2xl:border-l",
+        atStart ? "@4xl:order-1 @4xl:border-r @4xl:border-l-0" : "@4xl:order-3 @4xl:border-l @4xl:border-r-0",
+        !shown && "@4xl:hidden",
+      )}>
+        {content}
+        <PanelResizer label={side === "left" ? leftLabel : rightLabel} edge={atStart ? "right" : "left"} width={prefs[key]}
+          onPreview={(width) => grid.current?.style.setProperty(cssVar, `${width}px`)}
+          onCommit={(width) => { grid.current?.style.removeProperty(cssVar); update({ [key]: width }) }} />
       </div>
-    </div>
+    )
+  }
+
+  return (
+    <EditorLayoutContext.Provider value={layout}>
+      {/* Stacked, the frame scrolls as one page (canvas, then the panels at their full height); side by side, each
+          panel scrolls on its own. Full screen, it covers the page above the shell's rail and corner buttons. */}
+      <div className={cn("@container flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto bg-background @4xl:overflow-hidden", className, fullscreen && "fixed inset-0 z-40 h-auto")}
+        data-testid={testId} data-fullscreen={fullscreen || undefined}>
+        <div className="flex flex-col @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-hidden">
+          {topBar}
+          <div ref={grid} className={cn("grid min-h-0 grid-cols-1 @4xl:flex-1", columns)} style={style}>
+            {left && panel("left", left, showLeft)}
+            <div className={cn("order-1 flex min-h-0 min-w-0 flex-col @4xl:order-2", hasLeft && hasRight && "@2xl:col-span-2 @4xl:col-span-1")}>{children}</div>
+            {right && panel("right", right, showRight)}
+          </div>
+          {below}
+        </div>
+      </div>
+    </EditorLayoutContext.Provider>
   )
 }
 
 /** The one-row top bar: title and start actions on the left, the main actions centred, then end actions. The shell's
- * corner buttons (theme, settings) float over the top-right once the sidebar docks (1100 px), so the end group leaves room
- * for them from there; narrower, the shell pushes the page below them. */
+ * corner buttons (star, theme) float over the top-right once the sidebar docks (1100 px), so the end group leaves room
+ * for them from there (not in full screen, which covers them); narrower, the shell pushes the page below them. Inside an
+ * EditorFrame the end group starts with the layout controls: Panels and Full screen. */
 export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }: {
   icon?: IconType
   title: string
@@ -66,6 +133,7 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
   center?: React.ReactNode
   end?: React.ReactNode
 }) {
+  const layout = React.useContext(EditorLayoutContext)
   return (
     // Stacked: the title, start and end actions share the first row and the centre actions get a row of their own.
     <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2 @4xl:flex-nowrap @4xl:px-4">
@@ -82,7 +150,10 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
         {start && <><span className="mx-1 hidden h-5 w-px shrink-0 bg-border @md:block" aria-hidden="true" /><div className="flex shrink-0 items-center gap-0.5">{start}</div></>}
       </div>
       <div className="order-last flex min-w-0 basis-full items-center justify-center gap-1 @4xl:order-none @4xl:flex-1 @4xl:basis-auto">{center}</div>
-      <div className="flex shrink-0 items-center gap-1 dock:mr-[104px]">{end}</div>
+      <div className={cn("flex shrink-0 items-center gap-1", !layout?.fullscreen && "dock:mr-[104px]")}>
+        <LayoutControls buttonClassName={barButton("ghost")} />
+        {end}
+      </div>
     </header>
   )
 }

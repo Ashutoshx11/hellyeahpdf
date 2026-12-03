@@ -653,3 +653,9 @@
 .studio-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
 .studio-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
 .studio-range:disabled { cursor: default; }
+
+/* A studio editor in full screen (components/studio-editor/layout.tsx) covers the page: the main surface lets go of
+   its slide-down so the fixed editor measures from the window, and the shell's floating buttons step aside. */
+html[data-studio-fullscreen] .workspace-main-surface { transform: none !important; }
+html[data-studio-fullscreen] .workspace-corner,
+html[data-studio-fullscreen] .workspace-floating { display: none; }
