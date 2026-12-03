@@ -459,7 +459,11 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
     </button>
   )
   /** What an empty lane is for, kept at the left of the visible part of the lane. */
-  const hint = (text: string) => <span className={styles.hint} style={{ left: Math.max(0, view.left - GUTTER) + 12 }}>{text}</span>
+  const hint = (text: string, short: string) => (
+    <span className={styles.hint} style={{ left: Math.max(0, view.left - GUTTER) + 12 }}>
+      <span className="hidden @xl:inline">{text}</span><span className="@xl:hidden">{short}</span>
+    </span>
+  )
 
   return (
     <section className={cn("flex min-w-0 flex-col border-t border-border bg-card", SIZES)} aria-label="Timeline">
@@ -522,7 +526,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
             >
               {doc.zooms.length ? doc.zooms.map((region) => (
                 <ZoomBlock key={region.id} region={region} zoom={zoom} selected={region.id === selectedId} onPointerDown={onZoomPointerDown} />
-              )) : hint("Press Z or double-click to zoom in here")}
+              )) : hint("Press Z or double-click to zoom in here", "Press Z to zoom in here")}
             </Lane>
             {doc.tracks.map((track) => (
               <Lane
@@ -543,7 +547,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
               >
                 {track.clips.length ? track.clips.map((clip) => (
                   <ClipBlock key={clip.id} clip={clip} label={clipLabel(doc, clip)} zoom={zoom} selected={clip.id === selectedId} locked={track.locked} onPointerDown={onClipPointerDown} />
-                )) : hint(track.kind === "video" ? "Drag a video or image here, or press T for a title" : "Drag music or sound here")}
+                )) : (track.kind === "video" ? hint("Drag a video or image here, or press T for a title", "Drag media here, T for a title") : hint("Drag music or sound here", "Drag sound here"))}
               </Lane>
             ))}
             {guide !== null && <SnapGuide x={timeToPx(guide, zoom)} />}

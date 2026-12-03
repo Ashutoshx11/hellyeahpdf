@@ -38,7 +38,7 @@ function groups(mod: string) {
       items: [
         ["Zoom the timeline", [`${mod} scroll`]],
         ["Drag without snapping", ["Alt drag"]],
-        ["Add a zoom region there", ["Double-click the Zoom lane"]],
+        ["Add a zoom region on the Zoom lane", ["Double-click"]],
         ["Aim the selected zoom (on the preview)", ["Arrows", "Shift arrows"]],
       ],
     },
