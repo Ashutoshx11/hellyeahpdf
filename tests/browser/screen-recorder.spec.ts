@@ -131,7 +131,7 @@ test("a new wallpaper looks the same in the preview and the exported MP4", async
   // New projects start on Horizon; pick Tide from the thumbnails.
   const wallpapers = page.getByRole("radiogroup", { name: "Wallpaper", exact: true })
   await expect(wallpapers.getByRole("radio", { name: "Horizon" })).toHaveAttribute("aria-checked", "true")
-  await expect(wallpapers.getByRole("radio")).toHaveCount(12)
+  await expect(wallpapers.getByRole("radio")).toHaveCount(24)
   await wallpapers.getByRole("radio", { name: "Tide" }).click()
   await expect(wallpapers.getByRole("radio", { name: "Tide" })).toHaveAttribute("aria-checked", "true")
   await page.getByRole("button", { name: "Older" }).click()

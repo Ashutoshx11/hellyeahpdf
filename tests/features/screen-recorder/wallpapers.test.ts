@@ -25,8 +25,8 @@ function webpSize(bytes: Buffer) {
   return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) }
 }
 
-test("wallpapers: 12 current ones with distinct ids and names, light and dark, none named after an OS release", () => {
-  assert.equal(CURRENT_WALLPAPERS.length, 12)
+test("wallpapers: 24 current ones with distinct ids and names, light and dark, none named after an OS release", () => {
+  assert.equal(CURRENT_WALLPAPERS.length, 24)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.id)).size, WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.name)).size, WALLPAPERS.length)
   assert.ok(CURRENT_WALLPAPERS.filter((paper) => paper.tone === "light").length >= 4)

@@ -342,6 +342,109 @@ export const ART = {
     { type: "sheet", edge: { y: 0.8, tilt: 0.34, terms: [[0.08, 0.55, 0.35], [0.018, 1.9, 0.8]] }, stops: ["#5b606a", "#3d4048", "#23252a"], depth: 0.4, rim: 0.16, shadow: 0.6, shadowSize: 0.07 },
     { type: "vignette", strength: 0.3 },
   ],
+  // Night over a mountain range: deep blue sky, violet and teal ridges rising to the right.
+  ridge: [
+    { type: "field", stops: ["#070b24", "#142a66", "#3b3f9e"], angle: 15, clouds: [{ x: 0.75, y: 0.15, r: 0.4, color: "#4b4fc4", alpha: 0.4 }] },
+    { type: "glow", x: 0.78, y: 0.32, r: 0.22, color: "#8fb4ff", strength: 0.25 },
+    { type: "sheet", edge: { y: 0.42, tilt: -0.3, terms: [[0.07, 0.7, 0.2], [0.025, 2.1, 0.5]] }, stops: ["#5a5fd8", "#3a3a9e", "#1a1a52"], depth: 0.55, rim: 0.28, shadow: 0.45, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.58, tilt: -0.34, terms: [[0.08, 0.6, 0.55], [0.025, 1.8, 0.1]] }, stops: ["#7a4fd0", "#4a2c96", "#20124e"], depth: 0.5, rim: 0.3, shadow: 0.5, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.74, tilt: -0.3, terms: [[0.07, 0.65, 0.85], [0.02, 2, 0.3]] }, stops: ["#2fb5c9", "#1e6f9e", "#0f2f5a"], depth: 0.4, rim: 0.34, shadow: 0.5, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.9, tilt: -0.26, terms: [[0.05, 0.7, 0.4]] }, stops: ["#1d7e9a", "#0f4466", "#071a33"], depth: 0.3, rim: 0.3, shadow: 0.5, shadowSize: 0.05 },
+    { type: "vignette", strength: 0.25 },
+  ],
+  // Rolling spring hills: pale sky, lime, green and teal slopes.
+  meadow: [
+    { type: "field", stops: ["#e8f3fb", "#d6ecf5", "#eef6e4"], angle: 0, clouds: [{ x: 0.2, y: 0.15, r: 0.35, color: "#ffffff", alpha: 0.85 }, { x: 0.8, y: 0.1, r: 0.3, color: "#dcefff", alpha: 0.8 }] },
+    { type: "sheet", edge: { y: 0.46, tilt: 0.18, terms: [[0.07, 0.6, 0.3], [0.02, 1.8, 0.6]] }, stops: ["#c9e98a", "#9fd26a", "#6fb055"], depth: 0.45, rim: 0.5, shadow: 0.12, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.6, tilt: -0.16, terms: [[0.08, 0.55, 0.7], [0.02, 1.6, 0.2]] }, stops: ["#93d47a", "#5cb46a", "#2f8a5e"], depth: 0.45, rim: 0.5, shadow: 0.14, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.75, tilt: 0.14, terms: [[0.07, 0.6, 0.15], [0.02, 2, 0.8]] }, stops: ["#5fc39a", "#2f9a82", "#16705f"], depth: 0.4, rim: 0.48, shadow: 0.16, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.9, tilt: -0.1, terms: [[0.05, 0.7, 0.5]] }, stops: ["#3aa58f", "#1a7a6c", "#0d5249"], depth: 0.3, rim: 0.45, shadow: 0.16, shadowSize: 0.05 },
+  ],
+  // Glowing orange and red silk curling across black.
+  flare: [
+    { type: "field", stops: ["#050304", "#120607", "#1a0807"], angle: 30, clouds: [{ x: 0.6, y: 0.5, r: 0.45, color: "#3a0f0a", alpha: 0.6 }] },
+    { type: "ribbon", centre: { y: 0.3, tilt: 0.45, terms: [[0.16, 0.4, 0.1], [0.03, 1.2, 0.4]] }, width: 0.36, twist: [[0.42, 0.2]], stops: ["#ff9a3c", "#ff5a1f", "#c4161c"], opacity: 0.9, gloss: 0.6, shade: 0.6, shadow: 0.55, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.6, tilt: 0.4, terms: [[0.17, 0.38, 0.55], [0.03, 1.1, 0.1]] }, width: 0.44, twist: [[0.46, 0.5]], stops: ["#ffc14a", "#ff7a2a", "#e0262a"], opacity: 0.9, gloss: 0.65, shade: 0.6, shadow: 0.55, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.86, tilt: 0.36, terms: [[0.12, 0.45, 0.85]] }, width: 0.28, twist: [[0.4, 0.8]], stops: ["#ff6a3a", "#d92f2f", "#7a0e1e"], opacity: 0.85, gloss: 0.55, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Lavender and pink waves on a soft lilac field.
+  lilac: [
+    { type: "field", stops: ["#f6f0fc", "#ebe0f8", "#f7e4f0"], angle: 20, clouds: [{ x: 0.15, y: 0.2, r: 0.4, color: "#ffffff", alpha: 0.8 }, { x: 0.85, y: 0.8, r: 0.35, color: "#f3d6ec", alpha: 0.8 }] },
+    { type: "sheet", edge: { y: 0.42, tilt: -0.36, terms: [[0.1, 0.48, 0.2], [0.02, 1.6, 0.5]] }, stops: ["#e2cdf6", "#c9a8ee", "#a988de"], depth: 0.5, rim: 0.55, shadow: 0.12, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.6, tilt: -0.38, terms: [[0.1, 0.44, 0.6], [0.02, 1.5, 0.15]] }, stops: ["#f0c6e6", "#dc9ed2", "#b679c2"], depth: 0.45, rim: 0.55, shadow: 0.14, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.78, tilt: -0.34, terms: [[0.08, 0.55, 0.9], [0.02, 1.9, 0.35]] }, stops: ["#f8d8ea", "#eab0d2", "#cf8ab8"], depth: 0.4, rim: 0.58, shadow: 0.15, shadowSize: 0.06 },
+  ],
+  // Navy depths falling into cyan shallows.
+  abyss: [
+    { type: "field", stops: ["#020818", "#061a3a", "#0a2a52"], angle: 180, clouds: [{ x: 0.5, y: 0.1, r: 0.5, color: "#0e3a6a", alpha: 0.5 }] },
+    { type: "sheet", edge: { y: 0.3, tilt: 0.1, terms: [[0.08, 0.5, 0.2], [0.02, 1.6, 0.6]] }, stops: ["#0f3a7a", "#0a2654", "#041430"], depth: 0.6, rim: 0.2, shadow: 0.5, shadowSize: 0.08 },
+    { type: "sheet", edge: { y: 0.5, tilt: -0.12, terms: [[0.09, 0.45, 0.55], [0.02, 1.5, 0.1]] }, stops: ["#1764a8", "#0d3d78", "#061e44"], depth: 0.55, rim: 0.24, shadow: 0.5, shadowSize: 0.08 },
+    { type: "sheet", edge: { y: 0.7, tilt: 0.1, terms: [[0.08, 0.5, 0.85], [0.02, 1.8, 0.3]] }, stops: ["#22a0d0", "#13679e", "#08335e"], depth: 0.45, rim: 0.3, shadow: 0.5, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.88, tilt: -0.08, terms: [[0.06, 0.6, 0.4]] }, stops: ["#4fd3e8", "#1e93c0", "#0b4a7a"], depth: 0.35, rim: 0.35, shadow: 0.5, shadowSize: 0.06 },
+    { type: "vignette", strength: 0.25 },
+  ],
+  // Lemon, apricot and coral sheets in warm light.
+  citrus: [
+    { type: "field", stops: ["#fff8e6", "#ffefcc", "#ffe0c2"], angle: 0, clouds: [{ x: 0.8, y: 0.15, r: 0.35, color: "#fffbe8", alpha: 0.85 }] },
+    { type: "sheet", edge: { y: 0.38, tilt: 0.36, terms: [[0.09, 0.5, 0.3], [0.02, 1.6, 0.7]] }, stops: ["#ffe28a", "#ffcb5a", "#f2a63a"], depth: 0.5, rim: 0.55, shadow: 0.12, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.56, tilt: 0.38, terms: [[0.1, 0.45, 0.65], [0.02, 1.4, 0.2]] }, stops: ["#ffc27a", "#ff9e56", "#ea7440"], depth: 0.45, rim: 0.55, shadow: 0.14, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.74, tilt: 0.34, terms: [[0.09, 0.55, 0.15], [0.018, 1.9, 0.5]] }, stops: ["#ffa98a", "#fb7a68", "#de4f5a"], depth: 0.4, rim: 0.55, shadow: 0.15, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.91, tilt: 0.3, terms: [[0.06, 0.6, 0.6]] }, stops: ["#ff8a7a", "#ec5d64", "#c23a52"], depth: 0.3, rim: 0.5, shadow: 0.15, shadowSize: 0.05 },
+  ],
+  // Magenta and violet silk on deep plum.
+  orchid: [
+    { type: "field", stops: ["#12041a", "#240833", "#2e0a3a"], angle: 140, clouds: [{ x: 0.3, y: 0.6, r: 0.45, color: "#4a0f5a", alpha: 0.6 }] },
+    { type: "ribbon", centre: { y: 0.28, tilt: -0.5, terms: [[0.15, 0.4, 0.2], [0.03, 1.2, 0.5]] }, width: 0.36, twist: [[0.42, 0.3]], stops: ["#e04fd0", "#a23ae0", "#5a2ad0"], opacity: 0.85, gloss: 0.6, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.58, tilt: -0.46, terms: [[0.16, 0.42, 0.6], [0.03, 1.1, 0.15]] }, width: 0.44, twist: [[0.46, 0.66]], stops: ["#ff6ab8", "#d040d8", "#7a2ee0"], opacity: 0.88, gloss: 0.62, shade: 0.6, shadow: 0.55, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.86, tilt: -0.4, terms: [[0.12, 0.45, 0.9]] }, width: 0.28, twist: [[0.4, 0.95]], stops: ["#c83ab8", "#8a2ad0", "#4a1aa0"], opacity: 0.85, gloss: 0.55, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Ice: white, pale blue and steel sheets.
+  glacial: [
+    { type: "field", stops: ["#f7fbff", "#e8f2fc", "#dce9f6"], angle: 0, clouds: [{ x: 0.25, y: 0.15, r: 0.4, color: "#ffffff", alpha: 0.9 }] },
+    { type: "sheet", edge: { y: 0.4, tilt: -0.3, terms: [[0.08, 0.55, 0.25], [0.02, 1.7, 0.5]] }, stops: ["#dceaf8", "#bcd5ee", "#98b8dc"], depth: 0.5, rim: 0.6, shadow: 0.1, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.58, tilt: -0.34, terms: [[0.09, 0.5, 0.6], [0.02, 1.5, 0.1]] }, stops: ["#c4ddf5", "#9cc2ea", "#7299cc"], depth: 0.45, rim: 0.6, shadow: 0.12, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.76, tilt: -0.3, terms: [[0.08, 0.55, 0.9], [0.02, 1.9, 0.4]] }, stops: ["#a8cdf0", "#7aa8dc", "#5078b4"], depth: 0.4, rim: 0.6, shadow: 0.14, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.92, tilt: -0.26, terms: [[0.05, 0.65, 0.3]] }, stops: ["#8cb8e6", "#5f8cc8", "#3c5e9a"], depth: 0.3, rim: 0.55, shadow: 0.14, shadowSize: 0.05 },
+  ],
+  // Deep forest greens rising into jade.
+  emerald: [
+    { type: "field", stops: ["#020f0a", "#06261a", "#0a3324"], angle: 20, clouds: [{ x: 0.7, y: 0.2, r: 0.4, color: "#0f4a34", alpha: 0.55 }] },
+    { type: "sheet", edge: { y: 0.36, tilt: 0.4, terms: [[0.09, 0.5, 0.15], [0.025, 1.6, 0.45]] }, stops: ["#1f8a5e", "#11603f", "#063222"], depth: 0.55, rim: 0.22, shadow: 0.5, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.55, tilt: 0.42, terms: [[0.1, 0.45, 0.5], [0.025, 1.4, 0.1]] }, stops: ["#2fb07a", "#178a5a", "#0a4a30"], depth: 0.5, rim: 0.26, shadow: 0.55, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.73, tilt: 0.4, terms: [[0.09, 0.5, 0.85], [0.02, 1.7, 0.6]] }, stops: ["#5fd6a0", "#25a878", "#0f5e42"], depth: 0.4, rim: 0.3, shadow: 0.55, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.9, tilt: 0.36, terms: [[0.07, 0.55, 0.3]] }, stops: ["#9ae8c0", "#3fc08e", "#167050"], depth: 0.3, rim: 0.34, shadow: 0.55, shadowSize: 0.06 },
+    { type: "vignette", strength: 0.25 },
+  ],
+  // Sunrise over the coast: rose sky, a warm sun, dusky blue headlands.
+  sunrise: [
+    { type: "field", stops: [[0, "#ffd9c2"], [0.4, "#ffb3a8"], [0.7, "#e88aa8"], [1, "#6a5a9e"]], angle: 0, warp: 0.04 },
+    { type: "glow", x: 0.3, y: 0.42, r: 0.22, color: "#fff0c2", strength: 0.6 },
+    { type: "sheet", edge: { y: 0.55, tilt: 0.08, terms: [[0.06, 0.7, 0.3], [0.02, 2.2, 0.1]] }, stops: ["#9a7ab8", "#7a5a9e"], depth: 0.3, rim: 0.3, rimSize: 0.005, shadow: 0.18, sun: 0.14, sunX: 0.3, seed: 3 },
+    { type: "sheet", edge: { y: 0.67, tilt: -0.1, terms: [[0.08, 0.6, 0.6], [0.02, 1.8, 0.4]] }, stops: ["#6e5a9a", "#4e3e7e"], depth: 0.3, rim: 0.3, rimSize: 0.005, shadow: 0.22, sun: 0.16, sunX: 0.35, seed: 5 },
+    { type: "sheet", edge: { y: 0.8, tilt: 0.1, terms: [[0.08, 0.55, 0.15], [0.025, 1.6, 0.7]] }, stops: ["#4a3e78", "#2e265a"], depth: 0.3, rim: 0.28, rimSize: 0.005, shadow: 0.26, sun: 0.18, sunX: 0.4, seed: 7 },
+    { type: "sheet", edge: { y: 0.92, tilt: -0.06, terms: [[0.05, 0.7, 0.45]] }, stops: ["#2c2452", "#1a1538"], depth: 0.25, rim: 0.22, rimSize: 0.004, shadow: 0.3, sun: 0.18, sunX: 0.3, seed: 9 },
+  ],
+  // Blue and violet silk with a starlit glow.
+  nebula: [
+    { type: "field", stops: ["#03040e", "#0a0a24", "#140a2e"], angle: 60, clouds: [{ x: 0.3, y: 0.3, r: 0.4, color: "#1a1050", alpha: 0.7 }, { x: 0.8, y: 0.7, r: 0.4, color: "#0a2050", alpha: 0.6 }] },
+    { type: "glow", x: 0.55, y: 0.5, r: 0.3, color: "#7a6cff", strength: 0.22 },
+    { type: "ribbon", centre: { y: 0.36, tilt: 0.3, terms: [[0.18, 0.36, 0.25], [0.03, 1.2, 0.6]] }, width: 0.4, twist: [[0.44, 0.4]], stops: ["#38c8ff", "#4a6cf5", "#8a4cf0"], opacity: 0.8, gloss: 0.6, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.66, tilt: 0.26, terms: [[0.16, 0.4, 0.7], [0.03, 1.1, 0.2]] }, width: 0.36, twist: [[0.42, 0.8]], stops: ["#b45cf5", "#6a4cf0", "#2a5ae0"], opacity: 0.82, gloss: 0.6, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "vignette", strength: 0.32 },
+  ],
+  // Pastel sorbet: mint, peach and butter yellow with soft veils.
+  sorbet: [
+    { type: "field", stops: ["#c9f5e0", "#ffe2bf", "#ffc9da"], angle: 60, warp: 0.18, seed: 6, clouds: [
+      { x: 0.15, y: 0.2, r: 0.38, color: "#8fe6c0", alpha: 0.9 },
+      { x: 0.75, y: 0.15, r: 0.32, color: "#ffe680", alpha: 0.85 },
+      { x: 0.45, y: 0.85, r: 0.4, color: "#ffa894", alpha: 0.9 },
+      { x: 0.92, y: 0.75, r: 0.3, color: "#f5a3d0", alpha: 0.85 },
+    ] },
+    { type: "sheet", edge: { y: 0.55, tilt: 0.38, terms: [[0.1, 0.45, 0.3], [0.02, 1.4, 0.7]] }, stops: ["#ffe9c8", "#ffc4a8", "#ff9fae"], depth: 0.55, rim: 0.6, rimSize: 0.02, shadow: 0.1, shadowSize: 0.09, opacity: 0.7 },
+    { type: "sheet", edge: { y: 0.78, tilt: 0.34, terms: [[0.09, 0.5, 0.75], [0.02, 1.7, 0.2]] }, stops: ["#d2fbe6", "#9fe8c6", "#6fd0ae"], depth: 0.45, rim: 0.6, rimSize: 0.02, shadow: 0.12, shadowSize: 0.08, opacity: 0.75 },
+  ],
 }
 
 /* ------------------------------------------------------------------ output */
