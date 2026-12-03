@@ -3,7 +3,6 @@
 import * as React from "react"
 import { CheckCircle2, CloudDownload, Download, Square, Trash2 } from "lucide-react"
 
-import { labelClass, Segmented } from "@/components/media-tools/controls"
 import { ConsentDialog, describeRun } from "@/components/media-tools/speech-consent"
 import { useTranscription } from "@/components/media-tools/use-transcription"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { fileStem, mixKey, PROJECT_RATE, type PodcastDocument } from "../model/document"
 import { transcriptionWav } from "../lib/jobs"
 import type { PodcastEditor } from "../hooks/use-podcast-editor"
-import { Hint, Panel, ProgressBar, smallButton } from "./ui"
+import { Choice, Hint, More, Panel, ProgressBar, SelectBox, smallButton } from "./ui"
 
 /**
  * An optional transcript of the episode with Whisper (the Speech to Text tool's engine, model cache and download
@@ -62,18 +61,17 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
       <ConsentDialog request={consent} />
       <Panel title="Transcript">
         <Hint>Optional. Whisper runs in this tab: the model downloads once, only after you agree, and the audio never leaves this device.</Hint>
-        <Segmented<WhisperModelId> label="Model" value={settings.model} onChange={(value) => setSettings({ model: value })}
+        <Choice<WhisperModelId> label="Model" value={settings.model} onChange={(value) => setSettings({ model: value })}
           options={WHISPER_MODELS.map((item) => ({ value: item.id, label: item.name.replace("Whisper ", ""), title: item.summary, disabled: busy }))} />
         {cache && (cache.ready
           ? <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="model-status" data-ready="true"><CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" /> {model.name} is in this browser</p>
           : <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="model-status" data-ready="false"><CloudDownload className="size-3.5" aria-hidden="true" /> {formatMegabytes(cache.missingBytes || downloadBytes(model, speech.device))} to download the first time</p>)}
-        <label className="block">
-          <span className={labelClass}>Spoken language</span>
-          <select value={settings.language} disabled={busy} onChange={(event) => setSettings({ language: event.target.value })} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background/40 px-2 text-xs outline-none focus:border-primary focus-visible:ring-1 focus-visible:ring-ring dark:[color-scheme:dark] @4xl:h-8">
-            <option value="auto">Detect automatically</option>
-            {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <More id="transcript-language" label="Spoken language">
+        <SelectBox label="Spoken language" value={settings.language} disabled={busy} onChange={(language) => setSettings({ language })}>
+          <option value="auto">Detect automatically</option>
+          {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </SelectBox>
+        </More>
         {tooLong && <Hint tone="warn">Transcripts work on up to {MAX_TRANSCRIBE_SECONDS / 60} minutes; this episode is longer.</Hint>}
         {run ? (
           <div className="space-y-2" aria-live="polite">
@@ -100,8 +98,8 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
             {transcript.cues.map((cue, index) => (
               <li key={`${cue.start}-${index}`}>
                 <button type="button" data-cue={index} data-start={cue.start} data-end={cue.end} onClick={() => editor.seek(cue.start + 1 / PROJECT_RATE)}
-                  className={cn("flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px] leading-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:min-h-0", index === current && "bg-primary/10")}>
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">{formatTime(cue.start)}</span>
+                  className={cn("flex min-h-11 w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-[12px] leading-5 outline-none hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring @4xl:min-h-0", index === current && "bg-foreground/[0.08]")}>
+                  <span className="w-10 shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatTime(cue.start)}</span>
                   <span className="min-w-0">{cue.text}</span>
                 </button>
               </li>

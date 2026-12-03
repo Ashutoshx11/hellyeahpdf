@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Download, Flag, Gauge, Scissors, Trash2, Wand2 } from "lucide-react"
+import { Download, Flag, Gauge, Play, Scissors, Trash2, Wand2 } from "lucide-react"
 
-import { Segmented, Slider, Toggle } from "@/components/media-tools/controls"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { formatTime } from "@/lib/media/model/formats"
 
@@ -17,7 +16,7 @@ import { clipSilences, denoiseLimitError, SILENCE_DEFAULTS, totalSeconds, type S
 import { formatLufs, masterGainFor, PEAK_CEILING, targetLufs, TARGET_LABEL, type LoudnessTarget } from "../model/loudness"
 import { denoisePart, measureMix } from "../lib/jobs"
 import type { PodcastEditor } from "../hooks/use-podcast-editor"
-import { Hint, NumberBox, Panel, smallButton, TextBox } from "./ui"
+import { Choice, Facts, Hint, More, NumberBox, Panel, Slider, smallButton, TextBox, Toggle } from "./ui"
 
 /* ------------------------------------------------------------------ clip */
 
@@ -71,7 +70,7 @@ export function ClipPanel({ editor, doc }: { editor: PodcastEditor; doc: Podcast
   return (
     <>
       <Panel title="Clip">
-        <p className="truncate text-[11px] text-muted-foreground" data-testid="clip-summary">{asset?.name} · {track?.name} · {formatTime(clip.start, { tenths: true })}–{formatTime(clipEnd(clip), { tenths: true })}</p>
+        <p className="truncate text-[12px] text-muted-foreground" data-testid="clip-summary" title={asset?.name}>{asset?.name} · {track?.name} · {formatTime(clip.start, { tenths: true })}–{formatTime(clipEnd(clip), { tenths: true })}</p>
         <Slider label="Level" value={clip.gain} min={-24} max={GAIN_LIMITS.max} step={0.5} suffix=" dB" onChange={(gain) => editor.commit((current) => setClip(current, id, { gain }), `gain-${id}`)} />
         <div className="grid grid-cols-2 gap-2">
           <NumberBox label="Fade in" value={clip.fadeIn} min={0} max={clip.duration} suffix="s" onCommit={(fadeIn) => editor.commit((current) => setClip(current, id, { fadeIn }))} />
@@ -89,17 +88,19 @@ export function ClipPanel({ editor, doc }: { editor: PodcastEditor; doc: Podcast
       </Panel>
 
       <Panel title="Remove silence">
-        <div className="grid grid-cols-3 gap-2">
-          <NumberBox label="Quieter than" value={silence.thresholdDb} min={-80} max={-10} step={1} suffix="dB" onCommit={(thresholdDb) => setSilence((value) => ({ ...value, thresholdDb }))} />
-          <NumberBox label="Longer than" value={silence.minSilence} min={0.1} max={10} suffix="s" onCommit={(minSilence) => setSilence((value) => ({ ...value, minSilence }))} />
-          <NumberBox label="Keep" value={silence.padding} min={0} max={1} step={0.05} suffix="s" onCommit={(padding) => setSilence((value) => ({ ...value, padding }))} />
-        </div>
         <Hint>{state?.status === "ready" ? `${silences.length} pause${silences.length === 1 ? "" : "s"} found, ${totalSeconds(silences).toFixed(1)} s in all. Cuts are joined with 10 ms fades; later clips on this track move up.` : "Waiting for the recording to be read…"}</Hint>
         <button type="button" className={smallButton} disabled={busy || state?.status !== "ready" || !silences.length} onClick={removeSilence}><Scissors className="size-3.5" aria-hidden="true" /> Remove pauses</button>
+        <More id="silence" label="What counts as a pause">
+          <div className="grid grid-cols-3 gap-2">
+            <NumberBox label="Quieter than" value={silence.thresholdDb} min={-80} max={-10} step={1} suffix="dB" onCommit={(thresholdDb) => setSilence((value) => ({ ...value, thresholdDb }))} />
+            <NumberBox label="Longer than" value={silence.minSilence} min={0.1} max={10} suffix="s" onCommit={(minSilence) => setSilence((value) => ({ ...value, minSilence }))} />
+            <NumberBox label="Keep" value={silence.padding} min={0} max={1} step={0.05} suffix="s" onCommit={(padding) => setSilence((value) => ({ ...value, padding }))} />
+          </div>
+        </More>
       </Panel>
 
       <Panel title="Noise reduction">
-        <Hint>RNNoise (the Noise Reduction tool’s engine) cleans steady background noise such as hum, hiss and fans. It makes a mono copy of this clip’s part of the recording; the original stays in the project until it’s no longer used.</Hint>
+        <Hint>Cleans steady background noise such as hum, hiss and fans with RNNoise. The clip then plays a mono copy; Undo brings back the original.</Hint>
         {denoiseError && <Hint tone="warn">{denoiseError}</Hint>}
         <button type="button" className={smallButton} disabled={busy || state?.status !== "ready" || Boolean(denoiseError)} onClick={() => void reduceNoise()}><Wand2 className="size-3.5" aria-hidden="true" /> Reduce noise</button>
       </Panel>
@@ -107,14 +108,21 @@ export function ClipPanel({ editor, doc }: { editor: PodcastEditor; doc: Podcast
   )
 }
 
-function Shortcuts() {
-  const rows: [string, string][] = [
-    ["Space", "Play or pause"], ["← →", "Move 1 s (Shift: 5 s)"], ["S", "Split at the playhead"], ["Delete", "Delete the clip"],
-    ["Shift Delete", "Ripple delete"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo"],
-  ]
+/** Keys as small caps: "Ctrl Shift Z" is three keys. */
+export function Keys({ keys }: { keys: string }) {
+  return <span className="flex gap-1">{keys.split(" ").map((key) => <kbd key={key} className="min-w-5 rounded-md bg-foreground/[0.07] px-1.5 py-0.5 text-center font-sans text-[11px] leading-4 font-medium text-foreground">{key}</kbd>)}</span>
+}
+
+export const SHORTCUTS: [string, string][] = [
+  ["Space", "Play or pause"], ["← →", "Move 1 s"], ["Shift ← →", "Move 5 s"], ["S", "Split at the playhead"], ["Delete", "Delete the clip"],
+  ["Shift Delete", "Ripple delete"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo"], ["Esc", "Cancel a drag"],
+]
+
+export function Shortcuts() {
+  const rows = SHORTCUTS
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-      {rows.map(([key, text]) => <React.Fragment key={key}><dt><kbd className="rounded border border-border bg-background/40 px-1 font-mono">{key}</kbd></dt><dd>{text}</dd></React.Fragment>)}
+    <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+      {rows.map(([key, text]) => <React.Fragment key={key}><dt><Keys keys={key} /></dt><dd>{text}</dd></React.Fragment>)}
     </dl>
   )
 }
@@ -156,22 +164,24 @@ export function EpisodePanel({ editor, doc }: { editor: PodcastEditor; doc: Podc
       </Panel>
 
       <Panel title="Loudness">
-        <Segmented<LoudnessTarget> label="Target" value={target} onChange={setTarget}
+        <Choice<LoudnessTarget> label="Target" value={target} onChange={setTarget}
           options={[{ value: "podcast", label: `Podcast (${channels === 1 ? "−19" : "−16"} LUFS)` }, { value: "streaming", label: TARGET_LABEL.streaming }]} />
-        <Segmented label="Measured as" value={String(channels)} onChange={(value) => setChannels(value === "1" ? 1 : 2)}
+        <Choice label="Measured as" value={String(channels)} onChange={(value) => setChannels(value === "1" ? 1 : 2)}
           options={[{ value: "2", label: "Stereo" }, { value: "1", label: "Mono" }]} />
         <div className="flex flex-wrap gap-1.5">
           <button type="button" className={smallButton} disabled={busy || !doc.clips.length} onClick={() => void measure(true)}><Gauge className="size-3.5" aria-hidden="true" /> Normalise to {lufs} LUFS</button>
           <button type="button" className={smallButton} disabled={busy || !doc.clips.length} onClick={() => void measure(false)}>Measure</button>
         </div>
-        <div className="space-y-1 rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px]" data-testid="loudness-status">
-          <p>Episode level: <span className="font-mono tabular-nums" data-testid="master-gain">{doc.master.gain >= 0 ? "+" : ""}{doc.master.gain.toFixed(2)} dB</span>{doc.master.target !== null && <> · normalised to {doc.master.target} LUFS</>}</p>
+        <Facts data-testid="loudness-status">
+          <p className="text-foreground">Episode level <span className="tabular-nums" data-testid="master-gain">{doc.master.gain >= 0 ? "+" : ""}{doc.master.gain.toFixed(2)} dB</span>{doc.master.target !== null && <> · normalised to {doc.master.target} LUFS</>}</p>
           {shown && <p data-testid="measured-loudness" data-lufs={shown.loudness.toFixed(2)}>Now measures <b>{formatLufs(shown.loudness)}</b>, highest sample {shown.peak > 0 ? (20 * Math.log10(shown.peak)).toFixed(1) : "−∞"} dBFS ({shown.channels === 1 ? "mono" : "stereo"}).</p>}
           {stale && <p className="text-amber-700 dark:text-amber-400">The mix has changed since it was normalised. Normalise again before exporting.</p>}
-        </div>
-        <Hint>Measured as integrated loudness per ITU-R BS.1770-4 (K-weighted, gated), on the whole mix as it will be exported. The level is held back so the highest sample stays at or under {PEAK_CEILING} dBFS; true (inter-sample) peak isn’t measured, so a lossy encode can still peak slightly higher.</Hint>
-        <Slider label="Episode level by hand" value={doc.master.gain} min={-24} max={24} step={0.5} suffix=" dB"
-          onChange={(gain) => editor.commit((current) => setMaster(current, { ...current.master, gain, target: null, measured: null, mixKey: null }), "master-gain")} />
+        </Facts>
+        <More id="loudness" label="Level by hand and how it’s measured">
+          <Slider label="Episode level by hand" value={doc.master.gain} min={-24} max={24} step={0.5} suffix=" dB"
+            onChange={(gain) => editor.commit((current) => setMaster(current, { ...current.master, gain, target: null, measured: null, mixKey: null }), "master-gain")} />
+          <Hint>Measured as integrated loudness per ITU-R BS.1770-4 (K-weighted, gated), on the whole mix as it will be exported. The level is held back so the highest sample stays at or under {PEAK_CEILING} dBFS; true (inter-sample) peak isn’t measured, so a lossy encode can still peak slightly higher.</Hint>
+        </More>
       </Panel>
 
       <Panel title="Music ducking">
@@ -179,16 +189,18 @@ export function EpisodePanel({ editor, doc }: { editor: PodcastEditor; doc: Podc
         {doc.ducking.enabled && (
           <>
             <Slider label="Amount" value={doc.ducking.amount} min={DUCKING_LIMITS.amount[0]} max={DUCKING_LIMITS.amount[1]} step={1} suffix=" dB" onChange={(amount) => editor.commit((current) => setDucking(current, { amount }), "duck-amount")} />
+            <More id="ducking" label="Timing and threshold">
             <Slider label="Attack" value={doc.ducking.attack} min={0} max={2} step={0.05} suffix=" s" hint="How long the music takes to go down. It starts this early, so it’s down when the voice begins." onChange={(attack) => editor.commit((current) => setDucking(current, { attack }), "duck-attack")} />
             <Slider label="Release" value={doc.ducking.release} min={0} max={5} step={0.1} suffix=" s" onChange={(release) => editor.commit((current) => setDucking(current, { release }), "duck-release")} />
             <Slider label="Voice threshold" value={doc.ducking.threshold} min={DUCKING_LIMITS.threshold[0]} max={DUCKING_LIMITS.threshold[1]} step={1} suffix=" dB" onChange={(threshold) => editor.commit((current) => setDucking(current, { threshold }), "duck-threshold")} />
             <Slider label="Hold" value={doc.ducking.hold} min={0} max={2} step={0.05} suffix=" s" hint="Pauses shorter than this keep the music down between words." onChange={(hold) => editor.commit((current) => setDucking(current, { hold }), "duck-hold")} />
+            </More>
           </>
         )}
       </Panel>
 
       <Panel title="Tracks">
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {doc.tracks.map((track) => (
             <li key={track.id}>
               <Slider label={`${track.name} volume`} value={track.volume} min={-30} max={12} step={0.5} suffix=" dB" onChange={(volume) => editor.commit((current) => setTrack(current, track.id, { volume }), `volume-${track.id}`)} />
@@ -211,9 +223,9 @@ export function ChaptersPanel({ editor, doc }: { editor: PodcastEditor; doc: Pod
       <ol className="space-y-2" data-testid="chapter-list">
         {doc.chapters.map((chapter) => (
           <li key={chapter.id} className="flex items-end gap-1.5">
-            <NumberBox label="At" value={chapter.time} min={0} max={Math.max(duration, chapter.time)} suffix="s" className="w-24 shrink-0" onCommit={(time) => editor.commit((current) => setChapter(current, chapter.id, { time }))} />
+            <NumberBox label="At" value={chapter.time} min={0} max={Math.max(duration, chapter.time)} suffix="s" className="w-20 shrink-0" onCommit={(time) => editor.commit((current) => setChapter(current, chapter.id, { time }))} />
             <div className="min-w-0 flex-1"><TextBox label="Title" value={chapter.title} onCommit={(title) => editor.commit((current) => setChapter(current, chapter.id, { title }))} /></div>
-            <button type="button" className={smallButton} aria-label={`Go to ${chapter.title}`} title="Go to" onClick={() => editor.seek(chapter.time)}>▶</button>
+            <button type="button" className={smallButton} aria-label={`Go to ${chapter.title}`} title="Go to" onClick={() => editor.seek(chapter.time)}><Play className="size-3.5" aria-hidden="true" /></button>
             <button type="button" className={smallButton} aria-label={`Remove ${chapter.title}`} title="Remove" onClick={() => editor.commit((current) => removeChapter(current, chapter.id))}><Trash2 className="size-3.5" aria-hidden="true" /></button>
           </li>
         ))}
