@@ -281,6 +281,20 @@
   }
 }
 
+/* Dark mode: the rail sits darkest, the sidebar one step lighter, each with a hairline edge, so the
+   three columns read as separate surfaces instead of one black slab. */
+@media (min-width: 768px) {
+  .dark .workspace-rail {
+    background-color: hsl(0 0% 3.5%);
+    border-right: 1px solid hsl(0 0% 11%);
+  }
+  .dark aside.workspace-sidebar {
+    --sidebar-accent: hsl(0 0% 14%);
+    background-color: hsl(0 0% 7%);
+    border-right: 1px solid hsl(0 0% 12%);
+  }
+}
+
 .workspace-main-surface {
   border-color: transparent;
 }

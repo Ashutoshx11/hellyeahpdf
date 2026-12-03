@@ -225,12 +225,12 @@ export function DashboardContent() {
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
         <section aria-labelledby="dashboard-heading">
           <h1 id="dashboard-heading" className="max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
-            Your files,
+            Started with PDFs.
             <br />
-            <span className="dashboard-title-accent">finally simple.</span>
+            <span className="dashboard-title-accent">Now it makes everything.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            Edit PDFs, photos, video and audio right in your browser: sign, convert, compress, trim, caption and more, without uploading a thing. No accounts, no watermarks, no surprises.
+            HellYeah grew from a PDF toolkit into a full studio: edit PDFs, photos, video and audio, then chain them into workflows. It all runs in your browser, and nothing is uploaded. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">

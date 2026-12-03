@@ -21,7 +21,7 @@ const SIDEBAR_MIN = 220
 const SIDEBAR_MAX = 420
 const SIDEBAR_DEFAULT = 256
 const SIDEBAR_STORAGE_KEY = "sidebar-width"
-const EASE = "duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)]"
+const EASE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 
 function getSavedWidth(): number {
   try {
@@ -214,10 +214,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       {/* Desktop: the rail, then the resizable sidebar. */}
       {!isMobile && (
         <>
-          <div className={`workspace-sidebar relative z-10 hidden shrink-0 overflow-hidden md:block transition-[width] ${EASE}`} style={{ width: railVisible ? RAIL_WIDTH : 0 }} inert={!railVisible || undefined}>
+          <div className={`workspace-sidebar workspace-rail relative z-10 hidden shrink-0 overflow-hidden md:block transition-[width] will-change-[width] ${EASE}`} style={{ width: railVisible ? RAIL_WIDTH : 0 }} inert={!railVisible || undefined}>
             <StudioRail sidebarOpen={desktopSidebarOpen} onToggleSidebar={toggleSidebar} onOpenPalette={() => setPaletteOpen(true)} />
           </div>
-          <div className={`relative z-10 hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : `transition-[width] ${EASE}`}`} style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}>
+          <div className={`relative z-10 hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : `transition-[width] will-change-[width] ${EASE}`}`} style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}>
             <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setSidebarOpen(false)} sidebarWidth={sidebarWidth} />
             {desktopSidebarOpen && (
               <div
