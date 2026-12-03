@@ -22,6 +22,7 @@ comment.
   the Podcast Editor).
 - The Screen Recorder's zoom maths (the depth presets, the cubic-bezier and spring easings, log-space scale
   interpolation, chained zooms that pan instead of zooming out) and the idea behind its suggested zooms.
+- The Video Editor's zoom easing curves (`lib/media/model/motion.ts`).
 
 None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the Screen Recorder's
 wallpapers are CSS gradients made for this project.
