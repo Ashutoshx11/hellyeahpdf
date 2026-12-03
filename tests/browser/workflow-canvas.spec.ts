@@ -129,7 +129,8 @@ test("Workflow Studio owns the builder: the rail highlights it on both pages and
   await expect(rail.getByRole("link", { name: "Workflow Studio", exact: true })).toHaveAttribute("data-active", "true")
   await expect(sidebar.getByRole("link", { name: "New workflow" })).toBeVisible()
   await expect(sidebar.getByRole("link", { name: "Scan cleanup" })).toBeVisible()
-  await expect(sidebar.getByRole("link", { name: /Image\s*\d+/ })).toBeVisible()
+  // The nodes are listed once, in the builder; the sidebar keeps workflows and templates.
+  await expect(sidebar.getByText("Nodes", { exact: true })).toHaveCount(0)
   await expect(page.getByRole("main").getByRole("link", { name: /Merge → compress → download/ })).toBeVisible()
 
   // A template in the sidebar opens in the builder.
@@ -137,8 +138,8 @@ test("Workflow Studio owns the builder: the rail highlights it on both pages and
   await expect(page).toHaveURL(/\/tools\/workflow-builder$/)
   await expect(page.getByLabel("Workflow name")).toHaveValue("Scan cleanup")
   await expect(node(page, "ocr")).toHaveCount(1)
-  // And a node category, while already in the builder, scrolls the node list to it.
-  await sidebar.getByRole("link", { name: /Secure PDF/ }).click()
+  // A link to a node category, while already in the builder, opens the node list at it.
+  await page.goto("/tools/workflow-builder#nodes=secure")
   await expect(page.getByRole("complementary", { name: "Nodes" }).getByRole("button", { name: "Add Protect", exact: true })).toBeInViewport()
 })
 
