@@ -438,7 +438,7 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
   const kinds: { value: BackgroundKind; label: string }[] = [{ value: "wallpaper", label: "Wallpaper" }, { value: "gradient", label: "Gradient" }, { value: "solid", label: "Solid" }, { value: "image", label: "Image" }, { value: "transparent", label: "None" }]
   return (
     <div className="space-y-3 border-t border-border pt-5">
-      <Segmented label="Background" value={options.background} options={kinds} onChange={(background) => { set({ background }); if (background === "image" && !hasImage) onChooseImage() }} />
+      <Segmented label="Background" value={options.background} options={kinds} columns={3} onChange={(background) => { set({ background }); if (background === "image" && !hasImage) onChooseImage() }} />
       {options.background === "wallpaper" && <WallpaperPicker value={options.wallpaper} onChange={(id) => set({ wallpaper: id })} />}
       {options.background === "gradient" && (
         <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Gradients">
