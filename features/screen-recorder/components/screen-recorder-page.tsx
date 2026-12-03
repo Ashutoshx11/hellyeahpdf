@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, Video, X } from "lucide-react"
+import { Download, FilePlus2, FolderOpen, Keyboard, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, Video, X } from "lucide-react"
 
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -17,6 +17,9 @@ import { readActivity } from "../lib/jobs"
 import { packProject, unpackProject } from "../lib/project-file"
 import type { ScreenPlayer } from "../lib/player"
 import { ExportDialog } from "./export-dialog"
+import { ShortcutsDialog } from "./shortcuts-dialog"
+import { useShortcuts } from "../hooks/use-shortcuts"
+import { actionFor, ariaShortcut, formatBinding, SHORTCUT_ACTIONS } from "../lib/shortcuts"
 import { Inspector, removeItem } from "./inspector"
 import { PlayerContext } from "./player-context"
 import { RecordView } from "./record-view"
@@ -33,6 +36,9 @@ function SaveStatus({ state }: { state: SaveState }) {
   return <span className={cn("hidden truncate text-[11px] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
 }
 
+/** The page's shortcuts; the timeline handles its own zoom keys. */
+const EDITOR_ACTIONS = SHORTCUT_ACTIONS.filter((action) => !action.startsWith("timeline"))
+
 export function ScreenRecorderPage({ route }: { route: WorkspaceRoute }) {
   const editor = useScreenEditor()
   if (!editor.doc) {
@@ -48,6 +54,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
   const [exporting, setExporting] = React.useState(false)
   const [busy, setBusy] = React.useState<{ label: string; value: number } | null>(null)
   const [suggesting, setSuggesting] = React.useState(false)
+  const [showShortcuts, setShowShortcuts] = React.useState(false)
+  const shortcuts = useShortcuts()
   const imageInput = React.useRef<HTMLInputElement>(null)
   const projectInput = React.useRef<HTMLInputElement>(null)
   const { commit, select, undo, redo } = editor
@@ -177,48 +185,49 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
     setNotice(null)
   }
 
-  // Shortcuts, anywhere in the editor except while typing in a field.
+  // Shortcuts (lib/shortcuts.ts, rebindable), anywhere in the editor except while typing in a field.
   React.useEffect(() => {
-    if (!hasTake || recording) return
+    if (!hasTake || recording || showShortcuts) return
     function onKeyDown(event: KeyboardEvent) {
       if (exporting || event.defaultPrevented || isTyping(event.target)) return
-      const key = event.key.toLowerCase()
-      if (event.ctrlKey || event.metaKey) {
-        if (event.altKey) return
-        if (key === "z" && !event.shiftKey) { event.preventDefault(); undo() }
-        else if ((key === "z" && event.shiftKey) || key === "y") { event.preventDefault(); redo() }
-        return
-      }
-      if (event.altKey || !player) return
+      const action = actionFor(event, shortcuts, EDITOR_ACTIONS)
+      if (!action) return
+      if (action === "undo") { event.preventDefault(); undo(); return }
+      if (action === "redo") { event.preventDefault(); redo(); return }
+      if (action === "openShortcuts") { event.preventDefault(); player?.pause(); setShowShortcuts(true); return }
+      if (!player) return
       const current = latest.current.doc
-      switch (key) {
-        case " ":
-          if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
+      switch (action) {
+        case "playPause":
+          // Space on a focused button presses the button.
+          if (event.key === " " && (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement)) return
           event.preventDefault()
           player.toggle()
           break
-        case "arrowleft":
-        case "arrowright":
+        case "stepBack":
+        case "stepForward":
+        case "stepBackSecond":
+        case "stepForwardSecond":
           event.preventDefault()
           player.pause()
-          player.seek(player.getTime() + (key === "arrowleft" ? -1 : 1) * (event.shiftKey ? 1 : 1 / 30))
+          player.seek(player.getTime() + (action.startsWith("stepBack") ? -1 : 1) * (action.endsWith("Second") ? 1 : 1 / 30))
           break
-        case "home": event.preventDefault(); player.seek(current.trim.start); break
-        case "end": event.preventDefault(); player.seek(current.trim.end); break
-        case "z": actions.addZoom(); break
-        case "c": actions.addCut(); break
-        case "s": actions.addSpeed(); break
-        case "t": actions.addText(); break
-        case "a": actions.addArrow(); break
-        case "[":
-        case "]": {
+        case "goStart": event.preventDefault(); player.seek(current.trim.start); break
+        case "goEnd": event.preventDefault(); player.seek(current.trim.end); break
+        case "addZoom": event.preventDefault(); actions.addZoom(); break
+        case "addCut": event.preventDefault(); actions.addCut(); break
+        case "addSpeed": event.preventDefault(); actions.addSpeed(); break
+        case "addText": event.preventDefault(); actions.addText(); break
+        case "addArrow": event.preventDefault(); actions.addArrow(); break
+        case "trimStart":
+        case "trimEnd": {
+          event.preventDefault()
           const time = player.getTime()
-          const trim = key === "[" ? { start: Math.min(time, current.trim.end - 0.5), end: current.trim.end } : { start: current.trim.start, end: Math.max(time, current.trim.start + 0.5) }
+          const trim = action === "trimStart" ? { start: Math.min(time, current.trim.end - 0.5), end: current.trim.end } : { start: current.trim.start, end: Math.max(time, current.trim.start + 0.5) }
           commit((value) => ({ ...value, trim }))
           break
         }
-        case "delete":
-        case "backspace": {
+        case "deleteSelected": {
           const selection = latest.current.selection
           if (!selection) return
           event.preventDefault()
@@ -226,12 +235,12 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
           select(null)
           break
         }
-        case "escape": select(null); break
+        case "deselect": select(null); break
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [player, actions, undo, redo, select, commit, exporting, hasTake, recording])
+  }, [player, actions, undo, redo, select, commit, exporting, hasTake, recording, shortcuts, showShortcuts])
 
   const onDrop = (event: React.DragEvent) => {
     const file = event.dataTransfer.files[0]
@@ -266,8 +275,9 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
           <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
             <button type="button" className={toolButton} onClick={() => { player?.pause(); setRecording(true) }} data-testid="new-recording"><Video className="size-3.5" aria-hidden="true" /> Record again</button>
             <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-            <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
-            <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title={`Undo (${formatBinding(shortcuts.undo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.undo)}><Undo2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title={`Redo (${formatBinding(shortcuts.redo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.redo)}><Redo2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={toolButton} onClick={() => { player?.pause(); setShowShortcuts(true) }} aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${formatBinding(shortcuts.openShortcuts)})`} aria-haspopup="dialog" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
             <div className="ml-auto flex items-center gap-0.5">
               <button type="button" className={toolButton} onClick={newProject} title="Start over" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
               <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
@@ -309,6 +319,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
           </div>
         )}
 
+        {showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
         {exporting && <ExportDialog doc={doc} media={editor.media} onClose={() => setExporting(false)} />}
       </div>
     </PlayerContext.Provider>
