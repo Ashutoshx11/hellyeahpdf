@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises"
+import JSZip from "jszip"
 import { expect, test, type Page } from "./support/test"
 
 import { makeAudio, makeVideo, MEDIABUNNY_URL, pixelsAt, probe, serveMediabunny } from "./support/media"
 
 // A full product video in the Screen Recorder: several takes, a title card, background music ducked under the
-// voice and a split screen, exported to MP4 and read back; and the Recordings list.
+// voice and a split screen, exported to MP4 and read back; a Look, a caption style and a speed ramp across takes;
+// and the Recordings list.
 
 const errors = new WeakMap<Page, string[]>()
 
@@ -269,4 +271,86 @@ test("Recordings keeps saved projects with their size and deletes one only after
   await page.keyboard.press("Escape")
   await page.getByTestId("open-recordings").click()
   await expect(dialog.getByTestId("recordings-empty")).toBeVisible()
+})
+
+/** Saves the open project, changes its project.json, and opens it again. */
+async function editProject(page: Page, change: (project: Record<string, unknown>) => void) {
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save-project").click()])
+  const zip = await JSZip.loadAsync(await readFile((await download.path())!))
+  const json = JSON.parse(await zip.file("project.json")!.async("string"))
+  change(json.project)
+  zip.file("project.json", JSON.stringify(json))
+  const buffer = await zip.generateAsync({ type: "nodebuffer" })
+  await page.locator('input[aria-label="Choose a project file to open"]').setInputFiles({ name: "demo.hyscreen", mimeType: "application/zip", buffer })
+  await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
+}
+
+test("a Look, a caption style and a speed ramp apply across takes: the laptop frame and its tilt show in take B", async ({ page }) => {
+  test.setTimeout(240_000)
+  await open(page)
+  // Take A: 3 s of red. Take B: 4 s of blue, with a 440 Hz tone. On the project's axis A is 0–3 s and B 3–7 s.
+  await importFile(page, await solid(page, "#ff0000", 3), "take-a.mp4")
+  await page.locator('input[aria-label="Choose a video to add as a take"]').setInputFiles({ name: "take-b.mp4", mimeType: "video/mp4", buffer: await solid(page, "#0000ff", 4, "opus") })
+  await expect(page.getByTestId("clip-item")).toHaveCount(2)
+
+  // Keynote: a laptop frame, turned left for the whole video. Then a flat colour background (#111827) to measure against.
+  await page.getByTestId("look-keynote").click()
+  await expect(page.getByTestId("look-keynote")).toHaveAttribute("aria-checked", "true")
+  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
+
+  // A burned-in caption in a magenta box at the top, said during take B; and on take B 4× from its start to 5 s,
+  // easing back to 1× over 2 s (4–6 s). No ramp across the join at 3 s, where take A (1×) ends.
+  const look = { position: "top", x: 0.5, y: 0.5, font: "sans", bold: true, fontSize: 0.08, color: "#ffffff", backdrop: "box", boxColor: "#ff00ff", boxOpacity: 1, maxLines: 1, highlight: false, highlightColor: "#00ff00" }
+  await editProject(page, (project) => {
+    expect((project.clips as unknown[]).length).toBe(2)
+    project.transcript = { words: [{ start: 3.2, end: 5, text: "take", phrase: 0 }, { start: 5, end: 6.8, text: "two", phrase: 0 }], language: "en", model: "Whisper Tiny", source: "screen" }
+    const style = project.style as { captions: Record<string, unknown> }
+    style.captions = { burn: true, style: { fontSize: 0.08, color: "#ffffff", background: true, position: "top" }, look }
+    project.speeds = [{ id: "ramp-b", start: 3, end: 5, speed: 4, ramp: 2 }]
+  })
+  await expect(page.getByTestId("clip-item")).toHaveCount(2)
+  // The Look's frame survived the round trip (the gallery no longer marks Keynote, since the background changed).
+  await expect(page.getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true")
+
+  // A: 3 s. B: 3–4 s at 4× (0.25 s), the ramp 4×→1× over 4–6 s (2·ln 4 / 3 s), 6–7 s at 1×.
+  const expected = 3 + 0.25 + (2 * Math.log(4)) / 3 + 1
+  const { result, bytes } = await exportMp4(page)
+  expect(Math.abs(Number(await result.getAttribute("data-duration")) - expected)).toBeLessThan(0.04)
+  const info = await probe(page, bytes)
+  expect(Math.abs(info.duration - expected)).toBeLessThan(0.08)
+
+  const BG = [17, 24, 39]
+  const MAGENTA = [255, 0, 255]
+  /** How tall the frame is down one column (from the first pixel that isn't the background to the last). */
+  const height = async (time: number, x: number) => {
+    const ys = Array.from({ length: 72 }, (_, index) => index * 10 + 5)
+    const pixels = await pixelsAt(page, bytes, time, ys.map((y) => [x, y] as [number, number]))
+    const inside = ys.filter((_, index) => !near(pixels[index], BG, 14))
+    return inside.length ? inside[inside.length - 1] - inside[0] : 0
+  }
+
+  // Take A (program 1.5 s): red in the laptop's screen, no caption yet.
+  const [a, aTop] = await pixelsAt(page, bytes, 1.5, [[640, 330], [640, 48]])
+  expect(near(a, [255, 0, 0], 60), `take A ${a}`).toBe(true)
+  expect(near(aTop, MAGENTA)).toBe(false)
+
+  // Take B, in the ramp (3.6 s) and after it (4.6 s): blue in the screen and the caption's box at the top.
+  for (const time of [3.6, 4.6]) {
+    const [b, box] = await pixelsAt(page, bytes, time, [[640, 330], [640, 48]])
+    expect(near(b, [0, 0, 255], 60), `take B at ${time}: ${b}`).toBe(true)
+    expect(near(box, MAGENTA, 50), `caption box at ${time}: ${box}`).toBe(true)
+  }
+
+  // The frame: down the middle of take B's frame there's the laptop's dark bezel and base, not just the screen.
+  const middle = await pixelsAt(page, bytes, 4.6, Array.from({ length: 70 }, (_, index): [number, number] => [640, 60 + index * 9]))
+  const frame = middle.filter((pixel) => !near(pixel, BG, 14) && !near(pixel, [0, 0, 255], 60) && !near(pixel, MAGENTA, 60) && Math.max(...pixel) < 140)
+  expect(frame.length, "laptop bezel and base").toBeGreaterThan(3)
+  // The tilt: turned left, the left side is further from the eye, so shorter than the right, in take B as in take A.
+  for (const time of [1.5, 4.6]) {
+    const left = await height(time, 330)
+    const right = await height(time, 950)
+    expect(left, `left side at ${time}`).toBeGreaterThan(200)
+    expect(right, `right side at ${time}`).toBeGreaterThan(left + 20)
+  }
 })
