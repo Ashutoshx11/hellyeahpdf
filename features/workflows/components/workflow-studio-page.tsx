@@ -10,7 +10,7 @@ import { ToolCard } from "@/components/registry/tool-card"
 import { ActionButton } from "@/components/ui/action-button"
 import { PageContainer, PageHeader, SectionHeading, toolGridClassName } from "@/components/workspace/page-layout"
 import { categories, getStudio, studioTools, type StudioId } from "@/lib/registry"
-import { BUILDER_PATH, builderLinks, NODE_CATALOG, TEMPLATES } from "@/lib/workflow/catalog"
+import { builderLinks, NODE_CATALOG, TEMPLATES } from "@/lib/workflow/catalog"
 import { readStore, subscribeToWorkflows, summarizeSaved, WORKFLOW_KEYS, workflowsSnapshot, writeStore, type SavedSummary } from "@/lib/workflow/library"
 
 import { duplicateSaved, loadSaved, removeSaved, renameSaved, upsertSaved } from "../model/storage"
@@ -113,10 +113,7 @@ export function WorkflowStudioPage() {
   return (
     <PageContainer>
       <PageHeader eyebrow={<><RegistryIcon name={studio.icon} className="size-3.5" /> Studio</>} title={studio.name} description={studio.description}>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <ActionButton tone="secondary" size="md" onClick={() => router.push(BUILDER_PATH)}>Open builder</ActionButton>
-          <ActionButton size="md" onClick={() => router.push(builderLinks.new())}><Plus className="size-3.5" aria-hidden="true" /> New workflow</ActionButton>
-        </div>
+        <ActionButton size="md" className="shrink-0" onClick={() => router.push(builderLinks.new())}><Plus className="size-3.5" aria-hidden="true" /> New workflow</ActionButton>
       </PageHeader>
 
       {message && (
@@ -173,9 +170,8 @@ export function WorkflowStudioPage() {
               })}
             </ul>
           ) : (
-            <div className="placeholder-panel flex flex-col items-start gap-3 rounded-2xl p-6 sm:flex-row sm:items-center">
-              <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">No saved workflows yet. Start from a template below or a blank canvas, then press Save in the builder. Everything is kept in this browser.</p>
-              <ActionButton tone="secondary" size="sm" onClick={() => router.push(builderLinks.new())}><Plus className="size-3.5" aria-hidden="true" /> New workflow</ActionButton>
+            <div className="placeholder-panel rounded-2xl p-6">
+              <p className="text-xs leading-5 text-muted-foreground">No saved workflows yet. Start from a template below or a blank canvas, then press Save in the builder. Everything is kept in this browser.</p>
             </div>
           )}
         </section>

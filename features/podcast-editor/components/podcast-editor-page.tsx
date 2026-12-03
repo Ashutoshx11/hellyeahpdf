@@ -5,6 +5,7 @@ import {
   Ellipsis, FilePlus2, FolderOpen, Keyboard, LoaderCircle, Magnet, Maximize2, Pause, Play, Redo2, Save, Scissors, SkipBack, Square, Undo2, X,
 } from "lucide-react"
 
+import { MenuButton, MenuItem } from "@/components/media-tools/menu"
 import { ZoomControl } from "@/components/media-tools/timeline"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { formatTime } from "@/lib/media/model/formats"
@@ -22,7 +23,7 @@ import { ChaptersPanel, ClipPanel, EpisodePanel, Shortcuts } from "./edit-panels
 import { AudiogramPanel, ExportPanel } from "./output-panels"
 import { MAX_ZOOM, MIN_ZOOM, Timeline, type TimelineHandle } from "./timeline"
 import { TranscriptPanel } from "./transcript-panel"
-import { Dialog, MenuButton, MenuItem, ProgressBar, toolButton } from "./ui"
+import { Dialog, ProgressBar, toolButton } from "./ui"
 
 const ZOOM_RANGE = { min: MIN_ZOOM, max: MAX_ZOOM }
 
@@ -200,7 +201,7 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
             <button type="button" className={tool} onClick={newEpisode} title="Start a new episode" aria-label="New episode"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
             <button type="button" className={tool} onClick={() => projectInput.current?.click()} disabled={editor.task !== null} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
           </span>
-          <MenuButton className="@4xl:hidden" label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+          <MenuButton className="@4xl:hidden" buttonClassName={tool} label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
             {(close) => (
               <>
                 <MenuItem icon={<FilePlus2 />} label="New episode" onSelect={() => { close(); newEpisode() }} />

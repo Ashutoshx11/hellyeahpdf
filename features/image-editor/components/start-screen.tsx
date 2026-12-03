@@ -74,9 +74,9 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
           >
             <NumberInput className="w-28" label="Width" value={width} min={1} max={MAX_SIDE} suffix="px" onChange={setWidth} />
             <NumberInput className="w-28" label="Height" value={height} min={1} max={MAX_SIDE} suffix="px" onChange={setHeight} />
-            <ActionButton type="submit" size="md" disabled={busy}>Create {width} × {height}</ActionButton>
+            <ActionButton type="submit" size="sm" disabled={busy}>Create {width} × {height}</ActionButton>
           </form>
-          <div className="mt-5 max-w-xs">
+          <div className="mt-5 w-56">
             <Segmented<"white" | "transparent">
               label="Background"
               value={background}

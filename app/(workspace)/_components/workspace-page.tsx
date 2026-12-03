@@ -1,11 +1,12 @@
 import Link from "next/link"
 import { Hourglass } from "lucide-react"
 
+import { RegistryIcon } from "@/components/registry/registry-icon"
 import { ToolCard } from "@/components/registry/tool-card"
 import { PageContainer, PageHeader, toolGridClassName } from "@/components/workspace/page-layout"
 
 import { ContentPage } from "@/features/content-pages/components/content-page"
-import { StudioPage } from "@/features/studios/components/studio-page"
+import { StudioPage, ToolCountPill } from "@/features/studios/components/studio-page"
 import {
   AutoSubtitlesPage,
   CollagePage,
@@ -66,7 +67,7 @@ import {
   WorkflowStudioPage,
 } from "./tool-pages"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
-import { isAvailable, tools } from "@/lib/registry"
+import { getStudio, isAvailable, tools } from "@/lib/registry"
 
 const pageManagementPaths = new Set([
   "/tools/compress-pdf",
@@ -170,7 +171,14 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
 
   return (
     <PageContainer>
-      <PageHeader eyebrow={route.section} title={route.title} description={route.description} />
+      {/* A category page reads like a small studio: its studio as the eyebrow and the same tool count. */}
+      {route.kind === "hub" && route.studio ? (
+        <PageHeader eyebrow={<><RegistryIcon name={getStudio(route.studio).icon} className="size-3.5" /> {getStudio(route.studio).name}</>} title={route.title} description={route.description}>
+          <ToolCountPill working={categoryTools.filter(isAvailable).length} planned={categoryTools.filter((tool) => !isAvailable(tool)).length} />
+        </PageHeader>
+      ) : (
+        <PageHeader eyebrow={route.section} title={route.title} description={route.description} />
+      )}
       {categoryTools.length ? (
         <ul className={`mt-12 ${toolGridClassName}`}>
           {categoryTools.map((tool) => (
