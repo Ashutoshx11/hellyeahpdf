@@ -12,7 +12,7 @@ import { BRAND, studioForPath, studios, studioTools } from "@/lib/registry"
 import { cn } from "@/lib/utils"
 
 const itemClass =
-  "relative flex size-10 items-center justify-center rounded-xl text-muted-foreground outline-none transition-[background-color,color,transform] duration-150 hover:bg-sidebar-accent/70 hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-foreground motion-reduce:transform-none"
+  "relative flex size-10 shrink-0 items-center justify-center rounded-xl [@media(max-height:820px)]:size-8 [@media(max-height:820px)]:rounded-lg text-muted-foreground outline-none transition-[background-color,color,transform] duration-150 hover:bg-sidebar-accent/70 hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-foreground motion-reduce:transform-none"
 
 function RailTip({ label, hint, children }: { label: string; hint?: string; children: React.ReactElement }) {
   return (
@@ -49,8 +49,9 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
 
   return (
     <TooltipProvider delayDuration={250}>
-      <nav aria-label="Studios" className="flex h-full w-14 shrink-0 flex-col items-center gap-1 py-2.5">
-        <Link href="/dashboard" onClick={onNavigate} aria-label={`${BRAND.name} home`} className="mb-1 flex size-10 items-center justify-center rounded-xl outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+      {/* Short windows (a laptop at 125–150% zoom) get smaller buttons, and the extras also on Home step aside, so every studio stays in view. */}
+      <nav aria-label="Studios" className="flex h-full w-14 shrink-0 flex-col items-center gap-1 py-2.5 [@media(max-height:820px)]:gap-0.5 [@media(max-height:820px)]:py-2">
+        <Link href="/dashboard" onClick={onNavigate} aria-label={`${BRAND.name} home`} className="mb-1 flex size-10 shrink-0 items-center justify-center rounded-xl outline-none [@media(max-height:820px)]:size-8 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <Image src="/images/hellyeahpdf-icon-light.svg" alt="" width={22} height={22} className="size-[22px] object-contain dark:hidden" priority />
           <Image src="/images/hellyeahpdf-icon.svg" alt="" width={22} height={22} className="hidden size-[22px] object-contain dark:block" priority />
         </Link>
@@ -62,7 +63,7 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
 
         <div className="my-1 h-px w-6 bg-border" aria-hidden="true" />
 
-        <ul className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none]">
+        <ul className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] [@media(max-height:820px)]:gap-0.5">
           <li>
             <RailTip label="Home">
               <Link href="/dashboard" onClick={onNavigate} data-active={active === "home" && pathname === "/dashboard"} aria-current={pathname === "/dashboard" ? "page" : undefined} aria-label="Home" className={itemClass}>
@@ -99,7 +100,7 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
           </button>
         </RailTip>
         <RailTip label="Recent files">
-          <Link href="/recent-files" onClick={onNavigate} data-active={pathname === "/recent-files"} aria-label="Recent files" className={itemClass}>
+          <Link href="/recent-files" onClick={onNavigate} data-active={pathname === "/recent-files"} aria-label="Recent files" className={cn(itemClass, "[@media(max-height:640px)]:hidden")}>
             <PiClockCounterClockwise className="size-[18px]" aria-hidden="true" />
           </Link>
         </RailTip>
@@ -109,7 +110,7 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
           </Link>
         </RailTip>
         <RailTip label="Source code on GitHub">
-          <a href={BRAND.repository} target="_blank" rel="noreferrer" aria-label="Source code on GitHub" className={itemClass}>
+          <a href={BRAND.repository} target="_blank" rel="noreferrer" aria-label="Source code on GitHub" className={cn(itemClass, "[@media(max-height:640px)]:hidden")}>
             <PiGithubLogo className="size-[18px]" aria-hidden="true" />
           </a>
         </RailTip>
