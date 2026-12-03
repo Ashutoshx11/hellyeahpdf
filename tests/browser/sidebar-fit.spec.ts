@@ -11,7 +11,7 @@ const SIZES = [
   // 150% browser zoom on a 1680-wide window: the page sees 1120×700 CSS pixels, just above the dock breakpoint.
   { name: "1680×1050 at 150% zoom", width: 1120, height: 700 },
 ]
-const PAGES = ["/dashboard", "/pdf", "/image", "/video", "/audio", "/product", "/files", "/workflow", "/design", "/motion"]
+const PAGES = ["/dashboard", "/pdf", "/image", "/video", "/audio", "/product", "/files", "/workflow", "/design"]
 const FOLDED = new Set(["/design"])
 const MIN_VISIBLE = 10
 

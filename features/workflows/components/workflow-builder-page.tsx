@@ -11,7 +11,7 @@ import { WorkflowEditor } from "./workflow-editor"
  */
 export function WorkflowBuilderPage() {
   return (
-    <div className="flex h-full min-h-[480px] flex-col px-2 pt-1 pb-2 font-sans md:pt-10 md:pr-3 md:pb-3 md:pl-0">
+    <div className="flex h-full min-h-[480px] flex-col font-sans">
       <WorkflowEditor />
     </div>
   )

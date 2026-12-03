@@ -36,7 +36,7 @@ const PANEL_COLUMNS = {
  * Side by side, a person can hide either panel, swap their sides and drag their inner edges (remembered per editor in
  * this browser as `layoutId`), and the whole frame can go full screen (F, or the top bar's button).
  */
-export function EditorFrame({ topBar, left, right, children, below, className, testId, layoutId, leftLabel = "Left panel", rightLabel = "Right panel", fullscreenKey = true, fullscreenShortcut = "F" }: {
+export function EditorFrame({ topBar, left, right, children, below, className, testId, layoutId, leftLabel = "Left panel", rightLabel = "Right panel", fullscreenKey = true, fullscreenShortcut = "F", fill = false }: {
   topBar: React.ReactNode
   left?: React.ReactNode
   right?: React.ReactNode
@@ -55,6 +55,8 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
   fullscreenKey?: boolean
   /** The full-screen key as the button's tooltip shows it. */
   fullscreenShortcut?: string
+  /** The content fills the frame's height at every width (a node canvas), instead of stacking into a page that scrolls. */
+  fill?: boolean
 }) {
   const [prefs, update] = usePanelPrefs(layoutId ?? testId ?? "editor")
   const fullscreen = useEditorFullscreen()
@@ -105,11 +107,11 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
     <EditorLayoutContext.Provider value={layout}>
       {/* Stacked, the frame scrolls as one page (canvas, then the panels at their full height); side by side, each
           panel scrolls on its own. Full screen, it covers the page above the shell's rail and corner buttons. */}
-      <div className={cn("@container flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto bg-background @4xl:overflow-hidden", className, fullscreen && "fixed inset-0 z-40 h-auto")}
+      <div className={cn("@container flex h-full min-h-0 flex-col overflow-x-hidden bg-background", fill ? "overflow-y-hidden" : "overflow-y-auto @4xl:overflow-hidden", className, fullscreen && "fixed inset-0 z-40 h-auto")}
         data-testid={testId} data-fullscreen={fullscreen || undefined}>
-        <div className="flex flex-col @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-hidden">
+        <div className={cn("flex flex-col", fill ? "min-h-0 flex-1 overflow-hidden" : "@4xl:min-h-0 @4xl:flex-1 @4xl:overflow-hidden")}>
           {topBar}
-          <div ref={grid} className={cn("grid min-h-0 grid-cols-1 @4xl:flex-1", columns)} style={style}>
+          <div ref={grid} className={cn("grid min-h-0 grid-cols-1", fill ? "flex-1" : "@4xl:flex-1", columns)} style={style}>
             {left && panel("left", left, showLeft)}
             <div className={cn("order-1 flex min-h-0 min-w-0 flex-col @4xl:order-2", hasLeft && hasRight && "@2xl:col-span-2 @4xl:col-span-1")}>{children}</div>
             {right && panel("right", right, showRight)}
@@ -125,9 +127,11 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
  * corner buttons (star, theme) float over the top-right once the sidebar docks (1100 px), so the end group leaves room
  * for them from there (not in full screen, which covers them); narrower, the shell pushes the page below them. Inside an
  * EditorFrame the end group starts with the layout controls: Panels and Full screen. */
-export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }: {
+export function EditorTopBar({ icon: Icon, title, titleSlot, subtitle, start, center, end }: {
   icon?: IconType
   title: string
+  /** Shown in place of the title, such as a field to rename the document; the title stays as the page's heading for screen readers. */
+  titleSlot?: React.ReactNode
   subtitle?: React.ReactNode
   start?: React.ReactNode
   center?: React.ReactNode
@@ -144,7 +148,7 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
           </span>
         )}
         <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-[13px] leading-4 font-semibold tracking-tight">{title}</h1>
+          {titleSlot ? <><h1 className="sr-only">{title}</h1>{titleSlot}</> : <h1 className="truncate text-[13px] leading-4 font-semibold tracking-tight">{title}</h1>}
           {subtitle && <span className="truncate text-[11px] leading-4 text-muted-foreground">{subtitle}</span>}
         </div>
         {start && <><span className="mx-1 hidden h-5 w-px shrink-0 bg-border @md:block" aria-hidden="true" /><div className="flex shrink-0 items-center gap-0.5">{start}</div></>}

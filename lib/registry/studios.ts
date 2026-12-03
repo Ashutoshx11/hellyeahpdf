@@ -13,8 +13,6 @@ export const studios: Studio[] = [
     description: "Make product demos: record your screen and polish it with backgrounds, zooms, a webcam bubble and captions, and put screenshots in device mockups." },
   { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "available", tagline: "Beautiful screenshots, social graphics and code images.",
     description: "One editor for good-looking graphics: drop in a screenshot and frame it, or start from text or code. Backgrounds, devices, 3D tilt, text, arrows and blur, templates for every social and store size, and PNG, video or GIF exports." },
-  { id: "motion", name: "Motion Studio", route: "/motion", icon: "PiSparkle", status: "planned", tagline: "Keyframe animation, animated type and logos.",
-    description: "Animate text, logos and SVGs with keyframes, and reuse motion templates." },
   { id: "files", name: "File Utilities", route: "/files", icon: "PiFolders", status: "available", tagline: "Send, package and inspect any file.",
     description: "Tools for any kind of file, such as sending files straight to another device." },
   { id: "workflow", name: "Workflow Studio", route: "/workflow", icon: "PiTreeStructure", status: "available", tagline: "Chain tools together and run them in batches.",
@@ -48,9 +46,6 @@ export const categories: Category[] = [
   { id: "product-capture", studio: "product", name: "Capture & Mockups", description: "Screen recordings with zooms, webcam and captions, and device frames.", icon: "PiVideoCamera" },
 
   { id: "design-create", studio: "design", name: "Design", description: "Screenshots, social and store graphics, thumbnails and code images.", icon: "PiPaintBrush" },
-
-  { id: "motion-animate", studio: "motion", name: "Animate", description: "Keyframes, animated text, logos and SVGs.", icon: "PiSparkle" },
-  { id: "motion-templates", studio: "motion", name: "Templates & Lottie", description: "Lottie editing, backgrounds and reusable motion.", icon: "PiPath" },
 
   { id: "workflow-build", studio: "workflow", name: "Build & Run", description: "Chain tools into workflows and run them on many files.", icon: "PiTreeStructure" },
 

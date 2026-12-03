@@ -4,7 +4,7 @@
  * Plain data only (no React), so it works on the server, in workers and in Node tests.
  */
 
-export type StudioId = "pdf" | "image" | "video" | "audio" | "product" | "design" | "motion" | "files" | "workflow"
+export type StudioId = "pdf" | "image" | "video" | "audio" | "product" | "design" | "files" | "workflow"
 
 /** "available" works today; "planned" is on the roadmap and never gets a page or a working button. */
 export type Availability = "available" | "planned"

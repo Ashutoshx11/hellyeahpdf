@@ -35,21 +35,22 @@ export function NodeInspector({ node, files, state, problem, output, disabled, r
   return (
     <div className="space-y-5" aria-label={`${entry.name} settings`}>
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl" style={{ color: categoryColor(category.id), background: `color-mix(in srgb, ${categoryColor(category.id)} 14%, transparent)` }}>
+        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.04] text-foreground/80">
+          <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-popover" style={{ background: categoryColor(category.id) }} aria-hidden="true" />
           <RegistryIcon name={entry.icon} className="size-[18px]" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[10.5px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{category.name}</p>
           <h2 className="truncate text-sm font-semibold text-foreground">{entry.name}</h2>
         </div>
-        {onClose && <button type="button" onClick={onClose} aria-label="Close settings" className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X className="size-4" aria-hidden="true" /></button>}
+        {onClose && <button type="button" onClick={onClose} aria-label="Close settings" className="flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" aria-hidden="true" /></button>}
       </div>
       <p className="text-xs leading-5 text-muted-foreground">{entry.description}</p>
       <dl className="flex flex-wrap gap-1.5 text-[10.5px]">
         {entry.inputs.map((socket) => (
-          <div key={socket.id} className="rounded-full border border-border px-2 py-0.5"><dt className="sr-only">Takes</dt><dd>{entry.inputs.length > 1 ? `${socket.label}: ` : "Takes "}{socket.accepts === "any" ? "any files" : socket.accepts.map((type) => DATA_TYPE_LABEL[type]).join(" or ")}{socket.many ? ", several" : ""}</dd></div>
+          <div key={socket.id} className="rounded-md border border-border bg-foreground/[0.03] px-1.5 py-0.5 text-muted-foreground"><dt className="sr-only">Takes</dt><dd>{entry.inputs.length > 1 ? `${socket.label}: ` : "Takes "}{socket.accepts === "any" ? "any files" : socket.accepts.map((type) => DATA_TYPE_LABEL[type]).join(" or ")}{socket.many ? ", several" : ""}</dd></div>
         ))}
-        <div className="rounded-full border border-border px-2 py-0.5"><dt className="sr-only">Gives</dt><dd>{entry.output ? `Gives ${DATA_TYPE_LABEL[entry.output]}` : "Downloads the result"}</dd></div>
+        <div className="rounded-md border border-border bg-foreground/[0.03] px-1.5 py-0.5 text-muted-foreground"><dt className="sr-only">Gives</dt><dd>{entry.output ? `Gives ${DATA_TYPE_LABEL[entry.output]}` : "Downloads the result"}</dd></div>
       </dl>
 
       {isInput && (

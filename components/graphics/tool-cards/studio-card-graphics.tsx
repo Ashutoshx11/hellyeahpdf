@@ -127,20 +127,6 @@ function DesignArt({ surface }: ArtProps) {
   )
 }
 
-function MotionArt({ surface }: ArtProps) {
-  const keys = [[44, 110], [86, 58], [130, 92], [168, 44]]
-  return (
-    <g transform="rotate(-5 105 85)">
-      <rect x="28" y="24" width="154" height="118" rx="12" fill={surface} stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.5" />
-      {[52, 76, 100, 124].map((y) => <path key={y} d={`M 36 ${y} H 174`} stroke="currentColor" strokeOpacity="0.1" />)}
-      <path d="M 44 110 C 62 110 66 58 86 58 C 106 58 110 92 130 92 C 150 92 150 44 168 44" stroke={ACCENT} strokeWidth="2" />
-      {keys.map(([x, y]) => <rect key={x} x={x - 5} y={y - 5} width="10" height="10" transform={`rotate(45 ${x} ${y})`} fill="white" stroke={ACCENT} strokeWidth="1.5" />)}
-      <path d="M 36 132 H 174" stroke="currentColor" strokeOpacity="0.3" />
-      {[44, 66, 88, 110, 132, 154].map((x) => <path key={x} d={`M ${x} 128 V 136`} stroke="currentColor" strokeOpacity="0.3" />)}
-    </g>
-  )
-}
-
 function ProductArt({ surface }: ArtProps) {
   return (
     <>
@@ -181,7 +167,6 @@ const art: Partial<Record<StudioId, (props: ArtProps) => React.ReactElement>> = 
   audio: AudioArt,
   workflow: WorkflowArt,
   design: DesignArt,
-  motion: MotionArt,
   product: ProductArt,
   files: FilesArt,
 }

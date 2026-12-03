@@ -9,21 +9,24 @@ import {
   type Connection as FlowConnection, type Edge, type EdgeChange, type FinalConnectionState, type NodeChange,
 } from "@xyflow/react"
 import {
-  ArrowLeft, FileDown, FilePlus2, FileUp, PanelRight, Play, Plus, Redo2, Save, Square, Undo2, X,
+  Ellipsis, FileDown, FilePlus2, FolderOpen, LayoutGrid, PanelRight, Play, Plus, Redo2, Save, Square, Undo2, Workflow, X,
 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
+import { BarDivider, barButton, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ActionButton } from "@/components/ui/action-button"
 import { documentError, validateImageSources, validatePdfSources } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { BUILDER_INTENT_EVENT, NODE_CATALOG, isNodeKind, type NodeCategoryId, type NodeKind } from "@/lib/workflow/catalog"
 import { readStore, WORKFLOW_KEYS, writeStore } from "@/lib/workflow/library"
+import { cn } from "@/lib/utils"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import type { BrowserExecutors } from "../lib/executors"
 import {
-  blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, outputType, starterGraph,
+  blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, starterGraph,
   type WorkflowEdge, type WorkflowGraph, type WorkflowNode,
 } from "../model/graph"
 import { fitZoom, NODE_WIDTH, planGrid, viewOf, type Viewport } from "../model/layout"
@@ -31,7 +34,7 @@ import { nodeName, withOption } from "../model/nodes"
 import { packOutput, runWorkflow, type NodeUpdate, type WorkflowOutput } from "../model/run"
 import { exportJson, forStorage, importJson, loadSaved, parseGraph, templateGraph, upsertSaved } from "../model/storage"
 import { NodeInspector, WorkflowOverview, type RunState } from "./inspector"
-import { nodeTypes, typeColor, type CardNode } from "./node-card"
+import { nodeTypes, type CardNode } from "./node-card"
 import { NODE_DRAG_TYPE, NodePalette } from "./palette"
 
 type FileMap = Record<string, File[]>
@@ -561,6 +564,8 @@ function Editor() {
       const key = event.key.toLowerCase()
       if (mod && key === "z") { event.preventDefault(); travel(event.shiftKey ? "redo" : "undo") }
       else if (mod && key === "y") { event.preventDefault(); travel("redo") }
+      else if (mod && key === "s") { event.preventDefault(); save() }
+      else if (mod && key === "enter") { event.preventDefault(); void run() }
       else if (mod && key === "d" && selected.size) { event.preventDefault(); duplicate(selected) }
       else if (mod && key === "a" && !event.shiftKey && (document.activeElement === document.body || document.activeElement?.closest(".react-flow"))) {
         event.preventDefault()
@@ -605,17 +610,14 @@ function Editor() {
       onPickFiles: pickFiles,
     },
   }))
-  const kindOf = new Map(graph.nodes.map((node) => [node.id, node.kind]))
-  const edges: Edge[] = graph.edges.map((edge) => {
-    const type = outputType(kindOf.get(edge.source) ?? "output")
-    return {
-      id: edge.id, source: edge.source, target: edge.target, sourceHandle: "out", targetHandle: edge.targetHandle,
-      selected: selectedEdges.has(edge.id),
-      animated: statuses[edge.target]?.status === "running",
-      className: statuses[edge.target]?.status === "running" ? "running" : undefined,
-      style: { stroke: type ? typeColor(type) : undefined, strokeWidth: selectedEdges.has(edge.id) ? 3 : 1.75 },
-    }
-  })
+  const edges: Edge[] = graph.edges.map((edge) => ({
+    id: edge.id, source: edge.source, target: edge.target, sourceHandle: "out", targetHandle: edge.targetHandle,
+    selected: selectedEdges.has(edge.id),
+    animated: statuses[edge.target]?.status === "running",
+    className: statuses[edge.target]?.status === "running" ? "running" : undefined,
+    // Quiet grey lines (the sockets show the data type); a selected one is drawn in full, a running one in blue (CSS).
+    style: { strokeWidth: selectedEdges.has(edge.id) ? 2.25 : 1.5 },
+  }))
 
   function onNodesChange(changes: NodeChange<CardNode>[]) {
     let nextSelected: Set<string> | null = null
@@ -682,41 +684,73 @@ function Editor() {
   const canUndo = steps.undo > 0
   const canRedo = steps.redo > 0
 
+  const status = running
+    ? `Running ${done} of ${total}…`
+    : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`
+  const iconButton = cn(barButton("ghost"), "px-0 @4xl:w-8")
+
+  const topBar = (
+    <EditorTopBar icon={Workflow} title="Workflow Builder"
+      titleSlot={(
+        <input
+          aria-label="Workflow name" value={graph.name} maxLength={120} disabled={running} spellCheck={false}
+          onChange={(event) => setGraph({ ...graphRef.current, name: event.target.value })}
+          className="-mx-1.5 h-6 w-[min(260px,42cqw)] min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 text-[13px] leading-4 font-semibold tracking-tight text-foreground outline-none transition-colors hover:border-border focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-100"
+        />
+      )}
+      subtitle={<span role="status" className="tabular-nums">{status}</span>}
+      // Side by side these sit in the middle of the bar; stacked, on a row of their own.
+      center={(
+        <>
+          <Link href="/workflow" className={barButton("ghost")} aria-label="All workflows" title="All workflows: saved ones and templates">
+            <LayoutGrid className="size-3.5" aria-hidden="true" /><span className="hidden @6xl:inline" aria-hidden="true">Workflows</span>
+          </Link>
+          <span className="flex items-center gap-0.5" role="toolbar" aria-label="Edit">
+            <BarDivider />
+            <button ref={nodesToggle} type="button" className={cn(barButton("ghost"), "@[77rem]:hidden")} onClick={() => toggleSheet("nodes")} aria-label="Add node" title="Add a node" aria-expanded={paletteOpen} aria-controls="workflow-nodes">
+              <Plus className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline" aria-hidden="true">Add node</span>
+            </button>
+            <button type="button" className={iconButton} onClick={() => travel("undo")} disabled={running || !canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={iconButton} onClick={() => travel("redo")} disabled={running || !canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+          </span>
+        </>
+      )}
+      end={(
+        <span className="flex items-center gap-0.5" role="toolbar" aria-label="Workflow">
+          {/* Side by side: the file actions as icons. Stacked: in the More menu, to keep one row. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={cn(iconButton, "@4xl:hidden")} aria-label="More" title="New, open, export or save"><Ellipsis className="size-4" aria-hidden="true" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-56 rounded-xl p-1.5">
+              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")}><FilePlus2 aria-hidden="true" /> New workflow</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={() => importInput.current?.click()}><FolderOpen aria-hidden="true" /> Import a workflow file</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={exportGraph}><FileDown aria-hidden="true" /> Export as a file</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={save}><Save aria-hidden="true" /> Save on this device</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <span className="hidden items-center gap-0.5 @4xl:flex">
+            <button type="button" className={iconButton} onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} aria-label="New" title="New workflow"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={iconButton} onClick={() => importInput.current?.click()} disabled={running} aria-label="Import" title="Import a workflow file (.json)"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={iconButton} onClick={exportGraph} disabled={running} aria-label="Export" title="Export as a workflow file (.json)"><FileDown className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={iconButton} onClick={save} disabled={running} aria-label="Save" title="Save on this device (Ctrl S)" aria-keyshortcuts="Control+S"><Save className="size-3.5" aria-hidden="true" /></button>
+            <BarDivider />
+          </span>
+          <button ref={detailsToggle} type="button" className={iconButton} onClick={() => toggleSheet("details")} aria-label="Details" title="Details: problems, results and node settings" aria-expanded={panelOpen} aria-controls="workflow-details"><PanelRight className="size-3.5" aria-hidden="true" /></button>
+          {running
+            ? <button type="button" className={cn(barButton("outline"), "ml-1.5")} onClick={cancel} aria-label="Cancel"><Square className="size-3 fill-current" aria-hidden="true" /> Cancel</button>
+            : <button type="button" className={cn(barButton("primary"), "ml-1.5")} onClick={() => void run()} disabled={reading} aria-label="Run" title="Run the workflow (Ctrl Enter)" aria-keyshortcuts="Control+Enter"><Play className="size-3 fill-current" aria-hidden="true" /> Run</button>}
+        </span>
+      )} />
+  )
+
   return (
-    <div ref={editorRef} className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
+    <EditorFrame topBar={topBar} layoutId="workflow-builder" fill>
       {passwordDialog}
       <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label={inputLabel(focused?.kind)} onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
       <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Import workflow file" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
 
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-3 py-2">
-        <Link href="/workflow" className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="All workflows" title="All workflows">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-        </Link>
-        <h1 className="sr-only">Workflow Builder</h1>
-        <input
-          aria-label="Workflow name" value={graph.name} maxLength={120} disabled={running}
-          onChange={(event) => setGraph({ ...graphRef.current, name: event.target.value })}
-          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30"
-        />
-        <span className="hidden text-[11px] text-muted-foreground tabular-nums @5xl:inline" role="status">
-          {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
-        </span>
-        <div className="order-last flex w-full flex-wrap items-center gap-1.5 @3xl:order-none @3xl:w-auto">
-          <ToolButton ref={nodesToggle} icon={Plus} label="Add node" collapse="narrow" onClick={() => toggleSheet("nodes")} className="@[77rem]:hidden" expanded={paletteOpen} controls="workflow-nodes" />
-          <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
-          <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
-          <ToolButton icon={FilePlus2} label="New" collapse="wide" onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
-          <ToolButton icon={Save} label="Save" collapse="wide" onClick={save} disabled={running} />
-          <ToolButton icon={FileDown} label="Export" collapse="wide" onClick={exportGraph} disabled={running} />
-          <ToolButton icon={FileUp} label="Import" collapse="wide" onClick={() => importInput.current?.click()} disabled={running} />
-          <ToolButton ref={detailsToggle} icon={PanelRight} label="Details" iconOnly onClick={() => toggleSheet("details")} expanded={panelOpen} controls="workflow-details" />
-        </div>
-        {running
-          ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel" className="@3xl:order-last"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
-          : <ActionButton size="sm" onClick={() => void run()} disabled={reading} aria-label="Run" className="@3xl:order-last"><Play className="size-3.5" aria-hidden="true" /> Run</ActionButton>}
-      </header>
-
-      <div className="relative flex min-h-0 flex-1">
+      <div ref={editorRef} className="@container relative flex min-h-0 flex-1">
         {/* A scrim behind whichever sheet is open, only while it is a sheet. */}
         {(paletteOpen || panelOpen) && (
           <button type="button" aria-label="Close" tabIndex={-1} onClick={closeSheets}
@@ -731,20 +765,20 @@ function Editor() {
           onKeyDown={(event) => { if (event.key === "Escape" && paletteOpen) { event.stopPropagation(); closeSheets() } }}
           // A sheet on a phone, a card over the canvas's left edge when the canvas would be under about 900px
           // beside it, and a column on wide screens.
-          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl outline-none
-            @2xl:inset-x-auto @2xl:top-3 @2xl:bottom-3 @2xl:left-3 @2xl:max-h-none @2xl:min-h-0 @2xl:w-64 @2xl:rounded-2xl @2xl:border
-            @[77rem]:static @[77rem]:z-auto @[77rem]:flex @[77rem]:shrink-0 @[77rem]:rounded-none @[77rem]:border-0 @[77rem]:border-r @[77rem]:bg-transparent @[77rem]:shadow-none`}
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-2xl border-t border-border bg-popover shadow-[0_-12px_40px_rgb(0_0_0/0.18)] outline-none
+            @2xl:inset-x-auto @2xl:top-3 @2xl:bottom-3 @2xl:left-3 @2xl:max-h-none @2xl:min-h-0 @2xl:w-[272px] @2xl:rounded-xl @2xl:border @2xl:bg-popover/95 @2xl:shadow-[0_12px_40px_rgb(0_0_0/0.16)] @2xl:backdrop-blur-xl
+            @[77rem]:static @[77rem]:z-auto @[77rem]:flex @[77rem]:w-[272px] @[77rem]:shrink-0 @[77rem]:rounded-none @[77rem]:border-0 @[77rem]:border-r @[77rem]:bg-card/30 @[77rem]:shadow-none @[77rem]:backdrop-blur-none`}
         >
           <div className="flex items-center justify-between pt-3 pr-2 pl-4 @[77rem]:hidden">
             <p className="text-[13px] font-semibold">Add a node</p>
-            <button type="button" onClick={closeSheets} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
+            <button type="button" onClick={closeSheets} aria-label="Close nodes" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground @2xl:size-8"><X className="size-4" aria-hidden="true" /></button>
           </div>
           <NodePalette onAdd={(kind) => addNode(kind)} disabled={running} focusCategory={focusCategory} />
         </aside>
 
         <div
           ref={canvasRef}
-          className="workflow-flow relative min-w-0 flex-1"
+          className="workflow-flow relative min-w-0 flex-1 bg-muted/30 dark:bg-black/20"
           data-testid="workflow-canvas"
           // Enter or Space on a focused node selects it (React Flow); like a click, that also opens its settings sheet.
           onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && (event.target as HTMLElement).classList.contains("react-flow__node")) setPanelOpen(true) }}
@@ -786,16 +820,16 @@ function Editor() {
           >
             {message && (
               <Panel position="top-center" className="!mx-3 !mt-3 max-w-[min(560px,calc(100%-24px))]">
-                <p className={`flex items-start gap-2 rounded-2xl border bg-popover/95 px-3 py-2 text-xs leading-4 shadow-lg backdrop-blur ${message.tone === "error" ? "border-[var(--wf-fail)]/40 text-[var(--wf-fail)]" : "border-border text-foreground"}`} role={message.tone === "error" ? "alert" : "status"}>
+                <p className={`flex items-start gap-2 rounded-xl border bg-popover/95 px-3 py-2 text-[12px] leading-4 shadow-[0_8px_24px_rgb(0_0_0/0.12)] backdrop-blur-xl ${message.tone === "error" ? "border-[var(--wf-fail)]/40 text-[var(--wf-fail)]" : "border-border text-foreground"}`} role={message.tone === "error" ? "alert" : "status"}>
                   <span className="min-w-0 flex-1">{message.text}</span>
-                  <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)} className="shrink-0 opacity-60 hover:opacity-100"><X className="size-3.5" aria-hidden="true" /></button>
+                  <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)} className="-my-0.5 flex size-5 shrink-0 items-center justify-center rounded-md opacity-60 outline-none hover:bg-foreground/[0.06] hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3.5" aria-hidden="true" /></button>
                 </p>
               </Panel>
             )}
             <ConnectionHint hint={hint} graph={graph} />
             {graph.nodes.length === 0 && (
               <Panel position="top-center" className="!mt-24 pointer-events-none">
-                <p className="max-w-64 text-center text-xs leading-5 text-muted-foreground">Empty canvas. Add an input node to begin.</p>
+                <p className="max-w-64 rounded-xl border border-dashed border-border bg-background/60 px-4 py-3 text-center text-[12px] leading-5 text-muted-foreground backdrop-blur">Empty canvas. Add an input node to begin, then the steps you want and a Download.</p>
               </Panel>
             )}
             <Background gap={20} size={1.2} />
@@ -814,8 +848,8 @@ function Editor() {
           tabIndex={-1}
           onKeyDown={(event) => { if (event.key === "Escape" && panelOpen) { event.stopPropagation(); closeSheets() } }}
           // Only while a node is selected or Details is open: a sheet on a phone, a card over the canvas otherwise.
-          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-popover p-4 shadow-2xl outline-none
-            @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-auto @3xl:max-h-[calc(100%-24px)] @3xl:w-80 @3xl:rounded-2xl @3xl:border`}
+          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border bg-popover p-4 shadow-[0_-12px_40px_rgb(0_0_0/0.18)] outline-none
+            @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-auto @3xl:max-h-[calc(100%-24px)] @3xl:w-[300px] @3xl:rounded-xl @3xl:border @3xl:bg-popover/95 @3xl:shadow-[0_12px_40px_rgb(0_0_0/0.16)] @3xl:backdrop-blur-xl`}
         >
           {focused ? (
             <NodeInspector
@@ -855,7 +889,7 @@ function Editor() {
           )}
         </aside>
       </div>
-    </div>
+    </EditorFrame>
   )
 }
 
@@ -880,31 +914,9 @@ function ConnectionHint({ hint, graph }: { hint: string | null; graph: WorkflowG
   if (!text) return null
   return (
     <Panel position="bottom-center" className="!mb-4 max-w-[min(480px,calc(100%-24px))]">
-      <p role="alert" className="rounded-full border border-[var(--wf-fail)]/40 bg-popover/95 px-3 py-1.5 text-center text-xs leading-4 text-foreground shadow-lg backdrop-blur" data-testid="connection-hint">
+      <p role="alert" className="rounded-xl border border-[var(--wf-fail)]/40 bg-popover/95 px-3 py-1.5 text-center text-[12px] leading-4 text-foreground shadow-[0_8px_24px_rgb(0_0_0/0.12)] backdrop-blur-xl" data-testid="connection-hint">
         {text}
       </p>
     </Panel>
   )
 }
-
-// A button that shows only its icon below a width: "narrow" keeps the label from about 390px up, "wide" on large screens.
-const COLLAPSE = {
-  narrow: { button: "w-8 justify-center @[22rem]:w-auto @[22rem]:px-3", label: "hidden @[22rem]:inline" },
-  wide: { button: "w-8 justify-center @5xl:w-auto @5xl:px-3", label: "hidden @5xl:inline" },
-} as const
-
-const ToolButton = React.forwardRef<HTMLButtonElement, {
-  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: keyof typeof COLLAPSE; className?: string
-  /** For a button that opens a sheet: whether it is open, and its id. */
-  expanded?: boolean; controls?: string
-}>(function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", expanded, controls }, ref) {
-  return (
-    <button
-      ref={ref} type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-expanded={expanded} aria-controls={controls}
-      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? COLLAPSE[collapse].button : "px-3"} ${className}`}
-    >
-      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {!iconOnly && <span className={collapse ? COLLAPSE[collapse].label : ""}>{label}</span>}
-    </button>
-  )
-})
