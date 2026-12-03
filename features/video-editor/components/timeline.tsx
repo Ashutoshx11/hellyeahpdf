@@ -19,7 +19,7 @@ export const MEDIA_DRAG = "application/x-hellyeah-media"
 
 // Lane and ruler heights are CSS variables set on the timeline: taller below the editor's @4xl width, where every
 // control is a 40px touch target, and compact once the panels sit side by side.
-const SIZES = "[--lane:64px] [--ruler:40px] @4xl:[--lane:48px] @4xl:[--ruler:28px]"
+const SIZES = "[--lane:64px] [--ruler:42px] @4xl:[--lane:48px] @4xl:[--ruler:28px]"
 
 const noop = () => () => undefined
 const zero = () => 0

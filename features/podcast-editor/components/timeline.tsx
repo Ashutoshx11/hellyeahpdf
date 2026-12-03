@@ -19,7 +19,7 @@ const PEAKS_PER_SECOND = 100
 const ROW = 72
 const RULER = 28
 const NARROW_ROW = 100
-const NARROW_RULER = 40
+const NARROW_RULER = 42
 export const MIN_ZOOM = 0.5
 export const MAX_ZOOM = 400
 
