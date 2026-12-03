@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Copy, Eye, EyeOff, Film, Lock, LockOpen, Minus, Music, Plus, Scissors, SquareSplitHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react"
+import { Copy, Eye, EyeOff, Film, Lock, LockOpen, Music, Plus, Scissors, SquareSplitHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react"
 
+import { ClipHandle, ClipLabel, Lane, Playhead as PlayheadLine, Ruler as TimeRuler, SnapGuide, TIMELINE_GUTTER, TimelineClip, ZoomControl, useTimelineZoomGestures, type ClipTone } from "@/components/media-tools/timeline"
 import { cn } from "@/lib/utils"
 
 import {
@@ -10,7 +11,7 @@ import {
   type Clip, type Track, type VideoProject,
 } from "../model/document"
 import { SNAP_PX, snapMove, snapPoints, snapTime } from "../model/snapping"
-import { clampZoom, DEFAULT_ZOOM, pxToTime, rulerLabel, rulerTicks, timeToPx, zoomAround, zoomToFit } from "../model/timeline-scale"
+import { clampZoom, DEFAULT_ZOOM, pxToTime, timeToPx, zoomAround, zoomToFit, ZOOM_RANGE } from "../model/timeline-scale"
 import type { VideoEditor } from "../hooks/use-video-editor"
 import type { PreviewPlayer } from "../lib/preview-player"
 
@@ -19,7 +20,9 @@ export const MEDIA_DRAG = "application/x-hellyeah-media"
 
 // Lane and ruler heights are CSS variables set on the timeline: taller below the editor's @4xl width, where every
 // control is a 40px touch target, and compact once the panels sit side by side.
-const SIZES = "[--lane:64px] [--ruler:42px] @4xl:[--lane:48px] @4xl:[--ruler:28px]"
+const SIZES = "[--lane:64px] [--ruler:44px] @4xl:[--lane:52px] @4xl:[--ruler:36px]"
+/** Space before time zero (see the shared timeline parts). */
+const GUTTER = TIMELINE_GUTTER
 
 const noop = () => () => undefined
 const zero = () => 0
@@ -33,12 +36,7 @@ export function usePlaying(player: PreviewPlayer | null) {
   return React.useSyncExternalStore(player?.subscribe ?? noop, player?.getRate ?? zero, zero) !== 0
 }
 
-const KIND_STYLE: Record<Clip["kind"], string> = {
-  video: "border-sky-500/60 bg-sky-500/20 text-sky-950 dark:text-sky-100",
-  image: "border-amber-500/60 bg-amber-500/20 text-amber-950 dark:text-amber-100",
-  text: "border-violet-500/60 bg-violet-500/20 text-violet-950 dark:text-violet-100",
-  audio: "border-emerald-500/60 bg-emerald-500/20 text-emerald-950 dark:text-emerald-100",
-}
+const KIND_TONE: Record<Clip["kind"], ClipTone> = { video: "sky", image: "amber", text: "violet", audio: "mint" }
 
 export function clipLabel(doc: VideoProject, clip: Clip) {
   return clip.kind === "text" ? clip.text.split("\n")[0] || "Title" : doc.assets[clip.assetId]?.name ?? "Missing file"
@@ -67,10 +65,14 @@ const ClipBlock = React.memo(function ClipBlock({ clip, label, zoom, selected, l
 }) {
   const width = Math.max(4, timeToPx(clip.duration, zoom))
   return (
-    <div
+    <TimelineClip
       role="button"
       tabIndex={0}
-      aria-pressed={selected}
+      tone={KIND_TONE[clip.kind]}
+      left={timeToPx(clip.start, zoom)}
+      width={width}
+      selected={selected}
+      locked={locked}
       aria-label={`${label}, ${clip.start.toFixed(2)} to ${clipEnd(clip).toFixed(2)} seconds`}
       data-clip-id={clip.id}
       data-clip-name={label}
@@ -78,25 +80,23 @@ const ClipBlock = React.memo(function ClipBlock({ clip, label, zoom, selected, l
       data-duration={clip.duration.toFixed(3)}
       data-transition={clip.transition ? `${clip.transition.kind}:${clip.transition.duration}` : undefined}
       onPointerDown={(event) => onPointerDown(event, clip, "move")}
-      className={cn(
-        "absolute top-1 bottom-1 flex touch-none items-center overflow-hidden rounded-md border text-[10px] leading-3 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring",
-        KIND_STYLE[clip.kind],
-        selected && "ring-2 ring-primary",
-        locked ? "cursor-not-allowed opacity-70" : "cursor-grab active:cursor-grabbing",
-      )}
-      style={{ left: timeToPx(clip.start, zoom), width }}
+      className="flex items-center"
     >
       {clip.transition && (
-        <span className="absolute inset-y-0 left-0 flex w-3 items-center justify-center bg-foreground/25 text-[8px]" title={`${clip.transition.kind === "dip" ? "Dip to black" : "Crossfade"}, ${clip.transition.duration} s`} aria-hidden="true">⧓</span>
+        <span
+          className="absolute inset-y-0 left-0 w-3 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--timeline-ink)_28%,transparent),transparent)]"
+          title={`${clip.transition.kind === "dip" ? "Dip to black" : "Crossfade"}, ${clip.transition.duration} s`}
+          aria-hidden="true"
+        />
       )}
-      <span className={cn("min-w-0 truncate px-2", clip.transition && "pl-4")}>{label}</span>
+      <ClipLabel className={cn(clip.transition && "pl-3.5")}>{label}</ClipLabel>
       {!locked && width > 18 && (
         <>
-          <span aria-hidden="true" data-trim="start" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "start") }} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-foreground/0 hover:bg-foreground/30" />
-          <span aria-hidden="true" data-trim="end" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "end") }} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-foreground/0 hover:bg-foreground/30" />
+          <ClipHandle edge="start" data-trim="start" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "start") }} />
+          <ClipHandle edge="end" data-trim="end" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "end") }} />
         </>
       )}
-    </div>
+    </TimelineClip>
   )
 })
 
@@ -105,11 +105,7 @@ function Playhead({ player, zoom, follow }: { player: PreviewPlayer | null; zoom
   const playing = usePlaying(player)
   const x = timeToPx(time, zoom)
   React.useEffect(() => { if (playing) follow(x) }, [x, playing, follow])
-  return (
-    <div className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-red-500" style={{ left: x }} data-testid="playhead" data-time={time.toFixed(3)}>
-      <span className="absolute -top-0 -left-[5px] block size-[11px] rotate-45 rounded-[2px] bg-red-500" />
-    </div>
-  )
+  return <PlayheadLine x={x} time={time} />
 }
 
 /**
@@ -119,9 +115,11 @@ function Playhead({ player, zoom, follow }: { player: PreviewPlayer | null; zoom
 function Ruler({ player, duration, zoom, from, to, onScrub }: { player: PreviewPlayer | null; duration: number; zoom: number; from: number; to: number; onScrub: (event: React.PointerEvent<HTMLDivElement>) => void }) {
   const time = usePlayhead(player)
   return (
-    <div
-      className="sticky top-0 z-10 cursor-text border-b border-border bg-card outline-none touch-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      style={{ height: "var(--ruler)" }}
+    <TimeRuler
+      zoom={zoom}
+      from={from}
+      to={to}
+      className="sticky top-0 z-10"
       onPointerDown={onScrub}
       onPointerMove={(event) => { if (event.buttons & 1) onScrub(event) }}
       role="slider"
@@ -133,30 +131,19 @@ function Ruler({ player, duration, zoom, from, to, onScrub }: { player: PreviewP
       aria-valuenow={Number(time.toFixed(2))}
       aria-valuetext={`${time.toFixed(2)} seconds`}
       data-testid="time-ruler"
-    >
-      <RulerTicks zoom={zoom} from={from} to={to} />
-    </div>
+    />
   )
 }
 
-const RulerTicks = React.memo(function RulerTicks({ zoom, from, to }: { zoom: number; from: number; to: number }) {
-  const { major, ticks } = rulerTicks(from, to, zoom)
-  return ticks.map((tick) => (
-    <span key={tick.time} className={cn("absolute bottom-0 w-px bg-border", tick.major ? "h-3 bg-muted-foreground/50" : "h-1.5")} style={{ left: timeToPx(tick.time, zoom) }}>
-      {tick.major && <span className="absolute -top-3.5 left-1 text-[9px] whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
-    </span>
-  ))
-})
-
 function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
-  const button = "flex size-11 shrink-0 items-center @4xl:size-5 justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
+  const button = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground @4xl:size-6"
   return (
-    <div className="flex flex-col justify-center border-b border-border px-1.5" style={{ height: "var(--lane)" }} data-track-header={track.name}>
-      <span className="flex min-w-0 items-center gap-1 px-0.5" title={track.name}>
+    <div className="flex flex-col justify-center gap-0.5 px-2" style={{ height: "var(--lane)" }} data-track-header={track.name}>
+      <span className="flex min-w-0 items-center gap-1.5 px-1" title={track.name}>
         {track.kind === "video" ? <Film className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Music className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
-        <span className="min-w-0 truncate text-[10px] font-medium">{track.name}</span>
+        <span className="min-w-0 truncate text-[11px] font-medium">{track.name}</span>
       </span>
-      <span className="flex items-center @4xl:gap-0.5">
+      <span className="flex items-center">
       <button type="button" className={button} aria-pressed={track.muted} aria-label={`${track.muted ? "Unmute" : "Mute"} ${track.name}`} title={track.muted ? "Unmute" : "Mute"} onClick={() => onChange({ muted: !track.muted })}>
         {track.muted ? <VolumeX className="size-3" aria-hidden="true" /> : <Volume2 className="size-3" aria-hidden="true" />}
       </button>
@@ -192,7 +179,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const content = React.useRef<HTMLDivElement>(null)
   const drag = React.useRef<Drag | null>(null)
   const duration = projectDuration(doc)
-  const contentWidth = Math.max(view.width, timeToPx(duration + 30, zoom))
+  const contentWidth = Math.max(view.width - GUTTER, timeToPx(duration + 30, zoom))
   const selectedId = editor.selectedId
   const { commit, preview, select } = editor
 
@@ -206,36 +193,31 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
     return () => observer.disconnect()
   }, [])
 
-  // Ctrl/⌘ + wheel zooms around the pointer; the browser's page zoom is left alone elsewhere.
-  React.useEffect(() => {
+  // Ctrl/⌘ + wheel (or a pinch) zooms around the pointer; the browser's page zoom is left alone elsewhere.
+  useTimelineZoomGestures(scroller, (factor, clientX) => {
     const element = scroller.current
     if (!element) return
-    const onWheel = (event: WheelEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return
-      event.preventDefault()
-      const anchor = event.clientX - element.getBoundingClientRect().left
-      setZoom((current) => {
-        const next = zoomAround(current, current * Math.exp(-event.deltaY / 300), element.scrollLeft, anchor)
-        requestAnimationFrame(() => { element.scrollLeft = next.scrollLeft })
-        return next.zoom
-      })
-    }
-    element.addEventListener("wheel", onWheel, { passive: false })
-    return () => element.removeEventListener("wheel", onWheel)
-  }, [])
+    const anchor = clientX - element.getBoundingClientRect().left - GUTTER
+    setZoom((current) => {
+      const next = zoomAround(current, current * factor, element.scrollLeft, anchor)
+      requestAnimationFrame(() => { element.scrollLeft = next.scrollLeft })
+      return next.zoom
+    })
+  })
 
   // Keeps the playhead in view while playing.
   const follow = React.useCallback((x: number) => {
     const element = scroller.current
-    if (element && (x > element.scrollLeft + element.clientWidth - 24 || x < element.scrollLeft)) element.scrollLeft = Math.max(0, x - 24)
+    if (element && (x + GUTTER > element.scrollLeft + element.clientWidth - 24 || x + GUTTER < element.scrollLeft)) element.scrollLeft = Math.max(0, x - 24)
   }, [])
 
-  const zoomBy = (factor: number) => {
+  // Buttons and the slider zoom around the playhead when it's in view, else around the middle.
+  const zoomTo = (target: number) => {
     const element = scroller.current
-    if (!element) return setZoom((current) => clampZoom(current * factor))
-    const playhead = timeToPx(player?.time ?? 0, zoom) - element.scrollLeft
-    const anchor = playhead >= 0 && playhead <= element.clientWidth ? playhead : element.clientWidth / 2
-    const next = zoomAround(zoom, zoom * factor, element.scrollLeft, anchor)
+    if (!element) return setZoom(clampZoom(target))
+    const playhead = timeToPx(player?.time ?? 0, zoom) + GUTTER - element.scrollLeft
+    const anchor = (playhead >= 0 && playhead <= element.clientWidth ? playhead : element.clientWidth / 2) - GUTTER
+    const next = zoomAround(zoom, target, element.scrollLeft, anchor)
     setZoom(next.zoom)
     requestAnimationFrame(() => { element.scrollLeft = next.scrollLeft })
   }
@@ -326,33 +308,38 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
     select(clip.id)
   }
 
-  const visibleFrom = pxToTime(view.left, zoom)
-  const visibleTo = pxToTime(view.left + view.width, zoom)
+  const visibleFrom = pxToTime(view.left - GUTTER, zoom)
+  const visibleTo = pxToTime(view.left + view.width - GUTTER, zoom)
   const kinds = { video: doc.tracks.filter((track) => track.kind === "video").length, audio: doc.tracks.filter((track) => track.kind === "audio").length }
-  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 @4xl:h-7 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-7 @4xl:min-w-7 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const selectedLocked = selectedId ? findClip(doc, selectedId)?.track.locked : true
 
   return (
     <section className={cn("flex min-w-0 flex-col border-t border-border bg-card/30", SIZES)} aria-label="Timeline">
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-2 py-1" role="toolbar" aria-label="Timeline tools">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border/70 px-3 py-1.5" role="toolbar" aria-label="Timeline tools">
         <button type="button" className={tool} onClick={actions.split} title="Split at the playhead (S)" aria-keyshortcuts="S"><Scissors className="size-3.5" aria-hidden="true" /> Split</button>
         <button type="button" className={tool} onClick={() => actions.remove(false)} disabled={!selectedId || selectedLocked} title="Delete the clip (Delete)" aria-keyshortcuts="Delete"><Trash2 className="size-3.5" aria-hidden="true" /> Delete</button>
         <button type="button" className={tool} onClick={() => actions.remove(true)} disabled={!selectedId || selectedLocked} title="Delete and close the gap (Shift Delete)" aria-keyshortcuts="Shift+Delete"><SquareSplitHorizontal className="size-3.5" aria-hidden="true" /> Ripple delete</button>
         <button type="button" className={tool} onClick={actions.duplicate} disabled={!selectedId || selectedLocked} title="Duplicate (Ctrl D)" aria-keyshortcuts="Control+D"><Copy className="size-3.5" aria-hidden="true" /> Duplicate</button>
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+        <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />
         <button type="button" className={tool} onClick={() => commit(addTrack(doc, "video"))} title="Add a video track"><Plus className="size-3.5" aria-hidden="true" /> Video track</button>
         <button type="button" className={tool} onClick={() => commit(addTrack(doc, "audio"))} title="Add an audio track"><Plus className="size-3.5" aria-hidden="true" /> Audio track</button>
-        <div className="ml-auto flex items-center gap-0.5">
-          <span className="hidden px-1 text-[10px] text-muted-foreground @3xl:inline">Hold Alt to drag without snapping</span>
-          <button type="button" className={tool} onClick={() => zoomBy(1 / 1.5)} aria-label="Zoom out"><Minus className="size-3.5" aria-hidden="true" /></button>
-          <span className="w-12 text-center text-[10px] text-muted-foreground tabular-nums" data-testid="timeline-zoom">{Math.round(zoom)} px/s</span>
-          <button type="button" className={tool} onClick={() => zoomBy(1.5)} aria-label="Zoom in"><Plus className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className={tool} onClick={() => { const element = scroller.current; setZoom(zoomToFit(duration || 10, element?.clientWidth ?? 800)); if (element) element.scrollLeft = 0 }}>Fit</button>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="hidden text-[11px] text-muted-foreground @3xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Alt</kbd> drag without snapping</span>
+          <span className="hidden text-[11px] text-muted-foreground @5xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Ctrl + scroll</kbd> zoom</span>
+          <ZoomControl
+            zoom={zoom}
+            range={ZOOM_RANGE}
+            onZoom={zoomTo}
+            onFit={() => { const element = scroller.current; setZoom(zoomToFit(duration || 10, (element?.clientWidth ?? 800) - GUTTER)); if (element) element.scrollLeft = 0 }}
+            fit="Fit"
+            buttonClassName={tool}
+          />
         </div>
       </div>
       <div className="flex min-w-0">
-        <div className="w-[184px] shrink-0 border-r border-border bg-card/60 @4xl:w-[150px]">
-          <div className="border-b border-border" style={{ height: "var(--ruler)" }} />
+        <div className="w-[184px] shrink-0 border-r border-border/70 pb-2 @4xl:w-[150px]">
+          <div className="border-b border-border/70" style={{ height: "var(--ruler)" }} />
           {doc.tracks.map((track) => (
             <TrackHeader
               key={track.id}
@@ -366,13 +353,14 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
             />
           ))}
         </div>
-        <div ref={scroller} className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller" data-zoom={zoom}>
-          <div ref={content} className="relative" style={{ width: contentWidth }}>
+        <div ref={scroller} className="relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden pb-2" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller" data-zoom={zoom}>
+          <div ref={content} className="relative" style={{ width: contentWidth, marginLeft: GUTTER }}>
             <Ruler player={player} duration={duration} zoom={zoom} from={visibleFrom} to={visibleTo} onScrub={scrub} />
             {doc.tracks.map((track) => (
-              <div
+              <Lane
                 key={track.id}
-                className={cn("relative border-b border-border", track.kind === "audio" ? "bg-emerald-500/[0.03]" : "bg-background/40", track.locked && "bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--color-border)_6px,var(--color-border)_7px)]", track.hidden && "opacity-50")}
+                locked={track.locked}
+                dimmed={track.hidden}
                 style={{ height: "var(--lane)" }}
                 data-track-id={track.id}
                 data-track-name={track.name}
@@ -387,9 +375,9 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
                 {track.clips.map((clip) => (
                   <ClipBlock key={clip.id} clip={clip} label={clipLabel(doc, clip)} zoom={zoom} selected={clip.id === selectedId} locked={track.locked} onPointerDown={onClipPointerDown} />
                 ))}
-              </div>
+              </Lane>
             ))}
-            {guide !== null && <div className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-primary" style={{ left: timeToPx(guide, zoom) }} data-testid="snap-guide" />}
+            {guide !== null && <SnapGuide x={timeToPx(guide, zoom)} />}
             <Playhead player={player} zoom={zoom} follow={follow} />
           </div>
         </div>

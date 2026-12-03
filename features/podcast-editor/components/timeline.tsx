@@ -3,6 +3,7 @@
 import * as React from "react"
 import { AlertTriangle, Flag, LoaderCircle, Mic, Music, Plus, Sparkles, Trash2 } from "lucide-react"
 
+import { ClipHandle, ClipLabel, drawLevels, Lane, Playhead, Ruler, SnapGuide, TIMELINE_GUTTER, TimelineClip, useTimelineZoomGestures, waveformStyle, zoomAroundPoint, type ClipTone } from "@/components/media-tools/timeline"
 import { peakSpan } from "@/components/media-tools/waveform-peaks"
 import { formatTime } from "@/lib/media/model/formats"
 import { cn } from "@/lib/utils"
@@ -17,21 +18,18 @@ import type { MediaState, PodcastEditor } from "../hooks/use-podcast-editor"
 const PEAKS_PER_SECOND = 100
 // Row and ruler heights. A narrow timeline (phones, tablets) gets taller rows so every track control is a 40px target.
 const ROW = 72
-const RULER = 28
+const RULER = 36
 const NARROW_ROW = 100
-const NARROW_RULER = 42
+const NARROW_RULER = 44
+/** Space before time zero (see the shared timeline parts). */
+const GUTTER = TIMELINE_GUTTER
+/** Pixels between the waveform's samples; the curve is smoothed between them. */
+const WAVE_STEP = 3
 export const MIN_ZOOM = 0.5
 export const MAX_ZOOM = 400
 
 const KIND_ICON: Record<TrackKind, typeof Mic> = { voice: Mic, music: Music, sfx: Sparkles }
-/** Clip colours by kind: text-* sets the waveform colour (currentColor), bg/border the box. */
-const KIND_STYLE: Record<TrackKind, string> = {
-  voice: "border-sky-500/50 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-  music: "border-violet-500/50 bg-violet-500/12 text-violet-700 dark:text-violet-300",
-  sfx: "border-amber-500/50 bg-amber-500/12 text-amber-700 dark:text-amber-300",
-}
-
-const TICKS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]
+const KIND_TONE: Record<TrackKind, ClipTone> = { voice: "sky", music: "violet", sfx: "amber" }
 
 type Drag = {
   mode: "move" | "start" | "end"
@@ -42,7 +40,7 @@ type Drag = {
   next: PodcastDocument | null
 }
 
-export type TimelineHandle = { zoomBy: (factor: number) => void; fit: () => void }
+export type TimelineHandle = { zoomTo: (zoom: number) => void; zoomBy: (factor: number) => void; fit: () => void }
 
 type Props = {
   editor: PodcastEditor
@@ -59,11 +57,12 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   const scroller = React.useRef<HTMLDivElement>(null)
   const [view, setView] = React.useState({ left: 0, width: 800 })
   const drag = React.useRef<Drag | null>(null)
+  const [guide, setGuide] = React.useState<number | null>(null)
   const narrow = view.width < 560
   const header = narrow ? 152 : 168
   const row = narrow ? NARROW_ROW : ROW
   const ruler = narrow ? NARROW_RULER : RULER
-  const laneView = Math.max(1, view.width - header)
+  const laneView = Math.max(1, view.width - header - GUTTER)
   const duration = editor.duration
   const laneWidth = Math.max(laneView, Math.ceil((Math.max(duration, 10) + 30) * zoom))
   const pps = zoom
@@ -97,6 +96,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   }, [editor.playhead, zoom, setZoom])
 
   React.useImperativeHandle(ref, () => ({
+    zoomTo,
     zoomBy: (factor) => zoomTo(zoom * factor),
     fit: () => {
       const element = scroller.current
@@ -105,12 +105,28 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
     },
   }), [zoomTo, zoom, setZoom, laneView, duration])
 
+  // Ctrl/⌘ + wheel (or a pinch) zooms around the pointer. The latest zoom is kept here so a burst of wheel events
+  // within one frame builds on each other.
+  const latestZoom = React.useRef(zoom)
+  React.useEffect(() => { latestZoom.current = zoom }, [zoom])
+  useTimelineZoomGestures(scroller, (factor, clientX) => {
+    const element = scroller.current
+    if (!element) return
+    const current = latestZoom.current
+    const target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current * factor))
+    const next = zoomAroundPoint(current, target, element.scrollLeft, clientX - element.getBoundingClientRect().left - header - GUTTER)
+    latestZoom.current = next.zoom
+    setZoom(next.zoom)
+    requestAnimationFrame(() => { element.scrollLeft = next.scrollLeft })
+  })
+
   // While playing, the view follows the playhead.
   React.useEffect(() => {
     const element = scroller.current
     if (!editor.playing || !element) return
     const x = editor.playhead * pps
-    if (x < element.scrollLeft || x > element.scrollLeft + laneView - 40) element.scrollLeft = Math.max(0, x - 40)
+    const visible = element.scrollLeft - GUTTER
+    if (x < visible || x > visible + laneView - 40) element.scrollLeft = Math.max(0, x + GUTTER - 40)
   }, [editor.playhead, editor.playing, pps, laneView])
 
   const present = editor.present ?? doc
@@ -144,13 +160,19 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
     const tolerance = snapping ? 8 / pps : 0
     const targets = snapping ? snapTargets(present, state.clip.id, editor.playhead) : []
     let next: PodcastDocument
+    let snapped: number | null = null
     if (state.mode === "move") {
-      const start = snapMove(Math.max(0, state.clip.start + delta), state.clip.duration, targets, tolerance)
+      const free = Math.max(0, state.clip.start + delta)
+      const start = snapMove(free, state.clip.duration, targets, tolerance)
+      if (start !== free) snapped = targets.includes(start) ? start : start + state.clip.duration
       next = moveClip(present, state.clip.id, start, trackAt(event.clientY) ?? state.clip.trackId)
     } else {
       const edge = state.mode === "start" ? state.clip.start : clipEnd(state.clip)
-      next = trimClip(present, state.clip.id, state.mode, snap(edge + delta, targets, tolerance))
+      const time = snap(edge + delta, targets, tolerance)
+      if (time !== edge + delta) snapped = time
+      next = trimClip(present, state.clip.id, state.mode, time)
     }
+    setGuide(snapped)
     state.next = next
     editor.preview(next)
   }
@@ -158,6 +180,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   function endDrag() {
     const state = drag.current
     drag.current = null
+    setGuide(null)
     if (!state) return
     if (state.moved && state.next) editor.commit(state.next)
     else editor.cancelPreview()
@@ -167,6 +190,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && drag.current) {
         drag.current = null
+        setGuide(null)
         editor.cancelPreview()
       }
     }
@@ -174,30 +198,32 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
     return () => window.removeEventListener("keydown", onKey)
   }, [editor])
 
-  const step = TICKS.find((tick) => tick * pps >= 70) ?? 3600
-  const firstTick = Math.floor(Math.max(0, view.left / pps) / step) * step
-  const ticks: number[] = []
-  for (let time = firstTick; time * pps <= view.left + laneView + step * pps; time += step) ticks.push(Math.round(time * 1000) / 1000)
+  const visibleFrom = Math.max(0, (view.left - GUTTER) / pps)
+  const visibleTo = (view.left - GUTTER + laneView) / pps
 
   return (
     <div
       ref={scroller}
-      className="relative h-full overflow-auto overscroll-contain bg-background/40"
+      className="relative h-full touch-pan-x touch-pan-y overflow-auto overscroll-contain bg-background/40"
       role="region"
       aria-label="Timeline"
       data-testid="timeline"
       // Focusing a clip scrolls it into view past the sticky track headers and ruler, not under them.
-      style={{ scrollPaddingLeft: header, scrollPaddingTop: ruler }}
+      style={{ scrollPaddingLeft: header + GUTTER, scrollPaddingTop: ruler, "--ruler": `${ruler}px` } as React.CSSProperties}
     >
-      <div className="relative" style={{ width: header + laneWidth, minHeight: "100%" }}>
+      <div className="relative pb-1" style={{ width: header + GUTTER + laneWidth, minHeight: "100%" }}>
         {/* Ruler */}
-        <div className="sticky top-0 z-30 flex border-b border-border bg-card" style={{ height: ruler }}>
-          <div className="sticky left-0 z-40 flex shrink-0 items-center border-r border-border bg-card px-2 font-mono text-[10px] text-muted-foreground tabular-nums" style={{ width: header }}>
+        <div className="sticky top-0 z-30 flex bg-card" style={{ height: ruler }}>
+          <div className="sticky left-0 z-40 flex shrink-0 items-center border-r border-b border-border/70 bg-card px-3 text-[11px] font-medium text-foreground/80 tabular-nums" style={{ width: header }}>
             {formatTime(editor.playhead, { tenths: true })}
           </div>
+          <span className="shrink-0 border-b border-border/70" style={{ width: GUTTER }} aria-hidden="true" />
           {/* Also the playhead's slider: the editor's arrow-key shortcuts move it (Shift for 5 s), Home and End jump. */}
-          <div
-            className="relative cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          <Ruler
+            zoom={pps}
+            from={visibleFrom}
+            to={visibleTo}
+            className="shrink-0 cursor-pointer"
             style={{ width: laneWidth }}
             onPointerDown={(event) => { if (event.button === 0) editor.seek(secondsAt(event.clientX, event.currentTarget)) }}
             onKeyDown={(event) => {
@@ -214,25 +240,25 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
             aria-valuetext={formatTime(editor.playhead, { tenths: true })}
             data-testid="ruler"
           >
-            {ticks.map((time) => (
-              <span key={time} className="absolute top-0 bottom-0 border-l border-border pl-1 font-mono text-[9px] leading-none text-muted-foreground" style={{ left: time * pps, paddingTop: 4 }}>
-                {formatTime(time, { tenths: step < 1 })}
-              </span>
-            ))}
             {doc.chapters.map((chapter) => (
-              <span key={chapter.id} title={chapter.title} className="absolute bottom-0 flex max-w-40 -translate-x-px items-center gap-0.5 truncate rounded-tr-md border-l-2 border-primary bg-primary/15 pr-1 pl-0.5 text-[9px] font-medium text-foreground" style={{ left: chapter.time * pps, height: 13 }} data-testid="chapter-marker">
+              <span key={chapter.id} title={chapter.title} className="absolute bottom-1 z-10 flex h-3.5 max-w-40 items-center gap-1 truncate rounded-r-full border-l-2 border-[var(--timeline-playhead)] bg-card pr-1.5 pl-1 text-[9px] font-semibold text-foreground shadow-[inset_0_0_0_100px_color-mix(in_oklab,var(--timeline-playhead)_14%,transparent)]" style={{ left: chapter.time * pps }} data-testid="chapter-marker">
                 <Flag className="size-2.5 shrink-0" aria-hidden="true" />{chapter.title}
               </span>
             ))}
-          </div>
+            {/* The playhead's pin stays with the ruler as the lanes scroll under it. */}
+            <Playhead x={editor.playhead * pps} time={editor.playhead} testId={null} />
+          </Ruler>
         </div>
 
+        {/* The lanes hold the playhead line, so it ends at the last track instead of running through Add track. */}
+        <div className="relative">
         {doc.tracks.map((track) => (
-          <div key={track.id} className="flex border-b border-border" style={{ height: row }}>
+          <div key={track.id} className="flex" style={{ height: row }}>
             <TrackHeader editor={editor} track={track} width={header} compact={narrow} onAddAudio={() => onAddAudio(track.id)} canRemove={doc.tracks.length > 1} />
-            <div
-              className={cn("relative", editor.selectedTrack === track.id && "bg-primary/[0.03]")}
-              style={{ width: laneWidth }}
+            <Lane
+              active={editor.selectedTrack === track.id}
+              dimmed={track.muted}
+              style={{ width: laneWidth, marginLeft: GUTTER }}
               data-lane={track.id}
               aria-label={`${track.name} track`}
               onPointerDown={(event) => {
@@ -250,7 +276,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
                 onDropFiles(files, track.id, onGrid(secondsAt(event.clientX, event.currentTarget)))
               }}
             >
-              <LaneWaveform doc={doc} track={track} media={editor.media} pps={pps} left={view.left} width={laneView} row={row} />
+              <LaneWaveform doc={doc} track={track} media={editor.media} pps={pps} left={view.left - GUTTER} width={laneView} row={row} />
               {clipsOn(doc, track.id).map((clip) => (
                 <ClipBox
                   key={clip.id}
@@ -267,30 +293,29 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
                 />
               ))}
               {!clipsOn(doc, track.id).length && (
-                <button type="button" onClick={() => onAddAudio(track.id)} className="sticky left-2 my-3 ml-2 flex h-[calc(100%-1.5rem)] w-fit items-center gap-2 rounded-xl border border-dashed border-border px-3 text-[11px] text-muted-foreground outline-none hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <button type="button" onClick={() => onAddAudio(track.id)} className="sticky left-2 z-[1] my-[9px] ml-2 flex h-[calc(100%-18px)] w-fit items-center gap-2 rounded-[9px] border border-dashed border-foreground/15 px-3.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                   <Plus className="size-3.5" aria-hidden="true" /> Add or drop audio
                 </button>
               )}
-            </div>
+            </Lane>
           </div>
         ))}
+          {guide !== null && <SnapGuide x={header + GUTTER + guide * pps} className="z-[24]" />}
+          <Playhead x={header + GUTTER + editor.playhead * pps} time={editor.playhead} head={false} className="z-[25]" />
+        </div>
 
-        <div className="sticky left-0 flex flex-wrap items-center gap-1.5 p-2" style={{ width: Math.min(view.width, header + laneWidth) }}>
-          <span className="text-[10px] text-muted-foreground">Add track:</span>
+        <div className="sticky left-0 flex flex-wrap items-center gap-1.5 px-3 py-2.5" style={{ width: Math.min(view.width, header + GUTTER + laneWidth) }}>
+          <span className="mr-0.5 text-[11px] text-muted-foreground">Add track</span>
           {(["voice", "music", "sfx"] as const).map((kind) => {
             const Icon = KIND_ICON[kind]
             return (
-              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 text-[10px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-11 px-3" : "h-7")}>
+              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1.5 rounded-lg bg-[var(--timeline-lane)] px-2.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-[var(--timeline-lane-active)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-11 px-3" : "h-7")}>
                 <Icon className="size-3" aria-hidden="true" /> {{ voice: "Voice", music: "Music", sfx: "Effects" }[kind]}
               </button>
             )
           })}
         </div>
 
-        {/* Playhead */}
-        <div className="pointer-events-none absolute top-0 bottom-0 z-[25] w-px bg-red-500" style={{ left: header + editor.playhead * pps }} data-testid="playhead" data-time={editor.playhead.toFixed(3)} aria-hidden="true">
-          <span className="absolute -top-px -left-[5px] size-[11px] rotate-45 bg-red-500" />
-        </div>
       </div>
     </div>
   )
@@ -298,15 +323,16 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
 
 function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: { editor: PodcastEditor; track: Track; width: number; compact: boolean; onAddAudio: () => void; canRemove: boolean }) {
   const Icon = KIND_ICON[track.kind]
-  const small = cn("flex shrink-0 items-center justify-center rounded-md border text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")
+  const small = cn("flex shrink-0 items-center justify-center rounded-md text-[10px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")
+  const toggle = (on: string | false) => cn(small, on || "bg-[var(--timeline-lane)] text-muted-foreground hover:bg-[var(--timeline-lane-active)] hover:text-foreground")
   return (
     <div
-      className={cn("sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-border bg-card px-2", editor.selectedTrack === track.id && "bg-accent")}
+      className={cn("sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-border/70 bg-card px-2.5 transition-colors", editor.selectedTrack === track.id && "bg-accent/60")}
       style={{ width }}
       onPointerDown={() => editor.selectTrack(track.id)}
       data-testid="track-header"
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1.5">
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           aria-label={`Track name: ${track.name}`}
@@ -317,20 +343,18 @@ function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: {
           className={cn("min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium outline-none focus:bg-background focus:ring-1 focus:ring-ring", compact && "h-11 px-1")}
         />
         {canRemove && (
-          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "p-0.5")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
+          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-5")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
             onClick={() => editor.commit((doc) => removeTrack(doc, track.id))}>
             <Trash2 className="size-3" aria-hidden="true" />
           </button>
         )}
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} title="Mute"
-          className={cn(small, track.muted ? "border-amber-500 bg-amber-500 text-white" : "border-border text-muted-foreground hover:text-foreground")}
+        <button type="button" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} title="Mute" className={toggle(track.muted && "bg-[var(--timeline-amber)] text-[var(--timeline-ink)]")}
           onClick={() => editor.commit((doc) => setTrack(doc, track.id, { muted: !track.muted }))}>M</button>
-        <button type="button" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo"
-          className={cn(small, track.solo ? "border-emerald-500 bg-emerald-500 text-white" : "border-border text-muted-foreground hover:text-foreground")}
+        <button type="button" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo" className={toggle(track.solo && "bg-[var(--timeline-mint)] text-[var(--timeline-ink)]")}
           onClick={() => editor.commit((doc) => setTrack(doc, track.id, { solo: !track.solo }))}>S</button>
-        <button type="button" aria-label={`Add audio to ${track.name}`} title="Add audio" className={cn(small, "border-border text-muted-foreground hover:text-foreground")} onClick={onAddAudio}>
+        <button type="button" aria-label={`Add audio to ${track.name}`} title="Add audio" className={toggle(false)} onClick={onAddAudio}>
           <Plus className="size-3" aria-hidden="true" />
         </button>
         {!compact && (
@@ -338,7 +362,7 @@ function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: {
             type="range" min={-30} max={12} step={0.5} value={track.volume}
             aria-label={`${track.name} volume`} aria-valuetext={`${track.volume} dB`} title={`Volume ${track.volume} dB`}
             onChange={(event) => editor.commit((doc) => setTrack(doc, track.id, { volume: Number(event.target.value) }), `volume-${track.id}`)}
-            className="h-1 min-w-0 flex-1 accent-foreground"
+            className="ml-1 h-1 min-w-0 flex-1 accent-foreground"
           />
         )}
       </div>
@@ -360,28 +384,28 @@ function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPoint
 }) {
   const width = Math.max(2, clip.duration * pps)
   const name = doc.assets[clip.assetId]?.name ?? "Recording"
-  const handle = "absolute inset-y-0 z-10 w-2 cursor-ew-resize touch-none hover:bg-foreground/20"
   return (
-    <div
+    <TimelineClip
       role="button"
       tabIndex={0}
+      tone={KIND_TONE[kind]}
+      left={clip.start * pps}
+      width={width}
+      selected={selected}
       aria-label={`${name}, ${formatTime(clip.start, { tenths: true })} to ${formatTime(clipEnd(clip), { tenths: true })}`}
-      aria-pressed={selected}
       data-testid="clip"
       data-clip={clip.id}
       data-start={clip.start.toFixed(4)}
       data-duration={clip.duration.toFixed(4)}
       data-track={clip.trackId}
-      className={cn("absolute top-1.5 bottom-1.5 cursor-grab touch-none overflow-hidden rounded-lg border outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing", KIND_STYLE[kind], selected && "ring-2 ring-primary")}
-      style={{ left: clip.start * pps, width }}
       onPointerDown={(event) => onPointerDown(event, "move")}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onFocus={onFocus}
     >
-      <span className="pointer-events-none absolute top-0.5 left-1.5 z-10 max-w-[calc(100%-12px)] truncate text-[10px] font-medium text-foreground/80">{name}</span>
-      {clip.gain !== 0 && width > 90 && <span className="pointer-events-none absolute top-0.5 right-2 z-10 font-mono text-[9px] text-foreground/70">{clip.gain > 0 ? "+" : ""}{clip.gain} dB</span>}
+      <ClipLabel className={cn("pt-1.5", clip.gain !== 0 && width > 90 && "pr-14")}>{name}</ClipLabel>
+      {clip.gain !== 0 && width > 90 && <span className="pointer-events-none absolute top-1.5 right-2.5 z-10 text-[10px] leading-4 font-medium tabular-nums opacity-70">{clip.gain > 0 ? "+" : ""}{clip.gain} dB</span>}
       <FadeLines clip={clip} pps={pps} />
       {state?.status === "loading" && (
         <span className="absolute inset-0 z-10 flex items-center justify-center gap-1.5 bg-background/60 text-[10px] text-muted-foreground" data-testid="clip-loading">
@@ -393,9 +417,9 @@ function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPoint
           <AlertTriangle className="size-3 shrink-0" aria-hidden="true" /> <span className="truncate">Can’t read</span>
         </span>
       )}
-      <span className={cn(handle, "left-0")} onPointerDown={(event) => onPointerDown(event, "start")} aria-hidden="true" data-edge="start" />
-      <span className={cn(handle, "right-0")} onPointerDown={(event) => onPointerDown(event, "end")} aria-hidden="true" data-edge="end" />
-    </div>
+      <ClipHandle edge="start" onPointerDown={(event) => onPointerDown(event, "start")} data-edge="start" />
+      <ClipHandle edge="end" onPointerDown={(event) => onPointerDown(event, "end")} data-edge="end" />
+    </TimelineClip>
   )
 }
 
@@ -403,54 +427,62 @@ function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPoint
 function FadeLines({ clip, pps }: { clip: Clip; pps: number }) {
   if (!clip.fadeIn && !clip.fadeOut) return null
   const width = clip.duration * pps
+  const shape = "fill-[color-mix(in_oklab,var(--timeline-ink)_12%,transparent)] stroke-[color-mix(in_oklab,var(--timeline-ink)_45%,transparent)]"
   return (
-    <svg className="pointer-events-none absolute inset-0 z-[5] h-full w-full" viewBox={`0 0 ${Math.max(1, width)} 100`} preserveAspectRatio="none" aria-hidden="true">
-      {clip.fadeIn > 0 && <path d={`M0 100 L${clip.fadeIn * pps} 0 L0 0 Z`} className="fill-background/45 stroke-foreground/50" vectorEffect="non-scaling-stroke" />}
-      {clip.fadeOut > 0 && <path d={`M${width} 100 L${width - clip.fadeOut * pps} 0 L${width} 0 Z`} className="fill-background/45 stroke-foreground/50" vectorEffect="non-scaling-stroke" />}
+    <svg className="pointer-events-none absolute inset-0 z-[7] h-full w-full" viewBox={`0 0 ${Math.max(1, width)} 100`} preserveAspectRatio="none" aria-hidden="true">
+      {clip.fadeIn > 0 && <path d={`M0 100 L${clip.fadeIn * pps} 0 L0 0 Z`} className={shape} vectorEffect="non-scaling-stroke" />}
+      {clip.fadeOut > 0 && <path d={`M${width} 100 L${width - clip.fadeOut * pps} 0 L${width} 0 Z`} className={shape} vectorEffect="non-scaling-stroke" />}
     </svg>
   )
 }
 
 /**
  * One track's waveforms, drawn on a canvas the size of the visible part of the lane (whatever the zoom), from each
- * recording's peaks. Heights follow clip gain and track volume, so level changes show.
+ * recording's peaks: a smooth shape standing on each clip's bottom edge. Heights follow clip gain and track volume,
+ * so level changes show.
  */
 function LaneWaveform({ doc, track, media, pps, left, width, row }: { doc: PodcastDocument; track: Track; media: Record<string, MediaState>; pps: number; left: number; width: number; row: number }) {
   const canvas = React.useRef<HTMLCanvasElement>(null)
-  const colour = React.useRef<HTMLSpanElement>(null)
+  // The lane's visible part, from its own left edge (the gutter before time zero can be on screen).
+  const from = Math.max(0, left)
+  const span = Math.max(1, width - (from - left))
   React.useEffect(() => {
     const element = canvas.current
     if (!element) return
     const ratio = window.devicePixelRatio || 1
     const height = row - 12
-    element.width = Math.round(width * ratio)
+    element.width = Math.round(span * ratio)
     element.height = Math.round(height * ratio)
     const context = element.getContext("2d")
     if (!context) return
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    context.clearRect(0, 0, width, height)
-    context.fillStyle = colour.current ? getComputedStyle(colour.current).color : "#888"
-    const middle = height / 2 + 4
-    const scale = (height / 2 - 8) * dbToGain(track.volume)
+    context.clearRect(0, 0, span, height)
+    const style = waveformStyle(element)
+    const volume = dbToGain(track.volume)
+    // Under the clip's name, a little more than half the clip's height on a tall row.
+    const waveHeight = height - 20
     for (const clip of clipsOn(doc, track.id)) {
       const state = media[clip.assetId]
       if (state?.status !== "ready") continue
-      const from = Math.max(0, Math.floor(clip.start * pps - left))
-      const to = Math.min(width, Math.ceil(clipEnd(clip) * pps - left))
-      const gain = dbToGain(clip.gain) * scale
-      for (let x = from; x < to; x++) {
-        const t = (x + left) / pps - clip.start + clip.offset
-        const [low, high] = peakSpan(state.analysis.peaks, PEAKS_PER_SECOND, t, t + 1 / pps)
-        const top = middle - Math.min(1.2, high * gain / scale) * scale
-        const bottom = middle - Math.max(-1.2, low * gain / scale) * scale
-        context.fillRect(x, top, 1, Math.max(1, bottom - top))
+      const clipX = clip.start * pps - from
+      const clipWidth = clip.duration * pps
+      const start = Math.max(0, Math.floor(clipX))
+      const end = Math.min(span, Math.ceil(clipX + clipWidth))
+      if (end - start < 2) continue
+      const gain = dbToGain(clip.gain) * volume
+      const levels: number[] = []
+      for (let x = start; x <= end; x += WAVE_STEP) {
+        const t = (Math.min(x, end) - clipX) / pps + clip.offset
+        const [low, high] = peakSpan(state.analysis.peaks, PEAKS_PER_SECOND, t, t + WAVE_STEP / pps)
+        levels.push(Math.max(0.03, Math.min(1, Math.max(Math.abs(low), Math.abs(high)) * gain)))
       }
+      context.save()
+      context.beginPath()
+      context.roundRect(clipX, 0, clipWidth, height, 9)
+      context.clip()
+      drawLevels(context, levels, { x: start, step: WAVE_STEP, baseline: height, height: waveHeight, style })
+      context.restore()
     }
-  }, [doc, track, media, pps, left, width, row])
-  return (
-    <>
-      <span ref={colour} className={cn("hidden", KIND_STYLE[track.kind])} aria-hidden="true" />
-      <canvas ref={canvas} className="pointer-events-none absolute top-1.5 z-[6] opacity-80" style={{ left, width, height: row - 12 }} aria-hidden="true" />
-    </>
-  )
+  }, [doc, track, media, pps, from, span, row])
+  return <canvas ref={canvas} className="pointer-events-none absolute top-1.5 z-[6]" style={{ left: from, width: span, height: row - 12 }} aria-hidden="true" />
 }
