@@ -141,7 +141,7 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
   return (
     <label className="block min-w-0">
       <span className={labelClass}>{label}</span>
-      <span className="mt-1.5 flex h-10 items-center gap-2 rounded-lg border border-border bg-background/40 px-1.5 focus-within:ring-1 focus-within:ring-ring @4xl:h-8">
+      <span className="mt-1.5 flex h-11 items-center gap-2 rounded-lg border border-border bg-background/40 px-1.5 focus-within:ring-1 focus-within:ring-ring @4xl:h-8">
         <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-8 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0 outline-none @4xl:size-6" aria-label={label} />
         <span className="font-mono text-[10px] text-muted-foreground uppercase">{value}</span>
       </span>

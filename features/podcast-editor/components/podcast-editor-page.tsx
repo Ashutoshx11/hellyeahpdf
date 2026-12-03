@@ -141,8 +141,8 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [undo, redo, togglePlay, seek, commit, playhead, selectedClip])
 
-  // 40px touch targets while the editor is stacked (phones, tablets); compact once the panels sit side by side.
-  const tool = "flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-8 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  // 40px+ touch targets (h-11: the root font size is 15px) while the editor is stacked (phones, tablets); compact once the panels sit side by side.
+  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-8 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const loading = Object.values(editor.media).filter((state) => state.status === "loading")
   const ids = React.useId()
 
@@ -218,14 +218,14 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
             <p className="flex justify-between gap-3 text-[11px]"><span className="truncate" data-testid="task-stage">{editor.task.stage}</span><span className="tabular-nums text-muted-foreground">{Math.round(editor.task.progress * 100)}%</span></p>
             <ProgressBar value={editor.task.progress} label={editor.task.label} />
           </div>
-          <button type="button" onClick={editor.task.cancel} className="h-10 shrink-0 rounded-lg border border-border px-2.5 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">Cancel</button>
+          <button type="button" onClick={editor.task.cancel} className="h-11 shrink-0 rounded-lg border border-border px-2.5 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">Cancel</button>
         </div>
       )}
 
       {editor.notice && (
         <div className={cn("flex items-start gap-2 border-b px-4 py-2 text-[11px]", editor.notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={editor.notice.error ? "alert" : "status"} data-testid="notice">
           <span className="min-w-0 flex-1">{editor.notice.text}</span>
-          <button type="button" aria-label="Dismiss" className="-my-2 flex size-10 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
+          <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
         </div>
       )}
 
@@ -247,7 +247,7 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
           <div className="flex shrink-0 flex-wrap gap-0.5 border-b border-border px-2 py-1.5" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
             {TABS.map((item) => (
               <button key={item.id} type="button" role="tab" id={`${ids}-tab-${item.id}`} aria-controls={`${ids}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}
-                className={cn("h-10 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:px-2", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("h-11 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:px-2", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {item.label}
               </button>
             ))}

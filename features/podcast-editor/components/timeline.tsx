@@ -60,7 +60,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   const [view, setView] = React.useState({ left: 0, width: 800 })
   const drag = React.useRef<Drag | null>(null)
   const narrow = view.width < 560
-  const header = narrow ? 144 : 168
+  const header = narrow ? 152 : 168
   const row = narrow ? NARROW_ROW : ROW
   const ruler = narrow ? NARROW_RULER : RULER
   const laneView = Math.max(1, view.width - header)
@@ -280,7 +280,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
           {(["voice", "music", "sfx"] as const).map((kind) => {
             const Icon = KIND_ICON[kind]
             return (
-              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 text-[10px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-10 px-3" : "h-7")}>
+              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 text-[10px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-11 px-3" : "h-7")}>
                 <Icon className="size-3" aria-hidden="true" /> {{ voice: "Voice", music: "Music", sfx: "Effects" }[kind]}
               </button>
             )
@@ -298,7 +298,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
 
 function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: { editor: PodcastEditor; track: Track; width: number; compact: boolean; onAddAudio: () => void; canRemove: boolean }) {
   const Icon = KIND_ICON[track.kind]
-  const small = cn("flex shrink-0 items-center justify-center rounded-md border text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-10" : "size-6")
+  const small = cn("flex shrink-0 items-center justify-center rounded-md border text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")
   return (
     <div
       className={cn("sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-border bg-card px-2", editor.selectedTrack === track.id && "bg-accent")}
@@ -314,10 +314,10 @@ function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: {
           key={track.name}
           onBlur={(event) => { if (event.target.value.trim() && event.target.value !== track.name) editor.commit((doc) => setTrack(doc, track.id, { name: event.target.value.trim() })) }}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-          className={cn("min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium outline-none focus:bg-background focus:ring-1 focus:ring-ring", compact && "h-10 px-1")}
+          className={cn("min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium outline-none focus:bg-background focus:ring-1 focus:ring-ring", compact && "h-11 px-1")}
         />
         {canRemove && (
-          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-10" : "p-0.5")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
+          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "p-0.5")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
             onClick={() => editor.commit((doc) => removeTrack(doc, track.id))}>
             <Trash2 className="size-3" aria-hidden="true" />
           </button>

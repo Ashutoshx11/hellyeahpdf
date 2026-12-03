@@ -149,7 +149,7 @@ const RulerTicks = React.memo(function RulerTicks({ zoom, from, to }: { zoom: nu
 })
 
 function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
-  const button = "flex size-10 shrink-0 items-center @4xl:size-5 justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
+  const button = "flex size-11 shrink-0 items-center @4xl:size-5 justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
   return (
     <div className="flex flex-col justify-center border-b border-border px-1.5" style={{ height: "var(--lane)" }} data-track-header={track.name}>
       <span className="flex min-w-0 items-center gap-1 px-0.5" title={track.name}>
@@ -329,7 +329,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const visibleFrom = pxToTime(view.left, zoom)
   const visibleTo = pxToTime(view.left + view.width, zoom)
   const kinds = { video: doc.tracks.filter((track) => track.kind === "video").length, audio: doc.tracks.filter((track) => track.kind === "audio").length }
-  const tool = "flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2 @4xl:h-7 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 @4xl:h-7 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const selectedLocked = selectedId ? findClip(doc, selectedId)?.track.locked : true
 
   return (
@@ -351,7 +351,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         </div>
       </div>
       <div className="flex min-w-0">
-        <div className="w-[176px] shrink-0 border-r border-border bg-card/60 @4xl:w-[150px]">
+        <div className="w-[184px] shrink-0 border-r border-border bg-card/60 @4xl:w-[150px]">
           <div className="border-b border-border" style={{ height: "var(--ruler)" }} />
           {doc.tracks.map((track) => (
             <TrackHeader

@@ -91,7 +91,7 @@ export function ExportDialog({ doc, media, onClose }: { doc: VideoProject; media
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Export video</h2>
-          <button type="button" className="-mr-2 flex size-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
+          <button type="button" className="-mr-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
         </div>
         <div className="mt-4 space-y-4">
           <Segmented<ExportFormat> label="Format" value={settings.format} options={(["mp4", "webm"] as const).map((format) => ({ value: format, label: `${FORMATS[format].label} (${FORMATS[format].detail})`, disabled: working, title: exportBlocker(format, caps) ?? undefined }))} onChange={(format) => change({ format })} />

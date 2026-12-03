@@ -12,7 +12,7 @@ import {
 import type { VideoEditor } from "../hooks/use-video-editor"
 import { clipLabel } from "./timeline"
 
-const field = "h-10 @4xl:h-8 w-full min-w-0 rounded-lg border border-border bg-background/50 px-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+const field = "h-11 @4xl:h-8 w-full min-w-0 rounded-lg border border-border bg-background/50 px-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 const label = "text-[10px] font-medium tracking-[0.06em] text-muted-foreground uppercase"
 
 /** A number field that edits as you type (merged into one undo step) and shows the stored value once you leave it. */
@@ -99,7 +99,7 @@ function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProje
             {SIZE_PRESETS.map((preset) => {
               const active = doc.width === preset.width && doc.height === preset.height
               return (
-                <button key={preset.id} type="button" aria-pressed={active} onClick={() => set({ width: preset.width, height: preset.height })} className={cn("min-h-10 rounded-lg border px-2 py-1.5 text-left @4xl:min-h-0 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-primary/40 bg-primary/10" : "border-border hover:bg-accent")}>
+                <button key={preset.id} type="button" aria-pressed={active} onClick={() => set({ width: preset.width, height: preset.height })} className={cn("min-h-11 rounded-lg border px-2 py-1.5 text-left @4xl:min-h-0 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-primary/40 bg-primary/10" : "border-border hover:bg-accent")}>
                   <span className="block font-medium">{preset.label}</span>
                   <span className="block text-[10px] text-muted-foreground">{preset.detail}</span>
                 </button>
@@ -110,7 +110,7 @@ function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProje
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
             <span className={label}>Background</span>
-            <input type="color" className="h-10 w-full @4xl:h-8 rounded-lg border border-border bg-background/50" value={doc.background} onChange={(event) => set({ background: event.target.value }, "background")} aria-label="Background colour" />
+            <input type="color" className="h-11 w-full @4xl:h-8 rounded-lg border border-border bg-background/50" value={doc.background} onChange={(event) => set({ background: event.target.value }, "background")} aria-label="Background colour" />
           </label>
           <label className="flex flex-col gap-1">
             <span className={label}>Frame rate</span>
@@ -160,16 +160,16 @@ function ClipSettings({ editor, doc, clip, track, index }: { editor: VideoEditor
           <div className="grid grid-cols-3 items-end gap-2">
             <label className="flex flex-col gap-1">
               <span className={label}>Colour</span>
-              <input type="color" className="h-10 w-full @4xl:h-8 rounded-lg border border-border" value={clip.color} disabled={locked} onChange={(event) => set({ color: event.target.value }, "color")} aria-label="Text colour" />
+              <input type="color" className="h-11 w-full @4xl:h-8 rounded-lg border border-border" value={clip.color} disabled={locked} onChange={(event) => set({ color: event.target.value }, "color")} aria-label="Text colour" />
             </label>
-            <label className="flex h-10 items-center gap-1.5 text-[11px] @4xl:h-8"><input type="checkbox" checked={clip.bold} disabled={locked} onChange={(event) => set({ bold: event.target.checked })} /> Bold</label>
-            <label className="flex h-10 items-center gap-1.5 text-[11px] @4xl:h-8"><input type="checkbox" checked={clip.box !== null} disabled={locked} onChange={(event) => set({ box: event.target.checked ? "#000000" : null })} aria-label="Background box" /> Box</label>
+            <label className="flex h-11 items-center gap-1.5 text-[11px] @4xl:h-8"><input type="checkbox" checked={clip.bold} disabled={locked} onChange={(event) => set({ bold: event.target.checked })} /> Bold</label>
+            <label className="flex h-11 items-center gap-1.5 text-[11px] @4xl:h-8"><input type="checkbox" checked={clip.box !== null} disabled={locked} onChange={(event) => set({ box: event.target.checked ? "#000000" : null })} aria-label="Background box" /> Box</label>
           </div>
           {clip.box !== null && (
             <div className="grid grid-cols-2 items-end gap-2">
               <label className="flex flex-col gap-1">
                 <span className={label}>Box colour</span>
-                <input type="color" className="h-10 w-full @4xl:h-8 rounded-lg border border-border" value={clip.box} disabled={locked} onChange={(event) => set({ box: event.target.value }, "box")} aria-label="Box colour" />
+                <input type="color" className="h-11 w-full @4xl:h-8 rounded-lg border border-border" value={clip.box} disabled={locked} onChange={(event) => set({ box: event.target.value }, "box")} aria-label="Box colour" />
               </label>
               <Range name="Box opacity" value={clip.boxOpacity} min={0} max={1} step={0.05} disabled={locked} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => set({ boxOpacity: value }, "box-opacity")} />
             </div>
@@ -186,7 +186,7 @@ function ClipSettings({ editor, doc, clip, track, index }: { editor: VideoEditor
             <NumberInput name="Rotation" suffix="°" value={clip.transform.rotation} min={-360} max={360} disabled={locked} onChange={(value) => set({ transform: { rotation: value } }, "rotation")} />
           </div>
           <Range name="Opacity" value={clip.transform.opacity} min={0} max={1} step={0.01} disabled={locked} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => set({ transform: { opacity: value } }, "opacity")} />
-          <button type="button" className="h-10 rounded text-[10px] text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 @4xl:h-auto" disabled={locked} onClick={() => set({ transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } })}>Reset position</button>
+          <button type="button" className="h-11 rounded text-[10px] text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 @4xl:h-auto" disabled={locked} onClick={() => set({ transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } })}>Reset position</button>
         </Group>
       )}
 

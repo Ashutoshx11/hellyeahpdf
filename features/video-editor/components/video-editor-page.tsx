@@ -208,8 +208,8 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [player, actions, undo, redo, select, exporting])
 
-  // 40px touch targets while the editor is stacked (phones, tablets); compact once the panels sit side by side.
-  const tool = "flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-8 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  // 40px+ touch targets (h-11: the root font size is 15px) while the editor is stacked (phones, tablets); compact once the panels sit side by side.
+  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-8 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const selectedClip = editor.selectedId ? findClip(doc, editor.selectedId) : null
 
   return (
@@ -245,14 +245,14 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
           <button type="button" className={tool} onClick={newProject} title="Start a new project" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
           <button type="button" className={tool} onClick={() => projectInput.current?.click()} disabled={busy} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
           <button type="button" className={tool} onClick={() => void saveProject()} disabled={busy} title={`Save as a project file (${PROJECT_EXTENSION}) with its media`} aria-label="Save project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Save project</span></button>
-          <ActionButton size="sm" className="ml-1" contentClassName="h-10 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
+          <ActionButton size="sm" className="ml-1" contentClassName="h-11 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
         </div>
       </div>
 
       {notice && (
         <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.error ? "alert" : "status"} data-testid="editor-notice">
           <span className="min-w-0 flex-1">{notice.text}</span>
-          <button type="button" aria-label="Dismiss" className="-my-2 flex size-10 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => { setNotice(null); editor.dismissRestoreError() }}><X className="size-3" aria-hidden="true" /></button>
+          <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => { setNotice(null); editor.dismissRestoreError() }}><X className="size-3" aria-hidden="true" /></button>
         </div>
       )}
 
