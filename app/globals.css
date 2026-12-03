@@ -612,3 +612,44 @@
 .workflow-flow .react-flow__handle.invalid {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-fail) 40%, transparent);
 }
+
+/* Studio editor sliders (components/studio-editor/kit.tsx): a thin track filled to the value and a white knob,
+   as in Screenshot Studio's panels. --fill is set inline from the value. */
+.studio-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--foreground) var(--fill, 0%), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill, 0%));
+}
+.studio-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.studio-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--foreground);
+}
+.studio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid color-mix(in oklab, #000 18%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transition: transform 120ms;
+}
+.studio-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid color-mix(in oklab, #000 18%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.studio-range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.studio-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
+.studio-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
+.studio-range:disabled { cursor: default; }
