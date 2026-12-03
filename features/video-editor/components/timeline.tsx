@@ -218,7 +218,7 @@ function LaneHeader({ name, hue, children, testName }: { name: string; hue: stri
   )
 }
 
-const laneButton = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground @4xl:size-6"
+const laneButton = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground @4xl:size-6"
 
 function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
   return (
