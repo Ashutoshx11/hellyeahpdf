@@ -34,7 +34,12 @@ export function ExportDialog({ doc, media, onClose }: { doc: VideoProject; media
     return () => { live = false; abort.current?.abort() }
   }, [])
 
-  React.useEffect(() => { dialog.current?.focus() }, [])
+  // Focus moves into the dialog, and back to what opened it (the Export button) when it closes.
+  React.useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog.current?.focus()
+    return () => opener?.focus({ preventScroll: true })
+  }, [])
 
   const summary = describeExport(doc, settings)
   const blocker = exportBlocker(settings.format, caps)
@@ -70,12 +75,23 @@ export function ExportDialog({ doc, media, onClose }: { doc: VideoProject; media
         aria-modal="true"
         aria-label="Export video"
         tabIndex={-1}
-        onKeyDown={(event) => { if (event.key === "Escape" && !working) { event.stopPropagation(); onClose() } }}
-        className="w-full max-w-md rounded-t-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:rounded-2xl"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !working) { event.stopPropagation(); onClose() }
+          // Tab stays inside the dialog while it's open.
+          if (event.key === "Tab") {
+            const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input:not(:disabled), select:not(:disabled)")]
+            if (!items.length) return
+            const first = items[0]
+            const last = items[items.length - 1]
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last.focus() }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+          }
+        }}
+        className="max-h-[100svh] w-full max-w-md overflow-y-auto rounded-t-2xl [&_fieldset_button]:min-h-11 @4xl:[&_fieldset_button]:min-h-9 border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:rounded-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Export video</h2>
-          <button type="button" className="rounded-lg p-1 text-muted-foreground hover:bg-accent disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
+          <button type="button" className="-mr-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
         </div>
         <div className="mt-4 space-y-4">
           <Segmented<ExportFormat> label="Format" value={settings.format} options={(["mp4", "webm"] as const).map((format) => ({ value: format, label: `${FORMATS[format].label} (${FORMATS[format].detail})`, disabled: working, title: exportBlocker(format, caps) ?? undefined }))} onChange={(format) => change({ format })} />

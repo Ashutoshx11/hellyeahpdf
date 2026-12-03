@@ -511,3 +511,80 @@ test("fits a phone screen: the timeline scrolls inside itself and the tools are 
     await expect(page.getByRole("button", { name: "Export MP3" })).toBeInViewport()
   })
 })
+
+/** The page's sideways overflow, and any on-screen button or field under 40 px on a side. */
+async function layoutProblems(page: Page) {
+  return page.evaluate(() => {
+    const small = [...document.querySelectorAll<HTMLElement>("main button, main select, main input:not([type=file]):not([type=checkbox]):not([type=range])")]
+      .filter((element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && (box.width < 40 || box.height < 40) })
+      .map((element) => `${element.getAttribute("aria-label") ?? element.textContent?.trim()} ${Math.round(element.getBoundingClientRect().width)}×${Math.round(element.getBoundingClientRect().height)}`)
+    return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, small }
+  })
+}
+
+for (const [width, height, theme] of [[390, 844, "dark"], [768, 1024, "light"]] as const) {
+  test(`fits a ${width} px screen (${theme}): no sideways scroll, 40 px controls, and every track can still be removed`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme)
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await addAudio(page, "Host", [wavFile("talk.wav", [{ seconds: 20, amplitude: 0.2 }])])
+    await ready(page)
+    expect(await layoutProblems(page)).toEqual({ overflow: 0, small: [] })
+    for (const name of ["Episode", "Chapters", "Export"]) {
+      await tab(page, name)
+      expect(await layoutProblems(page)).toEqual({ overflow: 0, small: [] })
+    }
+    await expect(page.getByRole("button", { name: "Remove Music track" })).toBeVisible()
+    await page.getByRole("button", { name: "Remove Music track" }).click()
+    await expect(lane(page, "Music")).toHaveCount(0)
+  })
+}
+
+test("keyboard: arrow keys move between panel tabs, the ruler is a playhead slider, shortcuts wait while typing", async ({ page }) => {
+  await open(page)
+  await addAudio(page, "Host", [wavFile("talk.wav", [{ seconds: 12, amplitude: 0.2 }])])
+  await ready(page)
+  const playhead = () => page.getByTestId("playhead").getAttribute("data-time")
+
+  // Tabs: one tab stop; arrows (and Home, End) choose a panel and leave the playhead alone.
+  const clipTab = page.getByRole("tab", { name: "Clip", exact: true })
+  await clipTab.click()
+  await page.keyboard.press("ArrowRight")
+  await expect(page.getByRole("tab", { name: "Episode", exact: true })).toBeFocused()
+  await expect(page.getByRole("tab", { name: "Episode", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Episode")
+  await page.keyboard.press("End")
+  await expect(page.getByRole("tab", { name: "Audiogram", exact: true })).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(clipTab).toBeFocused()
+  expect(await playhead()).toBe("0.000")
+  expect(await page.getByRole("tab").evaluateAll((tabs) => tabs.filter((item) => item.tabIndex === 0).length)).toBe(1)
+
+  // The ruler: arrows step a second (Shift: 5), Home and End jump.
+  const slider = page.getByRole("slider", { name: "Playhead" })
+  await slider.focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(slider).toHaveAttribute("aria-valuenow", "1")
+  await page.keyboard.press("Shift+ArrowRight")
+  await expect(slider).toHaveAttribute("aria-valuenow", "6")
+  await page.keyboard.press("End")
+  await expect(slider).toHaveAttribute("aria-valuenow", "12")
+  await page.keyboard.press("Home")
+  await expect(slider).toHaveAttribute("aria-valuenow", "0")
+  expect(await slider.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none")
+
+  // Typing a track name: S and the arrows stay in the field.
+  await page.keyboard.press("ArrowRight")
+  const name = page.getByRole("textbox", { name: "Track name: Guest" })
+  await name.click()
+  await name.press("End")
+  await name.press("s")
+  await name.press("ArrowLeft")
+  await expect(clipsOn(page, "Host")).toHaveCount(1)
+  expect(await playhead()).toBe("1.000")
+  await name.press("Enter")
+  await expect(page.getByRole("textbox", { name: "Track name: Guests" })).toBeVisible()
+
+  // Icon-only buttons all have names.
+  expect(await page.locator("main button").evaluateAll((buttons) => buttons.filter((button) => !(button.getAttribute("aria-label") || button.textContent?.trim())).length)).toBe(0)
+})
