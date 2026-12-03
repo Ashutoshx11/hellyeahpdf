@@ -4,11 +4,12 @@
 
 ## What it does
 
-- **Canvas.** Start from a size preset (1080 × 1080, 1080 × 1350, 1920 × 1080, 1080 × 1920, A4 at 300 DPI), a custom width and height, or an image (the design takes the image's size). Zoom with the buttons (Fit, 100 %, in, out), Ctrl or ⌘ + wheel, a trackpad pinch or a two-finger pinch on touch screens. Pan by dragging empty space, holding Space and dragging, the middle mouse button or the wheel. The background is transparent (shown as a checkerboard) or a solid colour.
+- **Canvas.** Start from a size preset (1080 × 1080, 1080 × 1350, 1920 × 1080, 1080 × 1920, A4 at 300 DPI), a custom width and height, or an image (the design takes the image's size). Zoom with the buttons (Fit, 100 %, in, out), Ctrl or ⌘ + wheel, a trackpad pinch or a two-finger pinch on touch screens. Pan by holding Space and dragging, the middle mouse button, the wheel, or (on touch screens) dragging empty space. The background is transparent (shown as a checkerboard) or a solid colour.
 - **Layers.** Image, text (font, size, weight, colour, alignment, line height) and shapes (rectangle, ellipse, line, with fill, stroke and corner radius). In the layer list you can reorder by dragging the grip or with Alt + ↑/↓, show or hide, lock, rename (double-click or F2), duplicate and delete. Each layer has an opacity and a blend mode (normal, multiply, screen, overlay, darken, lighten).
 - **Transform.** Click to select, drag to move, drag the handles to scale (Shift keeps the aspect ratio), drag the round handle to rotate (Shift snaps to 15°), and flip horizontally or vertically. Moving snaps to the canvas edges and centre (hold Alt to stop it). With the canvas focused, the arrow keys nudge by 1 px (Shift: 10 px), Delete or Backspace removes the selected layer (unless it's locked), Ctrl + D duplicates it, Enter edits a text layer's text and Escape deselects.
+- **Selecting several layers.** Shift-click layers on the canvas, or Shift-, Ctrl- or ⌘-click them in the layer list, to add or take out one at a time. With a mouse, drag across empty space to draw a marquee: it selects every visible, unlocked layer it touches (hold Shift to add to what's selected). Ctrl + A selects every visible, unlocked layer. Together they move (drag any of them, or the arrow keys), scale from the four corners of the box around them (keeping their proportions: text grows its font, lines keep their thickness), are duplicated (Ctrl + D) and deleted (Delete). **Align** lines up left, right or top or bottom edges or centres, to the box around the selection, or to the canvas when one layer is selected. **Distribute** (three or more) keeps the outer two and spaces the rest with equal gaps. Locked layers can be selected but never move, scale or get deleted. Turned layers align by the box around them.
 - **Crop.** Image layers crop without losing anything: the whole image is kept and the layer shows a part of it. Press **Crop on canvas** in the layer's settings (or double-click the image) to see the whole image with the cut-away part dimmed, then drag the eight handles (Shift keeps the shape on the corners) or drag inside to move the crop. Enter, Escape or a click outside finishes. The crop can also be typed in the image's own pixels (left, top, width, height), and **Reset crop** shows the whole image again. The part that stays keeps its place on the canvas, at the layer's size, rotation and flips. Each change is one undo step.
-- **Canvas size.** **Crop canvas to selection** cuts the canvas to the selected layer's bounds, and **Fit canvas to layers** sizes it around every visible layer. Both round outwards to whole pixels and move every layer by the same whole number of pixels, so nothing is resampled.
+- **Canvas size.** **Crop canvas to selection** cuts the canvas to the bounds of the selected layers, and **Fit canvas to layers** sizes it around every visible layer. Both round outwards to whole pixels and move every layer by the same whole number of pixels, so nothing is resampled.
 - **Image adjustments** per image layer: brightness, contrast, saturation, hue, blur and grayscale.
 - **Undo and redo** with Ctrl + Z and Ctrl + Shift + Z (or Ctrl + Y), up to 100 steps. A slider drag or a run of arrow-key nudges counts as one step. While you type in a field, Ctrl + Z undoes the typing instead.
 - **Export** as PNG, JPG or WebP at 1× or 2×, with a quality setting for JPG and WebP. WebP is offered only where the browser can encode it.
@@ -27,6 +28,7 @@ The code is in `features/image-editor/`.
 | Undo and redo stack, merging bursts of edits (shared with the Video and Podcast editors) | [`lib/editing/history.ts`](../lib/editing/history.ts) |
 | Transform maths: layer frames, handles, scaling, rotation, snapping, hit testing, zoom and pan | `model/transform.ts` |
 | Crop maths: the uncropped frame, crop handles and moves, cropping and fitting the canvas | `model/crop.ts` |
+| Several layers: marquee hits, moving, scaling, duplicating, deleting, aligning and distributing together | `model/selection.ts` |
 | Text wrapping and the font list | `model/text.ts` |
 | Adjustments as canvas filters, plus a pixel fallback | `model/filters.ts` |
 | Reading and checking projects, the `.hyimage` format | `model/project.ts` |
@@ -84,17 +86,18 @@ Opening a project checks every field. A crop is rounded to whole pixels and kept
 
 ## Tests
 
-- `npm test` runs `tests/features/image-editor/model.test.ts`: layer operations, reordering, undo and redo, transform maths, snapping, view maths, text wrapping, adjustments, export sizes, project round trips and rejecting damaged projects. `crop.test.ts` covers the crop maths (turned and flipped layers keep the kept part in place), handles, moving a crop, cropping and fitting the canvas, undo, and opening version 1 projects.
-- `tests/browser/image-editor.spec.ts` (Playwright) checks four things:
+- `npm test` runs `tests/features/image-editor/model.test.ts`: layer operations, reordering, undo and redo, transform maths, snapping, view maths, text wrapping, adjustments, export sizes, project round trips and rejecting damaged projects. `selection.test.ts` covers marquee hits and group moves, scaling, duplicates, deletes, alignment and distribution. `crop.test.ts` covers the crop maths (turned and flipped layers keep the kept part in place), handles, moving a crop, cropping and fitting the canvas, undo, and opening version 1 projects.
+- `tests/browser/image-editor.spec.ts` (Playwright) checks five things:
   - A design built from a generated image, text and shapes can be reordered (by drag and by keyboard), hidden, faded and blended, then undone and redone. The PNG (1× and 2×), JPG and WebP exports are checked pixel by pixel against the expected colours and the canvas on screen. A reload restores the design from autosave.
   - Starting from an image works, and layers can be moved, scaled with Shift and nudged. Delete only acts on the canvas, never in a text field. A `.hyimage` file saves and reopens, and a broken one is refused. Ctrl + K still opens search.
   - With 20 layers over a 4000 × 3000 photo, dragging has no frame longer than 250 ms. Grayscale looks the same on screen and in the full-size export.
+  - Layers picked with a marquee, Shift-click on the canvas and in the list move, nudge, scale, align, distribute, duplicate and delete together, with undo; locked ones stay. The canvas crops to the selection.
   - An image is cropped by typing and with a handle, the canvas is cropped to it and every exported pixel is checked. Undo and redo step through it, and a `.hyimage` save and reopen keeps the crop (format 2). Fit canvas to layers grows the canvas.
 
 ## Known limits
 
 - Text is edited in the side panel. Double-clicking a text layer or pressing Enter jumps to that field. There is no typing directly on the canvas.
-- One layer is selected at a time. There is no multi-select, grouping, alignment between layers or marquee selection.
+- Selections aren't groups: there's no grouping that's saved with the design. A selection of several layers scales only from its corners, keeping its proportions, and can't be rotated as one.
 - Only image layers crop, and only to rectangles. There are no masks, brushes, erasers or filters beyond the six adjustments.
 - Lines are straight segments. To change their angle, rotate them.
 - Only the six blend modes above are offered.

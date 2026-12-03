@@ -497,3 +497,113 @@ test("crop an image layer without losing it, crop the canvas to it, export exact
   await page.getByRole("button", { name: "Fit canvas to layers" }).click()
   await expect(page.getByTestId("document-summary")).toHaveText("quarters · 290 × 100")
 })
+
+test("select several layers with a marquee and Shift-click, then move, scale, align, distribute, duplicate and delete them together", async ({ page }) => {
+  await createDocument(page, 400, 300)
+  const field = (label: string) => properties(page).getByLabel(label, { exact: true })
+  // Three 50 × 50 rectangles at (20, 20), (150, 100) and (300, 40).
+  for (const [x, y] of [[20, 20], [150, 100], [300, 40]]) {
+    await page.getByRole("button", { name: "Rectangle", exact: true }).click()
+    await field("Width").fill("50")
+    await field("Height").fill("50")
+    await field("X").fill(String(x))
+    await field("Y").fill(String(y))
+  }
+  expect(await layerNames(page)).toEqual(["Rectangle 3", "Rectangle 2", "Rectangle"])
+
+  const canvas = page.locator('[data-testid="editor-canvas"] canvas')
+  const box = (await page.getByTestId("editor-canvas").boundingBox())!
+  const zoom = Number(await canvas.getAttribute("data-zoom"))
+  const panX = Number(await canvas.getAttribute("data-pan-x"))
+  const panY = Number(await canvas.getAttribute("data-pan-y"))
+  const screen = (x: number, y: number) => ({ x: box.x + panX + x * zoom, y: box.y + panY + y * zoom })
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 8 })
+    await page.mouse.up()
+  }
+  const selectionBox = page.getByTestId("selection-box")
+  const numbers = async () => (await selectionBox.innerText()).match(/-?\d+/g)!.map(Number)
+
+  // A marquee over the first two; then Shift-click adds the third.
+  await drag(screen(5, 5), screen(220, 170))
+  await expect(page.getByTestId("selection-properties")).toContainText("2 layers selected")
+  await expect(page.locator('li[data-layer-name] [aria-current="true"]')).toHaveCount(2)
+  await page.keyboard.down("Shift")
+  await page.mouse.click(screen(325, 65).x, screen(325, 65).y)
+  await page.keyboard.up("Shift")
+  await expect(page.getByTestId("selection-properties")).toContainText("3 layers selected")
+  await expect(selectionBox).toHaveText("330 × 130 px at 20, 20")
+  // Shift-click in the list takes one out and puts it back.
+  await row(page, "Rectangle 2").getByRole("button", { name: /^Rectangle 2,/ }).click({ modifiers: ["Shift"] })
+  await expect(page.getByTestId("selection-properties")).toContainText("2 layers selected")
+  await row(page, "Rectangle 2").getByRole("button", { name: /^Rectangle 2,/ }).click({ modifiers: ["Shift"] })
+  await expect(page.getByTestId("selection-properties")).toContainText("3 layers selected")
+
+  // Drag one of them: all three move by the same amount.
+  await drag(screen(175, 125), screen(205, 140))
+  await expect(selectionBox).toHaveText("330 × 130 px at 50, 35")
+  await expect.poll(() => previewPixel(page, [75, 60])).toEqual([59, 130, 246])
+  // Arrow keys nudge them all.
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowRight")
+  await expect(selectionBox).toHaveText("330 × 130 px at 50, 35")
+
+  // Scale from the south-east corner to half size: the north-west corner stays.
+  const handle = (await page.locator('[data-group-handle="se"]').boundingBox())!
+  await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, screen(50 + 165, 35 + 65))
+  const [w, h, x, y] = await numbers()
+  expect(Math.abs(w - 165)).toBeLessThanOrEqual(1)
+  expect(Math.abs(h - 65)).toBeLessThanOrEqual(1)
+  expect([x, y]).toEqual([50, 35])
+  await page.keyboard.press("Control+z")
+  await expect(selectionBox).toHaveText("330 × 130 px at 50, 35")
+
+  // Align their left edges, then undo.
+  await page.getByTestId("selection-properties").getByRole("button", { name: "Align left edges" }).click()
+  await expect(selectionBox).toHaveText("50 × 130 px at 50, 35")
+  await page.keyboard.press("Control+z")
+  await expect(selectionBox).toHaveText("330 × 130 px at 50, 35")
+  await page.getByTestId("selection-properties").getByRole("button", { name: "Align top edges" }).click()
+  await expect(selectionBox).toHaveText("330 × 50 px at 50, 35")
+  await page.keyboard.press("Control+z")
+
+  // Distribute across: the outer two stay; the gaps (80 and 100) become 90 each.
+  await page.getByTestId("selection-properties").getByRole("button", { name: "Distribute across" }).click()
+  await row(page, "Rectangle 2").getByRole("button", { name: /^Rectangle 2,/ }).click()
+  await expect(field("X")).toHaveValue("190")
+  await expect(field("Y")).toHaveValue("115")
+
+  // Ctrl + A selects every layer; Ctrl + D duplicates them all, and the copies are selected; Delete removes them.
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("Control+a")
+  await expect(page.getByTestId("selection-properties")).toContainText("3 layers selected")
+  await page.keyboard.press("Control+d")
+  expect(await layerNames(page)).toHaveLength(6)
+  await expect(page.getByTestId("selection-properties")).toContainText("3 layers selected")
+  await expect(selectionBox).toHaveText("330 × 130 px at 70, 55")
+  await page.keyboard.press("Delete")
+  expect(await layerNames(page)).toEqual(["Rectangle 3", "Rectangle 2", "Rectangle"])
+
+  // A locked layer is selected but stays put, and isn't deleted.
+  await row(page, "Rectangle").getByRole("button", { name: "Lock Rectangle" }).click()
+  await page.getByTestId("editor-canvas").focus()
+  await drag(screen(5, 5), screen(395, 295))
+  await expect(page.getByTestId("selection-properties")).toContainText("2 layers selected")
+  await row(page, "Rectangle").getByRole("button", { name: /^Rectangle,/ }).click({ modifiers: ["Shift"] })
+  await expect(page.getByTestId("selection-properties")).toContainText("1 locked (they stay put)")
+  await page.getByTestId("editor-canvas").focus()
+  await page.keyboard.press("Delete")
+  expect(await layerNames(page)).toEqual(["Rectangle"])
+  await page.keyboard.press("Control+z")
+  expect(await layerNames(page)).toEqual(["Rectangle 3", "Rectangle 2", "Rectangle"])
+
+  // The canvas crops to the whole selection.
+  await page.getByTestId("editor-canvas").focus()
+  await drag(screen(5, 5), screen(395, 295))
+  await row(page, "Rectangle").getByRole("button", { name: /^Rectangle,/ }).click({ modifiers: ["Shift"] })
+  await page.getByRole("button", { name: "Crop canvas to selection" }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 330 × 130")
+})

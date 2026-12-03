@@ -259,7 +259,7 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
         <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <div className="flex items-center gap-0.5" role="group" aria-label="Canvas size">
-          <button type="button" className={tool} onClick={() => editor.selected && fitCanvas([editor.selected.id])} disabled={!editor.selected} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layer"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Crop to selection</span></button>
+          <button type="button" className={tool} onClick={() => editor.selectedIds.length && fitCanvas(editor.selectedIds)} disabled={!editor.selectedIds.length} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layers"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Crop to selection</span></button>
           <button type="button" className={tool} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Fit to layers</span></button>
         </div>
         <div className="ml-auto flex items-center gap-0.5">
