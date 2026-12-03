@@ -108,6 +108,21 @@ test("a caption style is drawn the same in the preview and the exported MP4, wor
   const white = row.filter(([r, g, b]) => r > 200 && g > 200 && b > 200).length
   expect(green, "highlighted word").toBeGreaterThan(5)
   expect(white, "other words").toBeGreaterThan(5)
+
+  // A custom position, dragged on the preview: the box leaves the top and lands where it was dropped.
+  await dialog.getByRole("button", { name: "Close export" }).click()
+  await page.getByTestId("caption-look").getByRole("button", { name: "Custom" }).click()
+  const handle = page.getByTestId("caption-handle")
+  await expect(handle).toBeVisible()
+  const canvas = (await page.getByTestId("preview-canvas").boundingBox())!
+  const from = (await handle.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.45, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => near(await previewPixel(page, 0.5, 48 / 720), [255, 0, 255])).toBe(false)
+  const column = await Promise.all(Array.from({ length: 25 }, (_, index) => previewPixel(page, 0.5, 0.4 + index * 0.01)))
+  expect(column.some((pixel) => near(pixel, [255, 0, 255]))).toBe(true)
 })
 
 test("a speed ramp makes the export as long as the maths says, and the sound keeps its pitch", async ({ page }) => {

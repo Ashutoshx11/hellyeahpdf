@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { Keyboard, RotateCcw, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -51,8 +52,9 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const changed = (action: ShortcutAction) => !bindingsEqual(config[action], DEFAULT_SHORTCUTS[action])
   const anyChanged = Object.keys(DEFAULT_SHORTCUTS).some((action) => changed(action as ShortcutAction))
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+  // On document.body, so the workspace's floating controls can't sit on top of it.
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div
         ref={dialog}
         role="dialog"
@@ -119,6 +121,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className={softButton} onClick={onClose}>Done</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

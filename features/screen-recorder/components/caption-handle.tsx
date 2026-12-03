@@ -17,13 +17,15 @@ export function CaptionHandle({ editor, doc, frame }: { editor: ScreenEditor; do
   const pointer = React.useRef<number | null>(null)
   const last = React.useRef<ScreenProject | null>(null)
   if (!doc.style.captions.burn || !doc.transcript || look.position !== "custom") return null
+  const lift = look.fontSize * 0.9 + 16 / Math.max(1, frame.height)
 
   const move = (event: React.PointerEvent<HTMLElement>) => {
     const stage = event.currentTarget.closest("[data-testid=stage]")
     if (!stage) return
     const rect = stage.getBoundingClientRect()
     const x = round(Math.min(1, Math.max(0, (event.clientX - rect.left - frame.left) / frame.width)))
-    const y = round(Math.min(1, Math.max(0, (event.clientY - rect.top - frame.top) / frame.height)))
+    // The handle sits `lift` above the captions' middle, so the pointer is that far above where they go.
+    const y = round(Math.min(1, Math.max(0, (event.clientY - rect.top - frame.top) / frame.height + lift)))
     const base = editor.present ?? doc
     const next = { ...captionLook(base), x, y }
     last.current = { ...base, style: { ...base.style, captions: { ...base.style.captions, look: next, style: legacyCaptionStyle(next) } } }
@@ -40,7 +42,8 @@ export function CaptionHandle({ editor, doc, frame }: { editor: ScreenEditor; do
     <button
       type="button"
       className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none items-center gap-1 rounded-full border border-white/90 bg-black/60 px-2 text-[10px] font-semibold text-white shadow-[0_1px_6px_rgba(0,0,0,0.4)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      style={{ left: frame.left + look.x * frame.width, top: frame.top + look.y * frame.height }}
+      // Just above the caption block's middle line, so it doesn't hide the words.
+      style={{ left: frame.left + look.x * frame.width, top: Math.max(14, frame.top + (look.y - lift) * frame.height) }}
       aria-label="Captions position: drag, or use the arrow keys"
       data-testid="caption-handle"
       onPointerDown={(event) => {
