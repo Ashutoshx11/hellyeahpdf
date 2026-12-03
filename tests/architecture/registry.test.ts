@@ -271,3 +271,16 @@ test("the old product name is gone from what people see", () => {
     assert.ok(!readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").includes("Hell Yeah PDF"), file)
   }
 })
+
+test("search prefers the studio you're in on a tie, and changes nothing outside a studio", () => {
+  const ids = (prefer?: Parameters<typeof searchTools>[2]) => searchTools("image", undefined, prefer).map((tool) => tool.id)
+  assert.equal(ids()[0], "images-to-pdf", "no studio: registry order, as before")
+  assert.equal(ids(null)[0], "images-to-pdf")
+  const inImage = ids("image")
+  assert.equal(studioTools("image").some((tool) => tool.id === inImage[0]), true, `${inImage[0]} is an Image Studio tool`)
+  assert.ok(inImage.indexOf("images-to-pdf") > inImage.indexOf("image-to-svg"), "Images to PDF comes after the tied Image Studio tools")
+  // A better match still wins: the bonus only breaks ties.
+  assert.equal(searchTools("merge pdf", undefined, "video")[0].id, "merge-pdfs")
+  assert.equal(searchTools("compress", undefined, "video")[0].id, "compress-video")
+  assert.equal(searchTools("compress", undefined, "audio")[0].id, "compress-audio")
+})

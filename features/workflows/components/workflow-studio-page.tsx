@@ -9,7 +9,7 @@ import { RegistryIcon } from "@/components/registry/registry-icon"
 import { ToolCard } from "@/components/registry/tool-card"
 import { ActionButton } from "@/components/ui/action-button"
 import { PageContainer, PageHeader, SectionHeading, toolGridClassName } from "@/components/workspace/page-layout"
-import { categories, getStudio, studioTools } from "@/lib/registry"
+import { categories, getStudio, studioTools, type StudioId } from "@/lib/registry"
 import { BUILDER_PATH, builderLinks, NODE_CATALOG, TEMPLATES } from "@/lib/workflow/catalog"
 import { readStore, subscribeToWorkflows, summarizeSaved, WORKFLOW_KEYS, workflowsSnapshot, writeStore, type SavedSummary } from "@/lib/workflow/library"
 
@@ -23,6 +23,13 @@ const withoutId = (raw: string | null, id: string) => {
   } catch {
     return "[]"
   }
+}
+
+/** A template's card art: a document for ones that work on PDFs, photos for image-only ones, a flow otherwise. */
+function templateStudio(template: (typeof TEMPLATES)[number]): StudioId {
+  const outputs = template.nodes.map((node) => NODE_CATALOG[node.kind].output)
+  if (outputs.includes("pdf")) return "pdf"
+  return outputs.every((output) => output === "image" || output === null) ? "image" : "workflow"
 }
 
 const sourceNote: Record<SavedSummary["source"], string> = { graph: "Workflow", list: "From the earlier list builder", scan: "Scan recipe" }
@@ -178,7 +185,7 @@ export function WorkflowStudioPage() {
           <ul className={toolGridClassName}>
             {TEMPLATES.map((template) => (
               <li key={template.id}>
-                <ToolCard name={template.name} description={template.description} icon={NODE_CATALOG[template.nodes[1].kind].icon} href={builderLinks.template(template.id)} />
+                <ToolCard name={template.name} description={template.description} icon={NODE_CATALOG[template.nodes[1].kind].icon} studio={templateStudio(template)} href={builderLinks.template(template.id)} />
               </li>
             ))}
           </ul>
