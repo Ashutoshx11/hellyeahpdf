@@ -143,8 +143,8 @@ const ZoomBlock = React.memo(function ZoomBlock({ region, zoom, selected, onPoin
       onPointerDown={(event) => onPointerDown(event, region, "move")}
       className="flex items-center"
     >
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--background)_55%,transparent),transparent)]" style={{ width: ramp(region.easeIn) }} />
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 bg-[linear-gradient(270deg,color-mix(in_oklab,var(--background)_55%,transparent),transparent)]" style={{ width: ramp(region.easeOut) }} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeIn) }} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 bg-[linear-gradient(270deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeOut) }} />
       <ClipLabel className="flex items-center gap-1"><ZoomIn className="size-3 shrink-0" aria-hidden="true" />{label}</ClipLabel>
       {width > 18 && (
         <>
@@ -466,7 +466,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
               role="group"
               aria-label="Zoom lane"
               title="Double-click to add a zoom region"
-              className="[&>span:first-child]:bg-[color-mix(in_oklab,var(--timeline-coral)_10%,var(--timeline-lane))]"
+              className="[&>span:first-child]:bg-[color-mix(in_oklab,var(--timeline-coral)_7%,var(--timeline-lane))]"
               onPointerDown={(event) => {
                 if (event.target !== event.currentTarget || event.button !== 0) return
                 select(null)

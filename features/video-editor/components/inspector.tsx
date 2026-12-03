@@ -87,7 +87,7 @@ function Segmented<T extends string>({ name, value, options, onChange, disabled 
   return (
     <fieldset className="flex min-w-0 flex-col gap-1">
       <legend className={cn(label, "mb-1")}>{name}</legend>
-      <div className="grid grid-cols-4 gap-0.5 rounded-lg border border-border bg-background/50 p-0.5" role="group" aria-label={name}>
+      <div className="grid grid-cols-4 gap-0.5 rounded-lg border border-border bg-background/50 p-0.5">
         {options.map((option) => (
           <button
             key={option.value}
