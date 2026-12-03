@@ -63,3 +63,5 @@ export const RemoveSilencePage = dynamic(() => import("@/features/audio-tools/co
 export const VideoEditorPage = dynamic(() => import("@/features/video-editor/components/video-editor-page").then((m) => m.VideoEditorPage))
 export const ScreenRecorderPage = dynamic(() => import("@/features/screen-recorder/components/screen-recorder-page").then((m) => m.ScreenRecorderPage))
 export const PodcastEditorPage = dynamic(() => import("@/features/podcast-editor/components/podcast-editor-page").then((m) => m.PodcastEditorPage))
+export const LaunchVideoPage = dynamic(() => import("@/features/product-video/components/launch-video-page").then((m) => m.LaunchVideoPage))
+export const AnimatedTypographyPage = dynamic(() => import("@/features/product-video/components/animated-typography-page").then((m) => m.AnimatedTypographyPage))
