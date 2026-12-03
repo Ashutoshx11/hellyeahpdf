@@ -173,6 +173,15 @@ test("reordering takes keeps each take's zoom with it, and a crossfade blends th
   await page.keyboard.press("Control+z")
   await expect(zoom).toHaveAttribute("data-start", "4.000")
 
+  // The preview plays on from take A into take B.
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("Home")
+  await page.getByTestId("play").click()
+  await expect.poll(async () => Number(await page.getByTestId("preview-canvas").getAttribute("data-time")), { timeout: 15_000 }).toBeGreaterThan(3.8)
+  await page.getByTestId("play").click()
+  const pixel = await page.getByTestId("preview-canvas").evaluate((canvas: HTMLCanvasElement) => [...canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data].slice(0, 3))
+  expect(near(pixel, [0, 0, 255], 60)).toBe(true)
+
   // A 1 s crossfade into take B: halfway through it, the frame is half red and half blue.
   await page.getByTestId("clip-item").nth(1).click()
   await page.getByTestId("clip-editor").getByRole("button", { name: "Crossfade" }).click()
