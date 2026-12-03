@@ -76,7 +76,7 @@ function Field({ label, hint, required, children, className = "" }: { label: str
     <label className={`block min-w-0 ${className}`}>
       <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}{required ? " *" : ""}</span>
       {children}
-      {hint ? <span className="mt-1.5 block text-[11px] leading-4 text-muted-foreground/65">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-[11px] leading-4 text-muted-foreground">{hint}</span> : null}
     </label>
   )
 }

@@ -28,7 +28,7 @@ export function SectionHeading({ id, title, href, count, note }: { id: string; t
         {href ? <Link href={href} className="hover:text-foreground">{title}</Link> : title}
       </h2>
       <div className="h-px min-w-6 flex-1 bg-border/40" />
-      <span className="shrink-0 text-[11px] font-medium text-muted-foreground/60 tabular-nums">{note ?? `${count} ${count === 1 ? "tool" : "tools"}`}</span>
+      <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">{note ?? `${count} ${count === 1 ? "tool" : "tools"}`}</span>
     </div>
   )
 }

@@ -369,7 +369,7 @@ function LayoutPicker({ value, count, onChange, disabled }: { value: string; cou
               onClick={() => onChange(layout)}
               className={cn(
                 "relative flex flex-col items-center gap-0.5 rounded-xl border px-1 pt-1.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
-                active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground/70 hover:text-foreground",
+                active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
               )}
             >
               <LayoutIcon layout={layout} />

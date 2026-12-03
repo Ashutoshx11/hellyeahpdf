@@ -68,7 +68,7 @@ function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChil
 function ToolLink({ tool, pathname, tabbable, onNavigate }: { tool: Tool; pathname: string; tabbable: boolean; onNavigate: () => void }) {
   if (tool.status !== "available" || !tool.route) {
     return (
-      <span className="flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground/55" aria-label={`${tool.name} (planned)`}>
+      <span className="flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[12.5px] text-muted-foreground" aria-label={`${tool.name} (planned)`}>
         <RegistryIcon name={tool.icon} className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{tool.name}</span>
         <span className="text-[9.5px] tracking-wide uppercase">Planned</span>
@@ -174,7 +174,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                           <RegistryIcon name={group.category.icon} className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1 truncate text-left">{group.category.shortName ?? group.category.name}</span>
-                        <span className="text-[10px] tabular-nums text-muted-foreground/80">{group.working || "Planned"}</span>
+                        <span className="text-[10px] tabular-nums text-muted-foreground">{group.working || "Planned"}</span>
                         <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
                           <ChevronDown className={`size-3 transition-transform duration-300 ease-out motion-reduce:transition-none ${group.expanded ? "rotate-180" : ""}`} aria-hidden="true" />
                         </span>
@@ -223,7 +223,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                             <Link href={item.route} onClick={handleNavigate} className={linkClassName}>
                               <RegistryIcon name={item.icon} className="size-4 shrink-0" />
                               <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                              <span className="text-[10px] tabular-nums text-muted-foreground/80">{count || "Planned"}</span>
+                              <span className="text-[10px] tabular-nums text-muted-foreground">{count || "Planned"}</span>
                             </Link>
                           </li>
                         )

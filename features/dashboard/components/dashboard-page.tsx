@@ -316,7 +316,7 @@ export function DashboardContent() {
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
                     {isFeature && tool.tagline && (
-                      <span className="mb-2 block text-[12px] font-normal text-neutral-400 dark:text-neutral-500">
+                      <span className="mb-2 block text-[12px] font-normal text-neutral-200 dark:text-neutral-600">
                         {tool.tagline}
                       </span>
                     )}
@@ -398,7 +398,7 @@ export function DashboardContent() {
                     <div className="mb-6 flex items-center gap-3">
                       <h3 id={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`} className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{group.category}</h3>
                       <div className="h-px flex-1 bg-border/40" />
-                      <span className="text-[11px] font-medium tabular-nums text-muted-foreground/60">
+                      <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
                         {group.tools.length} {group.tools.length === 1 ? "tool" : "tools"}
                       </span>
                     </div>
