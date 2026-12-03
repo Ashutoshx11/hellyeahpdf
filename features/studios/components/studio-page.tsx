@@ -9,6 +9,15 @@ import { categories, getStudio, studioTools, type StudioId } from "@/lib/registr
 /** Studios with this many working tools or fewer show them as big featured cards rather than a sparse grid. */
 const FEATURE_AT_MOST = 2
 
+/** The "N working tools · M planned" pill beside a studio's or a category's title. */
+export function ToolCountPill({ working, planned }: { working: number; planned: number }) {
+  return (
+    <span className="w-fit shrink-0 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+      {working ? `${working} working tool${working === 1 ? "" : "s"}` : "Nothing here works yet"}{planned ? ` · ${planned} planned` : ""}
+    </span>
+  )
+}
+
 /**
  * A studio's landing page: its working tools by category, then the planned ones together under a quiet "Planned"
  * heading, as a plain list that doesn't look clickable.
@@ -29,9 +38,7 @@ export function StudioPage({ route }: { route: WorkspaceRoute }) {
   return (
     <PageContainer>
       <PageHeader eyebrow={<><RegistryIcon name={studio.icon} className="size-3.5" /> Studio</>} title={studio.name} description={studio.description}>
-        <span className="w-fit shrink-0 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          {available.length ? `${available.length} working tool${available.length === 1 ? "" : "s"}` : "Nothing here works yet"}{planned.length ? ` · ${planned.length} planned` : ""}
-        </span>
+        <ToolCountPill working={available.length} planned={planned.length} />
       </PageHeader>
 
       <div className="mt-12 space-y-14">
