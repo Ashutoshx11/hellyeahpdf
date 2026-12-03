@@ -220,7 +220,7 @@ function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; c
 }
 
 function ZoomHeader({ onAdd }: { onAdd: () => void }) {
-  const button = "flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-6 @4xl:px-1.5"
+  const button = "flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-6 @4xl:px-1.5"
   return (
     <div className="flex flex-col justify-center gap-0.5 px-2" style={{ height: "var(--lane)" }} data-track-header="Zoom">
       <span className="flex min-w-0 items-center gap-1.5 px-1">

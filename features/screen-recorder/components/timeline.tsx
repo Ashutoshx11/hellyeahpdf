@@ -311,7 +311,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     ...(hasAudio ? [{ id: "audio", label: "Audio", height: 1.25 }] : []),
   ]
 
-  const empty = (text: string) => <span className="pointer-events-none absolute inset-y-0 flex items-center text-[11px] text-muted-foreground/55" style={{ left: view.left + 12 }}>{text}</span>
+  const empty = (text: string) => <span className="pointer-events-none absolute inset-y-0 flex items-center text-[11px] text-muted-foreground" style={{ left: view.left + 12 }}>{text}</span>
 
   return (
     <div className={cn(styles.root, "flex min-h-0 flex-col border-t border-border bg-card")} data-testid="timeline">
