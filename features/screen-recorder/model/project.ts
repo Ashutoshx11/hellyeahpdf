@@ -1,0 +1,194 @@
+/**
+ * The Screen Recorder's document: the takes it was recorded from (screen, camera and microphone, each its own
+ * file so they stay editable), the edits made on the timeline (trim, cuts, speed, zooms, annotations, camera
+ * on/off) and the look of the finished frame. Plain data, no DOM: the preview, the export worker and the unit
+ * tests all read it.
+ *
+ * Every time on the timeline is in seconds of the screen recording ("source time"). Cuts and speed only change
+ * how source time maps to the finished video ("program time"); see model/timeline.ts.
+ */
+
+import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
+
+export const DOCUMENT_VERSION = 1
+export const PROJECT_FORMAT = "hellyeah-screen-recorder"
+export const PROJECT_EXTENSION = ".hyscreen"
+
+export type SourceKind = "screen" | "camera" | "mic"
+
+/** A recorded or imported media file. `offset`: seconds after the screen recording started that this one did. */
+export type Source = {
+  id: string
+  kind: SourceKind
+  name: string
+  type: string
+  size: number
+  duration: number
+  width: number
+  height: number
+  hasAudio: boolean
+  offset: number
+}
+
+export type ImageAsset = { id: string; name: string; type: string; size: number; width: number; height: number }
+
+export type Range = { id: string; start: number; end: number }
+export type SpeedRegion = Range & { speed: number }
+
+export type ZoomEasing = "smooth" | "snappy" | "linear"
+/** A zoom: `scale` (1.25–5×) on the point `x`, `y` (0–1 of the recording), easing in over `ramp` seconds before `start` and out after `end`. */
+export type ZoomRegion = Range & { scale: number; x: number; y: number; easing: ZoomEasing; ramp: number }
+
+export type TextAnimation = "none" | "fade" | "pop" | "slide" | "type"
+/** Positions are fractions of the finished frame. */
+export type TextAnnotation = Range & { kind: "text"; text: string; x: number; y: number; size: number; color: string; bold: boolean; box: boolean; animation: TextAnimation }
+export type ArrowAnnotation = Range & { kind: "arrow"; x: number; y: number; x2: number; y2: number; color: string; width: number }
+export type ImageAnnotation = Range & { kind: "image"; assetId: string; x: number; y: number; width: number }
+export type Annotation = TextAnnotation | ArrowAnnotation | ImageAnnotation
+
+export type Background =
+  | { kind: "wallpaper"; id: string }
+  | { kind: "solid"; color: string }
+  | { kind: "gradient"; from: string; to: string; angle: number }
+  | { kind: "image"; assetId: string }
+
+export type Shadow = "none" | "light" | "medium" | "strong"
+export type Aspect = "16:9" | "9:16" | "1:1" | "4:3"
+export type Resolution = 720 | 1080 | 1440 | 2160
+export type CameraPosition = "top-left" | "top" | "top-right" | "left" | "right" | "bottom-left" | "bottom" | "bottom-right"
+export type CameraShape = "circle" | "rounded"
+
+export type CameraStyle = {
+  visible: boolean
+  position: CameraPosition
+  /** Percent of the frame's short side. */
+  size: number
+  shape: CameraShape
+  /** Corner radius of a rounded camera, percent of its size. */
+  roundness: number
+  mirror: boolean
+  /** Pixels at 1080p. */
+  border: number
+  borderColor: string
+}
+
+export type Style = {
+  background: Background
+  /** Percent of the frame's short side around the recording. */
+  padding: number
+  /** Corner radius, pixels at 1080p. */
+  radius: number
+  shadow: Shadow
+  /** Percent cropped off every edge of the recording (browser chrome, a dock). */
+  inset: number
+  aspect: Aspect
+  /** The short side of the finished video, pixels. */
+  resolution: Resolution
+  camera: CameraStyle
+  captions: { burn: boolean; style: CaptionStyle }
+  motionBlur: boolean
+  screenVolume: number
+  micVolume: number
+}
+
+/** One word of the transcript. Times are source seconds; `phrase` is which of Whisper's phrases it came from. */
+export type Word = { start: number; end: number; text: string; phrase: number }
+export type Transcript = { words: Word[]; language: string; model: string; source: "mic" | "screen" }
+
+export type ScreenProject = {
+  version: typeof DOCUMENT_VERSION
+  name: string
+  sources: { screen: Source | null; camera: Source | null; mic: Source | null }
+  images: Record<string, ImageAsset>
+  /** The part of the recording kept, source seconds. */
+  trim: { start: number; end: number }
+  cuts: Range[]
+  speeds: SpeedRegion[]
+  zooms: ZoomRegion[]
+  annotations: Annotation[]
+  /** Stretches where the camera overlay is hidden. */
+  cameraHidden: Range[]
+  style: Style
+  transcript: Transcript | null
+}
+
+export const MIN_SPEED = 0.25
+export const MAX_SPEED = 4
+export const MIN_ZOOM = 1.25
+export const MAX_ZOOM = 5
+export const MIN_REGION = 0.1
+export const MAX_RAMP = 2
+
+export const ASPECTS: Record<Aspect, [number, number]> = { "16:9": [16, 9], "9:16": [9, 16], "1:1": [1, 1], "4:3": [4, 3] }
+export const RESOLUTIONS: Resolution[] = [720, 1080, 1440, 2160]
+export const CAMERA_POSITIONS: CameraPosition[] = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
+
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { fontSize: 0.05, color: "#ffffff", background: true, position: "bottom" }
+
+export const DEFAULT_STYLE: Style = {
+  background: { kind: "wallpaper", id: "dusk" },
+  padding: 8,
+  radius: 18,
+  shadow: "medium",
+  inset: 0,
+  aspect: "16:9",
+  resolution: 1080,
+  camera: { visible: true, position: "bottom-right", size: 22, shape: "circle", roundness: 24, mirror: true, border: 4, borderColor: "#ffffff" },
+  captions: { burn: false, style: DEFAULT_CAPTION_STYLE },
+  motionBlur: true,
+  screenVolume: 1,
+  micVolume: 1,
+}
+
+export function makeId() {
+  const bytes = new Uint8Array(8)
+  globalThis.crypto.getRandomValues(bytes)
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+export function createProject(name = "Screen recording"): ScreenProject {
+  return {
+    version: DOCUMENT_VERSION,
+    name,
+    sources: { screen: null, camera: null, mic: null },
+    images: {},
+    trim: { start: 0, end: 0 },
+    cuts: [],
+    speeds: [],
+    zooms: [],
+    annotations: [],
+    cameraHidden: [],
+    style: DEFAULT_STYLE,
+    transcript: null,
+  }
+}
+
+/** Starts the edit over on a new take: the look is kept, everything timed to the old recording goes. */
+export function withTake(doc: ScreenProject, sources: ScreenProject["sources"], name?: string): ScreenProject {
+  const duration = sources.screen?.duration ?? 0
+  return pruneImages({ ...doc, name: name ?? doc.name, sources, trim: { start: 0, end: duration }, cuts: [], speeds: [], zooms: [], annotations: [], cameraHidden: [], transcript: null })
+}
+
+/** The ids of every file the project needs (sources and images). */
+export function assetIds(doc: ScreenProject): string[] {
+  const ids = [doc.sources.screen, doc.sources.camera, doc.sources.mic].filter((source): source is Source => source !== null).map((source) => source.id)
+  return [...ids, ...Object.keys(doc.images)]
+}
+
+/** Images no longer used by the background or an annotation are dropped. */
+export function pruneImages(doc: ScreenProject): ScreenProject {
+  const used = new Set(doc.annotations.flatMap((item) => (item.kind === "image" ? [item.assetId] : [])))
+  if (doc.style.background.kind === "image") used.add(doc.style.background.assetId)
+  const ids = Object.keys(doc.images)
+  if (ids.every((id) => used.has(id))) return doc
+  return { ...doc, images: Object.fromEntries(ids.filter((id) => used.has(id)).map((id) => [id, doc.images[id]])) }
+}
+
+export const isHexColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+
+/** "My demo" → "My-demo", for file names. */
+export function fileStem(name: string) {
+  return name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "screen-recording"
+}
+
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))

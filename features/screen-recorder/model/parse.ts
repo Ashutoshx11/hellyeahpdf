@@ -1,0 +1,217 @@
+/**
+ * Reading a project back from autosave or a `.hyscreen` file. Every field is checked; a damaged project is refused
+ * with the reason, never opened half-way. Format (docs/screen-recorder.md): a ZIP with
+ *   project.json   { "format": "hellyeah-screen-recorder", "version": 1, "project": ScreenProject }
+ *   media/<id>     each recording and image, typed by its entry in project.sources / project.images
+ */
+
+import {
+  ASPECTS, CAMERA_POSITIONS, DOCUMENT_VERSION, isHexColor, MAX_RAMP, MAX_SPEED, MAX_ZOOM, MIN_SPEED, MIN_ZOOM, PROJECT_FORMAT, RESOLUTIONS,
+  type Annotation, type Background, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
+} from "./project.ts"
+
+export class ProjectError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "ProjectError"
+  }
+}
+
+type Json = Record<string, unknown>
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value)
+const ID = /^[a-z0-9-]{1,64}$/i
+const LONG = 24 * 3600
+const MEDIA_TYPE: Record<SourceKind | "image", RegExp> = {
+  screen: /^video\/(mp4|webm|quicktime|x-matroska)(;.*)?$/,
+  camera: /^video\/(mp4|webm|quicktime|x-matroska)(;.*)?$/,
+  mic: /^(audio|video)\/(mp4|webm|ogg|mpeg|wav|x-wav|aac)(;.*)?$/,
+  image: /^image\/(png|jpeg|webp|gif|avif|svg\+xml)$/,
+}
+
+function number(value: unknown, min: number, max: number, what: string) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) throw new ProjectError(`${what} is missing or out of range.`)
+  return value
+}
+function string(value: unknown, max: number, what: string) {
+  if (typeof value !== "string" || value.length > max) throw new ProjectError(`${what} is missing or too long.`)
+  return value
+}
+function boolean(value: unknown, what: string) {
+  if (typeof value !== "boolean") throw new ProjectError(`${what} is missing.`)
+  return value
+}
+function color(value: unknown, what: string) {
+  if (!isHexColor(value)) throw new ProjectError(`${what} isn’t a colour like #1a2b3c.`)
+  return value.toLowerCase()
+}
+function oneOf<T extends string | number>(value: unknown, options: readonly T[], what: string): T {
+  if (!options.includes(value as T)) throw new ProjectError(`${what} isn’t one the editor knows.`)
+  return value as T
+}
+function id(value: unknown, what: string, ids: Set<string>) {
+  if (typeof value !== "string" || !ID.test(value) || ids.has(value)) throw new ProjectError(`${what} has a missing or repeated id.`)
+  ids.add(value)
+  return value
+}
+function list(value: unknown, what: string, max = 2000) {
+  if (!Array.isArray(value) || value.length > max) throw new ProjectError(`${what} is missing.`)
+  return value
+}
+
+export function serializeProject(doc: ScreenProject): string {
+  return JSON.stringify({ format: PROJECT_FORMAT, version: DOCUMENT_VERSION, project: doc })
+}
+
+/** Reads project.json text; throws ProjectError with the reason when it can't be opened. */
+export function parseProject(json: string): ScreenProject {
+  let value: unknown
+  try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t a Screen Recorder project: project.json isn’t valid JSON.") }
+  if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t a Screen Recorder project.")
+  if (value.version !== DOCUMENT_VERSION) throw new ProjectError(`This project was saved by another version of the Screen Recorder (format ${String(value.version)}).`)
+  return parseDocument(value.project)
+}
+
+export function parseDocument(value: unknown): ScreenProject {
+  if (!isObject(value) || !isObject(value.sources) || !isObject(value.images)) throw new ProjectError("The project is empty or damaged.")
+  const ids = new Set<string>()
+  const source = (kind: SourceKind) => (value.sources as Json)[kind] === null ? null : parseSource((value.sources as Json)[kind], kind, ids)
+  const sources = { screen: source("screen"), camera: source("camera"), mic: source("mic") }
+  const images: Record<string, ImageAsset> = {}
+  for (const [key, raw] of Object.entries(value.images)) images[key] = parseImage(key, raw, ids)
+  const length = sources.screen?.duration ?? 0
+  if (!isObject(value.trim)) throw new ProjectError("The trim is missing.")
+  const trim = { start: number(value.trim.start, 0, length, "The trim start"), end: number(value.trim.end, 0, length + 0.01, "The trim end") }
+  if (trim.end < trim.start) throw new ProjectError("The trim ends before it starts.")
+  const range = (raw: unknown, what: string): Range => {
+    if (!isObject(raw)) throw new ProjectError(`${what} is damaged.`)
+    const start = number(raw.start, 0, LONG, `${what}’s start`)
+    const end = number(raw.end, start, LONG, `${what}’s end`)
+    return { id: id(raw.id, what, ids), start, end }
+  }
+  const cuts = list(value.cuts, "The cut list").map((raw, index) => range(raw, `Cut ${index + 1}`))
+  const speeds: SpeedRegion[] = list(value.speeds, "The speed list").map((raw, index) => ({ ...range(raw, `Speed change ${index + 1}`), speed: number((raw as Json).speed, MIN_SPEED, MAX_SPEED, `Speed change ${index + 1}’s speed`) }))
+  const zooms: ZoomRegion[] = list(value.zooms, "The zoom list").map((raw, index) => {
+    const what = `Zoom ${index + 1}`
+    const item = raw as Json
+    return {
+      ...range(raw, what),
+      scale: number(item.scale, MIN_ZOOM, MAX_ZOOM, `${what}’s depth`),
+      x: number(item.x, 0, 1, `${what}’s position`), y: number(item.y, 0, 1, `${what}’s position`),
+      easing: oneOf(item.easing, ["smooth", "snappy", "linear"] as const, `${what}’s easing`),
+      ramp: number(item.ramp, 0.05, MAX_RAMP, `${what}’s transition`),
+    }
+  })
+  const annotations = list(value.annotations, "The annotation list").map((raw, index) => parseAnnotation(raw, `Annotation ${index + 1}`, range, images))
+  const cameraHidden = list(value.cameraHidden, "The camera list").map((raw, index) => range(raw, `Hidden camera ${index + 1}`))
+  return {
+    version: DOCUMENT_VERSION,
+    name: string(value.name, 120, "The project name") || "Screen recording",
+    sources, images, trim, cuts, speeds, zooms, annotations, cameraHidden,
+    style: parseStyle(value.style, images),
+    transcript: value.transcript === null ? null : parseTranscript(value.transcript),
+  }
+}
+
+function parseSource(raw: unknown, kind: SourceKind, ids: Set<string>): Source {
+  if (!isObject(raw) || raw.kind !== kind) throw new ProjectError(`The ${kind} recording is damaged.`)
+  const name = string(raw.name, 260, `The ${kind} recording’s name`)
+  const type = string(raw.type, 100, `The type of “${name}”`)
+  if (!MEDIA_TYPE[kind].test(type)) throw new ProjectError(`“${name}” has a type (${type}) the Screen Recorder doesn’t take.`)
+  const audioOnly = kind === "mic"
+  return {
+    id: id(raw.id, `“${name}”`, ids), kind, name, type,
+    size: number(raw.size, 0, 64 * 1024 ** 3, `The size of “${name}”`),
+    duration: number(raw.duration, 0.01, LONG, `The length of “${name}”`),
+    width: number(raw.width, audioOnly ? 0 : 1, 16384, `The width of “${name}”`),
+    height: number(raw.height, audioOnly ? 0 : 1, 16384, `The height of “${name}”`),
+    hasAudio: boolean(raw.hasAudio, `Whether “${name}” has sound`),
+    offset: number(raw.offset, -60, 60, `When “${name}” started`),
+  }
+}
+
+function parseImage(key: string, raw: unknown, ids: Set<string>): ImageAsset {
+  if (!isObject(raw) || raw.id !== key) throw new ProjectError("An image in the project has a damaged id.")
+  const name = string(raw.name, 260, "An image’s name")
+  const type = string(raw.type, 100, `The type of “${name}”`)
+  if (!MEDIA_TYPE.image.test(type)) throw new ProjectError(`“${name}” isn’t an image the editor takes.`)
+  return { id: id(raw.id, `“${name}”`, ids), name, type, size: number(raw.size, 0, 256 * 1024 ** 2, `The size of “${name}”`), width: number(raw.width, 1, 16384, `The width of “${name}”`), height: number(raw.height, 1, 16384, `The height of “${name}”`) }
+}
+
+function parseAnnotation(raw: unknown, what: string, range: (raw: unknown, what: string) => Range, images: Record<string, ImageAsset>): Annotation {
+  if (!isObject(raw)) throw new ProjectError(`${what} is damaged.`)
+  const base = range(raw, what)
+  const x = number(raw.x, -1, 2, `${what}’s position`)
+  const y = number(raw.y, -1, 2, `${what}’s position`)
+  if (raw.kind === "text") {
+    return {
+      ...base, kind: "text", x, y,
+      text: string(raw.text, 500, `${what}’s text`), size: number(raw.size, 0.01, 0.4, `${what}’s size`), color: color(raw.color, `${what}’s colour`),
+      bold: boolean(raw.bold, `${what}’s weight`), box: boolean(raw.box, `${what}’s backdrop`),
+      animation: oneOf(raw.animation, ["none", "fade", "pop", "slide", "type"] as const, `${what}’s animation`),
+    }
+  }
+  if (raw.kind === "arrow") {
+    return { ...base, kind: "arrow", x, y, x2: number(raw.x2, -1, 2, `${what}’s end`), y2: number(raw.y2, -1, 2, `${what}’s end`), color: color(raw.color, `${what}’s colour`), width: number(raw.width, 1, 40, `${what}’s width`) }
+  }
+  if (raw.kind === "image") {
+    if (typeof raw.assetId !== "string" || !images[raw.assetId]) throw new ProjectError(`${what} uses an image that isn’t in the project.`)
+    return { ...base, kind: "image", assetId: raw.assetId, x, y, width: number(raw.width, 0.02, 1, `${what}’s width`) }
+  }
+  throw new ProjectError(`${what} is of an unknown kind.`)
+}
+
+function parseBackground(raw: unknown, images: Record<string, ImageAsset>): Background {
+  if (!isObject(raw)) throw new ProjectError("The background is missing.")
+  if (raw.kind === "wallpaper") return { kind: "wallpaper", id: string(raw.id, 40, "The wallpaper") }
+  if (raw.kind === "solid") return { kind: "solid", color: color(raw.color, "The background") }
+  if (raw.kind === "gradient") return { kind: "gradient", from: color(raw.from, "The gradient"), to: color(raw.to, "The gradient"), angle: number(raw.angle, 0, 360, "The gradient’s angle") }
+  if (raw.kind === "image" && typeof raw.assetId === "string" && images[raw.assetId]) return { kind: "image", assetId: raw.assetId }
+  throw new ProjectError("The background is damaged.")
+}
+
+function parseStyle(raw: unknown, images: Record<string, ImageAsset>): Style {
+  if (!isObject(raw) || !isObject(raw.camera) || !isObject(raw.captions) || !isObject(raw.captions.style)) throw new ProjectError("The project’s look is missing.")
+  const camera = raw.camera
+  const caption = raw.captions.style
+  return {
+    background: parseBackground(raw.background, images),
+    padding: number(raw.padding, 0, 30, "The padding"),
+    radius: number(raw.radius, 0, 120, "The corner radius"),
+    shadow: oneOf(raw.shadow, ["none", "light", "medium", "strong"] as const, "The shadow"),
+    inset: number(raw.inset, 0, 20, "The inset"),
+    aspect: oneOf(raw.aspect, Object.keys(ASPECTS) as (keyof typeof ASPECTS)[], "The aspect ratio"),
+    resolution: oneOf(raw.resolution, RESOLUTIONS, "The resolution"),
+    camera: {
+      visible: boolean(camera.visible, "Whether the camera shows"),
+      position: oneOf(camera.position, CAMERA_POSITIONS, "The camera position"),
+      size: number(camera.size, 8, 50, "The camera size"),
+      shape: oneOf(camera.shape, ["circle", "rounded"] as const, "The camera shape"),
+      roundness: number(camera.roundness, 0, 50, "The camera roundness"),
+      mirror: boolean(camera.mirror, "The camera mirror"),
+      border: number(camera.border, 0, 24, "The camera border"),
+      borderColor: color(camera.borderColor, "The camera border"),
+    },
+    captions: {
+      burn: boolean(raw.captions.burn, "Whether captions are burned in"),
+      style: {
+        fontSize: number(caption.fontSize, 0.02, 0.15, "The caption size"),
+        color: color(caption.color, "The caption colour"),
+        background: boolean(caption.background, "The caption backdrop"),
+        position: oneOf(caption.position, ["bottom", "top"] as const, "The caption position"),
+      },
+    },
+    motionBlur: boolean(raw.motionBlur, "Motion blur"),
+    screenVolume: number(raw.screenVolume, 0, 2, "The recording’s volume"),
+    micVolume: number(raw.micVolume, 0, 2, "The microphone’s volume"),
+  }
+}
+
+function parseTranscript(raw: unknown) {
+  if (!isObject(raw)) throw new ProjectError("The transcript is damaged.")
+  const words: Word[] = list(raw.words, "The transcript’s words", 200_000).map((item, index) => {
+    if (!isObject(item)) throw new ProjectError(`Word ${index + 1} is damaged.`)
+    const start = number(item.start, -60, LONG, `Word ${index + 1}’s time`)
+    return { start, end: number(item.end, start, LONG, `Word ${index + 1}’s time`), text: string(item.text, 200, `Word ${index + 1}`), phrase: number(item.phrase, 0, 1e6, `Word ${index + 1}’s phrase`) }
+  })
+  return { words, language: string(raw.language, 20, "The transcript’s language"), model: string(raw.model, 80, "The transcript’s model"), source: oneOf(raw.source, ["mic", "screen"] as const, "The transcript’s audio") }
+}

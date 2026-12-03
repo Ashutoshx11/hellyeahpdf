@@ -1,0 +1,313 @@
+/**
+ * Draws one finished frame with Canvas 2D: the background, the recording in its rounded frame with a shadow and the
+ * zoom applied, the camera bubble, annotations and captions. The preview on the page and the export worker call
+ * this same function, so the export matches the preview; only where the pictures come from differs (<video>
+ * elements on the page, decoded VideoSamples in the worker).
+ *
+ * Motion blur on zoom moves is real temporal blur, not a filter: while the camera is moving, the recording layer
+ * is drawn at several moments across the frame's shutter time and averaged.
+ */
+
+import { paintCaption, CAPTION_FONT_FAMILY, type CaptionCue } from "../../../lib/media/model/captions.ts"
+import { at1080, cameraRect, coverCrop, frameRect, gradientLine, insetSource, SHADOWS, wallpaper } from "../model/layout.ts"
+import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
+import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
+import { captionCues } from "../model/transcript.ts"
+import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
+
+export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+/** A picture to draw, in its own pixels. */
+export type Picture = { width: number; height: number; draw: (context: Context2D, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => void }
+
+export const pictureOf = (image: CanvasImageSource, width: number, height: number): Picture => ({
+  width, height,
+  draw: (context, sx, sy, sw, sh, dx, dy, dw, dh) => context.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh),
+})
+
+export type Pictures = { screen: Picture | null; camera: Picture | null; images: Map<string, Picture> }
+
+/** What doesn't change from frame to frame, worked out once per document. */
+export type Scene = { doc: ScreenProject; segs: Segment[]; zooms: ReturnType<typeof programZooms>; captions: CaptionCue[] }
+
+export function makeScene(doc: ScreenProject): Scene {
+  const segs = segments(doc)
+  return { doc, segs, zooms: programZooms(doc, segs), captions: captionCues(doc) }
+}
+
+const FADE = 0.25
+const ANIMATION = 0.35
+/** Shutter: the blur covers this share of a frame's time. */
+const SHUTTER = 0.5
+const BLUR_SAMPLES = 5
+
+export type DrawOptions = {
+  width: number
+  height: number
+  time: number
+  fps: number
+  scratch?: () => OffscreenCanvas | HTMLCanvasElement | null
+  /** Ignore zooms (the preview shows the whole frame while a zoom's target is being picked). */
+  wide?: boolean
+}
+
+/** Draws the frame at source time `time` onto `context`, which is `width`×`height`. */
+export function drawComposition(context: Context2D, scene: Scene, pictures: Pictures, { width, height, time, fps, scratch, wide = false }: DrawOptions) {
+  const { doc, segs } = scene
+  const program = sourceToProgram(segs, time)
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.globalAlpha = 1
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = "high"
+
+  const camera = wide ? WIDE : cameraAt(scene.zooms, program)
+  const blur = doc.style.motionBlur && !wide ? motionSamples(scene, program, camera, fps) : []
+  drawBackground(context, doc, pictures, width, height)
+  drawScreen(context, doc, pictures.screen, camera, width, height)
+  if (blur.length) {
+    const layer = scratch?.()
+    const layerContext = layer?.getContext("2d") as Context2D | null | undefined
+    if (layer && layerContext) {
+      blur.forEach((sample, index) => {
+        layerContext.setTransform(1, 0, 0, 1, 0, 0)
+        layerContext.globalAlpha = 1
+        drawBackground(layerContext, doc, pictures, width, height)
+        drawScreen(layerContext, doc, pictures.screen, sample, width, height)
+        context.setTransform(1, 0, 0, 1, 0, 0)
+        context.globalAlpha = 1 / (index + 2)
+        context.drawImage(layer, 0, 0, width, height)
+      })
+      context.globalAlpha = 1
+    }
+  }
+  drawCamera(context, scene, pictures.camera, program, width, height)
+  for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height)
+  if (doc.style.captions.burn && scene.captions.length) {
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    paintCaption(context, { kind: "captions", cues: scene.captions, style: doc.style.captions.style }, time, { width, height })
+  }
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.globalAlpha = 1
+}
+
+/** Earlier moments within the shutter, when the camera is moving enough to blur; none when it's still. */
+function motionSamples(scene: Scene, program: number, camera: Camera, fps: number): Camera[] {
+  const shutter = SHUTTER / Math.max(1, fps)
+  const before = cameraAt(scene.zooms, program - shutter)
+  const moving = Math.abs(Math.log(before.scale / camera.scale)) > 0.004 || Math.hypot(before.x - camera.x, before.y - camera.y) * camera.scale > 0.002
+  if (!moving) return []
+  return Array.from({ length: BLUR_SAMPLES - 1 }, (_, index) => cameraAt(scene.zooms, program - (shutter * (index + 1)) / (BLUR_SAMPLES - 1)))
+}
+
+function drawBackground(context: Context2D, doc: ScreenProject, pictures: Pictures, width: number, height: number) {
+  const background = doc.style.background
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  if (background.kind === "solid") {
+    context.fillStyle = background.color
+    context.fillRect(0, 0, width, height)
+  } else if (background.kind === "gradient") {
+    const line = gradientLine(background.angle, width, height)
+    const gradient = context.createLinearGradient(line.x0, line.y0, line.x1, line.y1)
+    gradient.addColorStop(0, background.from)
+    gradient.addColorStop(1, background.to)
+    context.fillStyle = gradient
+    context.fillRect(0, 0, width, height)
+  } else if (background.kind === "image" && pictures.images.get(background.assetId)) {
+    const image = pictures.images.get(background.assetId)!
+    const crop = coverCrop(image.width, image.height, width, height)
+    image.draw(context, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height)
+  } else {
+    const paper = wallpaper(background.kind === "wallpaper" ? background.id : "")
+    context.fillStyle = paper.base
+    context.fillRect(0, 0, width, height)
+    const diagonal = Math.hypot(width, height)
+    for (const glow of paper.glows) {
+      const gradient = context.createRadialGradient(glow.x * width, glow.y * height, 0, glow.x * width, glow.y * height, glow.r * diagonal * 0.7)
+      gradient.addColorStop(0, glow.color)
+      gradient.addColorStop(1, `${glow.color}00`)
+      context.fillStyle = gradient
+      context.fillRect(0, 0, width, height)
+    }
+  }
+}
+
+/** The recording's box in the frame (before any zoom). */
+export function screenRect(doc: ScreenProject, width: number, height: number): Rect {
+  const screen = doc.sources.screen
+  const crop = insetSource(doc.style, screen?.width || 1920, screen?.height || 1080)
+  return frameRect(doc.style, width, height, crop.width, crop.height)
+}
+
+function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | null, camera: Camera, width: number, height: number) {
+  const frame = screenRect(doc, width, height)
+  const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
+  const radius = at1080(doc.style.radius, width, height)
+  const shadow = SHADOWS[doc.style.shadow]
+  context.save()
+  context.setTransform(scale, 0, 0, scale, tx, ty)
+  if (shadow.alpha > 0) {
+    context.shadowColor = `rgba(0, 0, 0, ${shadow.alpha})`
+    context.shadowBlur = at1080(shadow.blur, width, height) * scale
+    context.shadowOffsetY = at1080(shadow.offset, width, height) * scale
+    context.fillStyle = "#000"
+    roundRect(context, frame.x, frame.y, frame.width, frame.height, radius)
+    context.fill()
+    context.shadowColor = "transparent"
+    context.shadowBlur = 0
+    context.shadowOffsetY = 0
+  }
+  roundRect(context, frame.x, frame.y, frame.width, frame.height, radius)
+  context.clip()
+  if (picture) {
+    const crop = insetSource(doc.style, picture.width, picture.height)
+    picture.draw(context, crop.x, crop.y, crop.width, crop.height, frame.x, frame.y, frame.width, frame.height)
+  } else {
+    context.fillStyle = "#111318"
+    context.fillRect(frame.x, frame.y, frame.width, frame.height)
+  }
+  context.restore()
+}
+
+function roundRect(context: Context2D, x: number, y: number, width: number, height: number, radius: number) {
+  context.beginPath()
+  context.roundRect(x, y, width, height, Math.max(0, Math.min(radius, width / 2, height / 2)))
+}
+
+/** How visible the camera is at a program time: hidden stretches fade out and back in. */
+export function cameraOpacity(scene: Scene, program: number) {
+  const style = scene.doc.style.camera
+  if (!style.visible || !scene.doc.sources.camera) return 0
+  let opacity = 1
+  for (const hidden of scene.doc.cameraHidden) {
+    const start = sourceToProgram(scene.segs, hidden.start)
+    const end = sourceToProgram(scene.segs, hidden.end)
+    if (end <= start) continue
+    if (program >= start && program <= end) {
+      // Fade out over the first FADE seconds of the hidden stretch, back in over the last.
+      opacity = Math.min(opacity, Math.max(0, 1 - Math.min(program - start, end - program) / FADE))
+    }
+  }
+  return opacity
+}
+
+function drawCamera(context: Context2D, scene: Scene, picture: Picture | null, program: number, width: number, height: number) {
+  const opacity = cameraOpacity(scene, program)
+  if (!picture || opacity <= 0) return
+  const style = scene.doc.style.camera
+  const box = cameraRect(style, width, height, picture.width, picture.height)
+  const radius = style.shape === "circle" ? box.width / 2 : (Math.min(box.width, box.height) * style.roundness) / 100
+  const border = at1080(style.border, width, height)
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.globalAlpha = opacity
+  context.shadowColor = "rgba(0, 0, 0, 0.3)"
+  context.shadowBlur = at1080(30, width, height)
+  context.shadowOffsetY = at1080(8, width, height)
+  context.fillStyle = style.borderColor
+  roundRect(context, box.x - border, box.y - border, box.width + border * 2, box.height + border * 2, radius + border)
+  context.fill()
+  context.shadowColor = "transparent"
+  roundRect(context, box.x, box.y, box.width, box.height, radius)
+  context.clip()
+  const crop = coverCrop(picture.width, picture.height, box.width, box.height)
+  if (style.mirror) {
+    context.translate(box.x * 2 + box.width, 0)
+    context.scale(-1, 1)
+  }
+  picture.draw(context, crop.x, crop.y, crop.width, crop.height, box.x, box.y, box.width, box.height)
+  context.restore()
+}
+
+export const annotationFont = (annotation: Pick<TextAnnotation, "bold" | "size">, height: number) => `${annotation.bold ? 700 : 500} ${Math.max(4, Math.round(annotation.size * height))}px ${CAPTION_FONT_FAMILY}`
+
+/** Light text gets a dark backdrop and dark text a light one. */
+const isLight = (hex: string) => {
+  const value = parseInt(hex.slice(1), 16)
+  return ((value >> 16) & 255) * 0.299 + ((value >> 8) & 255) * 0.587 + (value & 255) * 0.114 > 150
+}
+
+function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation, pictures: Pictures, time: number, program: number, width: number, height: number) {
+  if (time < annotation.start || time > annotation.end) return
+  const start = sourceToProgram(scene.segs, annotation.start)
+  const end = sourceToProgram(scene.segs, annotation.end)
+  if (end <= start) return
+  const shown = program - start
+  const left = end - program
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  if (annotation.kind === "text") {
+    const animation = annotation.animation
+    const into = EASINGS.snappy(shown / ANIMATION)
+    const out = EASINGS.snappy(left / ANIMATION)
+    const fade = animation === "none" ? 1 : Math.min(animation === "type" ? 1 : into, out)
+    let text = annotation.text
+    if (animation === "type") text = text.slice(0, Math.ceil(text.length * Math.min(1, shown / Math.min(1.5, 0.045 * text.length))))
+    context.globalAlpha = Math.max(0, Math.min(1, fade))
+    const cx = annotation.x * width
+    const cy = annotation.y * height + (animation === "slide" ? (1 - into) * height * 0.04 : 0)
+    context.translate(cx, cy)
+    if (animation === "pop") {
+      const grow = 0.8 + 0.2 * Math.min(1, into)
+      context.scale(grow, grow)
+    }
+    context.font = annotationFont(annotation, height)
+    context.textAlign = "center"
+    context.textBaseline = "middle"
+    const lines = text.split("\n")
+    const px = annotation.size * height
+    const lineHeight = px * 1.25
+    const full = annotation.text.split("\n")
+    const boxWidth = Math.max(...full.map((line) => context.measureText(line).width))
+    const blockHeight = lineHeight * full.length
+    if (annotation.box) {
+      context.fillStyle = isLight(annotation.color) ? "rgba(10, 12, 18, 0.72)" : "rgba(255, 255, 255, 0.9)"
+      roundRect(context, -boxWidth / 2 - px * 0.6, -blockHeight / 2 - px * 0.35, boxWidth + px * 1.2, blockHeight + px * 0.7, px * 0.45)
+      context.fill()
+    } else {
+      context.shadowColor = "rgba(0, 0, 0, 0.35)"
+      context.shadowBlur = px * 0.25
+    }
+    context.fillStyle = annotation.color
+    lines.forEach((line, index) => {
+      const lineWidth = context.measureText(full[index] ?? line).width
+      // Typing reveals left to right within the finished line's place.
+      context.textAlign = animation === "type" ? "left" : "center"
+      context.fillText(line, animation === "type" ? -lineWidth / 2 : 0, -blockHeight / 2 + lineHeight * (index + 0.5))
+    })
+  } else if (annotation.kind === "arrow") {
+    context.globalAlpha = Math.max(0, Math.min(1, shown / 0.2, left / 0.2))
+    const x1 = annotation.x * width
+    const y1 = annotation.y * height
+    const x2 = annotation.x2 * width
+    const y2 = annotation.y2 * height
+    const line = at1080(annotation.width, width, height)
+    const head = line * 3.2
+    const angle = Math.atan2(y2 - y1, x2 - x1)
+    context.strokeStyle = annotation.color
+    context.fillStyle = annotation.color
+    context.lineWidth = line
+    context.lineCap = "round"
+    context.lineJoin = "round"
+    context.shadowColor = "rgba(0, 0, 0, 0.3)"
+    context.shadowBlur = line * 1.5
+    context.beginPath()
+    context.moveTo(x1, y1)
+    context.lineTo(x2 - Math.cos(angle) * head * 0.6, y2 - Math.sin(angle) * head * 0.6)
+    context.stroke()
+    context.beginPath()
+    context.moveTo(x2, y2)
+    context.lineTo(x2 - Math.cos(angle - 0.45) * head, y2 - Math.sin(angle - 0.45) * head)
+    context.lineTo(x2 - Math.cos(angle + 0.45) * head, y2 - Math.sin(angle + 0.45) * head)
+    context.closePath()
+    context.fill()
+  } else {
+    const picture = pictures.images.get(annotation.assetId)
+    if (picture) {
+      context.globalAlpha = Math.max(0, Math.min(1, shown / 0.25, left / 0.25))
+      const w = annotation.width * width
+      const h = (w * picture.height) / Math.max(1, picture.width)
+      picture.draw(context, 0, 0, picture.width, picture.height, annotation.x * width - w / 2, annotation.y * height - h / 2, w, h)
+    }
+  }
+  context.restore()
+}

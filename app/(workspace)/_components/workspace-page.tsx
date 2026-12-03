@@ -59,6 +59,7 @@ import {
   TrimVideoPage,
   MergeVideosPage,
   VideoEditorPage,
+  ScreenRecorderPage,
   VideoSpeedPage,
   SocialResizePage,
   WorkflowBuilderPage,
@@ -159,6 +160,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/trim-audio") return <TrimAudioPage route={route} />
   if (route.path === "/tools/remove-silence") return <RemoveSilencePage route={route} />
   if (route.path === "/tools/video-editor") return <VideoEditorPage route={route} />
+  if (route.path === "/tools/screen-recorder") return <ScreenRecorderPage route={route} />
   if (route.path === "/tools/podcast-editor") return <PodcastEditorPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />

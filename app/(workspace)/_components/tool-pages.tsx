@@ -61,4 +61,5 @@ export const CompressAudioPage = dynamic(() => import("@/features/audio-tools/co
 export const TrimAudioPage = dynamic(() => import("@/features/audio-tools/components/trim-audio-page").then((m) => m.TrimAudioPage))
 export const RemoveSilencePage = dynamic(() => import("@/features/audio-tools/components/remove-silence-page").then((m) => m.RemoveSilencePage))
 export const VideoEditorPage = dynamic(() => import("@/features/video-editor/components/video-editor-page").then((m) => m.VideoEditorPage))
+export const ScreenRecorderPage = dynamic(() => import("@/features/screen-recorder/components/screen-recorder-page").then((m) => m.ScreenRecorderPage))
 export const PodcastEditorPage = dynamic(() => import("@/features/podcast-editor/components/podcast-editor-page").then((m) => m.PodcastEditorPage))

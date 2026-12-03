@@ -1,0 +1,316 @@
+"use client"
+
+import * as React from "react"
+import { Download, FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, Video, X } from "lucide-react"
+
+import { ActionButton } from "@/components/ui/action-button"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+import { cn } from "@/lib/utils"
+
+import { clamp, createProject, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
+import { addCut, freeSlot, programDuration, segments, setSpeed } from "../model/timeline"
+import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
+import { suggestZooms, toZoomRegion } from "../model/suggest"
+import { useScreenEditor, type SaveState, type ScreenEditor } from "../hooks/use-screen-editor"
+import { readActivity } from "../lib/jobs"
+import { packProject, unpackProject } from "../lib/project-file"
+import type { ScreenPlayer } from "../lib/player"
+import { ExportDialog } from "./export-dialog"
+import { Inspector, removeItem } from "./inspector"
+import { PlayerContext } from "./player-context"
+import { RecordView } from "./record-view"
+import { Stage } from "./stage"
+import { Timeline, type TimelineActions } from "./timeline"
+import { clock, isTyping, ProgressBar, toolButton } from "./ui"
+import styles from "./screen-recorder.module.css"
+
+type Notice = { text: string; error?: boolean }
+
+function SaveStatus({ state }: { state: SaveState }) {
+  const text = { idle: "", saving: "Saving…", saved: "Saved on this device", failed: "Couldn’t autosave", off: "Autosave is off in Settings" }[state]
+  if (!text) return null
+  return <span className={cn("hidden truncate text-[11px] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
+}
+
+export function ScreenRecorderPage({ route }: { route: WorkspaceRoute }) {
+  const editor = useScreenEditor()
+  if (!editor.doc) {
+    return <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Opening the recorder…</div>
+  }
+  return <Workspace editor={editor} doc={editor.doc} route={route} />
+}
+
+function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenProject; route: WorkspaceRoute }) {
+  const [player, setPlayer] = React.useState<ScreenPlayer | null>(null)
+  const [notice, setNotice] = React.useState<Notice | null>(null)
+  const [recording, setRecording] = React.useState(false)
+  const [exporting, setExporting] = React.useState(false)
+  const [busy, setBusy] = React.useState<{ label: string; value: number } | null>(null)
+  const [suggesting, setSuggesting] = React.useState(false)
+  const imageInput = React.useRef<HTMLInputElement>(null)
+  const projectInput = React.useRef<HTMLInputElement>(null)
+  const { commit, select, undo, redo } = editor
+  const latest = React.useRef({ doc, selection: editor.selection })
+  React.useEffect(() => { latest.current = { doc: editor.present ?? doc, selection: editor.selection } })
+  const onPlayer = React.useCallback((made: ScreenPlayer | null) => setPlayer(made), [])
+  const onNotice = React.useCallback((text: string, error?: boolean) => setNotice({ text, error }), [])
+
+  const hasTake = Boolean(doc.sources.screen)
+  const segs = React.useMemo(() => segments(doc), [doc])
+  const length = programDuration(segs)
+
+  const actions: TimelineActions = React.useMemo(() => {
+    const now = () => player?.getTime() ?? latest.current.doc.trim.start
+    const place = (ranges: { id: string; start: number; end: number }[], seconds: number) => {
+      const current = latest.current.doc
+      return freeSlot(ranges, clamp(now(), current.trim.start, current.trim.end), seconds, current.trim.end)
+    }
+    const addAnnotation = (make: (range: { id: string; start: number; end: number }) => Annotation) => {
+      const slot = place([], 3)
+      if (!slot) return onNotice("There’s no room after the playhead. Move it back a little.")
+      const item = make({ id: makeId(), ...slot })
+      commit((value) => ({ ...value, annotations: [...value.annotations, item] }))
+      select({ lane: "annotation", id: item.id })
+    }
+    return {
+      suggesting,
+      addZoom: () => {
+        const slot = place(latest.current.doc.zooms, 2.5)
+        if (!slot) return onNotice("There’s already a zoom here. Move the playhead to a free spot.")
+        const zoom = { id: makeId(), ...slot, scale: DEFAULT_ZOOM_SCALE, x: 0.5, y: 0.5, easing: "smooth" as const, ramp: defaultRamp(DEFAULT_ZOOM_SCALE) }
+        commit((value) => ({ ...value, zooms: [...value.zooms, zoom].sort((a, b) => a.start - b.start) }))
+        select({ lane: "zoom", id: zoom.id })
+        player?.pause()
+      },
+      suggestZooms: () => {
+        const current = latest.current.doc
+        const blob = current.sources.screen ? editor.media.get(current.sources.screen.id) : null
+        if (!blob) return
+        setSuggesting(true)
+        readActivity(blob, current.trim.start, current.trim.end).then((samples) => {
+          const found = suggestZooms(samples, { start: current.trim.start, end: current.trim.end, existing: latest.current.doc.zooms }).map(toZoomRegion)
+          if (!found.length) return onNotice("No zooms suggested: nothing on screen changed in a small enough area. Add zooms by hand with Z.")
+          commit((value) => ({ ...value, zooms: [...value.zooms, ...found].sort((a, b) => a.start - b.start) }))
+          onNotice(`Suggested ${found.length} zoom${found.length === 1 ? "" : "s"} where the picture changed in one area (typing, menus, page loads). It can’t see your cursor, so check each one.`)
+        }, (error) => onNotice(error instanceof Error ? error.message : "Couldn’t look through the recording.", true)).finally(() => setSuggesting(false))
+      },
+      addCut: () => {
+        const current = latest.current.doc
+        const start = clamp(now(), current.trim.start, current.trim.end)
+        const end = Math.min(current.trim.end, start + 2)
+        if (end - start < 0.1) return
+        commit((value) => ({ ...value, cuts: addCut(value.cuts, start, end) }))
+      },
+      addSpeed: () => {
+        const slot = place(latest.current.doc.speeds, 3)
+        if (!slot) return onNotice("This stretch already has a speed. Select it to change it.")
+        const id = makeId()
+        commit((value) => ({ ...value, speeds: setSpeed(value.speeds, slot.start, slot.end, 2, id) }))
+        select({ lane: "speed", id })
+      },
+      addText: () => addAnnotation((range) => ({ ...range, kind: "text", text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
+      addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 0.008 })),
+      addImage: () => imageInput.current?.click(),
+      hideCamera: () => {
+        const slot = place(latest.current.doc.cameraHidden, 3)
+        if (!slot) return
+        const id = makeId()
+        commit((value) => ({ ...value, cameraHidden: [...value.cameraHidden, { id, ...slot }].sort((a, b) => a.start - b.start) }))
+        select({ lane: "camera", id })
+      },
+    }
+  }, [player, commit, select, editor.media, suggesting, onNotice])
+
+  async function withProgress(label: string, work: (onProgress: (value: number) => void) => Promise<void>) {
+    setBusy({ label, value: 0 })
+    setNotice(null)
+    try {
+      await work((value) => setBusy({ label, value }))
+      return true
+    } catch (caught) {
+      setNotice({ text: caught instanceof Error ? caught.message : `${label} failed.`, error: true })
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function importRecording(file: File) {
+    player?.pause()
+    if (await withProgress("Opening the recording", (progress) => editor.importRecording(file, progress))) setRecording(false)
+  }
+
+  async function openProject(file: File) {
+    player?.pause()
+    const ok = await withProgress("Opening the project", async () => {
+      const { doc: opened, blobs } = await unpackProject(file)
+      editor.start(opened, blobs)
+    })
+    if (ok) { setRecording(false); setNotice({ text: `Opened “${file.name}”.` }) }
+  }
+
+  async function saveProject() {
+    await withProgress("Saving the project", async () => {
+      const blob = await packProject(doc, editor.media.all())
+      downloadPdfArtifact(blob, `${fileStem(doc.name)}${PROJECT_EXTENSION}`)
+    })
+  }
+
+  async function addImage(file: File) {
+    try {
+      const asset = await editor.addImage(file)
+      const current = latest.current.doc
+      const start = clamp(player?.getTime() ?? current.trim.start, current.trim.start, current.trim.end)
+      const id = makeId()
+      commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, annotations: [...value.annotations, { id, kind: "image", assetId: asset.id, start, end: Math.min(current.trim.end, start + 3), x: 0.8, y: 0.2, width: 0.2 }] }))
+      select({ lane: "annotation", id })
+    } catch (caught) {
+      setNotice({ text: caught instanceof Error ? caught.message : "Couldn’t add the image.", error: true })
+    }
+  }
+
+  function newProject() {
+    if (hasTake && !window.confirm("Start over? The open recording and its edits are replaced (save a project file first to keep them).")) return
+    player?.pause()
+    editor.start(createProject())
+    setNotice(null)
+  }
+
+  // Shortcuts, anywhere in the editor except while typing in a field.
+  React.useEffect(() => {
+    if (!hasTake || recording) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (exporting || event.defaultPrevented || isTyping(event.target)) return
+      const key = event.key.toLowerCase()
+      if (event.ctrlKey || event.metaKey) {
+        if (event.altKey) return
+        if (key === "z" && !event.shiftKey) { event.preventDefault(); undo() }
+        else if ((key === "z" && event.shiftKey) || key === "y") { event.preventDefault(); redo() }
+        return
+      }
+      if (event.altKey || !player) return
+      const current = latest.current.doc
+      switch (key) {
+        case " ":
+          if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
+          event.preventDefault()
+          player.toggle()
+          break
+        case "arrowleft":
+        case "arrowright":
+          event.preventDefault()
+          player.pause()
+          player.seek(player.getTime() + (key === "arrowleft" ? -1 : 1) * (event.shiftKey ? 1 : 1 / 30))
+          break
+        case "home": event.preventDefault(); player.seek(current.trim.start); break
+        case "end": event.preventDefault(); player.seek(current.trim.end); break
+        case "z": actions.addZoom(); break
+        case "c": actions.addCut(); break
+        case "s": actions.addSpeed(); break
+        case "t": actions.addText(); break
+        case "a": actions.addArrow(); break
+        case "[":
+        case "]": {
+          const time = player.getTime()
+          const trim = key === "[" ? { start: Math.min(time, current.trim.end - 0.5), end: current.trim.end } : { start: current.trim.start, end: Math.max(time, current.trim.start + 0.5) }
+          commit((value) => ({ ...value, trim }))
+          break
+        }
+        case "delete":
+        case "backspace": {
+          const selection = latest.current.selection
+          if (!selection) return
+          event.preventDefault()
+          commit((value) => removeItem(value, selection.lane, selection.id))
+          select(null)
+          break
+        }
+        case "escape": select(null); break
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [player, actions, undo, redo, select, commit, exporting, hasTake, recording])
+
+  const onDrop = (event: React.DragEvent) => {
+    const file = event.dataTransfer.files[0]
+    if (!file) return
+    event.preventDefault()
+    if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) void openProject(file)
+    else void importRecording(file)
+  }
+
+  const showRecorder = !hasTake || recording
+  const screen = doc.sources.screen
+
+  return (
+    <PlayerContext.Provider value={player}>
+      <div className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden")} data-testid="screen-recorder"
+        onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }} onDrop={onDrop}>
+        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose an image to add"
+          onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addImage(file) }} />
+        <input ref={projectInput} type="file" accept={`${PROJECT_EXTENSION},application/zip`} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open"
+          onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void openProject(file) }} />
+
+        <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border py-2 pr-4 pl-4 md:pr-[196px]">
+          <h1 className="shrink-0 text-sm font-semibold tracking-tight">{route.title}</h1>
+          {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {screen.width} × {screen.height} · {clock(length)}</span>}
+          <span className="ml-auto flex min-w-0 items-center gap-2">
+            {hasTake && <SaveStatus state={editor.saveState} />}
+            <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @3xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
+          </span>
+        </header>
+
+        {!showRecorder && (
+          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
+            <button type="button" className={toolButton} onClick={() => { player?.pause(); setRecording(true) }} data-testid="new-recording"><Video className="size-3.5" aria-hidden="true" /> Record again</button>
+            <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+            <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+            <div className="ml-auto flex items-center gap-0.5">
+              <button type="button" className={toolButton} onClick={newProject} title="Start over" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
+              <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
+              <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={Boolean(busy)} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project" data-testid="save-project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Save project</span></button>
+              <ActionButton size="sm" className="ml-1" contentClassName="h-11 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog" data-testid="export"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
+            </div>
+          </div>
+        )}
+
+        {notice && (
+          <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.error ? "alert" : "status"} data-testid="editor-notice">
+            <span className="min-w-0 flex-1">{notice.text}</span>
+            <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
+          </div>
+        )}
+
+        {busy ? (
+          <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite" data-testid="busy">
+            <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm">{busy.label}…</p>
+            <div className="w-56"><ProgressBar value={busy.value} label={busy.label} /></div>
+          </div>
+        ) : showRecorder ? (
+          <div className="min-h-0 flex-1">
+            <RecordView editor={editor} onImport={(file) => void importRecording(file)} onOpenProject={(file) => void openProject(file)} onCancel={hasTake ? () => setRecording(false) : undefined}
+              onNotice={onNotice} />
+          </div>
+        ) : (
+          <div className="grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0">
+              <Stage editor={editor} doc={doc} onPlayer={onPlayer} />
+            </div>
+            <aside className="order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l" aria-label="Properties">
+              <Inspector editor={editor} doc={doc} onNotice={onNotice} />
+            </aside>
+            <div className="order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto">
+              <Timeline editor={editor} doc={doc} player={player} actions={actions} />
+            </div>
+          </div>
+        )}
+
+        {exporting && <ExportDialog doc={doc} media={editor.media} onClose={() => setExporting(false)} />}
+      </div>
+    </PlayerContext.Provider>
+  )
+}
