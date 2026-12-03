@@ -13,7 +13,7 @@
 
 export type PresetGroup = "Social" | "Stores" | "Standard"
 
-export type CanvasPreset = { id: string; label: string; group: PresetGroup; width: number; height: number }
+export type CanvasPreset = { id: string; label: string; group: PresetGroup; width: number; height: number; /** A shorter name for buttons. */ short?: string }
 
 export const CANVAS_PRESETS: CanvasPreset[] = [
   { id: "x-post", label: "X post", group: "Social", width: 1600, height: 900 },
@@ -28,15 +28,15 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   { id: "linkedin-banner", label: "LinkedIn banner", group: "Social", width: 1584, height: 396 },
   { id: "youtube-banner", label: "YouTube banner", group: "Social", width: 2560, height: 1440 },
 
-  { id: "chrome-screenshot", label: "Chrome Web Store screenshot", group: "Stores", width: 1280, height: 800 },
-  { id: "chrome-small-promo", label: "Chrome Web Store small promo", group: "Stores", width: 440, height: 280 },
-  { id: "chrome-marquee", label: "Chrome Web Store marquee", group: "Stores", width: 1400, height: 560 },
-  { id: "app-store-69", label: "App Store iPhone 6.9″", group: "Stores", width: 1320, height: 2868 },
-  { id: "app-store-65", label: "App Store iPhone 6.5″", group: "Stores", width: 1284, height: 2778 },
-  { id: "app-store-ipad-13", label: "App Store iPad 13″", group: "Stores", width: 2064, height: 2752 },
-  { id: "play-phone", label: "Google Play phone", group: "Stores", width: 1080, height: 1920 },
-  { id: "play-feature", label: "Google Play feature graphic", group: "Stores", width: 1024, height: 500 },
-  { id: "product-hunt", label: "Product Hunt gallery", group: "Stores", width: 1270, height: 760 },
+  { id: "chrome-screenshot", label: "Chrome Web Store screenshot", group: "Stores", width: 1280, height: 800, short: "Chrome screenshot" },
+  { id: "chrome-small-promo", label: "Chrome Web Store small promo", group: "Stores", width: 440, height: 280, short: "Chrome promo tile" },
+  { id: "chrome-marquee", label: "Chrome Web Store marquee", group: "Stores", width: 1400, height: 560, short: "Chrome marquee" },
+  { id: "app-store-69", label: "App Store iPhone 6.9″", group: "Stores", width: 1320, height: 2868, short: "iPhone 6.9″" },
+  { id: "app-store-65", label: "App Store iPhone 6.5″", group: "Stores", width: 1284, height: 2778, short: "iPhone 6.5″" },
+  { id: "app-store-ipad-13", label: "App Store iPad 13″", group: "Stores", width: 2064, height: 2752, short: "iPad 13″" },
+  { id: "play-phone", label: "Google Play phone", group: "Stores", width: 1080, height: 1920, short: "Play phone" },
+  { id: "play-feature", label: "Google Play feature graphic", group: "Stores", width: 1024, height: 500, short: "Play feature graphic" },
+  { id: "product-hunt", label: "Product Hunt gallery", group: "Stores", width: 1270, height: 760, short: "Product Hunt" },
 
   { id: "16-9", label: "16:9", group: "Standard", width: 1920, height: 1080 },
   { id: "16-10", label: "16:10", group: "Standard", width: 1600, height: 1000 },

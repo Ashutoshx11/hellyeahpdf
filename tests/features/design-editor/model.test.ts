@@ -30,7 +30,7 @@ test("a new design is an X post with a wallpaper, a browser frame and nothing on
 
 test("canvas presets have exact store and social sizes, unique ids", () => {
   assert.equal(new Set(CANVAS_PRESETS.map((preset) => preset.id)).size, CANVAS_PRESETS.length)
-  assert.deepEqual(presetById("chrome-screenshot"), { id: "chrome-screenshot", label: "Chrome Web Store screenshot", group: "Stores", width: 1280, height: 800 })
+  assert.deepEqual(presetById("chrome-screenshot"), { id: "chrome-screenshot", label: "Chrome Web Store screenshot", group: "Stores", width: 1280, height: 800, short: "Chrome screenshot" })
   assert.equal(presetById("app-store-69")?.height, 2868)
   assert.equal(presetById("og-image")?.width, 1200)
   for (const preset of CANVAS_PRESETS) assert.ok(Number.isInteger(preset.width) && Number.isInteger(preset.height), preset.id)
@@ -249,4 +249,14 @@ test("damaged or hand-edited documents are brought back into range", () => {
   assert.deepEqual(parsed.motion, { preset: "none", duration: 10 })
   raw.assets["asset-1"].type = "text/html"
   assert.throws(() => parseDocument(raw), /isn’t an image/)
+})
+
+test("the sidebar's template list matches the templates", async () => {
+  const { DESIGN_TEMPLATES, readDesignIntent, parseCurrentDesign } = await import("../../../lib/design/catalog.ts")
+  assert.deepEqual(DESIGN_TEMPLATES.map(({ id, label, hint }) => ({ id, label, hint })), TEMPLATES.map(({ id, label, hint }) => ({ id, label, hint })))
+  assert.deepEqual(readDesignIntent("#template=og"), { kind: "template", id: "og" })
+  assert.deepEqual(readDesignIntent("#new"), { kind: "new" })
+  assert.equal(readDesignIntent("#template=<x>"), null)
+  assert.equal(parseCurrentDesign("{"), null)
+  assert.deepEqual(parseCurrentDesign(JSON.stringify({ name: "A", width: 10, height: 20 })), { name: "A", width: 10, height: 20, at: "" })
 })
