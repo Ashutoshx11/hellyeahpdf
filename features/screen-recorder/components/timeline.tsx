@@ -320,55 +320,65 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     </div>
   )
 
-  const laneLabels: { id: string; label: string; height: number | string }[] = [
-    { id: "clip", label: "Clip", height: 1 },
-    { id: "zoom", label: "Zoom", height: 1 },
-    { id: "speed", label: "Speed", height: 1 },
-    ...(hasCamera ? [{ id: "camera", label: "Camera", height: 1 }] : []),
-    { id: "note", label: "Notes", height: notes.count },
-    ...(hasAudio ? [{ id: "audio", label: "Audio", height: 1.25 }] : []),
-    ...(doc.music ? [{ id: "music", label: "Music", height: 1.25 }] : []),
+  const laneLabels: { id: string; label: string; rows: number; tone: string }[] = [
+    { id: "clip", label: multi ? "Clips" : "Clip", rows: 1, tone: styles.clipTone },
+    { id: "zoom", label: "Zoom", rows: 1, tone: styles.zoom },
+    { id: "speed", label: "Speed", rows: 1, tone: styles.speed },
+    ...(hasCamera ? [{ id: "camera", label: "Camera", rows: 1, tone: styles.camera }] : []),
+    { id: "note", label: "Notes", rows: notes.count, tone: styles.note },
+    ...(hasAudio ? [{ id: "audio", label: "Sound", rows: 1, tone: styles.audio }] : []),
+    ...(doc.music ? [{ id: "music", label: "Music", rows: 1, tone: styles.music }] : []),
   ]
 
-  const empty = (text: string) => <span className="pointer-events-none absolute inset-y-0 flex items-center text-[11px] text-muted-foreground" style={{ left: view.left + 12 }}>{text}</span>
+  /** What an empty lane is for, with its shortcut. */
+  const empty = (text: string) => <span className={styles.hint} style={{ left: view.left + 12 }}>{text}</span>
+  const laneDown = (event: React.PointerEvent) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }
+  const tool = (label: string, icon: React.ReactNode, run: () => void, title: string, action?: ShortcutAction, disabled?: boolean) => (
+    <button type="button" className={toolButton} onClick={run} disabled={disabled} aria-label={label} title={action ? `${title} (${keyOf(action)})` : title} aria-keyshortcuts={action ? ariaOf(action) : undefined}>
+      {icon}<span className="hidden @[68rem]:inline" aria-hidden="true">{label}</span>
+    </button>
+  )
+  const divider = <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
 
   return (
     <div className={cn(styles.root, "flex min-h-0 flex-col border-t border-border bg-card")} data-testid="timeline">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1.5">
-        <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Add to the timeline">
-          <button type="button" className={toolButton} onClick={actions.addZoom} title={`Zoom at the playhead (${keyOf("addZoom")})`} aria-keyshortcuts={ariaOf("addZoom")}><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom</button>
-          <button type="button" className={toolButton} onClick={actions.suggestZooms} disabled={actions.suggesting} title="Suggest zooms where the picture changes (typing, menus, panels)"><Sparkles className="size-3.5" aria-hidden="true" /> {actions.suggesting ? "Looking…" : "Suggest zooms"}</button>
-          <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-          <button type="button" className={toolButton} onClick={actions.addCut} title={`Cut 2 seconds at the playhead (${keyOf("addCut")})`} aria-keyshortcuts={ariaOf("addCut")}><Scissors className="size-3.5" aria-hidden="true" /> Cut</button>
-          <button type="button" className={toolButton} onClick={actions.addSpeed} title={`Change the speed from the playhead (${keyOf("addSpeed")})`} aria-keyshortcuts={ariaOf("addSpeed")}><Gauge className="size-3.5" aria-hidden="true" /> Speed</button>
-          <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-          <button type="button" className={toolButton} onClick={actions.addText} title={`Text at the playhead (${keyOf("addText")})`} aria-keyshortcuts={ariaOf("addText")}><Type className="size-3.5" aria-hidden="true" /> Text</button>
-          <button type="button" className={toolButton} onClick={actions.addArrow} title={`Arrow at the playhead (${keyOf("addArrow")})`} aria-keyshortcuts={ariaOf("addArrow")}><MoveUpRight className="size-3.5" aria-hidden="true" /> Arrow</button>
-          <button type="button" className={toolButton} onClick={actions.addImage} title="Image at the playhead"><ImagePlus className="size-3.5" aria-hidden="true" /> Image</button>
-          {hasCamera && <button type="button" className={toolButton} onClick={actions.hideCamera} title="Hide the camera from the playhead"><VideoOff className="size-3.5" aria-hidden="true" /> Hide camera</button>}
-          {hasCamera && <button type="button" className={toolButton} onClick={actions.splitCamera} title="Screen and camera side by side from the playhead (stacked in 9:16)"><Columns2 className="size-3.5" aria-hidden="true" /> Split screen</button>}
+      {/* One row side by side: tools on the left, transport and timeline zoom on the right. Stacked: transport first, tools scroll sideways. */}
+      <div className="flex flex-wrap items-center gap-x-2 border-b border-border px-2 py-1 @4xl:flex-nowrap">
+        <div className="order-2 -mx-2 flex w-[calc(100%+16px)] min-w-0 items-center gap-0.5 overflow-x-auto border-t border-border py-1 pr-8 pl-2 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] @4xl:order-none @4xl:[mask-image:none] @4xl:mx-0 @4xl:w-auto @4xl:flex-none @4xl:overflow-visible @4xl:border-t-0 @4xl:p-0" role="toolbar" aria-label="Add to the timeline">
+          {tool("Zoom", <ZoomIn className="size-3.5" aria-hidden="true" />, actions.addZoom, "Zoom at the playhead", "addZoom")}
+          {tool(actions.suggesting ? "Looking…" : "Suggest zooms", <Sparkles className="size-3.5" aria-hidden="true" />, actions.suggestZooms, "Suggest zooms where the picture changes (typing, menus, panels)", undefined, actions.suggesting)}
+          {divider}
+          {tool("Cut", <Scissors className="size-3.5" aria-hidden="true" />, actions.addCut, "Cut 2 seconds at the playhead", "addCut")}
+          {tool("Speed", <Gauge className="size-3.5" aria-hidden="true" />, actions.addSpeed, "Change the speed from the playhead", "addSpeed")}
+          {divider}
+          {tool("Text", <Type className="size-3.5" aria-hidden="true" />, actions.addText, "Text at the playhead", "addText")}
+          {tool("Arrow", <MoveUpRight className="size-3.5" aria-hidden="true" />, actions.addArrow, "Arrow at the playhead", "addArrow")}
+          {tool("Image", <ImagePlus className="size-3.5" aria-hidden="true" />, actions.addImage, "Image at the playhead")}
+          {hasCamera && divider}
+          {hasCamera && tool("Hide camera", <VideoOff className="size-3.5" aria-hidden="true" />, actions.hideCamera, "Hide the camera from the playhead")}
+          {hasCamera && tool("Split screen", <Columns2 className="size-3.5" aria-hidden="true" />, actions.splitCamera, "Screen and camera side by side from the playhead (stacked in 9:16)")}
         </div>
-        <div className="mx-auto flex items-center gap-1">
+        <div className="order-1 flex shrink-0 items-center gap-1 @4xl:order-none @4xl:ml-auto">
           <button type="button" className={toolButton} aria-label="Back to the start" title={`Back to the start (${keyOf("goStart")})`} onClick={() => { player?.pause(); player?.seek(doc.trim.start) }}><SkipBack className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className="flex size-11 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8" aria-label={playing ? "Pause" : "Play"} title={`Play or pause (${keyOf("playPause")})`} onClick={() => player?.toggle()} data-testid="play">
+          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card @4xl:size-8" aria-label={playing ? "Pause" : "Play"} title={`Play or pause (${keyOf("playPause")})`} onClick={() => player?.toggle()} data-testid="play">
             {playing ? <Pause className="size-3.5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-3.5" fill="currentColor" aria-hidden="true" />}
           </button>
-          <span className="min-w-[104px] px-1 text-center font-mono text-[11px] text-muted-foreground tabular-nums" data-testid="timecode">
+          <span className="px-2 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums" data-testid="timecode">
             <span className="text-foreground">{clock(sourceToProgram(segmentsOf(doc), time))}</span> / {clock(program)}
           </span>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="order-1 ml-auto flex shrink-0 items-center gap-0.5 @4xl:order-none @4xl:ml-0 @4xl:border-l @4xl:border-border @4xl:pl-1.5">
           <button type="button" className={toolButton} aria-label="Zoom the timeline out" title={`Zoom out (${keyOf("timelineZoomOut")})`} onClick={() => zoomTo(zoom / 1.4)}><Minus className="size-3.5" aria-hidden="true" /></button>
           <button type="button" className={toolButton} aria-label="Zoom the timeline in" title={`Zoom in (${keyOf("timelineZoomIn")})`} onClick={() => zoomTo(zoom * 1.4)}><Plus className="size-3.5" aria-hidden="true" /></button>
           <button type="button" className={toolButton} aria-label="Fit the timeline" title={`Fit (${keyOf("timelineFit")})`} onClick={fit}><Maximize2 className="size-3.5" aria-hidden="true" /></button>
         </div>
       </div>
 
-      <div className="flex min-h-0 [--lane:44px] @4xl:[--lane:32px]">
+      <div className={cn(styles.lanes, "flex min-h-0 [--lane:44px] @4xl:[--lane:30px]")}>
         <div className="shrink-0 border-r border-border bg-card" style={{ width: GUTTER }} aria-hidden="true">
           <div className="h-8 border-b border-border @4xl:h-6" />
           {laneLabels.map((lane) => (
-            <div key={lane.id} className="flex items-center px-3 text-[11px] font-medium text-muted-foreground" style={{ height: typeof lane.height === "number" ? `calc(var(--lane) * ${lane.height})` : lane.height }}>{lane.label}</div>
+            <div key={lane.id} className={cn(styles.laneLabel, lane.tone)} style={{ height: `calc(var(--lane) * ${lane.rows})` }}>{lane.label}</div>
           ))}
         </div>
         <div
@@ -393,15 +403,15 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
               data-testid="time-ruler"
             >
               {tickList.map((tick) => (
-                <span key={tick.time} className={cn("absolute bottom-0 w-px", tick.major ? "h-2.5 bg-foreground/35" : "h-1.5 bg-foreground/15")} style={{ left: tick.time * zoom }}>
-                  {tick.major && <span className="absolute bottom-2.5 left-1 font-mono text-[10px] whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
+                <span key={tick.time} className={cn(styles.tick, tick.major && styles.tickMajor)} style={{ left: tick.time * zoom }}>
+                  {tick.major && <span className="absolute bottom-2 left-1 font-mono text-[11px] leading-none whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
                 </span>
               ))}
             </div>
 
-            <div className="relative" onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
+            <div className="relative" onPointerDown={laneDown}>
               {/* Clip: the whole recording as a groove, the kept part as the card, cuts hatched on top. */}
-              <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
+              <div className={styles.lane} onPointerDown={laneDown}>
                 {multi ? <ClipLane editor={editor} doc={doc} zoom={zoom} player={player} timeAt={timeAt} /> : <><div className={styles.groove} style={{ left: 0, width: duration * zoom }} />
                 <div className={styles.clip} style={{ left: doc.trim.start * zoom, width: Math.max(2, (doc.trim.end - doc.trim.start) * zoom) }} data-testid="clip" data-start={doc.trim.start.toFixed(3)} data-end={doc.trim.end.toFixed(3)}
                   onPointerDown={(event) => { select(null); scrub(event) }} onPointerMove={(event) => { if (event.buttons & 1 && !drag.current) scrub(event) }}>
@@ -412,24 +422,24 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
                 {doc.cuts.map((cut) => pill("cut", cut, styles.cut, "Cut", "Cut"))}
               </div>
 
-              <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }} onDoubleClick={(event) => { if (event.target === event.currentTarget) { player?.seek(timeAt(event.clientX)); actions.addZoom() } }}>
-                {doc.zooms.length ? doc.zooms.map((item) => pill("zoom", item, styles.zoom, `${item.scale}×`, `Zoom ${item.scale}×`)) : empty("Add a zoom with Z, or double-click here")}
+              <div className={styles.lane} onPointerDown={laneDown} onDoubleClick={(event) => { if (event.target === event.currentTarget) { player?.seek(timeAt(event.clientX)); actions.addZoom() } }}>
+                {doc.zooms.length ? doc.zooms.map((item) => pill("zoom", item, styles.zoom, `${item.scale}×`, `Zoom ${item.scale}×`)) : empty(`Press ${keyOf("addZoom")} or double-click to zoom in here`)}
               </div>
 
-              <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
-                {doc.speeds.length ? doc.speeds.map((item) => pill("speed", item, styles.speed, `${item.speed}×`, `Speed ${item.speed}×`)) : empty("Normal speed")}
+              <div className={styles.lane} onPointerDown={laneDown}>
+                {doc.speeds.length ? doc.speeds.map((item) => pill("speed", item, styles.speed, `${item.speed}×`, `Speed ${item.speed}×`)) : empty(`Normal speed. Press ${keyOf("addSpeed")} to speed up a stretch`)}
               </div>
 
               {hasCamera && (
-                <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
-                  {cameras.map((camera: Source) => <div key={camera.id} className={cn(styles.clip, "pointer-events-none opacity-90")} style={{ left: Math.max(0, camera.offset) * zoom, width: Math.min(duration - Math.max(0, camera.offset), camera.duration) * zoom, background: "linear-gradient(180deg, color-mix(in oklab, var(--sr-camera) 72%, white), var(--sr-camera))", opacity: doc.style.camera.visible ? 0.9 : 0.3 }} />)}
+                <div className={styles.lane} onPointerDown={laneDown}>
+                  {cameras.map((camera: Source) => <div key={camera.id} className={cn(styles.clip, "pointer-events-none")} style={{ left: Math.max(0, camera.offset) * zoom, width: Math.min(duration - Math.max(0, camera.offset), camera.duration) * zoom, background: "color-mix(in oklab, var(--sr-camera) 45%, var(--card))", boxShadow: "none", opacity: doc.style.camera.visible ? 1 : 0.4 }} />)}
                   {doc.cameraHidden.map((item) => pill("camera", item, styles.hidden, "Hidden", "Camera hidden"))}
                   {(doc.cameraLayouts ?? []).map((item) => pill("layout", item, styles.split, SPLIT_LABEL[item.layout], `Split screen, ${SPLIT_LABEL[item.layout].toLowerCase()}`))}
                 </div>
               )}
 
-              <div className="relative" style={{ height: `calc(var(--lane) * ${notes.count})` }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
-                {doc.annotations.length ? doc.annotations.map((item) => pill("annotation", item, styles.note, item.kind === "text" ? item.text.split("\n")[0] || "Text" : item.kind === "arrow" ? "Arrow" : doc.images[item.assetId]?.name ?? "Image", item.kind === "text" ? "Text" : item.kind === "arrow" ? "Arrow" : "Image", { top: `calc(var(--lane) * ${notes.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 6px)" })) : empty("Text, arrows and images")}
+              <div className={styles.lane} style={{ height: `calc(var(--lane) * ${notes.count})` }} onPointerDown={laneDown}>
+                {doc.annotations.length ? doc.annotations.map((item) => pill("annotation", item, styles.note, item.kind === "text" ? item.text.split("\n")[0] || "Text" : item.kind === "arrow" ? "Arrow" : doc.images[item.assetId]?.name ?? "Image", item.kind === "text" ? "Text" : item.kind === "arrow" ? "Arrow" : "Image", { top: `calc(var(--lane) * ${notes.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 8px)" })) : empty(`Press ${keyOf("addText")} for text or ${keyOf("addArrow")} for an arrow`)}
               </div>
 
               {hasAudio && <AudioLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}
@@ -498,14 +508,14 @@ function AudioLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peaks: Reco
       if (!level) continue
       const cut = from < doc.trim.start || from > doc.trim.end || kept.some((range) => from >= range.start && from < range.end)
       context.fillStyle = style.color
-      context.globalAlpha = cut ? 0.18 : 0.55
+      context.globalAlpha = cut ? 0.3 : 1
       const h = Math.max(1, Math.min(1, level * 1.6) * (height - 6))
       context.fillRect(x, mid - h / 2, 1, h)
     }
   }, [doc, peaks, sources, view, zoom])
   return (
-    <div className="relative" style={{ height: "calc(var(--lane) * 1.25)" }}>
-      <canvas ref={canvas} className="pointer-events-none absolute top-0 h-full text-foreground" style={{ left: view.left, width: view.width }} data-testid="waveform" data-ready={sources.every((source) => peaks[source.id]) ? "true" : "false"} aria-label="Sound waveform" role="img" />
+    <div className={styles.lane}>
+      <canvas ref={canvas} className="pointer-events-none absolute top-0 h-full text-[var(--sr-audio)]" style={{ left: view.left, width: view.width }} data-testid="waveform" data-ready={sources.every((source) => peaks[source.id]) ? "true" : "false"} aria-label="Sound waveform" role="img" />
     </div>
   )
 }

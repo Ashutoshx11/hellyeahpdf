@@ -17,7 +17,7 @@ import { makeId } from "../model/project"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import type { ScreenPlayer } from "../lib/player"
 import type { Peaks } from "../worker/protocol"
-import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock, toolButton } from "./ui"
+import { Choice, ColorRow, MenuButton, MenuDivider, MenuItem, More, Section, SliderRow, softButton, SwitchRow, clock, toolButton } from "./ui"
 import styles from "./screen-recorder.module.css"
 
 /* ------------------------------------------------------------------ adding */
@@ -39,39 +39,24 @@ type AddActions = { recordTake: () => void; addVideo: () => void; addTitle: (rol
 
 /** The editor's "Add" menu: another take (recorded or a file), a title card, background music. */
 export function AddMenu({ actions, disabled }: { actions: AddActions; disabled?: boolean }) {
-  const [open, setOpen] = React.useState(false)
-  const root = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    if (!open) return
-    const onDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false) }
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false) } }
-    window.addEventListener("pointerdown", onDown)
-    window.addEventListener("keydown", onKey, true)
-    return () => { window.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey, true) }
-  }, [open])
-  const item = (label: string, icon: React.ReactNode, run: () => void, hint?: string) => (
-    <button type="button" role="menuitem" className="flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[12px] outline-none hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] @4xl:h-8" onClick={() => { setOpen(false); run() }}>
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
-    </button>
-  )
   return (
-    <div ref={root} className="relative">
-      <button type="button" className={toolButton} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((value) => !value)} data-testid="add-menu"><Plus className="size-3.5" aria-hidden="true" /> Add</button>
-      {open && (
-        <div role="menu" aria-label="Add to the video" className="absolute top-full left-0 z-30 mt-1 w-72 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl">
-          {item("Record another take", <Video className="size-3.5" />, actions.recordTake)}
-          {item("Add a video file", <FileVideo className="size-3.5" />, actions.addVideo, "MP4, WebM, MOV")}
-          <div className="my-1 h-px bg-border" />
-          {item("Intro card", <Clapperboard className="size-3.5" />, () => actions.addTitle("intro"), "first")}
-          {item("Section card", <Heading className="size-3.5" />, () => actions.addTitle("section"), "after playhead")}
-          {item("Outro card", <Clapperboard className="size-3.5" />, () => actions.addTitle("outro"), "last")}
-          <div className="my-1 h-px bg-border" />
-          {item("Background music", <Music2 className="size-3.5" />, actions.addMusic)}
-        </div>
-      )}
-    </div>
+    <MenuButton label="Add" menuLabel="Add to the video" icon={<Plus className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true">Add</span>} disabled={disabled} testId="add-menu">
+      {(close) => {
+        const item = (label: string, icon: React.ReactNode, run: () => void, hint?: string) => <MenuItem icon={icon} label={label} hint={hint} onSelect={() => { close(); run() }} />
+        return (
+          <>
+            {item("Record another take", <Video />, actions.recordTake)}
+            {item("Add a video file", <FileVideo />, actions.addVideo, "MP4, WebM, MOV")}
+            <MenuDivider />
+            {item("Intro card", <Clapperboard />, () => actions.addTitle("intro"), "First")}
+            {item("Section card", <Heading />, () => actions.addTitle("section"), "After the playhead")}
+            {item("Outro card", <Clapperboard />, () => actions.addTitle("outro"), "Last")}
+            <MenuDivider />
+            {item("Background music", <Music2 />, actions.addMusic)}
+          </>
+        )
+      }}
+    </MenuButton>
   )
 }
 
@@ -231,7 +216,7 @@ export function MusicLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peak
       const level = Math.max(-(data.min[bucket] ?? 0), data.max[bucket] ?? 0)
       const h = Math.max(1, Math.min(1, level * 1.6) * (height - 6) * Math.max(0.08, gain))
       context.fillStyle = style.color
-      context.globalAlpha = 0.5
+      context.globalAlpha = 0.6
       context.fillRect(x, mid - h / 2, 1, h)
     }
     context.globalAlpha = 0.9
@@ -242,7 +227,7 @@ export function MusicLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peak
     context.stroke()
   }, [plan, data, music, view, zoom])
   return (
-    <div className="relative" style={{ height: "calc(var(--lane) * 1.25)" }}>
+    <div className={styles.lane}>
       <canvas ref={canvas} className="pointer-events-none absolute top-0 h-full text-[var(--sr-music)]" style={{ left: view.left, width: view.width }} data-testid="music-waveform" data-ready={data ? "true" : "false"} aria-label={`Music: ${music.file.name}, drawn at the level it plays`} role="img" />
     </div>
   )
@@ -251,7 +236,7 @@ export function MusicLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peak
 /* ---------------------------------------------------------- clip editor */
 
 function TransitionRows({ value, onChange, first }: { value: Transition; onChange: (value: Transition, live?: boolean) => void; first: boolean }) {
-  if (first) return <p className="text-[11px] leading-5 text-muted-foreground">The first clip starts the video.</p>
+  if (first) return <p className="text-[11px] leading-4 text-muted-foreground">The first clip starts the video.</p>
   return (
     <>
       <Choice<Transition["kind"]> label="From the clip before" value={value.kind} onChange={(kind) => onChange(kind === "cut" ? { kind, duration: 0 } : { kind, duration: value.duration || 0.6 })} options={[{ value: "cut", label: "Cut" }, { value: "fade", label: "Crossfade" }]} />
@@ -285,7 +270,7 @@ export function ClipEditor({ editor, doc, id }: { editor: ScreenEditor; doc: Scr
       <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
         <button type="button" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" aria-label="Back to settings" title="Back (Esc)" onClick={close}><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
         <h2 className="text-[12px] font-semibold">{clip.kind === "take" ? `Take ${placed.filter((entry) => entry.clip.kind === "take").indexOf(item) + 1}` : "Title card"}</h2>
-        <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{clip.kind === "take" ? clock(clip.out - clip.in) : `${clip.duration.toFixed(1)} s`}</span>
+        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{clip.kind === "take" ? clock(clip.out - clip.in) : `${clip.duration.toFixed(1)} s`}</span>
         <span className="ml-auto flex items-center">
           <button type="button" className={toolButton} aria-label="Move earlier" title="Move earlier (Alt ←)" disabled={item.index === 0} onClick={() => move(-1)}><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
           <button type="button" className={toolButton} aria-label="Move later" title="Move later (Alt →)" disabled={item.index === placed.length - 1} onClick={() => move(1)}><ArrowRight className="size-3.5" aria-hidden="true" /></button>
@@ -337,9 +322,9 @@ function TakeRows({ clip, change }: { clip: TakeClip; change: (make: (clip: Clip
         <input value={clip.name} maxLength={120} onChange={(event) => change((value) => ({ ...value, name: event.target.value }) as Clip)}
           className="h-11 w-full rounded-lg border border-border bg-background px-2.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8" />
       </label>
-      <p className="text-[11px] leading-5 text-muted-foreground">{screen.width} × {screen.height} · {clock(screen.duration)}{clip.sources.camera ? " · camera" : ""}{clip.sources.mic ? " · microphone" : ""}</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">{screen.width} × {screen.height} · {clock(screen.duration)}{clip.sources.camera ? " · camera" : ""}{clip.sources.mic ? " · microphone" : ""}</p>
       <p className="font-mono text-[11px] text-muted-foreground tabular-nums">Kept {clock(clip.in)}–{clock(clip.out)}</p>
-      <p className="text-[11px] leading-5 text-muted-foreground">Drag the take’s ends on the clip lane to trim it, or the take itself to move it. Zooms, notes and cuts move with it.</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">Drag its ends on the Clips lane to trim it; zooms, notes and cuts move with it.</p>
     </Section>
   )
 }
@@ -367,7 +352,7 @@ export function CameraModeChoice({ editor, doc, lane, id }: { editor: ScreenEdit
   return (
     <Section title="Camera here">
       <Choice<CameraMode> label="Layout" hideLabel value={mode} onChange={set} options={[{ value: "hidden", label: "Hidden" }, { value: "side", label: SPLIT_LABEL.side }, { value: "stack", label: SPLIT_LABEL.stack }]} />
-      <p className="text-[11px] leading-5 text-muted-foreground">{mode === "hidden" ? "The camera fades out for this part." : mode === "side" ? "The screen and the camera sit side by side for this part, then go back to the bubble." : "The screen sits above the camera for this part (made for 9:16), then goes back to the bubble."} Drag its ends on the timeline.</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">{mode === "hidden" ? "The camera fades out for this part." : mode === "side" ? "Screen and camera side by side, then back to the bubble." : "Screen above camera (made for 9:16), then back to the bubble."}</p>
     </Section>
   )
 }
@@ -387,7 +372,7 @@ export function MusicPanel({ editor, doc, onNotice }: { editor: ScreenEditor; do
     return (
       <Section title="Music">
         {picker}
-        <p className="text-[11px] leading-5 text-muted-foreground">Add your own track under the whole video. It fades in and out, loops to fit, and gets quieter while you speak.</p>
+        <p className="text-[11px] leading-4 text-muted-foreground">Add your own track under the whole video. It fades in and out, loops to fit, and gets quieter while you speak.</p>
         <button type="button" className={softButton} disabled={busy} onClick={() => input.current?.click()} data-testid="add-music"><Music2 className="size-3.5" aria-hidden="true" /> {busy ? "Adding…" : "Add music"}</button>
       </Section>
     )
@@ -398,9 +383,8 @@ export function MusicPanel({ editor, doc, onNotice }: { editor: ScreenEditor; do
   const duck = music.duck
   return (
     <>
-      <Section title="Music" action={<span className="max-w-36 truncate text-[10px] text-muted-foreground" data-testid="music-name">{music.file.name}</span>}>
+      <Section title="Music" action={<span className="flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground"><span className="max-w-36 truncate" data-testid="music-name">{music.file.name}</span><span className="shrink-0 tabular-nums">· {clock(music.file.duration)}</span></span>}>
         {picker}
-        <p className="font-mono text-[11px] text-muted-foreground tabular-nums">{clock(music.file.duration)}</p>
         <SliderRow label="Volume" value={Math.round(music.volume * 100)} min={0} max={150} step={5} format={(value) => `${value}%`} onChange={(value) => live({ volume: value / 100 })} onCommit={(value) => set({ volume: value / 100 })} />
         <SliderRow label="Fade in" value={music.fadeIn} min={0} max={MAX_FADE} step={0.5} format={(value) => `${value.toFixed(1)} s`} onChange={(fadeIn) => live({ fadeIn })} onCommit={(fadeIn) => set({ fadeIn })} />
         <SliderRow label="Fade out" value={music.fadeOut} min={0} max={MAX_FADE} step={0.5} format={(value) => `${value.toFixed(1)} s`} onChange={(fadeOut) => live({ fadeOut })} onCommit={(fadeOut) => set({ fadeOut })} />
@@ -415,9 +399,10 @@ export function MusicPanel({ editor, doc, onNotice }: { editor: ScreenEditor; do
         {duck.on && (
           <>
             <SliderRow label="Amount" value={duck.amount} min={3} max={MAX_DUCK} step={1} format={(value) => `−${value} dB`} onChange={(amount) => live({ duck: { ...duck, amount } })} onCommit={(amount) => set({ duck: { ...duck, amount } })} />
+            <More id="duck" label="Timing">
             <SliderRow label="Attack" value={duck.attack} min={0.05} max={2} step={0.05} format={(value) => `${value.toFixed(2)} s`} onChange={(attack) => live({ duck: { ...duck, attack } })} onCommit={(attack) => set({ duck: { ...duck, attack } })} />
             <SliderRow label="Release" value={duck.release} min={0.1} max={3} step={0.05} format={(value) => `${value.toFixed(2)} s`} onChange={(release) => live({ duck: { ...duck, release } })} onCommit={(release) => set({ duck: { ...duck, release } })} />
-            <p className="text-[11px] leading-5 text-muted-foreground">Listens to each take’s microphone (or its own sound when it has none). The music is already down when you start talking and comes back after a pause. The Music lane shows the level.</p>
+            </More>
           </>
         )}
       </Section>

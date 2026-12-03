@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, X } from "lucide-react"
+import { Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, X } from "lucide-react"
 
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -15,6 +15,7 @@ import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
 import { useScreenEditor, type SaveState, type ScreenEditor } from "../hooks/use-screen-editor"
 import { readActivity } from "../lib/jobs"
+import { outputSize } from "../model/layout"
 import { packProject, unpackProject } from "../lib/project-file"
 import type { ScreenPlayer } from "../lib/player"
 import { ExportDialog } from "./export-dialog"
@@ -28,15 +29,22 @@ import { PlayerContext } from "./player-context"
 import { RecordView } from "./record-view"
 import { Stage } from "./stage"
 import { Timeline, type TimelineActions } from "./timeline"
-import { clock, isTyping, ProgressBar, toolButton } from "./ui"
+import { clock, isTyping, MenuButton, MenuItem, ProgressBar, toolButton } from "./ui"
 import styles from "./screen-recorder.module.css"
 
 type Notice = { text: string; error?: boolean }
 
 function SaveStatus({ state }: { state: SaveState }) {
-  const text = { idle: "", saving: "Saving…", saved: "Saved on this device", failed: "Couldn’t autosave", off: "Autosave is off in Settings" }[state]
+  const text = { idle: "", saving: "Saving…", saved: "Saved", failed: "Couldn’t autosave", off: "Autosave off" }[state]
+  const title = { idle: "", saving: "Saving on this device…", saved: "Saved on this device", failed: "Couldn’t autosave on this device", off: "Autosave is off in Settings" }[state]
   if (!text) return null
-  return <span className={cn("hidden truncate text-[11px] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
+  return <span className={cn("hidden truncate text-[11px] whitespace-nowrap @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" title={title} data-testid="save-status" data-state={state}>{text}</span>
+}
+
+/** Width over height of the finished video. */
+function outputRatio(doc: ScreenProject) {
+  const size = outputSize(doc.style, 1080)
+  return size.width / size.height
 }
 
 /** The page's shortcuts; the timeline handles its own zoom keys. */
@@ -322,31 +330,52 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         <input ref={projectInput} type="file" accept={`${PROJECT_EXTENSION},application/zip`} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open"
           onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void openProject(file) }} />
 
-        <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border py-2 pr-4 pl-4 md:pr-[196px]">
-          <h1 className="shrink-0 text-sm font-semibold tracking-tight">{route.title}</h1>
-          {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {hasClips(doc) ? `${clipsOf(doc).filter((clip) => clip.kind === "take").length} takes` : `${screen.width} × ${screen.height}`} · {clock(length)}</span>}
-          <span className="ml-auto flex min-w-0 items-center gap-2">
-            {hasTake && <SaveStatus state={editor.saveState} />}
-            <button type="button" className={toolButton} onClick={() => { player?.pause(); setLibrary(true) }} aria-haspopup="dialog" data-testid="open-recordings"><Library className="size-3.5" aria-hidden="true" /><span className="hidden @lg:inline">Recordings</span></button>
-            <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @3xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
-          </span>
-        </header>
-
-        {!showRecorder && (
-          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
-            <AddMenu actions={addActions} disabled={Boolean(busy)} />
-            <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-            <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title={`Undo (${formatBinding(shortcuts.undo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.undo)}><Undo2 className="size-3.5" aria-hidden="true" /></button>
-            <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title={`Redo (${formatBinding(shortcuts.redo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.redo)}><Redo2 className="size-3.5" aria-hidden="true" /></button>
-            <button type="button" className={toolButton} onClick={() => { player?.pause(); setShowShortcuts(true) }} aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${formatBinding(shortcuts.openShortcuts)})`} aria-haspopup="dialog" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
-            <div className="ml-auto flex items-center gap-0.5">
-              <button type="button" className={toolButton} onClick={newProject} title="Start over" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
-              <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
-              <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={Boolean(busy)} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project" data-testid="save-project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Save project</span></button>
-              <ActionButton size="sm" className="ml-1" contentClassName="h-11 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog" data-testid="export"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
-            </div>
+        {/* The app's floating buttons sit over the top right corner: the first row keeps clear of them. */}
+        <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1.5">
+          <div className="order-0 flex min-w-0 flex-1 items-baseline gap-2 @4xl:flex-none @4xl:shrink @4xl:basis-auto">
+            <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
+            {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={doc.name} data-testid="document-summary">{doc.name} · {hasClips(doc) ? `${clipsOf(doc).filter((clip) => clip.kind === "take").length} takes` : `${screen.width} × ${screen.height}`} · {clock(length)}</span>}
           </div>
-        )}
+          {!showRecorder && (
+            <>
+              {/* Stacked, the tools go on a second row under the title. */}
+              <span className="order-2 h-0 basis-full @4xl:hidden" aria-hidden="true" />
+              <div className="order-3 -ml-2 flex items-center gap-0.5 @4xl:order-none @4xl:ml-0" role="toolbar" aria-label="Editor tools">
+              <AddMenu actions={addActions} disabled={Boolean(busy)} />
+              <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+              <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title={`Undo (${formatBinding(shortcuts.undo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.undo)}><Undo2 className="size-3.5" aria-hidden="true" /></button>
+              <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title={`Redo (${formatBinding(shortcuts.redo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.redo)}><Redo2 className="size-3.5" aria-hidden="true" /></button>
+            </div>
+            </>
+          )}
+          <span className={cn("order-1 ml-auto flex shrink-0 items-center gap-1 md:mr-[180px] @4xl:order-none", !showRecorder && "@4xl:md:mr-0")}>
+            {hasTake && <SaveStatus state={editor.saveState} />}
+            <button type="button" className={toolButton} onClick={() => { player?.pause(); setLibrary(true) }} aria-label="Recordings" title="Recordings saved in this browser" aria-haspopup="dialog" data-testid="open-recordings"><Library className="size-3.5" aria-hidden="true" /><span className="hidden @6xl:inline" aria-hidden="true">Recordings</span></button>
+            {showRecorder && <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[11px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>}
+          </span>
+          {!showRecorder && (
+              <span className="order-4 -mr-2 ml-auto flex items-center gap-0.5 @4xl:order-none @4xl:ml-0 @4xl:md:mr-[180px]" role="toolbar" aria-label="Project">
+                {/* Side by side: the project's actions as icons. Stacked: in the More menu, to keep one row. */}
+                <span className="hidden items-center gap-0.5 @4xl:flex">
+                  <button type="button" className={toolButton} onClick={() => { player?.pause(); setShowShortcuts(true) }} aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${formatBinding(shortcuts.openShortcuts)})`} aria-haspopup="dialog" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
+                  <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+                  <button type="button" className={toolButton} onClick={newProject} title="New project (start over)" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
+                  <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
+                </span>
+                <MenuButton className="@4xl:hidden" label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+                  {(close) => (
+                    <>
+                      <MenuItem icon={<FilePlus2 />} label="New project" onSelect={() => { close(); newProject() }} />
+                      <MenuItem icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} onSelect={() => { close(); projectInput.current?.click() }} />
+                      <MenuItem icon={<Keyboard />} label="Keyboard shortcuts" onSelect={() => { close(); player?.pause(); setShowShortcuts(true) }} />
+                    </>
+                  )}
+                </MenuButton>
+                <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={Boolean(busy)} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project" data-testid="save-project"><Save className="size-3.5" aria-hidden="true" /></button>
+                <ActionButton size="sm" className="ml-1.5" contentClassName="h-11 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog" data-testid="export"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
+              </span>
+          )}
+        </header>
 
         {notice && (
           <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.error ? "alert" : "status"} data-testid="editor-notice">
@@ -368,7 +397,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
           </div>
         ) : (
           <div className={cn(styles.workspace, "grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]")} data-testid="workspace">
-            <div className={cn(styles.workspacePreview, "order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
+            {/* Stacked, the preview is as tall as the video at this width needs (up to 60% of the screen). */}
+            <div style={{ "--sr-ratio": outputRatio(doc) } as React.CSSProperties} className={cn(styles.workspacePreview, "order-1 flex h-[min(60svh,calc((100cqw_-_24px)/var(--sr-ratio)_+_24px))] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
               <Stage editor={editor} doc={doc} onPlayer={onPlayer} />
             </div>
             <aside className={cn(styles.workspaceInspector, "order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l")} aria-label="Properties">

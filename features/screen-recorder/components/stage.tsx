@@ -157,7 +157,7 @@ function ZoomPicker({ editor, doc, zoom, frame }: { editor: ScreenEditor; doc: S
     <div className="absolute inset-0 cursor-crosshair touch-none" {...handlers} data-testid="zoom-picker" aria-label="Pick what the zoom shows: drag the box" role="application">
       <div className="pointer-events-none absolute rounded-[3px] bg-black/35" style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height, clipPath: holePath(toCss(view), frame) }} />
       <div className="pointer-events-none absolute rounded-md border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.35),0_8px_24px_rgba(0,0,0,0.35)]" style={toCss(view)} data-testid="zoom-view">
-        <span className="absolute -top-6 left-0 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">{zoom.scale}×</span>
+        <span className="absolute -top-6 left-0 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">{zoom.scale}×</span>
         <span className="absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#3b82f6]" />
       </div>
     </div>

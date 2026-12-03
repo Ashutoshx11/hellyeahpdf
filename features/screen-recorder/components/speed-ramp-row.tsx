@@ -17,7 +17,7 @@ export function SpeedRampRow({ editor, doc, region }: { editor: ScreenEditor; do
     <>
       <SliderRow label="Ramp" value={region.ramp ?? 0} min={0} max={MAX_SPEED_RAMP} step={0.05} format={(value) => (value ? `${value.toFixed(2)} s` : "Off")}
         onChange={(value) => apply(value, false)} onCommit={(value) => apply(value, true)} />
-      <p className="text-[10px] leading-4 text-muted-foreground">Eases the speed in and out over this long instead of jumping. Sound keeps its pitch.</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">Eases into and out of the speed instead of jumping. The sound keeps its pitch.</p>
     </>
   )
 }

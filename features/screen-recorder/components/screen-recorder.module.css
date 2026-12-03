@@ -1,24 +1,33 @@
 /*
- * The Screen Recorder's own styles: the slider, the "candy" timeline (after OpenScreen's editor: solid lane colours
- * with dark ink, a halo ring on the selected item, a violet playhead) and the stage's vignette.
+ * The Screen Recorder's own styles: the slider, the timeline (after OpenScreen's editor: one soft hue per lane kind
+ * from the app's --timeline-* tokens, dark ink, a halo ring on the selected item, a violet playhead) and the stage.
+ *
+ * Spacing is a 4 px scale: 4 / 8 / 12 / 16 (Tailwind 1 / 2 / 3 / 4). Text: 13 px section titles, 12 px controls and
+ * body, 11 px labels and values; nothing smaller. Controls are 32 px tall side by side (@4xl), 44 px stacked.
  */
 
 .root {
-  --sr-clip: #10b981;
-  --sr-zoom: #3b82f6;
-  --sr-speed: #f97316;
-  --sr-cut: #ef4444;
-  --sr-camera: #a855f7;
-  --sr-note: #eab308;
-  --sr-title: #ec4899;
-  --sr-music: #14b8a6;
-  --sr-playhead: #6c55ff;
-  --sr-ink: #0b1220;
-  --sr-glow: 14%;
+  /* One hue per lane kind. The app has five; title cards, speed and music get theirs at the same lightness. */
+  --sr-clip: var(--timeline-mint);
+  --sr-zoom: var(--timeline-sky);
+  --sr-speed: oklch(0.82 0.09 58);
+  --sr-cut: var(--timeline-coral);
+  --sr-camera: var(--timeline-violet);
+  --sr-note: var(--timeline-amber);
+  --sr-title: oklch(0.8 0.085 345);
+  --sr-music: oklch(0.8 0.075 200);
+  --sr-audio: color-mix(in oklab, var(--foreground) 38%, transparent);
+  --sr-playhead: var(--timeline-playhead);
+  --sr-ink: var(--timeline-ink);
+  --sr-glow: var(--timeline-glow);
+  --sr-accent: oklch(0.6 0.13 166);
 }
 
 :global(.dark) .root {
-  --sr-glow: 32%;
+  --sr-speed: oklch(0.76 0.085 58);
+  --sr-title: oklch(0.74 0.08 345);
+  --sr-music: oklch(0.74 0.07 200);
+  --sr-accent: oklch(0.72 0.12 166);
 }
 
 /* ------------------------------------------------------------------ slider */
@@ -26,7 +35,7 @@
 .slider::-webkit-slider-runnable-track {
   height: 5px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--sr-clip) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
+  background: linear-gradient(to right, var(--sr-accent) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
 }
 .slider::-moz-range-track {
   height: 5px;
@@ -36,7 +45,7 @@
 .slider::-moz-range-progress {
   height: 5px;
   border-radius: 999px;
-  background: var(--sr-clip);
+  background: var(--sr-accent);
 }
 .slider::-webkit-slider-thumb {
   appearance: none;
@@ -63,7 +72,7 @@
   outline: none;
 }
 .slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sr-clip) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sr-accent) 45%, transparent);
 }
 
 /* ------------------------------------------------------------------- stage */
@@ -80,20 +89,61 @@
 
 /* ---------------------------------------------------------------- timeline */
 
+/* A lane: a soft band with a 2 px gap under it, the same height as its label in the gutter. */
+.lane {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--lane);
+  border-bottom: 2px solid var(--card);
+  background: var(--timeline-lane);
+}
+.laneLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--lane);
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.laneLabel::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--c, var(--sr-audio));
+}
+.hint {
+  position: absolute;
+  top: 0;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .pill {
   --c: var(--sr-clip);
   position: absolute;
   top: 3px;
-  bottom: 3px;
+  bottom: 5px;
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 2px;
   padding: 0 8px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 6px;
   background: linear-gradient(180deg, color-mix(in oklab, var(--c) 72%, white), var(--c));
-  box-shadow: 0 2px 6px color-mix(in oklab, var(--c) var(--sr-glow), transparent);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--c) var(--sr-glow), transparent);
   color: var(--sr-ink);
   font-size: 11px;
   font-weight: 600;
@@ -107,7 +157,7 @@
   cursor: grabbing;
 }
 .pill[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px color-mix(in oklab, var(--c) 70%, var(--foreground));
   z-index: 3;
 }
 .pill:focus-visible {
@@ -117,18 +167,18 @@
 .speed { --c: var(--sr-speed); }
 .camera { --c: var(--sr-camera); }
 .note { --c: var(--sr-note); }
+.music { --c: var(--sr-music); }
+.audio { --c: var(--sr-audio); }
 .cut {
   --c: var(--sr-cut);
   z-index: 2;
-  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-cut) 88%, white) 0 5px, var(--sr-cut) 5px 10px);
-  color: #fff;
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-cut) 70%, white) 0 5px, var(--sr-cut) 5px 10px);
 }
 .hidden {
   --c: var(--sr-camera);
-  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-camera) 30%, transparent) 0 5px, transparent 5px 10px);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sr-camera) 60%, transparent);
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sr-camera) 35%, var(--card)) 0 5px, color-mix(in oklab, var(--sr-camera) 15%, var(--card)) 5px 10px);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sr-camera) 80%, var(--foreground));
   color: var(--foreground);
-  font-weight: 500;
 }
 
 .handle {
@@ -159,18 +209,30 @@
 .clip {
   position: absolute;
   top: 3px;
-  bottom: 3px;
-  border-radius: 7px;
+  bottom: 5px;
+  border-radius: 6px;
   background: linear-gradient(180deg, color-mix(in oklab, var(--sr-clip) 72%, white), var(--sr-clip));
-  box-shadow: 0 2px 6px color-mix(in oklab, var(--sr-clip) var(--sr-glow), transparent);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--sr-clip) var(--sr-glow), transparent);
   color: var(--sr-ink);
 }
 .groove {
   position: absolute;
   top: 3px;
-  bottom: 3px;
-  border-radius: 7px;
+  bottom: 5px;
+  border-radius: 6px;
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 4px;
+  background: var(--timeline-tick);
+}
+.tickMajor {
+  height: 8px;
+  background: var(--timeline-tick-major);
 }
 
 .playhead {
@@ -179,8 +241,9 @@
   bottom: 0;
   width: 2px;
   margin-left: -1px;
+  border-radius: 1px;
   background: var(--sr-playhead);
-  box-shadow: 0 0 6px color-mix(in oklab, var(--sr-playhead) 50%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--background) 70%, transparent);
   pointer-events: none;
   z-index: 6;
 }
@@ -190,17 +253,20 @@
   top: 0;
   left: -5px;
   width: 12px;
-  height: 12px;
-  border-radius: 3px 3px 6px 6px;
+  height: 13px;
+  border-radius: 3px;
   background: var(--sr-playhead);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
 }
 
 .guide {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 1px;
-  background: var(--sr-zoom);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--timeline-snap);
   pointer-events: none;
   z-index: 5;
 }
@@ -251,6 +317,10 @@
       max-height: 44svh;
       overflow-y: auto;
     }
+    /* A pointer screen: the desktop lane height, not the touch one. */
+    .workspaceTimeline .lanes {
+      --lane: 30px;
+    }
   }
 }
 
@@ -259,20 +329,18 @@
 .title { --c: var(--sr-title); }
 .split {
   --c: var(--sr-camera);
-  background: color-mix(in oklab, var(--sr-camera) 55%, var(--sr-ink));
-  color: #fff;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sr-camera) 70%, white);
+  background: repeating-linear-gradient(90deg, var(--sr-camera) 0 calc(50% - 1px), color-mix(in oklab, var(--sr-camera) 60%, var(--sr-ink)) calc(50% - 1px) calc(50% + 1px), var(--sr-camera) calc(50% + 1px) 100%);
 }
 .take {
   position: absolute;
   top: 3px;
-  bottom: 3px;
+  bottom: 5px;
   display: flex;
   align-items: center;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 6px;
   background: linear-gradient(180deg, color-mix(in oklab, var(--c, var(--sr-clip)) 72%, white), var(--c, var(--sr-clip)));
-  box-shadow: 0 2px 6px color-mix(in oklab, var(--c, var(--sr-clip)) var(--sr-glow), transparent);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--c, var(--sr-clip)) var(--sr-glow), transparent);
   color: var(--sr-ink);
   font-size: 11px;
   font-weight: 600;
@@ -283,7 +351,7 @@
   outline: none;
 }
 .take[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c, var(--sr-clip));
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px color-mix(in oklab, var(--c, var(--sr-clip)) 70%, var(--foreground));
   z-index: 3;
 }
 .take:focus-visible {
@@ -301,10 +369,10 @@
 .fade {
   position: absolute;
   top: 3px;
-  bottom: 3px;
+  bottom: 5px;
   z-index: 2;
   pointer-events: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 22%, transparent), transparent);
 }
 .insert {
@@ -318,3 +386,4 @@
   z-index: 5;
   pointer-events: none;
 }
+.clipTone { --c: var(--sr-clip); }
