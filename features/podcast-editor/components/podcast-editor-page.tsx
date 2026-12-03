@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import {
-  FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Magnet, Maximize2, Pause, Play, Redo2, Save, Scissors, SkipBack, Square, Undo2, X,
+  Ellipsis, FilePlus2, FolderOpen, Keyboard, LoaderCircle, Magnet, Maximize2, Pause, Play, Redo2, Save, Scissors, SkipBack, Square, Undo2, X,
 } from "lucide-react"
 
 import { ZoomControl } from "@/components/media-tools/timeline"
@@ -18,11 +18,11 @@ import {
 import { PROJECT_EXTENSION } from "../model/project"
 import { packProject } from "../lib/projects"
 import { usePodcastEditor, type PodcastEditor, type SaveState } from "../hooks/use-podcast-editor"
-import { ChaptersPanel, ClipPanel, EpisodePanel } from "./edit-panels"
+import { ChaptersPanel, ClipPanel, EpisodePanel, Shortcuts } from "./edit-panels"
 import { AudiogramPanel, ExportPanel } from "./output-panels"
 import { MAX_ZOOM, MIN_ZOOM, Timeline, type TimelineHandle } from "./timeline"
 import { TranscriptPanel } from "./transcript-panel"
-import { ProgressBar } from "./ui"
+import { Dialog, MenuButton, MenuItem, ProgressBar, toolButton } from "./ui"
 
 const ZOOM_RANGE = { min: MIN_ZOOM, max: MAX_ZOOM }
 
@@ -54,7 +54,7 @@ export function PodcastEditorPage({ route }: { route: WorkspaceRoute }) {
 function SaveStatus({ state }: { state: SaveState }) {
   const text = { idle: "", saving: "Saving…", saved: "Saved on this device", failed: "Couldn’t autosave", off: "Autosave is off in Settings" }[state]
   if (!text) return null
-  return <span className={cn("hidden truncate text-[11px] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
+  return <span className={cn("hidden truncate text-[11px] @2xl:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
 }
 
 function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: PodcastDocument; title: string }) {
@@ -62,6 +62,7 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
   const [zoom, setZoom] = React.useState(20)
   const [snapping, setSnapping] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
+  const [showShortcuts, setShowShortcuts] = React.useState(false)
   const timeline = React.useRef<TimelineHandle>(null)
   const audioInput = React.useRef<HTMLInputElement>(null)
   const projectInput = React.useRef<HTMLInputElement>(null)
@@ -120,6 +121,7 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
       if (event.defaultPrevented || event.altKey || isTyping(event.target)) return
       if (document.querySelector("[role=dialog][aria-modal=true]")) return
       const key = event.key.toLowerCase()
+      if (key === "?" && !event.ctrlKey && !event.metaKey) { event.preventDefault(); setShowShortcuts(true); return }
       if (event.ctrlKey || event.metaKey) {
         if (key === "z" && !event.shiftKey) { event.preventDefault(); undo() }
         else if ((key === "z" && event.shiftKey) || key === "y") { event.preventDefault(); redo() }
@@ -144,8 +146,10 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [undo, redo, togglePlay, seek, commit, playhead, selectedClip])
 
-  // 40px+ touch targets (h-11: the root font size is 15px) while the editor is stacked (phones, tablets); compact once the panels sit side by side.
-  const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-8 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  // 40px+ touch targets (h-11: the root font size is 15px) while the editor is stacked (phones, tablets); 32 px once the panels sit side by side.
+  const tool = toolButton
+  const divider = <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+  const newEpisode = () => { if (!doc.clips.length || window.confirm("Start a new episode? The current one is replaced (save it as a project first to keep it).")) editor.newEpisode() }
   const loading = Object.values(editor.media).filter((state) => state.status === "loading")
   const ids = React.useId()
 
@@ -179,44 +183,63 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
       <input ref={projectInput} type="file" accept={PROJECT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open"
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void editor.openProject(file) }} />
 
-      <header className="flex min-h-12 items-center gap-3 border-b border-border py-2 pr-4 pl-4 md:pr-[196px]">
-        <h1 className="shrink-0 text-sm font-semibold tracking-tight">{title}</h1>
-        <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {formatTime(editor.duration)} · {doc.clips.length} clip{doc.clips.length === 1 ? "" : "s"}</span>
-        <span className="ml-auto flex min-w-0 items-center gap-2">
-          <SaveStatus state={editor.saveState} />
-          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
-        </span>
+      {/* One row. The app's floating buttons sit over the top right corner, so the row keeps clear of them. */}
+      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border py-1.5 pr-2 pl-4 md:pr-[184px]">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{title}</h1>
+          <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={doc.name} data-testid="document-summary">{doc.name} · {formatTime(editor.duration)} · {doc.clips.length} clip{doc.clips.length === 1 ? "" : "s"}</span>
+        </div>
+        <SaveStatus state={editor.saveState} />
+        <div className="flex shrink-0 items-center gap-0.5" role="toolbar" aria-label="Project">
+          <button type="button" className={tool} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+          {divider}
+          {/* Side by side: the project's actions as icons. Stacked: in the More menu, to keep one row. */}
+          <span className="hidden items-center gap-0.5 @4xl:flex">
+            <button type="button" className={tool} onClick={() => setShowShortcuts(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-haspopup="dialog" aria-keyshortcuts="Shift+?" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={tool} onClick={newEpisode} title="Start a new episode" aria-label="New episode"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={tool} onClick={() => projectInput.current?.click()} disabled={editor.task !== null} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
+          </span>
+          <MenuButton className="@4xl:hidden" label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+            {(close) => (
+              <>
+                <MenuItem icon={<FilePlus2 />} label="New episode" onSelect={() => { close(); newEpisode() }} />
+                <MenuItem icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} disabled={editor.task !== null} onSelect={() => { close(); projectInput.current?.click() }} />
+                <MenuItem icon={<Keyboard />} label="Keyboard shortcuts" hint="?" onSelect={() => { close(); setShowShortcuts(true) }} />
+              </>
+            )}
+          </MenuButton>
+          <button type="button" className={tool} onClick={() => void saveProject()} disabled={saving || loading.length > 0} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @6xl:inline" aria-hidden="true">Save</span></button>
+        </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
+      {/* Transport, editing and timeline zoom: one row at every width (the zoom slider and stop give way first). */}
+      <div className="flex shrink-0 items-center gap-0.5 border-b border-border px-2 py-1" role="toolbar" aria-label="Editor tools">
         <button type="button" className={tool} onClick={() => seek(0)} aria-label="Go to start" title="Go to start"><SkipBack className="size-3.5" aria-hidden="true" /></button>
-        <button type="button" className={cn(tool, "text-foreground")} onClick={togglePlay} disabled={!doc.clips.length} aria-label={editor.playing ? "Pause" : "Play"} title="Play or pause (Space)" aria-keyshortcuts="Space" data-testid="play">
-          {editor.playing ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
+        <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-30 @4xl:size-8" onClick={togglePlay} disabled={!doc.clips.length} aria-label={editor.playing ? "Pause" : "Play"} title="Play or pause (Space)" aria-keyshortcuts="Space" data-testid="play">
+          {editor.playing ? <Pause className="size-3.5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-3.5" fill="currentColor" aria-hidden="true" />}
         </button>
-        <button type="button" className={tool} onClick={editor.stop} disabled={!editor.playing} aria-label="Stop" title="Stop"><Square className="size-3.5" aria-hidden="true" /></button>
-        <span className="min-w-16 px-1 font-mono text-[11px] tabular-nums" data-testid="time">{formatTime(playhead, { tenths: true })}</span>
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-        <button type="button" className={tool} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
-        <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+        <button type="button" className={cn(tool, "hidden @md:flex")} onClick={editor.stop} disabled={!editor.playing} aria-label="Stop" title="Stop"><Square className="size-3.5" aria-hidden="true" /></button>
+        <span className="shrink-0 px-2 text-[12px] whitespace-nowrap text-muted-foreground tabular-nums" data-testid="time"><span className="text-foreground">{formatTime(playhead, { tenths: true })}</span><span className="hidden @lg:inline"> / {formatTime(editor.duration, { tenths: true })}</span></span>
+        {divider}
         <button type="button" className={tool} aria-label="Split at playhead" title="Split at the playhead (S)" aria-keyshortcuts="S" disabled={!doc.clips.length}
           onClick={() => commit((current) => (selectedClip ? splitClip(current, selectedClip, playhead).doc : splitAt(current, playhead)))}>
-          <Scissors className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline">Split</span>
+          <Scissors className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline" aria-hidden="true">Split</span>
         </button>
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-        <ZoomControl
-          zoom={zoom}
-          range={ZOOM_RANGE}
-          onZoom={(value) => timeline.current?.zoomTo(value)}
-          onFit={() => timeline.current?.fit()}
-          fit={<Maximize2 className="size-3.5" aria-hidden="true" />}
-          fitLabel="Fit the episode"
-          buttonClassName={tool}
-        />
-        <button type="button" className={cn(tool, snapping && "text-foreground")} onClick={() => setSnapping((on) => !on)} aria-pressed={snapping} aria-label="Snapping" title="Snap to clip edges, chapters and the playhead"><Magnet className="size-3.5" aria-hidden="true" /></button>
-        <div className="ml-auto flex items-center gap-0.5">
-          <button type="button" className={tool} onClick={() => { if (!doc.clips.length || window.confirm("Start a new episode? The current one is replaced (save it as a project first to keep it).")) editor.newEpisode() }} title="Start a new episode" aria-label="New episode"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
-          <button type="button" className={tool} onClick={() => projectInput.current?.click()} disabled={editor.task !== null} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
-          <button type="button" className={tool} onClick={() => void saveProject()} disabled={saving || loading.length > 0} title={`Save as a project file (${PROJECT_EXTENSION})`} aria-label="Save project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Save project</span></button>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <ZoomControl
+            className="hidden @md:flex"
+            zoom={zoom}
+            range={ZOOM_RANGE}
+            onZoom={(value) => timeline.current?.zoomTo(value)}
+            onFit={() => timeline.current?.fit()}
+            fit={<Maximize2 className="size-3.5" aria-hidden="true" />}
+            fitLabel="Fit the episode"
+            buttonClassName={tool}
+          />
+          {/* Phone width: pinch zooms, and Fit stays. */}
+          <button type="button" className={cn(tool, "@md:hidden")} onClick={() => timeline.current?.fit()} aria-label="Fit the episode" title="Fit the episode"><Maximize2 className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={cn(tool, snapping && "bg-foreground/[0.06] text-foreground")} onClick={() => setSnapping((on) => !on)} aria-pressed={snapping} aria-label="Snapping" title="Snap to clip edges, chapters and the playhead"><Magnet className="size-3.5" aria-hidden="true" /></button>
         </div>
       </div>
 
@@ -224,15 +247,15 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
         <div className="flex items-center gap-3 border-b border-border bg-primary/[0.04] px-4 py-2" aria-live="polite" data-testid="task">
           <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="flex justify-between gap-3 text-[11px]"><span className="truncate" data-testid="task-stage">{editor.task.stage}</span><span className="tabular-nums text-muted-foreground">{Math.round(editor.task.progress * 100)}%</span></p>
+            <p className="flex justify-between gap-3 text-[12px]"><span className="truncate" data-testid="task-stage">{editor.task.stage}</span><span className="tabular-nums text-muted-foreground">{Math.round(editor.task.progress * 100)}%</span></p>
             <ProgressBar value={editor.task.progress} label={editor.task.label} />
           </div>
-          <button type="button" onClick={editor.task.cancel} className="h-11 shrink-0 rounded-lg border border-border px-2.5 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">Cancel</button>
+          <button type="button" onClick={editor.task.cancel} className="h-11 shrink-0 rounded-lg bg-foreground/[0.05] px-3 text-[12px] font-medium outline-none hover:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">Cancel</button>
         </div>
       )}
 
       {editor.notice && (
-        <div className={cn("flex items-start gap-2 border-b px-4 py-2 text-[11px]", editor.notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={editor.notice.error ? "alert" : "status"} data-testid="notice">
+        <div className={cn("flex items-start gap-2 border-b px-4 py-2 text-[12px] leading-5", editor.notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={editor.notice.error ? "alert" : "status"} data-testid="notice">
           <span className="min-w-0 flex-1">{editor.notice.text}</span>
           <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
         </div>
@@ -252,17 +275,19 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
             onAddTrack={addTrackOf}
           />
         </div>
-        <aside className="flex min-h-0 flex-1 flex-col bg-card/40 @4xl:w-[340px] @4xl:flex-none @4xl:border-l @4xl:border-border" aria-label="Episode tools">
-          <div className="flex shrink-0 flex-wrap gap-0.5 border-b border-border px-2 py-1.5" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
-            {TABS.map((item) => (
-              <button key={item.id} type="button" role="tab" id={`${ids}-tab-${item.id}`} aria-controls={`${ids}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}
-                className={cn("h-11 min-w-11 shrink-0 rounded-lg px-2.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:min-w-0 @4xl:px-2", tab === item.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>
-                {item.label}
-              </button>
-            ))}
+        <aside className="flex min-h-0 flex-1 flex-col bg-card/40 @4xl:w-[360px] @4xl:flex-none @4xl:border-l @4xl:border-border" aria-label="Episode tools">
+          {/* Six tabs in one segmented row that never wraps: each is as wide as its label needs, and they share what's left. */}
+          <div className="shrink-0 border-b border-border p-2">
+            <div className="flex gap-0.5 rounded-lg bg-foreground/[0.05] p-0.5" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
+              {TABS.map((item) => (
+                <button key={item.id} type="button" role="tab" id={`${ids}-tab-${item.id}`} aria-controls={`${ids}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}
+                  className={cn("h-11 min-w-11 flex-auto rounded-md px-1.5 text-[12px] font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7 @4xl:min-w-0", tab === item.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
-          {/* The shared segmented choices get 40px+ targets here too while the editor is stacked. */}
-          <div className="min-h-0 flex-1 overflow-y-auto [&_fieldset_button]:min-h-11 @4xl:[&_fieldset_button]:min-h-9" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${tab}`}>
+          <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${tab}`}>
             {tab === "clip" && <ClipPanel editor={editor} doc={doc} />}
             {tab === "episode" && <EpisodePanel editor={editor} doc={doc} />}
             {tab === "chapters" && <ChaptersPanel editor={editor} doc={doc} />}
@@ -272,6 +297,14 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
           </div>
         </aside>
       </div>
+      {showShortcuts && (
+        <Dialog title="Keyboard shortcuts" icon={<Keyboard />} onClose={() => setShowShortcuts(false)} testId="shortcuts-dialog">
+          <div className="space-y-4">
+            <p className="text-[11px] leading-4 text-muted-foreground">Shortcuts don’t act while you type in a field. Ctrl is ⌘ on a Mac.</p>
+            <Shortcuts />
+          </div>
+        </Dialog>
+      )}
       {loading.length > 0 && <p className="sr-only" role="status">Reading {loading.length} recording{loading.length === 1 ? "" : "s"}</p>}
       <span className="hidden" data-testid="duration" data-seconds={onGrid(editor.duration).toFixed(4)} />
     </div>
