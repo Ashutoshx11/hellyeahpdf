@@ -9,7 +9,7 @@ export const studios: Studio[] = [
     description: "Video tools for everyday edits: compress and convert, trim and merge, captions, GIFs and social formats." },
   { id: "audio", name: "Audio Studio", route: "/audio", icon: "PiWaveform", status: "available", tagline: "Clean up, convert and transcribe audio.",
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },
-  { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "planned", tagline: "Launch videos, screen recordings and mockups.",
+  { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "available", tagline: "Launch videos, screen recordings and mockups.",
     description: "Make product launch videos and demos: screen recordings with automatic zoom, smooth cursors, device mockups and trailers." },
   { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "planned", tagline: "Social graphics, thumbnails and beautiful screenshots.",
     description: "Quick, good-looking graphics: screenshot and code images, social posts, thumbnails, banners and Open Graph images." },

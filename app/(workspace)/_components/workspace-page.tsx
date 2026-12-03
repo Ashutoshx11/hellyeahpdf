@@ -9,6 +9,7 @@ import { StudioPage } from "@/features/studios/components/studio-page"
 import {
   AutoSubtitlesPage,
   CollagePage,
+  DeviceMockupsPage,
   ComparePdfsPage,
   CompressAudioPage,
   CompressImagePage,
@@ -136,6 +137,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/remove-image-metadata") return <RemoveImageMetadataPage route={route} />
   if (route.path === "/tools/passport-photo") return <PassportPhotoPage route={route} />
   if (route.path === "/tools/collage") return <CollagePage route={route} />
+  if (route.path === "/tools/device-mockups") return <DeviceMockupsPage route={route} />
   if (route.path === "/tools/image-to-svg") return <ImageToSvgPage route={route} />
   if (route.path === "/tools/image-editor") return <ImageEditorPage route={route} />
   if (route.path === "/tools/remove-background") return <RemoveBackgroundPage route={route} />
