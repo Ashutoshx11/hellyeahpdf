@@ -5,7 +5,7 @@ import "@xyflow/react/dist/style.css"
 import * as React from "react"
 import Link from "next/link"
 import {
-  Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useConnection, useReactFlow,
+  Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useConnection, useNodesInitialized, useReactFlow,
   type Connection as FlowConnection, type Edge, type EdgeChange, type FinalConnectionState, type NodeChange,
 } from "@xyflow/react"
 import {
@@ -40,6 +40,11 @@ type Message = { tone: "info" | "error"; text: string }
 
 const NODE_WIDTH = 236
 const FIT = { padding: 0.12, maxZoom: 1 } as const
+// Below this width (a phone, or a tablet beside the sidebar) a whole workflow rarely fits at a size you can read.
+const NARROW_CANVAS = 640
+// The smallest zoom a narrow canvas opens at: node names stay about 10px.
+const READABLE_ZOOM = 0.8
+const EDGE_GAP = 20
 const HISTORY_LIMIT = 100
 
 // The open workflow stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
@@ -101,6 +106,7 @@ function Editor() {
   const pickTarget = React.useRef<string | null>(null)
   const hintTimer = React.useRef<number | undefined>(undefined)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
+  const canvasRef = React.useRef<HTMLDivElement>(null)
 
   const enginesLoad = React.useRef<Promise<BrowserExecutors> | null>(null)
   // The PDF and image engines (pdf.js, its worker, pdf-lib) load on first use, not with the canvas.
@@ -154,6 +160,37 @@ function Editor() {
     clearRun()
   }
 
+  /**
+   * Shows the workflow: all of it when it fits at a readable size, which is always the case on a wide screen.
+   * On a narrow canvas a larger one opens at a readable zoom from its first nodes (or around `focus`), to pan from.
+   */
+  const frame = React.useCallback((focus?: string) => {
+    const canvas = canvasRef.current
+    const ids = graphRef.current.nodes.map((node) => node.id)
+    if (!canvas || !ids.length || canvas.clientWidth >= NARROW_CANVAS) return void flow.fitView(FIT)
+    const { clientWidth: width, clientHeight: height } = canvas
+    const box = flow.getNodesBounds(ids)
+    const fits = Math.min(width / (box.width * (1 + 2 * FIT.padding)), height / (box.height * (1 + 2 * FIT.padding)))
+    if (fits >= READABLE_ZOOM) return void flow.fitView(FIT)
+    const zoom = READABLE_ZOOM
+    const node = focus ? flow.getInternalNode(focus) : undefined
+    if (node) {
+      const { x, y } = node.internals.positionAbsolute
+      return void flow.setCenter(x + (node.measured.width ?? NODE_WIDTH) / 2, y + (node.measured.height ?? 0) / 2, { zoom })
+    }
+    const tall = box.height * zoom + 2 * EDGE_GAP > height
+    void flow.setViewport({ zoom, x: EDGE_GAP - box.x * zoom, y: tall ? EDGE_GAP - box.y * zoom : (height - box.height * zoom) / 2 - box.y * zoom })
+  }, [flow])
+
+  // The first view, once the nodes have their sizes (a draft or a link may replace the starter before then).
+  const nodesReady = useNodesInitialized()
+  const framed = React.useRef(false)
+  React.useLayoutEffect(() => {
+    if (!nodesReady || framed.current) return
+    framed.current = true
+    frame()
+  }, [nodesReady, frame])
+
   /** Replaces the whole workflow (open, template, import, new): history and files start over. */
   const replaceGraph = React.useCallback((next: WorkflowGraph, note?: string) => {
     abortRef.current?.abort()
@@ -166,8 +203,8 @@ function Editor() {
     setSelectedEdges(new Set())
     setShowProblems(false)
     setMessage(note ? { tone: "info", text: note } : null)
-    window.setTimeout(() => flow.fitView(FIT), 60)
-  }, [flow, setGraph, setFiles, clearRun, syncSteps])
+    window.setTimeout(() => frame(), 60)
+  }, [frame, setGraph, setFiles, clearRun, syncSteps])
 
   /* ---------------------------------------------- autosave and links in */
 
@@ -178,7 +215,7 @@ function Editor() {
         const draft = parseGraph(JSON.parse(readStore(WORKFLOW_KEYS.draft) ?? "null"))
         if (!draft.ok) return
         setGraph(draft.graph)
-        window.setTimeout(() => flow.fitView(FIT), 60)
+        window.setTimeout(() => frame(), 60)
       } catch { /* no draft */ }
     }
 
@@ -216,7 +253,7 @@ function Editor() {
       window.removeEventListener("hashchange", followLink)
       window.removeEventListener(BUILDER_INTENT_EVENT, followLink)
     }
-  }, [flow, replaceGraph, setGraph])
+  }, [frame, replaceGraph, setGraph])
 
   // Declared after the effect above so a reload reads the draft before this writes the starter over it.
   React.useEffect(() => {
@@ -249,7 +286,7 @@ function Editor() {
     setSelected(new Set([node.id]))
     setSelectedEdges(new Set())
     setPaletteOpen(false)
-    if (!position) window.setTimeout(() => flow.fitView(FIT), 30)
+    if (!position) window.setTimeout(() => frame(node.id), 30)
   }
 
   const removeElements = React.useCallback((nodeIds: string[], edgeIds: string[]) => {
@@ -600,6 +637,7 @@ function Editor() {
         </aside>
 
         <div
+          ref={canvasRef}
           className="workflow-flow relative min-w-0 flex-1"
           data-testid="workflow-canvas"
           onDragOver={(event) => { if (event.dataTransfer.types.includes(NODE_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
@@ -633,8 +671,6 @@ function Editor() {
             snapToGrid
             snapGrid={[20, 20]}
             colorMode={dark ? "dark" : "light"}
-            fitView
-            fitViewOptions={FIT}
             minZoom={0.2}
             maxZoom={1.75}
             connectionRadius={28}
