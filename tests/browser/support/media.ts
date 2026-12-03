@@ -25,9 +25,10 @@ export type VideoSpec = {
   bitrate?: number
   /**
    * "quadrants" paints four flat colours (red top left, green top right, blue bottom left, white bottom right) so
-   * crops and pads can be checked pixel by pixel; the default is moving shapes and noise.
+   * crops and pads can be checked pixel by pixel; "corner" is a still screen where only a small box near the top
+   * right corner changes, from 2 s to 3.5 s (like typing into a search field); the default is moving shapes and noise.
    */
-  pattern?: "noise" | "quadrants" | "solid"
+  pattern?: "noise" | "quadrants" | "solid" | "corner"
   /** For "solid": the colour every frame is filled with. */
   color?: string
   /** Pitch of the test tone, 440 Hz by default. */
@@ -56,6 +57,20 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
       if (spec.pattern === "solid") {
         context.fillStyle = spec.color ?? "#ff0000"
         context.fillRect(0, 0, spec.width, spec.height)
+        await video.add(t, 1 / spec.fps)
+        continue
+      }
+      if (spec.pattern === "corner") {
+        const { width: w, height: h } = spec
+        context.fillStyle = "#1f2937"; context.fillRect(0, 0, w, h)
+        context.fillStyle = "#e5e7eb"; context.fillRect(w * 0.05, h * 0.25, w * 0.5, h * 0.6)
+        context.fillStyle = "#3b82f6"; context.fillRect(w * 0.6, h * 0.4, w * 0.3, h * 0.08)
+        context.fillStyle = "#374151"; context.fillRect(w * 0.82, h * 0.04, w * 0.14, h * 0.16)
+        // "Typing": a light bar that fills the box from the left, a little more every frame.
+        if (t >= 2 && t < 3.5) {
+          context.fillStyle = "#f9fafb"
+          context.fillRect(w * 0.825, h * 0.05, w * 0.13 * ((t - 2) / 1.5 + 1 / 45), h * 0.14)
+        }
         await video.add(t, 1 / spec.fps)
         continue
       }
