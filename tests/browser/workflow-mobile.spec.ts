@@ -49,9 +49,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByRole("button", { name: "Run", exact: true })).toBeInViewport({ ratio: 1 })
         await expect(page.getByRole("button", { name: "Zoom In" })).toBeInViewport({ ratio: 1 })
         await expect(page.getByRole("button", { name: "Fit View" })).toBeInViewport({ ratio: 1 })
-        // The toolbar is one row.
+        // The top bar is at most two rows: name, file actions and Run, then the editing tools (the studio editors' stacked bar).
         const tops = await page.locator("header").filter({ has: page.getByLabel("Workflow name") }).locator("button[title]").evaluateAll((buttons) => buttons.filter((button) => (button as HTMLElement).offsetParent).map((button) => Math.round(button.getBoundingClientRect().top)))
-        expect(new Set(tops).size).toBe(1)
+        expect(new Set(tops).size).toBeLessThanOrEqual(2)
         await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(READABLE_ZOOM)
         await expect(node(page, "input-pdf")).toBeInViewport()
         expect(errors).toEqual([])
