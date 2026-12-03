@@ -11,10 +11,13 @@ import { downloadBytes, formatMegabytes, LANGUAGES, MAX_TRANSCRIBE_SECONDS, WHIS
 import { cn } from "@/lib/utils"
 
 import { fileStem, type ScreenProject } from "../model/project"
-import { captionCues, toggleWords, wordIsCut, wordsFromPhrases } from "../model/transcript"
+import { toggleWords, wordIsCut, wordsFromPhrases } from "../model/transcript"
+import { subtitleCues } from "../model/captions-style"
+import { CaptionLookControls } from "./caption-look"
+import { TranslationSection } from "./caption-translation"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { PlayerContext } from "./player-context"
-import { Choice, ProgressBar, Section, SliderRow, softButton, SwitchRow } from "./ui"
+import { Choice, ProgressBar, Section, softButton, SwitchRow } from "./ui"
 
 /**
  * Captions with Whisper, on this device (the speech tools' engine, model cache and download consent). The
@@ -49,19 +52,15 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
   }
 
   const save = (format: "srt" | "vtt") => {
-    const cues = captionCues(doc)
+    // Timed on the finished video; the transcript's own words (the translation has its own buttons).
+    const original = doc.transcript?.translation ? { ...doc, transcript: { ...doc.transcript, translation: { ...doc.transcript.translation, show: false } } } : doc
+    const cues = subtitleCues(original)
     const body = format === "srt" ? toSrt(cues) : toVtt(cues)
     downloadPdfArtifact(new Blob([body], { type: `${format === "srt" ? "application/x-subrip" : "text/vtt"};charset=utf-8` }), `${fileStem(doc.name)}.${format}`)
   }
 
   const captions = doc.style.captions
   const setCaptions = (patch: Partial<typeof captions>) => editor.commit((value) => ({ ...value, style: { ...value.style, captions: { ...value.style.captions, ...patch } } }))
-  const setCaptionStyle = (patch: Partial<typeof captions.style>, live = false) => {
-    const base = editor.present ?? doc
-    const next = { ...base, style: { ...base.style, captions: { ...base.style.captions, style: { ...base.style.captions.style, ...patch } } } }
-    if (live) editor.preview(next)
-    else editor.commit(next)
-  }
 
   return (
     <>
@@ -113,16 +112,12 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
         </Section>
       )}
 
+      {transcript && <TranslationSection editor={editor} doc={doc} speech={speech} source={source} onNotice={onNotice} />}
+
       {transcript && (
         <Section title="Captions in the video">
           <SwitchRow label="Burn in captions" checked={captions.burn} onChange={(burn) => setCaptions({ burn })} />
-          {captions.burn && (
-            <>
-              <SliderRow label="Size" value={Math.round(captions.style.fontSize * 1000) / 10} min={2} max={12} step={0.5} format={(value) => `${value}%`} onChange={(value) => setCaptionStyle({ fontSize: value / 100 }, true)} onCommit={(value) => setCaptionStyle({ fontSize: value / 100 })} />
-              <Choice label="Position" value={captions.style.position} onChange={(position) => setCaptionStyle({ position })} options={[{ value: "bottom", label: "Bottom" }, { value: "top", label: "Top" }]} />
-              <SwitchRow label="Backdrop" checked={captions.style.background} onChange={(background) => setCaptionStyle({ background })} />
-            </>
-          )}
+          {captions.burn && <CaptionLookControls editor={editor} doc={doc} />}
         </Section>
       )}
     </>

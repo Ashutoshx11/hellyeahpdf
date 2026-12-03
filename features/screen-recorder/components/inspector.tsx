@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { WALLPAPERS, wallpaperCss } from "../model/layout"
 import { MAX_SPEED, MIN_SPEED, type Annotation, type Aspect, type Background, type CameraPosition, type CameraStyle, type Resolution, type ScreenProject, type Shadow, type Style, type ZoomEasing } from "../model/project"
 import { setSpeed } from "../model/timeline"
+import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { CaptionsPanel } from "./captions-panel"
@@ -221,7 +222,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
     range = speed
     const change = (value: number, commit: boolean) => {
       const base = editor.present ?? doc
-      const next = { ...base, speeds: setSpeed(base.speeds, speed.start, speed.end, value, speed.id) }
+      const next = { ...base, speeds: setSpeed(base.speeds, speed.start, speed.end, value, speed.id, speed.ramp) }
       if (commit) editor.commit(next, "speed")
       else editor.preview(next)
     }
@@ -230,6 +231,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
       <Section title="Speed">
         <Choice label="Preset" hideLabel value={speed.speed} columns={3} onChange={(value) => change(value, true)} options={[0.5, 0.75, 1.5, 2, 3, 4].map((value) => ({ value, label: `${value}×` }))} />
         <SliderRow label="Custom" value={speed.speed} min={MIN_SPEED} max={MAX_SPEED} step={0.05} format={(value) => `${value.toFixed(2)}×`} onChange={(value) => change(value, false)} onCommit={(value) => change(value, true)} />
+        <SpeedRampRow editor={editor} doc={doc} region={speed} />
       </Section>
     )
   } else if (selection.lane === "cut") {

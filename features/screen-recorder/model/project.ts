@@ -10,6 +10,7 @@
 
 import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
 import type { Look } from "./look.ts"
+import type { CaptionLook, CaptionTranslation } from "./captions-types.ts"
 
 export const DOCUMENT_VERSION = 1
 export const PROJECT_FORMAT = "hellyeah-screen-recorder"
@@ -34,7 +35,8 @@ export type Source = {
 export type ImageAsset = { id: string; name: string; type: string; size: number; width: number; height: number }
 
 export type Range = { id: string; start: number; end: number }
-export type SpeedRegion = Range & { speed: number }
+/** `ramp`: seconds over which the rate eases into and out of this speed (model/ramps.ts); absent or 0 jumps. */
+export type SpeedRegion = Range & { speed: number; ramp?: number }
 
 export type ZoomEasing = "smooth" | "snappy" | "linear"
 /** A zoom: `scale` (1.25–5×) on the point `x`, `y` (0–1 of the recording), easing in over `ramp` seconds before `start` and out after `end`. */
@@ -91,7 +93,8 @@ export type Style = {
   /** The short side of the finished video, pixels. */
   resolution: Resolution
   camera: CameraStyle
-  captions: { burn: boolean; style: CaptionStyle }
+  /** `look`: the full caption look (model/captions-style.ts); `style` is kept in step with it. */
+  captions: { burn: boolean; style: CaptionStyle; look?: CaptionLook }
   motionBlur: boolean
   screenVolume: number
   micVolume: number
@@ -101,7 +104,8 @@ export type Style = {
 
 /** One word of the transcript. Times are source seconds; `phrase` is which of Whisper's phrases it came from. */
 export type Word = { start: number; end: number; text: string; phrase: number }
-export type Transcript = { words: Word[]; language: string; model: string; source: "mic" | "screen" }
+/** `translation`: the captions in another language (model/captions-style.ts). */
+export type Transcript = { words: Word[]; language: string; model: string; source: "mic" | "screen"; translation?: CaptionTranslation }
 
 export type ScreenProject = {
   version: typeof DOCUMENT_VERSION

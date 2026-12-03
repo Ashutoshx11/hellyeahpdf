@@ -11,6 +11,8 @@ import type { Lane, ScreenEditor } from "../hooks/use-screen-editor"
 import type { ScreenPlayer } from "../lib/player"
 import type { Peaks } from "../worker/protocol"
 import { clock, toolButton } from "./ui"
+import { useShortcuts } from "../hooks/use-shortcuts"
+import { actionFor, ariaShortcut, formatBinding, type ShortcutAction } from "../lib/shortcuts"
 import styles from "./screen-recorder.module.css"
 
 export type TimelineActions = {
@@ -96,7 +98,12 @@ function rows(items: Range[]) {
   return { row, count: Math.max(1, ends.length) }
 }
 
+const TIMELINE_ACTIONS: ShortcutAction[] = ["timelineZoomIn", "timelineZoomOut", "timelineFit"]
+
 export function Timeline({ editor, doc, player, actions }: { editor: ScreenEditor; doc: ScreenProject; player: ScreenPlayer | null; actions: TimelineActions }) {
+  const shortcuts = useShortcuts()
+  const keyOf = (action: ShortcutAction) => formatBinding(shortcuts[action])
+  const ariaOf = (action: ShortcutAction) => ariaShortcut(shortcuts[action])
   const scroller = React.useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = React.useState(40)
   const [view, setView] = React.useState({ left: 0, width: 800 })
@@ -169,11 +176,12 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return
-      if (event.key === "=" || event.key === "+") { event.preventDefault(); zoomTo(zoom * 1.4) }
-      else if (event.key === "-" || event.key === "_") { event.preventDefault(); zoomTo(zoom / 1.4) }
-      else if (event.key === "0") { event.preventDefault(); fit() }
+      if (event.defaultPrevented || document.querySelector("[data-testid=shortcuts-dialog]")) return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))) return
+      const action = actionFor(event, shortcuts, TIMELINE_ACTIONS)
+      if (action === "timelineZoomIn") { event.preventDefault(); zoomTo(zoom * 1.4) }
+      else if (action === "timelineZoomOut") { event.preventDefault(); zoomTo(zoom / 1.4) }
+      else if (action === "timelineFit") { event.preventDefault(); fit() }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -317,20 +325,20 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     <div className={cn(styles.root, "flex min-h-0 flex-col border-t border-border bg-card")} data-testid="timeline">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1.5">
         <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Add to the timeline">
-          <button type="button" className={toolButton} onClick={actions.addZoom} title="Zoom at the playhead (Z)" aria-keyshortcuts="Z"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom</button>
+          <button type="button" className={toolButton} onClick={actions.addZoom} title={`Zoom at the playhead (${keyOf("addZoom")})`} aria-keyshortcuts={ariaOf("addZoom")}><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom</button>
           <button type="button" className={toolButton} onClick={actions.suggestZooms} disabled={actions.suggesting} title="Suggest zooms where the picture changes (typing, menus, panels)"><Sparkles className="size-3.5" aria-hidden="true" /> {actions.suggesting ? "Looking…" : "Suggest zooms"}</button>
           <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-          <button type="button" className={toolButton} onClick={actions.addCut} title="Cut 2 seconds at the playhead (C)" aria-keyshortcuts="C"><Scissors className="size-3.5" aria-hidden="true" /> Cut</button>
-          <button type="button" className={toolButton} onClick={actions.addSpeed} title="Change the speed from the playhead (S)" aria-keyshortcuts="S"><Gauge className="size-3.5" aria-hidden="true" /> Speed</button>
+          <button type="button" className={toolButton} onClick={actions.addCut} title={`Cut 2 seconds at the playhead (${keyOf("addCut")})`} aria-keyshortcuts={ariaOf("addCut")}><Scissors className="size-3.5" aria-hidden="true" /> Cut</button>
+          <button type="button" className={toolButton} onClick={actions.addSpeed} title={`Change the speed from the playhead (${keyOf("addSpeed")})`} aria-keyshortcuts={ariaOf("addSpeed")}><Gauge className="size-3.5" aria-hidden="true" /> Speed</button>
           <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-          <button type="button" className={toolButton} onClick={actions.addText} title="Text at the playhead (T)" aria-keyshortcuts="T"><Type className="size-3.5" aria-hidden="true" /> Text</button>
-          <button type="button" className={toolButton} onClick={actions.addArrow} title="Arrow at the playhead (A)" aria-keyshortcuts="A"><MoveUpRight className="size-3.5" aria-hidden="true" /> Arrow</button>
+          <button type="button" className={toolButton} onClick={actions.addText} title={`Text at the playhead (${keyOf("addText")})`} aria-keyshortcuts={ariaOf("addText")}><Type className="size-3.5" aria-hidden="true" /> Text</button>
+          <button type="button" className={toolButton} onClick={actions.addArrow} title={`Arrow at the playhead (${keyOf("addArrow")})`} aria-keyshortcuts={ariaOf("addArrow")}><MoveUpRight className="size-3.5" aria-hidden="true" /> Arrow</button>
           <button type="button" className={toolButton} onClick={actions.addImage} title="Image at the playhead"><ImagePlus className="size-3.5" aria-hidden="true" /> Image</button>
           {hasCamera && <button type="button" className={toolButton} onClick={actions.hideCamera} title="Hide the camera from the playhead"><VideoOff className="size-3.5" aria-hidden="true" /> Hide camera</button>}
         </div>
         <div className="mx-auto flex items-center gap-1">
-          <button type="button" className={toolButton} aria-label="Back to the start" title="Back to the start (Home)" onClick={() => { player?.pause(); player?.seek(doc.trim.start) }}><SkipBack className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className="flex size-11 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8" aria-label={playing ? "Pause" : "Play"} title="Play or pause (Space)" onClick={() => player?.toggle()} data-testid="play">
+          <button type="button" className={toolButton} aria-label="Back to the start" title={`Back to the start (${keyOf("goStart")})`} onClick={() => { player?.pause(); player?.seek(doc.trim.start) }}><SkipBack className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className="flex size-11 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8" aria-label={playing ? "Pause" : "Play"} title={`Play or pause (${keyOf("playPause")})`} onClick={() => player?.toggle()} data-testid="play">
             {playing ? <Pause className="size-3.5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-3.5" fill="currentColor" aria-hidden="true" />}
           </button>
           <span className="min-w-[104px] px-1 text-center font-mono text-[11px] text-muted-foreground tabular-nums" data-testid="timecode">
@@ -338,9 +346,9 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
           </span>
         </div>
         <div className="flex items-center gap-0.5">
-          <button type="button" className={toolButton} aria-label="Zoom the timeline out" title="Zoom out (−)" onClick={() => zoomTo(zoom / 1.4)}><Minus className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className={toolButton} aria-label="Zoom the timeline in" title="Zoom in (+)" onClick={() => zoomTo(zoom * 1.4)}><Plus className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className={toolButton} aria-label="Fit the timeline" title="Fit (0)" onClick={fit}><Maximize2 className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={toolButton} aria-label="Zoom the timeline out" title={`Zoom out (${keyOf("timelineZoomOut")})`} onClick={() => zoomTo(zoom / 1.4)}><Minus className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={toolButton} aria-label="Zoom the timeline in" title={`Zoom in (${keyOf("timelineZoomIn")})`} onClick={() => zoomTo(zoom * 1.4)}><Plus className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={toolButton} aria-label="Fit the timeline" title={`Fit (${keyOf("timelineFit")})`} onClick={fit}><Maximize2 className="size-3.5" aria-hidden="true" /></button>
         </div>
       </div>
 

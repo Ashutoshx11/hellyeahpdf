@@ -53,8 +53,15 @@ class PlaneBuffer {
  * is read from about k × 20 ms × tempo in the input, nudged up to ±12 ms to where the waveform best continues the
  * previous frame, so the overlap adds up without phase cancellation. Tempo 2 halves the length at the same pitch.
  */
+/**
+ * A tempo that changes over time (a speed ramp): where in the input output frame `n` is read from, and how many
+ * output frames `n` input frames make. Without one the tempo is constant.
+ */
+export type TempoMap = { inputAt: (outputFrame: number) => number; outputFor: (inputFrames: number) => number }
+
 export class TimeStretcher {
   readonly channels: number
+  /** The constant tempo, or with a `map` the fastest it gets (for how far ahead input is read). */
   readonly tempo: number
   private readonly size: number
   private readonly hop: number
@@ -69,9 +76,12 @@ export class TimeStretcher {
   private received = 0
   private produced = 0
 
-  constructor(channels: number, sampleRate: number, tempo: number) {
+  private readonly map: TempoMap | null
+
+  constructor(channels: number, sampleRate: number, tempo: number, map?: TempoMap) {
     this.channels = channels
     this.tempo = tempo
+    this.map = map ?? null
     this.size = Math.max(64, Math.round((sampleRate * 0.04) / 2) * 2)
     this.hop = this.size / 2
     this.tolerance = Math.round(sampleRate * 0.012)
@@ -87,7 +97,7 @@ export class TimeStretcher {
     const frames = planes[0]?.length ?? 0
     if (!frames) return this.empty()
     this.received += frames
-    if (this.tempo === 1) {
+    if (this.tempo === 1 && !this.map) {
       this.produced += frames
       return Array.from({ length: this.channels }, (_, channel) => (planes[channel] ?? planes[planes.length - 1]).slice())
     }
@@ -103,8 +113,8 @@ export class TimeStretcher {
 
   /** No more input: returns the rest, so the output is input ÷ tempo long overall. */
   flush(): Planes {
-    if (this.tempo === 1) return this.empty()
-    const target = Math.round(this.received / this.tempo)
+    if (this.tempo === 1 && !this.map) return this.empty()
+    const target = Math.round(this.map ? this.map.outputFor(this.received) : this.received / this.tempo)
     // Enough silence after the end for the last frames to be read.
     const pad = this.size + 2 * this.tolerance + Math.ceil(this.hop * this.tempo) + 1
     this.input.pushSilence(pad)
@@ -141,15 +151,20 @@ export class TimeStretcher {
       pieces.push(this.add(position, this.hop))
     }
     // Keep what the next frame could still read.
-    const keep = Math.min(Math.floor(this.frame * this.hop * this.tempo) - this.tolerance, this.previous + this.hop) - 1
+    const keep = Math.min(Math.floor(this.inputAt(this.frame * this.hop)) - this.tolerance, this.previous + this.hop) - 1
     this.input.drop(keep)
     this.mono.drop(keep)
     return concat(pieces, this.channels)
   }
 
+  /** The input frame output frame `output` comes from. */
+  private inputAt(output: number) {
+    return this.map ? this.map.inputAt(output) : output * this.tempo
+  }
+
   /** Where frame `this.frame` is read from, or null when there isn't enough input yet. */
   private pick(): number | null {
-    const nominal = Math.round(this.frame * this.hop * this.tempo)
+    const nominal = Math.round(this.inputAt(this.frame * this.hop))
     const from = Math.max(this.input.start, nominal - this.tolerance)
     const to = nominal + this.tolerance
     if (to + this.size > this.input.end) return null

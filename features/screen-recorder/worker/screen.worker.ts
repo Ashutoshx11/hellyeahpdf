@@ -23,6 +23,7 @@ import { blobTarget, ensureAac, openInput } from "../../../lib/media/worker/webc
 import { outputSize } from "../model/layout.ts"
 import type { ScreenProject } from "../model/project.ts"
 import { diffFrames, toGrey, type ActivitySample } from "../model/suggest.ts"
+import { rampProgramAt, rampSourceAt } from "../model/ramps.ts"
 import { programDuration, programToSource, type Segment } from "../model/timeline.ts"
 import { drawComposition, makeScene, pictureOf, type Picture, type Pictures } from "../render/draw.ts"
 import { MAX_GIF_FRAMES, type Exported, type ExportSettings, type WorkerReply, type WorkerRequest } from "./protocol.ts"
@@ -201,9 +202,22 @@ class SegmentVoice {
   private stretcher: TimeStretcher | null
   private ended = false
 
-  constructor(private track: InputAudioTrack, private from: number, private to: number, private speed: number, private gain: number) {
-    this.lead = from < 0 ? Math.round((-from / speed) * RATE) : 0
-    this.stretcher = Math.abs(speed - 1) > 1e-3 ? new TimeStretcher(2, RATE, speed) : null
+  /** `toSpeed`: the segment is a speed ramp from `speed` to `toSpeed` (model/ramps.ts). */
+  constructor(private track: InputAudioTrack, private from: number, private to: number, private speed: number, private gain: number, toSpeed?: number) {
+    if (toSpeed === undefined) {
+      this.lead = from < 0 ? Math.round((-from / speed) * RATE) : 0
+      this.stretcher = Math.abs(speed - 1) > 1e-3 ? new TimeStretcher(2, RATE, speed) : null
+      return
+    }
+    // A ramp: the input starts `x0` seconds into the segment (later when this track starts after it).
+    const length = to - from
+    const x0 = Math.max(0, -from)
+    const t0 = rampProgramAt(length, speed, toSpeed, x0)
+    this.lead = Math.round(t0 * RATE)
+    this.stretcher = new TimeStretcher(2, RATE, Math.max(speed, toSpeed), {
+      inputAt: (output) => (Math.min(length, rampSourceAt(length, speed, toSpeed, t0 + output / RATE)) - x0) * RATE,
+      outputFor: (input) => (rampProgramAt(length, speed, toSpeed, Math.min(length, x0 + input / RATE)) - t0) * RATE,
+    })
   }
 
   private push(planes: Float32Array[]) {
@@ -303,7 +317,7 @@ class Soundtrack {
       const segment = this.segs[this.index]
       const { first, last } = this.bounds(segment)
       if (!this.voices.length && this.done === 0) {
-        this.voices = this.inputs.map((input) => new SegmentVoice(input.track, segment.sourceStart - input.offset, segment.sourceEnd - input.offset, segment.speed, input.gain))
+        this.voices = this.inputs.map((input) => new SegmentVoice(input.track, segment.sourceStart - input.offset, segment.sourceEnd - input.offset, segment.speed, input.gain, segment.toSpeed))
       }
       const length = last - first
       const take = Math.min(count - at, length - this.done)
