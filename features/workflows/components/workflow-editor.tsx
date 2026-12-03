@@ -21,7 +21,7 @@ import { BUILDER_INTENT_EVENT, NODE_CATALOG, isNodeKind, type NodeCategoryId, ty
 import { readStore, WORKFLOW_KEYS, writeStore } from "@/lib/workflow/library"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { browserExecutors, type BrowserExecutors } from "../lib/executors"
+import type { BrowserExecutors } from "../lib/executors"
 import {
   blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, outputType, starterGraph,
   type WorkflowEdge, type WorkflowGraph, type WorkflowNode,
@@ -102,7 +102,9 @@ function Editor() {
   const hintTimer = React.useRef<number | undefined>(undefined)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
 
-  const engines = () => (executors.current ??= browserExecutors())
+  const enginesLoad = React.useRef<Promise<BrowserExecutors> | null>(null)
+  // The PDF and image engines (pdf.js, its worker, pdf-lib) load on first use, not with the canvas.
+  const engines = () => (enginesLoad.current ??= import("../lib/executors").then(({ browserExecutors }) => (executors.current = browserExecutors())))
   React.useEffect(() => () => { abortRef.current?.abort(); executors.current?.dispose() }, [])
 
   /* ------------------------------------------------------------ graph edits */
@@ -325,7 +327,7 @@ function Editor() {
       validatePdfSources([...existing.map((file, index) => ({ id: `kept-${index}`, file })), ...sources])
       setReading(true)
       // Locked PDFs are unlocked as they're added, asking for a password only when one is needed.
-      const client = engines().pdfClient()
+      const client = (await engines()).pdfClient()
       const outcome = await inspectAndUnlock((job) => client.run(job), sources, askPassword)
       keep(outcome.ready.map((item) => item.file))
       const notes = [
@@ -368,7 +370,7 @@ function Editor() {
       setStatuses((statuses) => ({ ...statuses, [update.nodeId]: { status: update.status, progress: update.progress, detail: update.detail, error: update.error?.message } }))
     }
     try {
-      const results = await runWorkflow(current, files, engines(), onUpdate, abort.signal)
+      const results = await runWorkflow(current, files, await engines(), onUpdate, abort.signal)
       if (abort.signal.aborted) {
         setMessage({ tone: "info", text: "Cancelled. Nothing was downloaded." })
         return

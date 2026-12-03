@@ -7,7 +7,6 @@
  * engine (© BentoPDF contributors, AGPL-3.0; src/js/workflow/engine.ts).
  */
 
-import JSZip from "jszip"
 
 import {
   DocumentJobError,
@@ -50,6 +49,7 @@ const extensionOf = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+)$/)
 export const stemOf = (name: string) => name.replace(/\.[a-z0-9]+$/i, "").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "file"
 
 async function unzip(blob: Blob) {
+  const { default: JSZip } = await import("jszip")
   const zip = await JSZip.loadAsync(await blob.arrayBuffer())
   const entries = Object.values(zip.files).filter((entry) => !entry.dir)
   return Promise.all(entries.map(async (entry) => {
@@ -104,6 +104,7 @@ export async function packOutput(output: WorkflowOutput): Promise<{ blob: Blob; 
     const extension = extensionOf(only.name)
     return { blob: only, fileName: extension ? `${base}.${extension}` : base }
   }
+  const { default: JSZip } = await import("jszip")
   const zip = new JSZip()
   const names = uniqueNames(output.files.map((file) => file.name))
   // PDFs, images and ZIPs are already compressed; storing them is as small and much faster.
