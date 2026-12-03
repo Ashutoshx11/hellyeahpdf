@@ -49,7 +49,7 @@ export function RemoveImageMetadataPage({ route }: { route: WorkspaceRoute }) {
       route={route}
       aside={
         <SettingsPanel icon={<Fingerprint className="size-5" aria-hidden="true" />} title="What’s removed">
-          <ul className="space-y-2 text-xs leading-5 text-muted-foreground">
+          <ul className="space-y-2 text-[12px] leading-5 text-muted-foreground">
             <li><span className="text-foreground">Location</span>: GPS coordinates saved by phones and cameras.</li>
             <li><span className="text-foreground">Camera and software</span>: make, model, serial numbers, lens, editing apps.</li>
             <li><span className="text-foreground">Dates, authors and notes</span>: EXIF, XMP, IPTC, comments and PNG text.</li>

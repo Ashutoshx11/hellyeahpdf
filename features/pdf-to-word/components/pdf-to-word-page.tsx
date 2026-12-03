@@ -119,13 +119,13 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
       {dialog}
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="word-source-heading">
-          <h2 id="word-source-heading" className="text-sm font-medium">Your PDF</h2>
+          <h2 id="word-source-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF to convert" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
           {source ? (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{source.file.name}</span>
+                <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
               </span>
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
@@ -145,7 +145,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
                 {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
               <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
@@ -153,7 +153,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
 
         <InspectorPanel>
           <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="Output" title="What you get" />
-          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted-foreground">
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-[12px] leading-5 text-muted-foreground">
             {format === "txt" ? <>
               <li>A UTF-8 .txt file with the text in reading order, one paragraph per block.</li>
               <li>Pages are separated by a page break (form feed).</li>
@@ -166,7 +166,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
           </ul>
           {busy === "converting" && (
             <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>Reading page {Math.min(progress.done + 1, Math.max(progress.total, 1))} of {progress.total || "…"}</span><span>{Math.round((progress.done / Math.max(1, progress.total)) * 100)}%</span></div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Reading page {Math.min(progress.done + 1, Math.max(progress.total, 1))} of {progress.total || "…"}</span><span>{Math.round((progress.done / Math.max(1, progress.total)) * 100)}%</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} /></div>
             </div>
           )}
@@ -184,11 +184,11 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
               <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="OCR language">
                 {OCR_LANGUAGES.map((option) => {
                   const key = option.value.join("+")
-                  return <button key={key} type="button" aria-pressed={ocrLanguages.join("+") === key} onClick={() => setOcrLanguages(option.value)} className={`min-h-8 rounded-lg border px-2 text-[10px] font-medium ${ocrLanguages.join("+") === key ? "border-primary/40 bg-primary/10" : "border-border text-muted-foreground"}`}>{option.label}</button>
+                  return <button key={key} type="button" aria-pressed={ocrLanguages.join("+") === key} onClick={() => setOcrLanguages(option.value)} className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${ocrLanguages.join("+") === key ? "border-primary/40 bg-primary/10" : "border-border text-muted-foreground"}`}>{option.label}</button>
                 })}
               </div>
               <ActionButton size="md" onClick={() => void convert(true)} className="w-full">Read with OCR</ActionButton>
-              <p className="text-[10px] leading-4 text-muted-foreground">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</p>
             </div>
           )}
           {output && !error && (
@@ -197,7 +197,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
               <button type="button" onClick={() => downloadPdfArtifact(output.blob, output.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
             </div>
           )}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Text is read by pdf.js in this tab. Nothing is uploaded.
           </div>

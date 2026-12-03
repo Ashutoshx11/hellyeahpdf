@@ -129,7 +129,7 @@ function TranscriptView({ result, timestamps }: { result: Saved; timestamps: boo
   return (
     <ol className="max-h-[min(60vh,560px)] space-y-1 overflow-y-auto pr-1" aria-label="Transcript" data-testid="transcript">
       {result.cues.map((cue, index) => (
-        <li key={index} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl px-2 py-1.5 text-sm leading-6 hover:bg-accent/40">
+        <li key={index} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl px-2 py-1.5 text-[13px] leading-6 hover:bg-accent/40">
           <span className={timestamps ? "pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums" : "sr-only"}>{formatClock(cue.start)}</span>
           <span className="min-w-0 break-words">{cue.text}</span>
         </li>

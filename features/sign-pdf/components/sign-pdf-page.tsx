@@ -174,11 +174,11 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <FileText className="size-4 text-primary" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{source.file.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
                 <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
                 <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setPlacements([]); setResult(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
               </div>
-              <div className="mt-3 flex items-center justify-center gap-3 text-xs">
+              <div className="mt-3 flex items-center justify-center gap-3 text-[12px]/[16px]">
                 <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => { setPageIndex(page - 1); setActive(null) }} className="flex size-8 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-30"><ChevronLeft className="size-4" aria-hidden="true" /></button>
                 <span aria-live="polite">Page {page + 1} of {pageCount}</span>
                 <button type="button" aria-label="Next page" disabled={page >= pageCount - 1} onClick={() => { setPageIndex(page + 1); setActive(null) }} className="flex size-8 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-30"><ChevronRight className="size-4" aria-hidden="true" /></button>
@@ -207,7 +207,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
                 {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop the PDF to sign here"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
               <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
@@ -218,13 +218,13 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 
           {signatures.length > 0 && (
             <fieldset>
-              <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Your signatures</legend>
+              <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Your signatures</legend>
               <ul className="mt-2 grid grid-cols-2 gap-2">
                 {signatures.map((signature, index) => (
                   <li key={signature.id} className="relative">
                     <SignatureChoice signature={signature} label={`Signature ${index + 1}`} selected={signature.id === selected} onSelect={() => setSelected(signature.id)} />
                     <button type="button" aria-label={`Delete signature ${index + 1}`} onClick={() => { setSignatures((list) => list.filter((item) => item.id !== signature.id)); changePlacements((list) => list.filter((item) => item.signatureId !== signature.id)); if (selected === signature.id) setSelected(null) }}
-                      className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-destructive"><X className="size-3" aria-hidden="true" /></button>
+                      className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-destructive"><X className="size-3" aria-hidden="true" /></button>
                   </li>
                 ))}
               </ul>
@@ -232,7 +232,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
 
           <div className="space-y-2 border-t border-border pt-4">
-            <p className="text-xs" role="status">{placements.length ? `${placements.length} signature${placements.length === 1 ? "" : "s"} on ${pagesSigned} page${pagesSigned === 1 ? "" : "s"}` : "No signatures placed yet."}</p>
+            <p className="text-[12px]/[16px]" role="status">{placements.length ? `${placements.length} signature${placements.length === 1 ? "" : "s"} on ${pagesSigned} page${pagesSigned === 1 ? "" : "s"}` : "No signatures placed yet."}</p>
             <ActionButton onClick={() => void sign()} disabled={!source || !placements.length || Boolean(busy)} className="w-full">
               {busy === "signing" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Sign & download
             </ActionButton>
@@ -244,7 +244,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
               </div>
             )}
           </div>
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             The signature becomes part of the page, like ink on paper. It is an electronic signature, not a certificate-based digital signature. Your signatures are kept only in this browser.
           </div>
@@ -257,7 +257,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 function SignatureChoice({ signature, label, selected, onSelect }: { signature: Signature; label: string; selected: boolean; onSelect: () => void }) {
   const url = useObjectUrl(signature.png)
   return (
-    <button type="button" aria-pressed={selected} aria-label={label} onClick={onSelect} className={`flex h-16 w-full items-center justify-center rounded-xl border bg-white p-2 ${selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
+    <button type="button" aria-pressed={selected} aria-label={label} onClick={onSelect} className={`flex h-16 w-full items-center justify-center rounded-xl border bg-white dark:bg-neutral-300 p-2 ${selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- local object URL */}
       {url && <img src={url} alt="" className="max-h-full max-w-full object-contain" />}
     </button>
@@ -293,7 +293,7 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
   const tabs = [{ value: "type", label: "Type", icon: Type }, { value: "draw", label: "Draw", icon: PenLine }, { value: "upload", label: "Upload", icon: Upload }] as const
   return (
     <div className="space-y-3">
-      <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Create a signature</p>
+      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Create a signature</p>
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-background/30 p-1" role="tablist">
         {tabs.map((tab) => (
           <button key={tab.value} type="button" role="tab" aria-selected={mode === tab.value} onClick={() => setMode(tab.value)} className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-[11px] font-medium ${mode === tab.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
@@ -305,24 +305,24 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
           Ink
           {INK_COLOURS.map((ink) => (
-            <button key={ink.value} type="button" aria-label={`${ink.label} ink`} aria-pressed={colour === ink.value} onClick={() => setColour(ink.value)} className={`size-6 rounded-full border-2 ${colour === ink.value ? "border-primary" : "border-transparent"}`}>
-              <span className="block size-full rounded-full" style={{ background: ink.value }} />
+            <button key={ink.value} type="button" aria-label={`${ink.label} ink`} aria-pressed={colour === ink.value} onClick={() => setColour(ink.value)} className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 ${colour === ink.value ? "border-primary" : "border-transparent hover:border-border"}`}>
+              <span className="block size-5 rounded-full ring-1 ring-border" style={{ background: ink.value }} />
             </button>
           ))}
         </div>
       )}
       {mode === "type" && (
         <>
-          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" aria-label="Your name" maxLength={60} className="h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-sm outline-none focus:border-primary" />
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" aria-label="Your name" maxLength={60} className="h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[13px]/[18px] outline-none focus:border-primary" />
           <div className="grid gap-1.5">
             {SIGNATURE_FONTS.map((option) => (
               <button key={option.family} type="button" aria-pressed={font === option.family} aria-label={`${option.label} style`} onClick={() => setFont(option.family)}
-                className={`h-12 truncate rounded-xl border bg-white px-3 text-left text-2xl ${font === option.family ? "border-primary ring-2 ring-primary/30" : "border-border"}`} style={{ fontFamily: `"${option.family}", cursive`, color: colour }}>
+                className={`h-12 truncate rounded-xl border bg-white dark:bg-neutral-300 px-3 text-left text-2xl ${font === option.family ? "border-primary ring-2 ring-primary/30" : "border-border"}`} style={{ fontFamily: `"${option.family}", cursive`, color: colour }}>
                 {name.trim() || "Your name"}
               </button>
             ))}
           </div>
-          <button type="button" disabled={!name.trim() || working} onClick={() => void create(() => typedSignature(name.trim(), font, colour), "Type your name first.")} className="h-9 w-full rounded-xl border border-border text-xs font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
+          <button type="button" disabled={!name.trim() || working} onClick={() => void create(() => typedSignature(name.trim(), font, colour), "Type your name first.")} className="h-9 w-full rounded-xl border border-border text-[12px]/[16px] font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
         </>
       )}
       {mode === "draw" && (
@@ -330,15 +330,15 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
           <DrawPad ref={pad} colour={colour} />
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <ActionButton tone="secondary" size="md" onClick={() => pad.current?.clear()}><Eraser className="size-3.5" aria-hidden="true" /> Clear</ActionButton>
-            <button type="button" disabled={working} onClick={() => void create(async () => pad.current ? trimmedPng(pad.current.canvas()) : null, "Draw your signature in the box first.")} className="h-9 rounded-xl border border-border text-xs font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
+            <button type="button" disabled={working} onClick={() => void create(async () => pad.current ? trimmedPng(pad.current.canvas()) : null, "Draw your signature in the box first.")} className="h-9 rounded-xl border border-border text-[12px]/[16px] font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
           </div>
         </>
       )}
       {mode === "upload" && (
         <>
           <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose a picture of your signature" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void create(() => uploadedSignature(file, removePaper), "That picture looks empty.") }} />
-          <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={removePaper} onChange={(event) => setRemovePaper(event.target.checked)} className="size-4" /> Remove the white paper behind it</label>
-          <button type="button" disabled={working} onClick={() => upload.current?.click()} className="flex h-16 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-40">
+          <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[11px]"><input type="checkbox" checked={removePaper} onChange={(event) => setRemovePaper(event.target.checked)} className="size-4" /> Remove the white paper behind it</label>
+          <button type="button" disabled={working} onClick={() => upload.current?.click()} className="flex h-16 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border text-[12px]/[16px] text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-40">
             <Upload className="size-4" aria-hidden="true" /> Choose a photo or scan
           </button>
         </>
@@ -370,7 +370,7 @@ const DrawPad = React.forwardRef<DrawPadHandle, { colour: string }>(function Dra
       width={900}
       height={300}
       aria-label="Draw your signature"
-      className="h-[110px] w-full touch-none rounded-xl border border-border bg-white"
+      className="h-[110px] w-full touch-none rounded-xl border border-border bg-white dark:bg-neutral-300"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
         const at = point(event)

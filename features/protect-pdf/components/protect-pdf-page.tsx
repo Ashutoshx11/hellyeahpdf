@@ -97,8 +97,8 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
 
   const passwordInput = (label: string, value: string, onChange: (value: string) => void, autoComplete = "new-password") => (
     <label className="block">
-      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <input type={visible ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(event) => { onChange(event.target.value); setDone(null) }} className="mt-1.5 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-sm outline-none focus:border-primary" />
+      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <input type={visible ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(event) => { onChange(event.target.value); setDone(null) }} className="mt-1.5 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[13px]/[18px] outline-none focus:border-primary" />
     </label>
   )
 
@@ -107,13 +107,13 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
       {dialog}
       <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="protect-file-heading">
-          <h2 id="protect-file-heading" className="text-sm font-medium">Your PDF</h2>
+          <h2 id="protect-file-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
           {source ? (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{source.file.name}</span>
+                <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
               </span>
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
@@ -135,7 +135,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
                 {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
               <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
@@ -146,16 +146,16 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           <div className="mt-6 space-y-3 border-t border-border pt-5">
             {passwordInput("Password to open", password, setPassword)}
             {passwordInput("Type it again", confirm, setConfirm)}
-            <button type="button" onClick={() => setVisible((current) => !current)} className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => setVisible((current) => !current)} className="flex min-h-8 items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground">
               {visible ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />} {visible ? "Hide passwords" : "Show passwords"}
             </button>
             {password && password.length < 8 && <p className="text-[11px] leading-4 text-amber-700 dark:text-amber-300">Short passwords are easy to guess. 8+ characters is safer.</p>}
           </div>
 
-          <fieldset className="mt-5 space-y-2 border-t border-border pt-4">
+          <fieldset className="mt-5 space-y-1 border-t border-border pt-4">
             <legend className="sr-only">Permissions</legend>
             {permissionLabels.map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2.5 text-xs">
+              <label key={key} className="flex min-h-8 cursor-pointer items-center gap-2.5 text-[12px]/[16px]">
                 <input type="checkbox" checked={permissions[key]} onChange={(event) => { setPermissions((current) => ({ ...current, [key]: event.target.checked })); setDone(null) }} className="size-4 accent-[var(--primary)]" />
                 {label}
               </label>
@@ -164,7 +164,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           {limited && (
             <div className="mt-3 space-y-2">
               {passwordInput("Owner password (to change limits)", ownerPassword, setOwnerPassword)}
-              <p className="text-[10px] leading-4 text-muted-foreground">Most PDF apps respect these limits, but they can’t force every app to. The open password is what keeps the file private.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">Most PDF apps respect these limits, but they can’t force every app to. The open password is what keeps the file private.</p>
             </div>
           )}
 
@@ -180,7 +180,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
               <button type="button" onClick={() => downloadPdfArtifact(done.blob, done.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
             </div>
           )}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             HellYeah never keeps your password. If you forget it, the protected file can’t be opened.
           </div>

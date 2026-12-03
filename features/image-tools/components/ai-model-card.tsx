@@ -22,8 +22,8 @@ export function AiModelCard({ model }: { model: AiModelHandle }) {
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Cpu className="size-3.5" aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-foreground">{plan?.model.name ?? "AI model"}</p>
-          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
+          <p className="text-[12px]/[16px] font-medium text-foreground">{plan?.model.name ?? "AI model"}</p>
+          <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
             {plan ? <>{plan.model.license} · <a href={plan.model.source} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-2 hover:text-foreground">source</a></> : "Checking this device…"}
           </p>
         </div>
@@ -63,8 +63,8 @@ export function AiModelCard({ model }: { model: AiModelHandle }) {
             {backend ? "Running on " : "Will run on "}<span className={cn("font-medium", backend && "text-foreground")}>{runsOn ? BACKEND_LABEL[runsOn] : "…"}</span>
             {runsOn === "wasm" && ". Slower than a GPU, but it works everywhere."}
           </p>
-          {!persistent && <p className="text-[10px] leading-4 text-muted-foreground">This browser can’t keep it, so it downloads again next visit.</p>}
-          <button type="button" onClick={() => void model.remove()} className="text-[10px] text-muted-foreground underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          {!persistent && <p className="text-[11px] leading-4 text-muted-foreground">This browser can’t keep it, so it downloads again next visit.</p>}
+          <button type="button" onClick={() => void model.remove()} className="text-[11px] text-muted-foreground underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             Remove model from this device
           </button>
         </div>

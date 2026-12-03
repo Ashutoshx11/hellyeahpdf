@@ -71,7 +71,7 @@ function ClipList({ batch, disabled, onChange }: { batch: VideoBatch; disabled: 
               <button type="button" aria-pressed={isSelected} aria-label={`Preview ${item.file.name}`} onClick={() => batch.select(item.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground @md:flex"><Film className="size-4" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                  <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                   {item.status === "probing"
                     ? <span className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> Reading</span>
                     : item.status === "failed"
@@ -177,7 +177,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
               <ActionButton tone="primary" onClick={() => batch.download(result.file)} className="w-full"><Download className="size-4" aria-hidden="true" /> Download</ActionButton>
             )}
             {notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
-            <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+            <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Everything happens in this browser tab. Nothing is uploaded.
             </div>
@@ -193,8 +193,8 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="merge-clips-heading" className="text-sm font-medium">Clips to merge, in order</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{batch.items.length ? `${batch.items.length} video${batch.items.length === 1 ? "" : "s"} · ${formatTime(total, { tenths: true })}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
+            <h2 id="merge-clips-heading" className="text-[13px]/[18px] font-medium">Clips to merge, in order</h2>
+            <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{batch.items.length ? `${batch.items.length} video${batch.items.length === 1 ? "" : "s"} · ${formatTime(total, { tenths: true })}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
           </div>
           {batch.items.length > 0 && (
             <div className="flex gap-2">
@@ -214,7 +214,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
               <VideoPlayer key={batch.selected.id} file={batch.selected.file} label={`Preview of ${batch.selected.file.name}`} />
             ) : null}
             <ClipList batch={batch} disabled={working} onChange={changed} />
-            <p className="text-[10px] text-muted-foreground">Drag clips to reorder them, or use the arrows (Alt+↑/↓ on the handle).</p>
+            <p className="text-[11px] text-muted-foreground">Drag clips to reorder them, or use the arrows (Alt+↑/↓ on the handle).</p>
             {result && <p className="text-[11px] text-muted-foreground">{result.file.name} · {formatBytes(result.file.size)} · {PATH_LABEL[result.path]}</p>}
           </div>
         )}

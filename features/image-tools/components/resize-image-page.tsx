@@ -95,7 +95,7 @@ export function ResizeImagePage({ route }: { route: WorkspaceRoute }) {
               <NumberField label="Longest side" value={options.longest} suffix="px" onChange={(longest) => setOptions({ longest: longest ?? DEFAULTS.longest })} />
               <div className="flex flex-wrap gap-1.5" aria-label="Common sizes">
                 {LONGEST_PRESETS.map((size) => (
-                  <button key={size} type="button" aria-pressed={options.longest === size} onClick={() => setOptions({ longest: size })} className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${options.longest === size ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>{size} px</button>
+                  <button key={size} type="button" aria-pressed={options.longest === size} onClick={() => setOptions({ longest: size })} className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${options.longest === size ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>{size} px</button>
                 ))}
               </div>
             </>

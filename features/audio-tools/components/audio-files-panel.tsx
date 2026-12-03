@@ -30,8 +30,8 @@ export function AudioFilesPanel({ batch, heading, detail, workingLabel }: { batc
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="audio-files-heading" className="text-sm font-medium">{heading}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{items.length ? `${items.length} file${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "MP3, M4A, WAV, OGG, FLAC, and the sound of videos."}</p>
+          <h2 id="audio-files-heading" className="text-[13px]/[18px] font-medium">{heading}</h2>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} file${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "MP3, M4A, WAV, OGG, FLAC, and the sound of videos."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex gap-2">
@@ -67,7 +67,7 @@ export function AudioFilesPanel({ batch, heading, detail, workingLabel }: { batc
                   <button type="button" aria-pressed={isSelected} aria-label={`Preview ${item.file.name}`} onClick={() => batch.select(item.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground"><Music className="size-[18px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                      <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                       <RowStatus item={item} detail={detail} workingLabel={workingLabel} />
                     </span>
                   </button>

@@ -63,7 +63,7 @@ export function DropZone({ onChoose, onFiles, title, hint, button }: { onChoose:
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Music className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">{hint}</span>
       <ActionLabel className="mt-5">{button}</ActionLabel>
     </button>
   )
@@ -80,7 +80,7 @@ export function describeAudio(file: File, probe?: MediaProbe) {
 
 export function PathTag({ path }: { path?: MediaPath }) {
   if (!path) return null
-  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[10px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
+  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[11px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
 }
 
 /** The settings card on the right. */
@@ -112,7 +112,7 @@ export function NoticeLine({ notice }: { notice: Notice | null }) {
 
 export function PrivacyLine() {
   return (
-    <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+    <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
       <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
       Everything happens in this browser tab. Nothing is uploaded.
     </div>

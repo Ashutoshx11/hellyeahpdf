@@ -57,7 +57,7 @@ export function VideoPlayer({ file, label, playerRef, onTime }: { file: Blob; la
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-black/90">
       {broken && (
-        <p className="flex aspect-video items-center justify-center gap-2 px-6 text-center text-xs leading-5 text-white/70">
+        <p className="flex aspect-video items-center justify-center gap-2 px-6 text-center text-[12px] leading-5 text-white/70">
           <Clapperboard className="size-4 shrink-0" aria-hidden="true" /> This browser can’t play this format here, but the tool can still process it.
         </p>
       )}
@@ -99,7 +99,7 @@ export function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles:
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Film className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">Drop videos here</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose them from this device. They’re processed in this tab, one at a time.</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose them from this device. They’re processed in this tab, one at a time.</span>
       <ActionLabel className="mt-5">Choose videos</ActionLabel>
     </button>
   )
@@ -117,7 +117,7 @@ export function describeVideo(item: VideoItem) {
 
 export function PathTag({ path }: { path?: MediaPath }) {
   if (!path) return null
-  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[10px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
+  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[11px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
 }
 
 type PanelProps = {
@@ -152,8 +152,8 @@ export function VideoFilesPanel({ batch, heading, controls, result, detail, work
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="video-files-heading" className="text-sm font-medium">{heading}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{items.length ? `${items.length} video${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
+          <h2 id="video-files-heading" className="text-[13px]/[18px] font-medium">{heading}</h2>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} video${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex gap-2">
@@ -187,7 +187,7 @@ export function VideoFilesPanel({ batch, heading, controls, result, detail, work
                   <button type="button" aria-pressed={isSelected} aria-label={`Preview ${item.file.name}`} onClick={() => batch.select(item.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground"><Film className="size-[18px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                      <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                       <RowStatus item={item} detail={detail} workingLabel={workingLabel} />
                     </span>
                   </button>
@@ -298,7 +298,7 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
       )}
       {!items.length && <p className="text-[11px] leading-5 text-muted-foreground">Add videos to start.</p>}
       {notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
-      <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+      <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
         Everything happens in this browser tab. Nothing is uploaded.
       </div>

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 /** Small settings controls for the media tools' side panels (video now, audio next), matching the image tools. */
 
-export const labelClass = "text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
 
 export function Segmented<T extends string>({ label, value, options, onChange, columns }: {
   label: string
@@ -58,7 +58,7 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", hint, on
         <span className="font-mono text-[11px] text-foreground tabular-nums">{value}{suffix}</span>
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-2.5 w-full accent-foreground" />
-      {hint && <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   )
 }
@@ -101,9 +101,9 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
             if (event.target.value === "") onChange(undefined)
             else if (Number.isFinite(number) && number >= min) onChange(Math.min(max, round(number)))
           }}
-          className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/60 dark:[color-scheme:dark]"
+          className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none placeholder:text-muted-foreground/60 dark:[color-scheme:dark]"
         />
-        {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="text-[11px] text-muted-foreground">{suffix}</span>}
       </span>
     </label>
   )
@@ -112,7 +112,7 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
 export function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{description}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">{label}</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{description}</span></span>
       <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-muted")}><span className={cn("absolute top-0.5 size-4 rounded-full shadow-sm transition-transform", checked ? "translate-x-[18px] bg-primary-foreground" : "translate-x-0.5 bg-white dark:bg-foreground/80")} /></span>
     </button>
   )

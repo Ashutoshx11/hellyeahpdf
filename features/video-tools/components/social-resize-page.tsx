@@ -101,7 +101,7 @@ export function SocialResizePage({ route }: { route: WorkspaceRoute }) {
           {warnings.length > 0 && (
             <div className="space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-5 text-foreground" role="status" data-testid="social-warnings">
               {warnings.map((warning) => <p key={warning} className="flex items-start gap-1.5"><CircleAlert className="mt-1 size-3 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />{warning}</p>)}
-              <p className="text-[10px] text-muted-foreground">Limits as each platform publishes them; they change, so check before posting.</p>
+              <p className="text-[11px] text-muted-foreground">Limits as each platform publishes them; they change, so check before posting.</p>
             </div>
           )}
           {engine && <EngineNote {...engine} />}

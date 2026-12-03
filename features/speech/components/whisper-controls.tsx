@@ -22,7 +22,7 @@ export function WhisperSettings({ speech }: { speech: Transcription }) {
         <Segmented<WhisperModelId> label="Model" value={settings.model} disabled={busy}
           options={WHISPER_MODELS.map((item) => ({ value: item.id, label: item.name.replace("Whisper ", ""), title: item.summary }))}
           onChange={(value) => setSettings({ model: value })} />
-        <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">{model.summary}</p>
+        <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{model.summary}</p>
         <ModelStatus speech={speech} />
       </div>
       <Segmented label="Run on" value={device} disabled={busy}
@@ -79,7 +79,7 @@ export function LiveTranscript({ run }: { run: RunState }) {
   return (
     <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border p-5 text-center" aria-live="polite">
       <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
-      <p className="text-xs font-medium">{describeRun(run).label}</p>
+      <p className="text-[12px]/[16px] font-medium">{describeRun(run).label}</p>
       {run.heard.length > 0 && <p className="line-clamp-4 max-w-prose text-[11px] leading-5 text-muted-foreground" data-testid="live-text">{run.heard.join(" ")}</p>}
     </div>
   )

@@ -110,7 +110,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="office-files-heading">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="office-files-heading" className="text-sm font-medium">Your documents</h2>
+            <h2 id="office-files-heading" className="text-[13px]/[18px] font-medium">Your documents</h2>
             {items.length > 0 && <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}><Upload className="size-4" aria-hidden="true" /> Add documents</ActionButton>}
           </div>
           <input ref={inputRef} className="sr-only" type="file" multiple aria-label="Choose documents to convert" accept={OFFICE_EXTENSIONS.map((extension) => `.${extension}`).join(",")} onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
@@ -126,7 +126,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
             >
               <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Upload className="size-6" aria-hidden="true" /></span>
               <span className="mt-5 text-base font-medium text-foreground">Drop Word, Excel or PowerPoint files</span>
-              <span className="mt-2 text-sm text-muted-foreground">Also OpenDocument, RTF, CSV, HTML and text · up to {MAX_FILES} at once</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">Also OpenDocument, RTF, CSV, HTML and text · up to {MAX_FILES} at once</span>
             </button>
           ) : (
             <ol className="mt-4 space-y-2">
@@ -134,7 +134,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
                 <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm" data-office-status={item.status}>
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-4" aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                    <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                     <span className={`mt-0.5 flex items-center gap-1 text-[11px] ${item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
                       {item.status === "converting" && <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />}
                       {item.status === "done" && <Check className="size-3 text-primary" aria-hidden="true" />}
@@ -154,7 +154,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
           <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="LibreOffice in this tab" title="Convert to PDF" description="The first conversion downloads the converter (about 77 MB) once; it stays in your browser’s cache after that." />
           {engine && (
             <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>Downloading converter</span><span>{megabytes(engine.loaded)}{engine.total ? ` of ${megabytes(engine.total)}` : ""}</span></div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Downloading converter</span><span>{megabytes(engine.loaded)}{engine.total ? ` of ${megabytes(engine.total)}` : ""}</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${engine.total ? (engine.loaded / engine.total) * 100 : 5}%` }} /></div>
             </div>
           )}
@@ -169,7 +169,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
           {!isolated && <p className="mt-3 text-[11px] leading-4 text-amber-700 dark:text-amber-300" role="status">Getting the converter ready… if this doesn’t clear, reload the page.</p>}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Documents are converted on this device by LibreOffice (MPL-2.0). Nothing is uploaded. Layout can differ slightly from Microsoft Office, especially with fonts you don’t have installed.
           </div>

@@ -102,8 +102,8 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="unlock-files-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-              <h2 id="unlock-files-heading" className="text-sm font-medium">Locked PDFs</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{items.length ? `${items.length} PDF${items.length === 1 ? "" : "s"}` : "Add PDFs; you’ll be asked for a password only if one is needed."}</p>
+              <h2 id="unlock-files-heading" className="text-[13px]/[18px] font-medium">Locked PDFs</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} PDF${items.length === 1 ? "" : "s"}` : "Add PDFs; you’ll be asked for a password only if one is needed."}</p>
             </div>
             {items.length > 0 && (
               <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}>
@@ -126,7 +126,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
               >
                 <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><LockKeyholeOpen className="size-6" aria-hidden="true" /></span>
                 <span className="mt-5 text-base font-medium text-foreground">Drop locked PDFs here</span>
-                <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose up to 30 from this device</span>
+                <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose up to 30 from this device</span>
                 <ActionLabel className="mt-5">Choose PDFs</ActionLabel>
               </button>
             </div>
@@ -136,7 +136,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
                 <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm" data-unlock-status={item.status}>
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                    <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                     <span className={`mt-0.5 flex items-center gap-1 text-[11px] ${item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
                       {item.status === "working" ? <LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> : item.status === "unlocked" ? <Check className="size-3 text-primary" aria-hidden="true" /> : item.status === "failed" ? <CircleAlert className="size-3" aria-hidden="true" /> : null}
                       {statusText[item.status]}{item.pageCount ? ` · ${item.pageCount} page${item.pageCount === 1 ? "" : "s"}` : ""} · {formatBytes(item.file.size)}{item.error ? ` — ${item.error}` : ""}
@@ -154,7 +154,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
 
         <InspectorPanel>
           <InspectorHeader icon={<LockKeyholeOpen aria-hidden="true" />} eyebrow="Remove the password" title="How it works" />
-          <ul className="mt-3 space-y-2 text-xs leading-5 text-muted-foreground">
+          <ul className="mt-3 space-y-2 text-[12px] leading-5 text-muted-foreground">
             <li>PDFs that only block printing or editing open without a password.</li>
             <li>For password-protected PDFs, you’ll be asked for the password. It’s used once and never saved.</li>
             <li>Other tools unlock files the same way, so you only need this page to keep an unlocked copy.</li>
@@ -163,7 +163,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
             <Download className="size-4" aria-hidden="true" /> {unlocked.length > 1 ? `Download ${unlocked.length} PDFs (ZIP)` : "Download unlocked PDF"}
           </ActionButton>
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Only unlock files you have the right to open. Processing happens in this tab with the open-source qpdf engine.
           </div>

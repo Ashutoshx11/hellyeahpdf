@@ -15,13 +15,13 @@ export function PdfPreview({ source, paused = false, controls }: { source: Previ
   const [attempt, setAttempt] = useState(0)
   return <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card/65 shadow-sm" aria-label="PDF preview">
     <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
-      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={source?.title}>{source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after processing."}</p></div>
+      <div className="min-w-0 flex-1"><h2 className="text-[13px]/[18px] font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={source?.title}>{source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after processing."}</p></div>
       {controls}
     </header>
     {!source || paused ? <div className="flex h-[610px] flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
       {paused ? <PiSpinnerGap className="size-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <PiFilePdf className="size-8" aria-hidden="true" />}
-      <p role="status" className="text-sm font-medium text-foreground">{paused ? "Preview paused during PDF processing" : "Your pages will appear here"}</p>
-      <p className="max-w-xs text-xs leading-5">{paused ? "It resumes when PDF processing finishes. Download remains part of the same one-click action." : "Add a PDF to see its pages here. Original files stay unchanged."}</p>
+      <p role="status" className="text-[13px]/[18px] font-medium text-foreground">{paused ? "Preview paused during PDF processing" : "Your pages will appear here"}</p>
+      <p className="max-w-xs text-[12px] leading-5">{paused ? "It resumes when PDF processing finishes. Download remains part of the same one-click action." : "Add a PDF to see its pages here. Original files stay unchanged."}</p>
     </div> : <DocumentView key={`${source.key}:${attempt}`} source={source} onRetry={() => setAttempt((value) => value + 1)} />}
   </section>
 }
@@ -80,7 +80,7 @@ function DocumentView({ source, onRetry }: { source: PreviewSource; onRetry: () 
       <button type="button" className={control} aria-label="Previous PDF page" disabled={!document || pageNumber <= 1} onClick={() => goToPage(pageNumber - 1)}><PiCaretLeft aria-hidden="true" /></button>
       <form className="flex items-center gap-1.5 text-[11px] text-muted-foreground" onSubmit={(event) => { event.preventDefault(); goToPage(Number(pageInput)) }}>
         <label className="sr-only" htmlFor={pageInputId}>Preview page number</label>
-        <input id={pageInputId} aria-label="Preview page number" inputMode="numeric" className="h-8 w-12 rounded-lg border border-border bg-background px-1.5 text-center text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25" value={pageInput} disabled={!document} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={() => goToPage(Number(pageInput))} />
+        <input id={pageInputId} aria-label="Preview page number" inputMode="numeric" className="h-8 w-12 rounded-lg border border-border bg-background px-1.5 text-center text-[12px]/[16px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25" value={pageInput} disabled={!document} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={() => goToPage(Number(pageInput))} />
         <span aria-label={`${count} pages`}>/ {count}</span>
       </form>
       <button type="button" className={control} aria-label="Next PDF page" disabled={!document || pageNumber >= count} onClick={() => goToPage(pageNumber + 1)}><PiCaretRight aria-hidden="true" /></button>
@@ -94,13 +94,13 @@ function DocumentView({ source, onRetry }: { source: PreviewSource; onRetry: () 
       <button type="button" className={`${control} ml-auto`} aria-label="Retry preview" onClick={onRetry}><PiArrowClockwise className="size-3.5" aria-hidden="true" /></button>
     </div>
     {!document ? <div className="flex h-[550px] flex-col items-center justify-center gap-3 px-6 text-center">
-      {resource.error ? <p role="alert" className="max-w-sm text-xs leading-5 text-foreground">{resource.error}</p> : <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading local PDF preview…</p>}
+      {resource.error ? <p role="alert" className="max-w-sm text-[12px] leading-5 text-foreground">{resource.error}</p> : <p role="status" className="flex items-center gap-2 text-[12px]/[16px] text-muted-foreground"><PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading local PDF preview…</p>}
       {resource.error && <button type="button" className={control} onClick={onRetry}>Retry preview</button>}
     </div> : <div className="grid h-[550px] min-w-0 grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[104px_minmax(0,1fr)]">
       <div ref={railRef} aria-label="PDF page thumbnails" className="min-h-0 overflow-y-auto border-r border-border bg-background/50" onScroll={(event) => setRailScroll(event.currentTarget.scrollTop)}>
         <div className="relative" style={{ height: count * THUMBNAIL_ROW_HEIGHT }}>
           {pages.map((page) => <button type="button" key={page} aria-label={`Go to PDF page ${page}`} aria-pressed={page === pageNumber} onClick={() => goToPage(page)}
-            className={`absolute inset-x-0 flex h-[120px] flex-col items-center justify-center gap-1 border-l-2 px-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/30 ${page === pageNumber ? "border-foreground bg-foreground/[0.06] font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60"}`} style={{ top: (page - 1) * THUMBNAIL_ROW_HEIGHT }}>
+            className={`absolute inset-x-0 flex h-[120px] flex-col items-center justify-center gap-1 border-l-2 px-1 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/30 ${page === pageNumber ? "border-foreground bg-foreground/[0.06] font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60"}`} style={{ top: (page - 1) * THUMBNAIL_ROW_HEIGHT }}>
             <PdfPageCanvas document={document} pageNumber={page} width={72} thumbnail />
             <span>{page}</span>
           </button>)}
@@ -112,6 +112,6 @@ function DocumentView({ source, onRetry }: { source: PreviewSource; onRetry: () 
         </div>
       </div>
     </div>}
-    <p className="border-t border-border px-4 py-2.5 text-[10px] leading-4 text-muted-foreground">{document ? `Page ${pageNumber} of ${count}. ` : ""}Read-only page preview · original files are unchanged · no uploads</p>
+    <p className="border-t border-border px-4 py-2.5 text-[11px] leading-4 text-muted-foreground">{document ? `Page ${pageNumber} of ${count}. ` : ""}Read-only page preview · original files are unchanged · no uploads</p>
   </div>
 }

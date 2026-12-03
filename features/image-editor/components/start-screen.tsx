@@ -34,7 +34,7 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
   return (
     <ToolPage eyebrow={route.section} title={route.title} description="Compose images, text and shapes in layers, then export a PNG, JPG or WebP. Your design is kept in this browser as you work." privacy="Images never leave this device">
       {canResume && (
-        <button type="button" onClick={onResume} className="mt-6 flex items-center gap-2 rounded-xl border border-border bg-card/70 px-3 py-2 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" onClick={onResume} className="mt-6 flex items-center gap-2 rounded-xl border border-border bg-card/70 px-3 py-2 text-[12px]/[16px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowLeft className="size-3.5" aria-hidden="true" /> Back to your design
         </button>
       )}
@@ -42,8 +42,8 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-labelledby="new-design-heading" className="placeholder-panel min-w-0 rounded-3xl p-5">
-          <h2 id="new-design-heading" className="text-sm font-medium">New design</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{canResume ? "Starting a new design replaces the one kept in this browser. Save it as a project first if you want to keep it." : "Pick a size. You can change it later."}</p>
+          <h2 id="new-design-heading" className="text-[13px]/[18px] font-medium">New design</h2>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{canResume ? "Starting a new design replaces the one kept in this browser. Save it as a project first if you want to keep it." : "Pick a size. You can change it later."}</p>
           <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Sizes">
             {PRESETS.map((preset) => {
               const ratio = preset.width / preset.height
@@ -59,8 +59,8 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
                       <span className="rounded-[3px] border border-foreground/30 bg-muted group-hover:border-primary" style={{ width: ratio >= 1 ? 52 : 52 * ratio, height: ratio >= 1 ? 52 / ratio : 52 }} />
                     </span>
                     <span>
-                      <span className="block text-xs font-medium">{preset.label}</span>
-                      <span className="block font-mono text-[10px] text-muted-foreground">{preset.detail}</span>
+                      <span className="block text-[12px]/[16px] font-medium">{preset.label}</span>
+                      <span className="block font-mono text-[11px] text-muted-foreground">{preset.detail}</span>
                     </span>
                   </button>
                 </li>
@@ -101,13 +101,13 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
             <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
               {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <ImageIcon className="size-5" aria-hidden="true" />}
             </span>
-            <span className="mt-4 text-sm font-medium">Start from an image</span>
-            <span className="mt-1 text-xs text-muted-foreground">The design takes the image’s size.</span>
+            <span className="mt-4 text-[13px]/[18px] font-medium">Start from an image</span>
+            <span className="mt-1 text-[12px]/[16px] text-muted-foreground">The design takes the image’s size.</span>
             <ActionLabel className="mt-4">Open an image</ActionLabel>
           </button>
           <button type="button" onClick={onOpenProject} disabled={busy} className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 p-4 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
             <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span><span className="block text-xs font-medium">Open a project</span><span className="block text-[11px] text-muted-foreground">A {PROJECT_EXTENSION} file saved from this editor</span></span>
+            <span><span className="block text-[12px]/[16px] font-medium">Open a project</span><span className="block text-[11px] text-muted-foreground">A {PROJECT_EXTENSION} file saved from this editor</span></span>
           </button>
         </aside>
       </div>

@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils"
 type Size = "lg" | "md" | "sm"
 
 const sizes: Record<Size, { content: string; radius: string }> = {
-  lg: { content: "h-11 px-4 text-sm", radius: "rounded-xl" },
-  md: { content: "h-9 px-3.5 text-xs", radius: "rounded-xl" },
+  lg: { content: "h-11 px-4 text-[13px]/[18px]", radius: "rounded-xl" },
+  md: { content: "h-9 px-3.5 text-[12px]/[16px]", radius: "rounded-xl" },
   sm: { content: "h-8 px-3 text-[11px]", radius: "rounded-lg" },
 }
 
@@ -47,7 +47,7 @@ ActionButton.displayName = "ActionButton"
 /** The pill look for a label inside something already clickable, such as "Choose PDF" in a drop zone. */
 export function ActionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <SoftPillButton as="span" variant="primary" roundedClassName="rounded-full" className={cn("font-semibold", className)} contentClassName="flex h-9 items-center px-4 text-xs">
+    <SoftPillButton as="span" variant="primary" roundedClassName="rounded-full" className={cn("font-semibold", className)} contentClassName="flex h-9 items-center px-4 text-[12px]/[16px]">
       {children}
     </SoftPillButton>
   )

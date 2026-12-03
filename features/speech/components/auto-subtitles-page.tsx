@@ -276,8 +276,8 @@ function CueRow({ cue, index, active, last, maxChars, onSeek, onText, onNudge, o
         </div>
       </div>
       <textarea value={cue.text} onChange={(event) => onText(event.target.value)} rows={2} aria-label={`Text of cue ${index + 1}`}
-        className="mt-2 w-full resize-y rounded-xl border border-border bg-background/30 px-3 py-2 text-sm leading-6 outline-none focus:border-primary" />
-      {over && <p className="mt-1 text-[10px] leading-4 text-destructive">{lines.length} lines at {maxChars} characters; most players show two. Split it or shorten the text.</p>}
+        className="mt-2 w-full resize-y rounded-xl border border-border bg-background/30 px-3 py-2 text-[13px] leading-6 outline-none focus:border-primary" />
+      {over && <p className="mt-1 text-[11px] leading-4 text-destructive">{lines.length} lines at {maxChars} characters; most players show two. Split it or shorten the text.</p>}
     </li>
   )
 }

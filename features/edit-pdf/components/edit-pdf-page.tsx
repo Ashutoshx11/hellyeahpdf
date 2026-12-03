@@ -237,9 +237,9 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
 
       {file ? (
         <div className="mt-8 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/70 p-2">
-          <span className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm font-medium"><FilePen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></span>
+          <span className="flex min-w-0 flex-1 items-center gap-2 px-2 text-[13px]/[18px] font-medium"><FilePen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></span>
           {pendingCount > 0 && <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">{pendingCount} redaction{pendingCount === 1 ? "" : "s"} not applied yet</span>}
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background/40 px-3 text-xs font-semibold hover:bg-accent disabled:opacity-40">
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background/40 px-3 text-[12px]/[16px] font-semibold hover:bg-accent disabled:opacity-40">
             <RefreshCw className="size-3.5" aria-hidden="true" /> Open another PDF
           </button>
           <ActionButton size="md" onClick={() => void save()} disabled={status !== "ready"}>
@@ -265,13 +265,13 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
 
       {file ? (
         <div className="relative mt-3 h-[calc(100vh-260px)] min-h-[560px] overflow-hidden rounded-2xl border border-border bg-background">
-          {status === "loading" && <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Starting the editor…</div>}
+          {status === "loading" && <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 text-[13px]/[18px] text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Starting the editor…</div>}
           <div ref={hostRef} className="h-full w-full" data-testid="pdf-editor" />
         </div>
       ) : (
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="edit-file-heading">
-            <h2 id="edit-file-heading" className="text-sm font-medium">Your PDF</h2>
+            <h2 id="edit-file-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -285,11 +285,11 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
                 {status === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{status === "reading" ? "Reading your PDF…" : "Drop a PDF to edit"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
               <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           </section>
-          <InspectorPanel className="text-xs leading-5 text-muted-foreground">
+          <InspectorPanel className="text-[12px] leading-5 text-muted-foreground">
             <InspectorHeader icon={<FilePen aria-hidden="true" />} eyebrow="Edit & annotate" title="What you can do" />
             <ul className="mt-5 list-disc space-y-1.5 border-t border-border pt-5 pl-4">
               <li>Highlight, underline and strike out text; add comments and free text.</li>
@@ -297,7 +297,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
               <li>Fill in PDF forms.</li>
               <li>Redact text or areas. Download applies every redaction and removes the hidden words from comments, metadata and bookmarks too.</li>
             </ul>
-            <div className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-[10px] leading-4">
+            <div className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-[11px] leading-4">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Runs on the open-source EmbedPDF editor and Google’s PDFium engine, entirely in this tab. Nothing is uploaded.
             </div>

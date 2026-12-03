@@ -214,8 +214,8 @@ export function ScanDocumentPage() {
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="scan-pages-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
             <div>
-              <h2 id="scan-pages-heading" className="text-sm font-medium">Pages</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{pages.length ? `${pages.length} page${pages.length === 1 ? "" : "s"} ready` : "JPG, PNG, or WebP"}</p>
+              <h2 id="scan-pages-heading" className="text-[13px]/[18px] font-medium">Pages</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{pages.length ? `${pages.length} page${pages.length === 1 ? "" : "s"} ready` : "JPG, PNG, or WebP"}</p>
             </div>
             <div className="flex gap-2">
               <ActionButton tone="secondary" size="md" onClick={() => cameraInputRef.current?.click()}>
@@ -241,8 +241,8 @@ export function ScanDocumentPage() {
                   <ScanLine className="size-6" aria-hidden="true" />
                 </span>
                 <span className="mt-5 text-base font-medium text-foreground">Add your first page</span>
-                <span className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
-                <span className="mt-5 flex items-center gap-2 text-xs font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
+                <span className="mt-2 max-w-xs text-[13px] leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
+                <span className="mt-5 flex items-center gap-2 text-[12px]/[16px] font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
               </button>
             </div>
           ) : (
@@ -253,12 +253,12 @@ export function ScanDocumentPage() {
                     {/* A blob URL is required here because pages are chosen locally at runtime. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={page.previewUrl} alt={`Page ${index + 1}: ${page.file.name}`} className="h-full w-full object-contain transition-transform" style={{ transform: `rotate(${page.rotation}deg) scale(${page.rotation % 180 ? 0.72 : 1})` }} />
-                    <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-medium text-white backdrop-blur">{index + 1}</span>
+                    <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[11px] font-medium text-white backdrop-blur">{index + 1}</span>
                   </div>
                   <div className="p-3">
                     <div className="flex items-center gap-2">
                       <FileImage className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <p className="min-w-0 flex-1 truncate text-xs font-medium">{page.file.name}</p>
+                      <p className="min-w-0 flex-1 truncate text-[12px]/[16px] font-medium">{page.file.name}</p>
                     </div>
                     <div className="mt-3 flex items-center gap-1">
                       <PageAction label="Move up" disabled={index === 0} onClick={() => movePage(index, -1)} icon={ArrowUp} />
@@ -286,7 +286,7 @@ export function ScanDocumentPage() {
                   type="button"
                   onClick={() => setSelectedColorMode(mode.value)}
                   aria-pressed={colorMode === mode.value}
-                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-xs font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
+                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-[12px]/[16px] font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
                 >
                   {mode.label}
                   {colorMode === mode.value && <Check className="size-3.5 text-primary" aria-hidden="true" />}
@@ -296,7 +296,7 @@ export function ScanDocumentPage() {
           </fieldset>
 
           <div className="my-6 border-t border-border" />
-          <div className="space-y-3 text-xs text-muted-foreground">
+          <div className="space-y-3 text-[12px]/[16px] text-muted-foreground">
             <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
             <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground">{pages.length}</span></p>
           </div>

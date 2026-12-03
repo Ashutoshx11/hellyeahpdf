@@ -176,8 +176,8 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
         <section className="placeholder-panel h-fit min-w-0 overflow-hidden rounded-3xl @4xl:sticky @4xl:top-6" aria-labelledby="mockup-heading" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (shots.length < MAX_SHOTS) add(event.dataTransfer.files) }}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div className="min-w-0">
-              <h2 id="mockup-heading" className="text-sm font-medium">Your mockup</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{shots.length ? `${shots.length} of ${MAX_SHOTS} screenshots · ${base.label} · ${FRAMES.find((frame) => frame.id === options.frame)!.label}` : "Drop, paste or choose 1 to 3 screenshots."}</p>
+              <h2 id="mockup-heading" className="text-[13px]/[18px] font-medium">Your mockup</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{shots.length ? `${shots.length} of ${MAX_SHOTS} screenshots · ${base.label} · ${FRAMES.find((frame) => frame.id === options.frame)!.label}` : "Drop, paste or choose 1 to 3 screenshots."}</p>
             </div>
             {shots.length > 0 && (
               <div className="flex gap-2">
@@ -216,7 +216,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
               <div className="mt-2 grid grid-cols-4 gap-1.5">
                 {FRAMES.map((frame) => (
                   <button key={frame.id} type="button" aria-pressed={options.frame === frame.id} title={frame.hint} onClick={() => set({ frame: frame.id })}
-                    className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-[10px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-[11px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       options.frame === frame.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>
                     <FrameIcon frame={frame.id} />
                     <span className="text-center">{frame.label}</span>
@@ -290,7 +290,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
               {!shots.length && <p className="text-[11px] leading-5 text-muted-foreground">Add a screenshot to start. You can also paste one with Ctrl+V.</p>}
               {broken.length > 0 && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{broken.map((shot) => `“${shot.file.name}”`).join(", ")} couldn’t be opened. Remove {broken.length === 1 ? "it" : "them"} or try another file.</p>}
               {message && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", message.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
-              <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+              <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 Everything happens in this browser tab. Nothing is uploaded.
               </div>
@@ -318,7 +318,7 @@ function EmptyDrop({ onChoose, onFiles }: { onChoose: () => void; onFiles: (file
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">Drop screenshots here</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or paste one with Ctrl+V, or choose up to {MAX_SHOTS} from this device. Then pick a frame and a background.</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or paste one with Ctrl+V, or choose up to {MAX_SHOTS} from this device. Then pick a frame and a background.</span>
       <ActionLabel className="mt-5">Choose screenshots</ActionLabel>
     </button>
   )
@@ -344,7 +344,7 @@ function Preview({ input, transparent, ratio, waiting }: { input: Parameters<typ
   return (
     <div ref={boxRef} className={cn("relative flex justify-center overflow-hidden rounded-2xl border border-border", transparent ? "bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-[length:16px_16px]" : "bg-background/30")}>
       <canvas ref={canvasRef} data-testid="mockup-preview" role="img" aria-label="Mockup preview" style={{ width, height }} className="block max-w-full" />
-      {waiting && <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" /> Opening screenshots…</span>}
+      {waiting && <span className="absolute inset-0 flex items-center justify-center text-[12px]/[16px] text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" /> Opening screenshots…</span>}
     </div>
   )
 }
@@ -383,7 +383,7 @@ function ShotTray({ shots, bitmaps, browser, onAddress, onMove, onRemove, onAdd 
             <li key={shot.id} data-shot={shot.file.name} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:flex-nowrap sm:gap-3">
               <Thumb image={decoded && decoded !== "failed" ? decoded.image : undefined} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{shot.file.name}</span>
+                <span className="block truncate text-[13px]/[18px] font-medium">{shot.file.name}</span>
                 {browser ? (
                   <input
                     value={shot.address}
@@ -444,7 +444,7 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
           ))}
           <label className="relative ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background/30 px-2" title="Pick any colour">
             <input type="color" value={options.solid} onChange={(event) => set({ solid: event.target.value })} aria-label="Background colour" className="size-5 cursor-pointer rounded border-0 bg-transparent p-0" />
-            <span className="font-mono text-[10px] text-muted-foreground uppercase">{options.solid}</span>
+            <span className="font-mono text-[11px] text-muted-foreground uppercase">{options.solid}</span>
           </label>
         </div>
       )}
@@ -457,7 +457,7 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
           {hasImage && <Slider label="Blur" value={options.imageBlur} min={0} max={6} step={0.25} suffix="%" onChange={(imageBlur) => set({ imageBlur })} />}
         </div>
       )}
-      {options.background === "transparent" && <p className="text-[10px] leading-4 text-muted-foreground">See-through in PNG and WebP; the shadow stays.</p>}
+      {options.background === "transparent" && <p className="text-[11px] leading-4 text-muted-foreground">See-through in PNG and WebP; the shadow stays.</p>}
     </div>
   )
 }

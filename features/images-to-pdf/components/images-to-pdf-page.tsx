@@ -119,8 +119,8 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="selected-images-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-              <h2 id="selected-images-heading" className="text-sm font-medium">Your images</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <h2 id="selected-images-heading" className="text-[13px]/[18px] font-medium">Your images</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">
                 {images.length ? `${images.length} image${images.length === 1 ? "" : "s"} · ${formatBytes(totalSize)} · one page each, top to bottom` : "JPG, PNG, WebP, GIF, BMP or AVIF"}
               </p>
             </div>
@@ -155,9 +155,9 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
                   <Upload className="size-6" aria-hidden="true" />
                 </span>
                 <span className="mt-5 text-base font-medium text-foreground">Drop images here</span>
-                <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose up to {IMAGE_LIMITS.maximumFiles} from this device</span>
+                <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose up to {IMAGE_LIMITS.maximumFiles} from this device</span>
                 <ActionLabel className="mt-5">Choose images</ActionLabel>
-                <span className="mt-4 text-[10px] text-muted-foreground">Maximum 50 MB per image · phone photos keep their orientation</span>
+                <span className="mt-4 text-[11px] text-muted-foreground">Maximum 50 MB per image · phone photos keep their orientation</span>
               </button>
             </div>
           ) : (
@@ -168,7 +168,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
                     <span className="relative block aspect-[3/4] overflow-hidden bg-muted/40">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={image.previewUrl} alt={`Page ${index + 1}: ${image.file.name}`} className="absolute inset-0 h-full w-full object-contain p-2" />
-                      <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums">{index + 1}</span>
+                      <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{index + 1}</span>
                     </span>
                     <span className="flex items-center gap-1 border-t border-border px-2 py-1.5">
                       <span className="min-w-0 flex-1 truncate text-[11px]" title={image.file.name}>{image.file.name}</span>
@@ -193,7 +193,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
 
           {isProcessing && (
             <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>Processing locally</span><span>{progress}%</span></div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Processing locally</span><span>{progress}%</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>
             </div>
           )}
@@ -215,7 +215,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
 
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Processing happens in this tab. Images are never uploaded or retained.
           </div>
@@ -236,7 +236,7 @@ function ImageAction({ label, icon: Icon, disabled, onClick }: { label: string; 
 function Segmented({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   return (
     <fieldset>
-      <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
+      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
       <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium ${value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{option.label}</button>)}
       </div>

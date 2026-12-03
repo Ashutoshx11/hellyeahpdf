@@ -164,7 +164,7 @@ export function TrimVideoPage({ route }: { route: WorkspaceRoute }) {
               <IconToggle label="Flip horizontally" pressed={options.flipH} onClick={() => setOptions({ flipH: !options.flipH })}><FlipHorizontal2 className="size-4" aria-hidden="true" /></IconToggle>
               <IconToggle label="Flip vertically" pressed={options.flipV} onClick={() => setOptions({ flipV: !options.flipV })}><FlipVertical2 className="size-4" aria-hidden="true" /></IconToggle>
             </div>
-            <p className="mt-1.5 text-[10px] text-muted-foreground" data-testid="turn-state">Turned {options.rotate}°{options.flipH ? " · flipped left–right" : ""}{options.flipV ? " · flipped upside down" : ""}</p>
+            <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid="turn-state">Turned {options.rotate}°{options.flipH ? " · flipped left–right" : ""}{options.flipV ? " · flipped upside down" : ""}</p>
           </div>
           <Segmented<TrimOptions["format"]> label="Save as" value={options.format} options={(["mp4", "webm"] as const).map((value) => {
             const path = batch.caps ? formatPath(value, batch.caps).path : "webcodecs"
@@ -186,7 +186,7 @@ export function TrimVideoPage({ route }: { route: WorkspaceRoute }) {
                   : <>Exact cut: every frame is re-encoded, so it starts and ends on the frame you chose.</>}
             </span>
           </Note>
-          <p className="text-[10px] leading-4 text-muted-foreground">The crop and in/out are set for each video; turning, flipping and the format apply to all of them.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">The crop and in/out are set for each video; turning, flipping and the format apply to all of them.</p>
           {engine && <EngineNote {...engine} />}
           <BatchActions batch={batch} verb="Export" workingVerb="Exporting" zipName="trimmed-videos.zip" disabled={!batch.caps} onRun={() => void batch.run((item) => {
               // A file that can't be cut on keyframes is cut exactly; its result says which it got.

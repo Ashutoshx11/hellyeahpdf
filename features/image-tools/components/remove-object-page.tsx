@@ -161,8 +161,8 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
       <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="remove-object-heading" onKeyDown={onKeyDown}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="remove-object-heading" className="text-sm font-medium">{current ? "Paint over what to remove" : "Image"}</h2>
-            <p className="mt-1 truncate text-xs text-muted-foreground" data-testid="remove-object-status">
+            <h2 id="remove-object-heading" className="text-[13px]/[18px] font-medium">{current ? "Paint over what to remove" : "Image"}</h2>
+            <p className="mt-1 truncate text-[12px]/[16px] text-muted-foreground" data-testid="remove-object-status">
               {current ? `${original.file.name} · ${current.size.width} × ${current.size.height} · ${formatBytes(current.file.size)}${edit.index ? ` · ${edit.index} removal${edit.index === 1 ? "" : "s"}` : ""}` : "One JPG, PNG, WebP or AVIF photo at a time."}
             </p>
           </div>
@@ -188,7 +188,7 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
             >
               <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
               <span className="mt-5 text-base font-medium text-foreground">Drop an image here</span>
-              <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose one from this device. It’s edited in this tab.</span>
+              <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose one from this device. It’s edited in this tab.</span>
               <ActionLabel className="mt-5">Choose image</ActionLabel>
             </button>
           </div>

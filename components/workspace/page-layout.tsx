@@ -20,7 +20,7 @@ export function PageHeader({ eyebrow, title, description, children, layout = "vi
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{eyebrow}</p>
         <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{title}</h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
+        <p className="mt-3 max-w-xl text-[14px] leading-6 text-muted-foreground">{description}</p>
       </div>
       {children}
     </header>
@@ -82,7 +82,7 @@ export function InspectorHeader({ icon, eyebrow, title, description, id }: { ico
           <h2 id={id} className="text-base leading-6 font-semibold text-foreground">{title}</h2>
         </div>
       </div>
-      {description && <p className="mt-3 text-xs leading-5 text-muted-foreground">{description}</p>}
+      {description && <p className="mt-3 text-[12px] leading-5 text-muted-foreground">{description}</p>}
     </div>
   )
 }
