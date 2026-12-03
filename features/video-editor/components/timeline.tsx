@@ -428,8 +428,8 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         <button type="button" className={tool} onClick={() => commit(addTrack(doc, "video"))} title="Add a video track"><Plus className="size-3.5" aria-hidden="true" /> Video track</button>
         <button type="button" className={tool} onClick={() => commit(addTrack(doc, "audio"))} title="Add an audio track"><Plus className="size-3.5" aria-hidden="true" /> Audio track</button>
         <div className="ml-auto flex items-center gap-3">
-          <span className="hidden text-[11px] text-muted-foreground @3xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Alt</kbd> drag without snapping</span>
-          <span className="hidden text-[11px] text-muted-foreground @5xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Ctrl + scroll</kbd> zoom</span>
+          <span className="hidden text-[11px] text-muted-foreground @6xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Alt</kbd> drag without snapping</span>
+          <span className="hidden text-[11px] text-muted-foreground @7xl:inline"><kbd className="font-sans font-semibold text-foreground/80">Ctrl + scroll</kbd> zoom</span>
           <ZoomControl
             zoom={zoom}
             range={ZOOM_RANGE}
