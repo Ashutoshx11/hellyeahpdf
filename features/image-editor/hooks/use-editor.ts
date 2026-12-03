@@ -21,7 +21,10 @@ export function useEditor() {
   const [assets] = React.useState(() => new AssetStore())
   const [history, setHistory] = React.useState<History<EditorDocument> | null>(null)
   const [draft, setDraft] = React.useState<EditorDocument | null>(null)
-  const [selectedId, setSelectedId] = React.useState<string | null>(null)
+  // Selected layers, in the order they were picked.
+  const [selectedIds, setSelectedIds] = React.useState<string[]>([])
+  // The image layer being cropped on the canvas, if any.
+  const [cropId, setCropId] = React.useState<string | null>(null)
   const [phase, setPhase] = React.useState<"loading" | "start" | "editing">("loading")
   const [assetsVersion, setAssetsVersion] = React.useState(0)
   const [fontsVersion, setFontsVersion] = React.useState(0)
@@ -30,7 +33,11 @@ export function useEditor() {
   const keepFiles = React.useSyncExternalStore(subscribeToKeepFiles, keepsFilesAfterReload, () => true)
 
   const doc = draft ?? history?.present ?? null
-  const selected = doc && selectedId ? doc.layers.find((layer) => layer.id === selectedId) : undefined
+  // Layers that were deleted (or undone away) drop out of the selection; `selection` is bottom to top.
+  const selection = doc ? doc.layers.filter((layer) => selectedIds.includes(layer.id)) : []
+  // The one selected layer, when exactly one is: what the layer settings and single-layer actions work on.
+  const selected = selection.length === 1 ? selection[0] : undefined
+  const cropping = selected && selected.id === cropId && selected.type === "image" && !selected.locked && selected.visible ? selected : undefined
 
   React.useEffect(() => assets.subscribe(() => setAssetsVersion((version) => version + 1)), [assets])
 
@@ -96,9 +103,24 @@ export function useEditor() {
     for (const [id, blob] of blobs) assets.put(id, blob)
     setDraft(null)
     setHistory(createHistory(fitTextHeights(next)))
-    setSelectedId(select)
+    setSelectedIds(select ? [select] : [])
+    setCropId(null)
     setPhase("editing")
   }, [assets])
+
+  /** Selects one layer (or none, or several). Selecting anything else ends cropping. */
+  const select = React.useCallback((id: string | string[] | null) => {
+    const ids = id === null ? [] : Array.isArray(id) ? id : [id]
+    setSelectedIds(ids)
+    setCropId((current) => (ids.length === 1 && ids[0] === current ? current : null))
+  }, [])
+  /** Shift-click: adds a layer to the selection, or takes it out. */
+  const toggleSelected = React.useCallback((id: string) => {
+    setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+    setCropId(null)
+  }, [])
+  const startCrop = React.useCallback((id: string) => { setSelectedIds([id]); setCropId(id) }, [])
+  const endCrop = React.useCallback(() => setCropId(null), [])
 
   const showStart = React.useCallback(() => setPhase("start"), [])
   const resume = React.useCallback(() => { if (history) setPhase("editing") }, [history])
@@ -109,8 +131,14 @@ export function useEditor() {
     doc,
     phase,
     selected,
-    selectedId: selected ? selectedId : null,
-    select: setSelectedId,
+    selectedId: selected?.id ?? null,
+    selection,
+    selectedIds: selection.map((layer) => layer.id),
+    select,
+    toggleSelected,
+    cropping,
+    startCrop,
+    endCrop,
     commit,
     preview,
     cancelPreview,

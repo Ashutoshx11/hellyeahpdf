@@ -6,7 +6,8 @@
  * its centre; `flipX`/`flipY` mirror its content inside the box. Layers are stored bottom to top.
  */
 
-export const DOCUMENT_VERSION = 1
+/** 2 added `crop` on image layers. Version 1 documents open unchanged (they have no crops). */
+export const DOCUMENT_VERSION = 2
 
 export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
 export const BLEND_MODES: { value: BlendMode; label: string }[] = [
@@ -52,7 +53,11 @@ type LayerBase = {
   flipY: boolean
 }
 
-export type ImageLayer = LayerBase & { type: "image"; assetId: string; adjustments: Adjustments }
+/** A part of an image, in the image's own pixels: whole numbers, inside the image, at least 1 × 1 (model/crop.ts). */
+export type Crop = { x: number; y: number; width: number; height: number }
+
+/** `crop`, when set, is the part of the image shown, in the image's own pixels; the whole image is kept. */
+export type ImageLayer = LayerBase & { type: "image"; assetId: string; adjustments: Adjustments; crop?: Crop }
 /** `height` follows the wrapped text; the editor recomputes it whenever the text or its box changes. */
 export type TextLayer = LayerBase & { type: "text"; text: string; font: FontId; fontSize: number; fontWeight: 400 | 700; color: string; align: TextAlign; lineHeight: number }
 export type ShapeLayer = LayerBase & { type: "shape"; shape: ShapeKind; fill: string | null; stroke: string | null; strokeWidth: number; radius: number }

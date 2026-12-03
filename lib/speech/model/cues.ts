@@ -223,3 +223,14 @@ export function parseSubtitles(source: string): Cue[] {
       return [{ start: round3(toSeconds(from)), end: round3(toSeconds(to.trim().split(/\s+/)[0])), text: lines.slice(timing + 1).join("\n") }]
     })
 }
+
+/**
+ * Cues from an SRT or WebVTT file someone opens: tags (`<i>`, `<c.red>`, `{\an8}`) removed, lines joined (the editor
+ * wraps them again), cues without text or with times out of order dropped, and the rest sorted by start.
+ */
+export function importSubtitles(source: string): Cue[] {
+  return parseSubtitles(source.replace(/^﻿/, ""))
+    .map((cue) => ({ ...cue, text: clean(cue.text.replace(/<[^>]*>/g, "").replace(/\{\\[^}]*\}/g, "")) }))
+    .filter((cue) => Number.isFinite(cue.start) && Number.isFinite(cue.end) && cue.start >= 0 && cue.end > cue.start && cue.text)
+    .sort((a, b) => a.start - b.start)
+}

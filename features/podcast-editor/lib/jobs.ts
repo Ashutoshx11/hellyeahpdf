@@ -121,7 +121,7 @@ export async function denoisePart(worker: PodcastWorker, asset: string, from: nu
   const stop = () => denoiser.cancel()
   signal?.addEventListener("abort", stop, { once: true })
   try {
-    const wet = await denoiser.run(samples, (value) => onProgress(value * 0.95, "Reducing noise"))
+    const [wet] = await denoiser.run([samples], (value) => onProgress(value * 0.95, "Reducing noise"))
     return new Blob([encodeWav([wet], PROJECT_RATE)], { type: "audio/wav" })
   } catch (error) {
     if (error instanceof CancelledError) throw new MediaCancelledError()

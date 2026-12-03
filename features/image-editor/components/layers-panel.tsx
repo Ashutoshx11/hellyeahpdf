@@ -5,7 +5,8 @@ import { ArrowDown, ArrowUp, Circle, Copy, Eye, EyeOff, GripVertical, ImageIcon,
 
 import { cn } from "@/lib/utils"
 
-import { duplicateLayer, moveLayer, removeLayer, stepLayer, updateLayer, type Layer } from "../model/document"
+import { moveLayer, stepLayer, updateLayer, type Layer } from "../model/document"
+import { duplicateLayers, removeLayers } from "../model/selection"
 import type { Editor } from "../hooks/use-editor"
 import { IconButton } from "./controls"
 
@@ -18,7 +19,7 @@ type Reorder = { id: string; startY: number; offset: number; target: number }
 
 /**
  * The layer list, top layer first. Drag the grip (or Alt+↑/↓ on a focused layer) to reorder; ↑/↓ move the
- * selection; F2 or a double-click renames.
+ * selection; Shift-, Ctrl- or ⌘-click adds a layer to the selection or takes it out; F2 or a double-click renames.
  */
 export function LayersPanel({ editor }: { editor: Editor }) {
   const doc = editor.doc!
@@ -28,6 +29,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
   const listRef = React.useRef<HTMLOListElement>(null)
   const focusAfter = React.useRef<string | null>(null)
   const selected = editor.selected
+  const selectedIds = editor.selectedIds
 
   React.useEffect(() => {
     if (!focusAfter.current) return
@@ -64,7 +66,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
     if (event.button !== 0) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    editor.select(layer.id)
+    if (!selectedIds.includes(layer.id) || selectedIds.length === 1) editor.select(layer.id)
     setReorder({ id: layer.id, startY: event.clientY, offset: 0, target: rows.indexOf(layer) })
   }
 
@@ -90,19 +92,19 @@ export function LayersPanel({ editor }: { editor: Editor }) {
     <section aria-labelledby="layers-heading" className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
         <h2 id="layers-heading" className="text-xs font-semibold">Layers <span className="font-normal text-muted-foreground">{doc.layers.length}</span></h2>
-        <div className="flex items-center" role="group" aria-label="Selected layer">
+        <div className="flex items-center" role="group" aria-label={selectedIds.length > 1 ? "Selected layers" : "Selected layer"}>
           <IconButton label="Bring forward" disabled={!selected || doc.layers.at(-1)?.id === selected.id} onClick={() => selected && move(selected.id, 1)}><ArrowUp className="size-3.5" aria-hidden="true" /></IconButton>
           <IconButton label="Send backward" disabled={!selected || doc.layers[0]?.id === selected.id} onClick={() => selected && move(selected.id, -1)}><ArrowDown className="size-3.5" aria-hidden="true" /></IconButton>
-          <IconButton label="Duplicate layer" disabled={!selected} onClick={() => {
-            if (!selected) return
-            const result = duplicateLayer(doc, selected.id)
+          <IconButton label={selectedIds.length > 1 ? "Duplicate layers" : "Duplicate layer"} disabled={!selectedIds.length} onClick={() => {
+            const result = duplicateLayers(doc, selectedIds)
+            if (!result.ids.length) return
             editor.commit(result.doc)
-            if (result.id) select(result.id, true)
+            editor.select(result.ids)
+            if (result.ids.length === 1) focusAfter.current = result.ids[0]
           }}><Copy className="size-3.5" aria-hidden="true" /></IconButton>
-          <IconButton label="Delete layer" disabled={!selected} className="hover:bg-destructive/10 hover:text-destructive" onClick={() => {
-            if (!selected) return
-            editor.commit((current) => removeLayer(current, selected.id))
-            editor.select(null)
+          <IconButton label={selectedIds.length > 1 ? "Delete layers" : "Delete layer"} disabled={!editor.selection.some((layer) => !layer.locked)} className="hover:bg-destructive/10 hover:text-destructive" onClick={() => {
+            editor.commit((current) => removeLayers(current, selectedIds))
+            editor.select(editor.selection.filter((layer) => layer.locked).map((layer) => layer.id))
           }}><Trash2 className="size-3.5" aria-hidden="true" /></IconButton>
         </div>
       </div>
@@ -111,7 +113,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
       ) : (
         <ol ref={listRef} aria-label="Layers, top first" className="min-h-0 space-y-0.5 overflow-y-auto px-2 pb-3" onPointerMove={moveReorder} onPointerUp={endReorder} onPointerCancel={() => setReorder(null)}>
           {rows.map((layer, index) => {
-            const isSelected = layer.id === editor.selectedId
+            const isSelected = selectedIds.includes(layer.id)
             const dragging = reorder?.id === layer.id
             const others = reorder ? rows.filter((item) => item.id !== reorder.id) : []
             const dropAbove = reorder && !dragging && others.indexOf(layer) === reorder.target
@@ -167,7 +169,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                     aria-current={isSelected ? "true" : undefined}
                     aria-label={`${layer.name}, ${layer.type === "shape" ? layer.shape : layer.type} layer${layer.visible ? "" : ", hidden"}${layer.locked ? ", locked" : ""}`}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown F2"
-                    onClick={() => editor.select(layer.id)}
+                    onClick={(event) => (event.shiftKey || event.ctrlKey || event.metaKey ? editor.toggleSelected(layer.id) : editor.select(layer.id))}
                     onDoubleClick={() => setRenaming(layer.id)}
                     onKeyDown={(event) => onRowKey(event, layer, index)}
                     className="h-8 min-w-0 flex-1 truncate rounded-md px-1 text-left text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -186,7 +188,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
           })}
         </ol>
       )}
-      <p className="sr-only">Use the arrow keys to move between layers, Alt with the arrow keys to reorder, and F2 to rename.</p>
+      <p className="sr-only">Use the arrow keys to move between layers, Alt with the arrow keys to reorder, and F2 to rename. Shift-click adds a layer to the selection.</p>
     </section>
   )
 }

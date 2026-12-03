@@ -1,7 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-react"
+import {
+  AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignLeft, AlignRight, AlignStartHorizontal,
+  AlignStartVertical, AlignVerticalSpaceAround, Copy, Crop as CropIcon, FlipHorizontal2, FlipVertical2, RotateCcw, Trash2,
+} from "lucide-react"
 
 import {
   ADJUSTMENT_LIMITS,
@@ -18,6 +21,8 @@ import {
   type ShapeLayer,
   type TextLayer,
 } from "../model/document"
+import { cropLayer, cropOf, type Crop } from "../model/crop"
+import { alignLayers, distributeLayers, duplicateLayers, groupBox, removeLayers, type Alignment } from "../model/selection"
 import { isNeutral } from "../model/filters"
 import { FONTS } from "../model/text"
 import type { Editor } from "../hooks/use-editor"
@@ -36,6 +41,7 @@ const ADJUSTMENT_FIELDS: { key: keyof Adjustments; label: string; suffix: string
 export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: React.RefObject<HTMLTextAreaElement | null> }) {
   const doc = editor.doc!
   const layer = editor.selected
+  if (editor.selection.length > 1) return <SelectionProperties editor={editor} />
   if (!layer) return <DocumentProperties doc={doc} editor={editor} />
 
   const set = (patch: LayerPatch, key?: string) => editor.commit((current) => updateLayer(current, layer.id, patch), key ? `${layer.id}:${key}` : undefined)
@@ -68,6 +74,8 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
         </fieldset>
         {layer.locked && <p className="text-[10px] leading-4 text-muted-foreground">Locked: unlock it in the layer list to move or resize it.</p>}
       </Section>
+      <AlignSection editor={editor} />
+      {layer.type === "image" && doc.assets[layer.assetId] && <CropProperties layer={layer} editor={editor} set={set} />}
       {layer.type === "image" && <ImageProperties layer={layer} set={set} />}
       {layer.type === "text" && <TextProperties layer={layer} set={set} textRef={textRef} />}
       {layer.type === "shape" && <ShapeProperties layer={layer} set={set} />}
@@ -76,6 +84,105 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
 }
 
 type Setter = (patch: LayerPatch, key?: string) => void
+
+const ALIGNMENTS: { value: Alignment; group: string; canvas: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { value: "left", group: "Align left edges", canvas: "Align to the canvas’s left edge", icon: AlignStartVertical },
+  { value: "center", group: "Align centres across", canvas: "Centre across the canvas", icon: AlignCenterVertical },
+  { value: "right", group: "Align right edges", canvas: "Align to the canvas’s right edge", icon: AlignEndVertical },
+  { value: "top", group: "Align top edges", canvas: "Align to the canvas’s top edge", icon: AlignStartHorizontal },
+  { value: "middle", group: "Align middles", canvas: "Centre down the canvas", icon: AlignCenterHorizontal },
+  { value: "bottom", group: "Align bottom edges", canvas: "Align to the canvas’s bottom edge", icon: AlignEndHorizontal },
+]
+
+/** Align (to the selection's box, or to the canvas for one layer) and, for three or more, distribute. */
+function AlignSection({ editor }: { editor: Editor }) {
+  const ids = editor.selectedIds
+  const single = ids.length === 1
+  const movable = editor.selection.some((layer) => !layer.locked)
+  return (
+    <Section title={single ? "Align to canvas" : "Align"}>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={single ? "Align to canvas" : "Align layers"}>
+        {ALIGNMENTS.map(({ value, group, canvas, icon: Icon }) => (
+          <IconButton key={value} label={single ? canvas : group}
+            disabled={!movable} className="border border-border" onClick={() => editor.commit((current) => alignLayers(current, ids, value))}>
+            <Icon className="size-3.5" aria-hidden="true" />
+          </IconButton>
+        ))}
+      </div>
+      {!single && (
+        <div className="flex gap-1" role="group" aria-label="Distribute layers">
+          <IconButton label="Distribute across" disabled={ids.length < 3 || !movable} className="border border-border" onClick={() => editor.commit((current) => distributeLayers(current, ids, "x"))}><AlignHorizontalSpaceAround className="size-3.5" aria-hidden="true" /></IconButton>
+          <IconButton label="Distribute down" disabled={ids.length < 3 || !movable} className="border border-border" onClick={() => editor.commit((current) => distributeLayers(current, ids, "y"))}><AlignVerticalSpaceAround className="size-3.5" aria-hidden="true" /></IconButton>
+          {ids.length < 3 && <span className="self-center text-[10px] text-muted-foreground">Distribute needs three or more layers.</span>}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+/** Several layers selected: what they are, align and distribute, duplicate and delete them together. */
+function SelectionProperties({ editor }: { editor: Editor }) {
+  const layers = editor.selection
+  const ids = editor.selectedIds
+  const box = groupBox(layers)
+  const locked = layers.filter((layer) => layer.locked).length
+  return (
+    <div data-testid="selection-properties">
+      <Section title={`${layers.length} layers selected`}>
+        <p className="text-[11px] leading-5 text-muted-foreground" data-testid="selection-box">
+          {Math.round(box.width)} × {Math.round(box.height)} px at {Math.round(box.x)}, {Math.round(box.y)}{locked ? ` · ${locked} locked (they stay put)` : ""}
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { const result = duplicateLayers(editor.doc!, ids); editor.commit(result.doc); editor.select(result.ids) }}
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+            <Copy className="size-3.5" aria-hidden="true" /> Duplicate
+          </button>
+          <button type="button" disabled={locked === layers.length} onClick={() => { editor.commit((current) => removeLayers(current, ids)); editor.select(layers.filter((layer) => layer.locked).map((layer) => layer.id)) }}
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+            <Trash2 className="size-3.5" aria-hidden="true" /> Delete
+          </button>
+        </div>
+        <p className="text-[10px] leading-4 text-muted-foreground">Drag any of them to move them together, or a corner of the box to scale them together. Shift-click adds or removes a layer.</p>
+      </Section>
+      <AlignSection editor={editor} />
+    </div>
+  )
+}
+
+const CROP_FIELDS: { key: keyof Crop; label: string }[] = [
+  { key: "x", label: "Crop left" },
+  { key: "y", label: "Crop top" },
+  { key: "width", label: "Crop width" },
+  { key: "height", label: "Crop height" },
+]
+
+/** The crop in the image's own pixels, the button that crops on the canvas, and a reset. Nothing is cut away. */
+function CropProperties({ layer, editor, set }: { layer: ImageLayer; editor: Editor; set: Setter }) {
+  const asset = editor.doc!.assets[layer.assetId]
+  const crop = cropOf(layer, asset)
+  const active = editor.cropping?.id === layer.id
+  return (
+    <Section
+      title="Crop"
+      action={<IconButton label="Reset crop" disabled={!layer.crop || layer.locked} className="size-7" onClick={() => set(cropLayer(layer, asset, { x: 0, y: 0, width: asset.width, height: asset.height }))}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
+    >
+      <fieldset disabled={layer.locked || !layer.visible} className="space-y-3 disabled:opacity-50">
+        <button type="button" aria-pressed={active} onClick={() => (active ? editor.endCrop() : editor.startCrop(layer.id))}
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary/50 aria-pressed:bg-primary/10">
+          <CropIcon className="size-3.5" aria-hidden="true" /> {active ? "Done cropping" : "Crop on canvas"}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {CROP_FIELDS.map((field) => (
+            <NumberInput key={field.key} label={field.label} value={crop[field.key]} min={field.key === "x" || field.key === "y" ? 0 : 1}
+              max={field.key === "x" || field.key === "width" ? asset.width : asset.height} suffix="px"
+              onChange={(value) => set(cropLayer(layer, asset, { [field.key]: value }), `crop-${field.key}`)} />
+          ))}
+        </div>
+      </fieldset>
+      <p className="text-[10px] leading-4 text-muted-foreground">In the image’s own pixels ({asset.width} × {asset.height}). The whole image is kept, so a crop can be widened again. Double-click an image to crop it.</p>
+    </Section>
+  )
+}
 
 function ImageProperties({ layer, set }: { layer: ImageLayer; set: Setter }) {
   const adjust = (key: keyof Adjustments, value: number) => set({ adjustments: { ...layer.adjustments, [key]: value } }, `adjust-${key}`)
