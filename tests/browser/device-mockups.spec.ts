@@ -182,7 +182,7 @@ test("a chosen screenshot starts on a wallpaper, and the export matches the prev
     return Array.from(ctx.getImageData(0, 0, 64, 36).data).filter((_, index) => index % 4 !== 3)
   })()`
   // The preview draws its placeholder colour until the wallpaper's picture has loaded; wait until it settles.
-  const preview = async () => page.evaluate(small('document.querySelector("[data-testid=mockup-preview]")')) as number[]
+  const preview = async () => (await page.evaluate(small('document.querySelector("[data-testid=mockup-preview]")'))) as number[]
   let shown = await preview()
   await expect.poll(async () => { const next = await preview(); const same = next.every((value, index) => Math.abs(value - shown[index]) < 2); shown = next; return same }, { intervals: [300] }).toBe(true)
 

@@ -184,7 +184,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
       <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border px-4 py-1.5">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
-          <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="mockup-summary">
+          <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @4xl:inline" data-testid="mockup-summary">
             {shots.length ? `${shots.length} of ${MAX_SHOTS} screenshots · ${base.label} · ${frameLabel}` : "Screenshots never leave this device"}
           </span>
         </div>
@@ -320,7 +320,7 @@ function EmptyDrop({ onChoose }: { onChoose: () => void }) {
         className="group flex size-full max-h-[440px] max-w-[640px] flex-col items-center justify-center rounded-2xl border border-dashed border-foreground/15 bg-background/40 px-6 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex size-10 items-center justify-center rounded-xl bg-foreground/[0.05] text-muted-foreground group-hover:text-foreground"><ImageIcon className="size-5" aria-hidden="true" /></span>
         <span className="mt-4 text-[13px] font-semibold text-foreground">Drop screenshots here</span>
-        <span className="mt-1 max-w-xs text-[12px] leading-5 text-muted-foreground">Paste one with Ctrl+V, or choose up to {MAX_SHOTS} from this device.</span>
+        <span className="mt-1 text-[12px] leading-5 text-muted-foreground">Paste one with Ctrl+V, or choose up to {MAX_SHOTS}.</span>
         <ActionLabel className="mt-4">Choose screenshots</ActionLabel>
       </button>
     </div>
