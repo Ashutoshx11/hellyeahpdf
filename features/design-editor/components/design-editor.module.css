@@ -1,0 +1,112 @@
+/*
+ * The Design Editor's look, after the Screen Recorder and Video Editor: the app's --timeline-* tokens for the
+ * selection and guides (the playhead's violet), a calm slider and a quiet stage.
+ */
+
+.root {
+  --de-accent: var(--timeline-playhead);
+  --de-guide: var(--timeline-snap);
+  --de-fill: oklch(0.6 0.13 166);
+}
+
+:global(.dark) .root {
+  --de-fill: oklch(0.72 0.12 166);
+}
+
+/* ------------------------------------------------------------------ slider */
+
+.slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--de-fill) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
+}
+.slider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.slider::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--de-fill);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slider:focus-visible {
+  outline: none;
+}
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--de-fill) 45%, transparent);
+}
+.slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--de-fill) 45%, transparent);
+}
+
+/* ------------------------------------------------------------------ stage */
+
+.stage {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
+    color-mix(in oklab, var(--muted) 35%, var(--background));
+}
+
+/* A transparent background shows as a soft checkerboard behind the canvas. */
+.checker {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.selection {
+  outline: 1.5px solid var(--de-accent);
+  outline-offset: 0;
+}
+
+.handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--de-accent), 0 1px 2px rgb(0 0 0 / 0.25);
+  touch-action: none;
+}
+/* Bigger hit areas for fingers. */
+.handle::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.guide {
+  position: absolute;
+  pointer-events: none;
+  background: var(--de-guide);
+}
