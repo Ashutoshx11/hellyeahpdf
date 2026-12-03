@@ -16,7 +16,7 @@ import {
   type Background, type FeatureScene, type GridScene, type LaunchProject, type OutroScene, type QuoteScene, type Scene, type StatScene, type Theme, type TitleScene, type TypographyProject,
 } from "./project.ts"
 import { animationEnd, drawAnimatedText, layoutText, type Ctx, type TextAnimation, type TextStyle } from "./text-animations.ts"
-import { momentAt } from "./timing.ts"
+import { momentAt, totalDuration } from "./timing.ts"
 import { cameraAt, transitionLayers, type LayerState } from "./transitions.ts"
 
 export type MediaFrame = { source: CanvasImageSource; width: number; height: number; still: boolean }
@@ -757,4 +757,29 @@ export function renderTypographyFrame(ctx: Ctx, size: Size, doc: TypographyProje
     drawAnimatedText(ctx, line.text, styles[index], left, tops[index], { time: local, animation: { ...line.animation, delay: 0 }, exitAt })
   })
   ctx.restore()
+}
+
+/**
+ * The media a frame at `t` asks for, and at what time: for the export, which decodes video frames ahead of drawing.
+ * Mirrors what the scene drawers pass to `MediaSource.frame`.
+ */
+export function mediaRequests(doc: LaunchProject | TypographyProject, t: number): { id: string; time: number }[] {
+  const requests: { id: string; time: number }[] = []
+  if (doc.background.kind === "image" && doc.background.imageId) requests.push({ id: doc.background.imageId, time: t })
+  if (doc.kind !== "launch") return requests
+  const moment = momentAt(doc.scenes, doc.transitionLength, t)
+  if (!moment) return requests
+  for (const active of [moment.from, moment.scene]) {
+    const scene = active ? doc.scenes[active.index] : null
+    if (scene?.kind === "feature" && scene.mediaId) requests.push({ id: scene.mediaId, time: active!.local })
+  }
+  return requests
+}
+
+/** A clip's own time for a scene's local time: it plays once and holds its last frame. */
+export const clipTime = (local: number, duration: number, fps = 30) => Math.max(0, Math.min(local, Math.max(0, duration - 1 / fps)))
+
+/** The video's length in seconds. */
+export function documentDuration(doc: LaunchProject | TypographyProject) {
+  return doc.kind === "launch" ? totalDuration(doc.scenes, doc.transitionLength) : Math.max(0.5, doc.duration)
 }
