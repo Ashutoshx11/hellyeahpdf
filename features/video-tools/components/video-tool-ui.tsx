@@ -52,6 +52,9 @@ export function useBlobSource<T extends HTMLVideoElement | HTMLImageElement | HT
   return ref
 }
 
+/** The probe found no video or audio it can read: the file's row says why, and no player is shown. */
+export const unreadable = (item: VideoItem) => item.status === "failed" && !item.probe
+
 /**
  * A player for the selected file. Browsers can't play every container (AVI, MKV with some codecs); the tools
  * still work on those, so the player says so rather than showing a broken frame.
@@ -180,7 +183,7 @@ export function VideoFilesPanel({ batch, heading, controls, result, detail, work
             <div className="space-y-3">
               {preview && selected.probe?.video
                 ? <React.Fragment key={selected.id}>{preview(selected)}</React.Fragment>
-                : <VideoPlayer key={selected.id} file={selected.file} label={`Preview of ${selected.file.name}`} playerRef={playerRef} onTime={onTime} />}
+                : !unreadable(selected) && <VideoPlayer key={selected.id} file={selected.file} label={`Preview of ${selected.file.name}`} playerRef={playerRef} onTime={onTime} />}
               {selected.probe && controls?.(selected)}
               {selected.status === "done" && result?.(selected)}
             </div>
