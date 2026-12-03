@@ -34,7 +34,8 @@ export type Source = {
 export type ImageAsset = { id: string; name: string; type: string; size: number; width: number; height: number }
 
 export type Range = { id: string; start: number; end: number }
-export type SpeedRegion = Range & { speed: number }
+/** `ramp`: seconds over which the rate eases into and out of this speed (model/ramps.ts); absent or 0 jumps. */
+export type SpeedRegion = Range & { speed: number; ramp?: number }
 
 export type ZoomEasing = "smooth" | "snappy" | "linear"
 /** A zoom: `scale` (1.25–5×) on the point `x`, `y` (0–1 of the recording), easing in over `ramp` seconds before `start` and out after `end`. */

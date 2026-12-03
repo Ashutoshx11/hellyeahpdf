@@ -10,6 +10,7 @@ import {
   type Annotation, type Background, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
 } from "./project.ts"
 import { parseLook } from "./look.ts"
+import { MAX_SPEED_RAMP } from "./ramps.ts"
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -90,7 +91,14 @@ export function parseDocument(value: unknown): ScreenProject {
     return { id: id(raw.id, what, ids), start, end }
   }
   const cuts = list(value.cuts, "The cut list").map((raw, index) => range(raw, `Cut ${index + 1}`))
-  const speeds: SpeedRegion[] = list(value.speeds, "The speed list").map((raw, index) => ({ ...range(raw, `Speed change ${index + 1}`), speed: number((raw as Json).speed, MIN_SPEED, MAX_SPEED, `Speed change ${index + 1}’s speed`) }))
+  const speeds: SpeedRegion[] = list(value.speeds, "The speed list").map((raw, index) => {
+    const ramp = (raw as Json).ramp
+    return {
+      ...range(raw, `Speed change ${index + 1}`),
+      speed: number((raw as Json).speed, MIN_SPEED, MAX_SPEED, `Speed change ${index + 1}’s speed`),
+      ...(ramp === undefined || ramp === 0 ? {} : { ramp: number(ramp, 0, MAX_SPEED_RAMP, `Speed change ${index + 1}’s ramp`) }),
+    }
+  })
   const zooms: ZoomRegion[] = list(value.zooms, "The zoom list").map((raw, index) => {
     const what = `Zoom ${index + 1}`
     const item = raw as Json

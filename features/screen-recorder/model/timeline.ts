@@ -4,9 +4,11 @@
  * all map times through it, so they agree.
  */
 
+import { applyRamps, rampProgramAt, rampSourceAt } from "./ramps.ts"
 import { clamp, makeId, MAX_SPEED, MIN_REGION, MIN_SPEED, type Range, type ScreenProject, type SpeedRegion } from "./project.ts"
 
-export type Segment = { sourceStart: number; sourceEnd: number; speed: number; programStart: number; programEnd: number }
+/** `toSpeed`: a speed ramp (model/ramps.ts), where the rate eases in a straight line from `speed` to `toSpeed`. */
+export type Segment = { sourceStart: number; sourceEnd: number; speed: number; programStart: number; programEnd: number; toSpeed?: number }
 
 const EPSILON = 1e-6
 
@@ -59,7 +61,7 @@ export function segments(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds">): 
       program += length
     }
   }
-  return result
+  return applyRamps(result, doc)
 }
 
 export const programDuration = (segs: Segment[]) => segs.at(-1)?.programEnd ?? 0
@@ -68,7 +70,10 @@ export const programDuration = (segs: Segment[]) => segs.at(-1)?.programEnd ?? 0
 export function sourceToProgram(segs: Segment[], time: number) {
   for (const segment of segs) {
     if (time < segment.sourceStart) return segment.programStart
-    if (time <= segment.sourceEnd) return segment.programStart + (time - segment.sourceStart) / segment.speed
+    if (time <= segment.sourceEnd) {
+      if (segment.toSpeed !== undefined) return segment.programStart + rampProgramAt(segment.sourceEnd - segment.sourceStart, segment.speed, segment.toSpeed, time - segment.sourceStart)
+      return segment.programStart + (time - segment.sourceStart) / segment.speed
+    }
   }
   return programDuration(segs)
 }
@@ -77,7 +82,11 @@ export function sourceToProgram(segs: Segment[], time: number) {
 export function programToSource(segs: Segment[], time: number) {
   if (!segs.length) return 0
   for (const segment of segs) {
-    if (time < segment.programEnd - EPSILON) return segment.sourceStart + Math.max(0, time - segment.programStart) * segment.speed
+    if (time < segment.programEnd - EPSILON) {
+      const into = Math.max(0, time - segment.programStart)
+      if (segment.toSpeed !== undefined) return segment.sourceStart + rampSourceAt(segment.sourceEnd - segment.sourceStart, segment.speed, segment.toSpeed, into)
+      return segment.sourceStart + into * segment.speed
+    }
   }
   return segs[segs.length - 1].sourceEnd
 }
@@ -116,11 +125,11 @@ export function removeFromRanges<T extends Range>(ranges: T[], start: number, en
 }
 
 /** Sets the speed of a stretch: other speed regions give way, and 1× simply clears it. */
-export function setSpeed(speeds: SpeedRegion[], start: number, end: number, speed: number, id = makeId()): SpeedRegion[] {
+export function setSpeed(speeds: SpeedRegion[], start: number, end: number, speed: number, id = makeId(), ramp?: number): SpeedRegion[] {
   const value = clamp(speed, MIN_SPEED, MAX_SPEED)
   const rest = removeFromRanges(speeds, start, end)
   if (Math.abs(value - 1) < EPSILON || end - start < MIN_REGION) return rest
-  return [...rest, { id, start, end, speed: value }].sort((a, b) => a.start - b.start)
+  return [...rest, { id, start, end, speed: value, ...(ramp ? { ramp } : {}) }].sort((a, b) => a.start - b.start)
 }
 
 /**

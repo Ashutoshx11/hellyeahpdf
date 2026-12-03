@@ -8,6 +8,7 @@
 
 import { outputSize } from "../model/layout"
 import type { ScreenProject } from "../model/project"
+import { segmentSpeedAt } from "../model/ramps"
 import { programDuration, segmentFrom, sourceToProgram } from "../model/timeline"
 import { drawComposition, makeScene, pictureOf, type Picture, type Pictures, type Scene } from "../render/draw"
 import type { MediaStore } from "./media-store"
@@ -264,7 +265,7 @@ export class ScreenPlayer {
     this.playing = true
     for (const entry of this.elements) {
       entry.element.currentTime = Math.max(0, this.time - entry.offset)
-      entry.element.playbackRate = segment.speed
+      entry.element.playbackRate = segmentSpeedAt(segment, this.time)
       if (this.time - entry.offset >= 0) void entry.element.play().catch(() => undefined)
     }
     this.emit()
@@ -293,8 +294,10 @@ export class ScreenPlayer {
       for (const entry of this.elements) entry.element.currentTime = Math.max(0, time - entry.offset)
     }
     segment = segmentFrom(segs, time)!
+    // In a speed ramp the rate is eased every frame; the browser keeps the pitch (preservesPitch).
+    const rate = segmentSpeedAt(segment, time)
     for (const entry of this.elements) {
-      if (Math.abs(entry.element.playbackRate - segment.speed) > 1e-3) entry.element.playbackRate = segment.speed
+      if (Math.abs(entry.element.playbackRate - rate) > 1e-3) entry.element.playbackRate = rate
       if (entry.kind === "screen") continue
       const target = time - entry.offset
       if (target < 0 || target > (entry.element.duration || Infinity)) { if (!entry.element.paused) entry.element.pause(); continue }
