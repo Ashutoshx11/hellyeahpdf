@@ -155,7 +155,7 @@ function SceneClip({ scene, index, start, end, zoom, selected, onSelect, onResiz
     >
       <span className="flex h-full min-w-0 flex-col justify-center">
         <ClipLabel>{kind}</ClipLabel>
-        <span className="pointer-events-none block min-w-0 truncate px-2 text-[10px] leading-4 opacity-80">{sceneTitle(scene) || " "}</span>
+        <span className="pointer-events-none block min-w-0 truncate px-2 text-[10px] leading-4 font-medium">{sceneTitle(scene) || " "}</span>
       </span>
       <ClipHandle edge="end" onPointerDown={(event) => { original.current = scene.duration; drag(event) }} />
     </TimelineClip>
@@ -288,7 +288,7 @@ function LineClip({ line, index, zoom, tone, total, selected, onSelect, onMove }
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); onMove(Math.round(Math.min(total - 0.5, Math.max(0, line.start + (event.key === "ArrowRight" ? 0.1 : -0.1))) * 10) / 10) }
         if (event.key === "Enter") onSelect()
       }}>
-      <ClipLabel className="pt-1">{line.text || " "} <span className="font-normal opacity-75">· {TEXT_PRESET_LABEL[line.animation.preset]}</span></ClipLabel>
+      <ClipLabel className="pt-1">{line.text || " "} <span className="font-normal">· {TEXT_PRESET_LABEL[line.animation.preset]}</span></ClipLabel>
     </TimelineClip>
   )
 }

@@ -427,7 +427,7 @@ function drawFeature(f: Frame, scene: FeatureScene, local: number) {
   const lift = (1 - enter) * 60 * u
 
   if (wide && scene.layout !== "center") {
-    const deviceShare = tallFrame ? 0.4 : 0.58
+    const deviceShare = tallFrame ? 0.42 : 0.6
     const textWidth = width * (tallFrame ? 0.42 : 0.3)
     const deviceBox = { width: width * deviceShare, height: height * 0.78 }
     const gap = width * 0.05
@@ -456,7 +456,7 @@ function drawFeature(f: Frame, scene: FeatureScene, local: number) {
   const top = height * (wide ? 0.09 : 0.1)
   const textBottom = top + headHeight + (subHeight ? 24 * u + subHeight : 0)
   const deviceTop = textBottom + height * 0.04
-  const deviceBox = { width: width * (wide ? 0.66 : 0.86), height: height - deviceTop - height * 0.05 }
+  const deviceBox = { width: width * (wide ? 0.7 : 0.94), height: height - deviceTop - height * 0.04 }
   drawDevice(f, scene, shot, { cx: width / 2, cy: deviceTop + deviceBox.height / 2 + lift, ...deviceBox }, p, side, scene.mediaId ?? "placeholder")
   ctx.restore()
   drawAnimatedText(ctx, scene.headline, head, (width - maxWidth) / 2, top, { time: local, animation: scene.text })

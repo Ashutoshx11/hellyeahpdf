@@ -80,6 +80,7 @@ function Workspace({ editor, doc, route }: { editor: ReturnType<typeof useMotion
         <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo"><Redo2 className="size-3.5" aria-hidden="true" /></button>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto" role="group" aria-label="Starting points">
+          <span className="hidden shrink-0 px-1.5 text-[11px] text-muted-foreground @md:inline">Start from</span>
           {TYPE_STARTS.map((start) => (
             <button key={start.id} type="button" className={toolButton} onClick={() => {
               const next = { ...createTypographyProject(start.id, doc.aspect), name: doc.name }
