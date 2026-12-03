@@ -207,7 +207,7 @@ export function ScanDocumentPage() {
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Scan &amp; Workflow</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">Scan Document</h1>
+          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">Scan Document</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Capture or add page photos, arrange them, and export one polished PDF.</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">

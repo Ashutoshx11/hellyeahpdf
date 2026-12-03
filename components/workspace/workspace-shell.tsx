@@ -17,9 +17,10 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { handOffFile } from "@/lib/workspace/open-file"
 
 const RAIL_WIDTH = 56
-const SIDEBAR_MIN = 220
+// Wide enough that every label reads in full (long ones wrap to two lines) even at 150% browser zoom.
+const SIDEBAR_MIN = 240
 const SIDEBAR_MAX = 420
-const SIDEBAR_DEFAULT = 256
+const SIDEBAR_DEFAULT = 260
 const SIDEBAR_STORAGE_KEY = "sidebar-width"
 const EASE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 

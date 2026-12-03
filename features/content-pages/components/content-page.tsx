@@ -14,7 +14,7 @@ export function ContentPage({ route }: { route: WorkspaceRoute }) {
     <div className="mx-auto min-h-full w-full max-w-[860px] px-5 py-10 sm:px-7 md:py-16">
       <header className="border-b border-border pb-8">
         <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
+        <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
         <div className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">{page.intro ?? <Pending what="Introduction" />}</div>
       </header>
 

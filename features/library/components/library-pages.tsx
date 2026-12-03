@@ -18,7 +18,7 @@ function Header({ route }: { route: WorkspaceRoute }) {
   return (
     <header className="border-b border-border pb-8">
       <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
+      <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
     </header>
   )

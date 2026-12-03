@@ -184,7 +184,7 @@ function Workspace({ editor, doc, title }: { editor: PodcastEditor; doc: Podcast
         <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {formatTime(editor.duration)} · {doc.clips.length} clip{doc.clips.length === 1 ? "" : "s"}</span>
         <span className="ml-auto flex min-w-0 items-center gap-2">
           <SaveStatus state={editor.saveState} />
-          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @3xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
+          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
         </span>
       </header>
 

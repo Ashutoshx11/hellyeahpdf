@@ -259,11 +259,11 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
         <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {doc.width} × {doc.height} · {doc.fps} fps</span>
         <span className="ml-auto flex min-w-0 items-center gap-2">
           <SaveStatus state={editor.saveState} />
-          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @3xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
+          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
         </span>
       </header>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-1.5" role="toolbar" aria-label="Editor tools">
         <button type="button" className={tool} onClick={addTitle}><Type className="size-3.5" aria-hidden="true" /> Title</button>
         <button type="button" className={tool} onClick={() => actions.addZoom()} title="Add a zoom region at the playhead (Z)" aria-keyshortcuts="Z"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom</button>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
