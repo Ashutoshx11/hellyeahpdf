@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "./support/test"
 
+import { ZOOM_THROUGH_IN, ZOOM_THROUGH_OUT } from "../../features/video-editor/model/compose.ts"
+import { ease, scaleLerp } from "../../lib/media/model/motion.ts"
 import { makeVideo, pixelsAt, probe, serveMediabunny } from "./support/media"
 
 // Zoom regions and keyframes in the Video Editor, on a quadrants clip (red, green / blue, white): a 2× zoom into the
@@ -226,4 +228,75 @@ test("Ken Burns: a pan-left preset writes keyframes that move the picture across
   await page.keyboard.press("Control+z")
   await seek(page, 2.9)
   expectColors(await previewPixels(page, [[0.45, 0.25]]), [RED], 30, "undone edit")
+})
+
+test("a zoom-through transition really scales the export: the outgoing clip rushes in while the incoming one settles", async ({ page }) => {
+  test.setTimeout(180_000)
+  await open(page)
+  // Two 2 s clips, each a box over the middle 40% of a black frame: red, then green. Drawn at the same size as the
+  // export (640 × 360), so the box's width in a frame is 40% times the zoom.
+  const box = (color: string) => makeVideo(page, { container: "mp4", video: "avc", width: 640, height: 360, seconds: 2, fps: 30, pattern: "box", color })
+  await page.locator('input[aria-label="Choose media files"]').setInputFiles([
+    { name: "red.mp4", buffer: await box("#ff0000"), mimeType: "video/mp4" },
+    { name: "green.mp4", buffer: await box("#00ff00"), mimeType: "video/mp4" },
+  ])
+  await expect(page.locator("li[data-media-name]")).toHaveCount(2, { timeout: 30_000 })
+  await page.getByRole("button", { name: "Add red.mp4 to the timeline" }).click()
+  await page.getByRole("button", { name: "Add green.mp4 to the timeline" }).click()
+  const green = page.locator('[data-clip-name="green.mp4"]')
+  await expect(green).toHaveAttribute("data-start", /^2(\.0+)?$/)
+  await green.click()
+  const settings = page.getByRole("region", { name: "Clip settings" })
+  await settings.getByLabel("Transition", { exact: true }).selectOption("zoom")
+  await settings.getByLabel("Transition length").fill("1")
+  await expect(green).toHaveAttribute("data-transition", "zoom:1")
+
+  await page.getByRole("button", { name: "Export", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Export video" })
+  await dialog.getByRole("button", { name: "Half" }).click()
+  await dialog.getByRole("button", { name: "30", exact: true }).click()
+  await dialog.getByRole("button", { name: "Export MP4" }).click()
+  await expect(dialog.getByTestId("export-result")).toBeVisible({ timeout: 120_000 })
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: /^Download/ }).click()])
+  const bytes = new Uint8Array(await readFile((await download.path())!))
+  expect((await probe(page, bytes)).video).toMatchObject({ width: 640, height: 360 })
+
+  // Each clip's zoom in a frame, from its box's left edge along the middle row. Over the transition the green clip
+  // is drawn over the red one at partial opacity, so the red channel shows the red clip and the green channel the
+  // green one; each edge is where its channel first reaches half the row's brightest.
+  const row: [number, number][] = Array.from({ length: 320 }, (_, x) => [x, 180])
+  const zoomOf = (pixels: [number, number, number][], channel: 0 | 1) => {
+    const values = pixels.map((pixel) => pixel[channel])
+    const peak = Math.max(...values)
+    if (peak < 30) return null
+    const edge = values.findIndex((value) => value >= peak / 2)
+    return (320 - (edge - 0.5)) / (640 * 0.2)
+  }
+  // The model: the cut is at 2 s and the transition runs 1.5–2.5 s.
+  const progress = (time: number) => Math.min(1, Math.max(0, time - 1.5))
+  const outgoing = (time: number) => scaleLerp(1, ZOOM_THROUGH_OUT, progress(time) ** 2)
+  const incoming = (time: number) => scaleLerp(ZOOM_THROUGH_IN, 1, ease("ease", progress(time)))
+  const within = (actual: number | null, expected: number, what: string) => {
+    expect(actual, what).not.toBeNull()
+    expect(Math.abs(actual! - expected), `${what}: ${actual!.toFixed(3)} vs ${expected.toFixed(3)}`).toBeLessThanOrEqual(Math.max(0.03, expected * 0.03))
+  }
+
+  const red: number[] = []
+  const greens: number[] = []
+  // Frame times (multiples of 1/30 s), read a hair later so each lands inside its frame.
+  for (const time of [1, 1.7, 1.9, 2, 2.1, 2.2, 2.4, 3]) {
+    const pixels = await pixelsAt(page, bytes, time + 0.01, row)
+    const redZoom = time <= 2.2 ? zoomOf(pixels, 0) : null
+    const greenZoom = time >= 1.9 ? zoomOf(pixels, 1) : null
+    if (time <= 2.2) { within(redZoom, outgoing(time), `red clip at ${time} s`); red.push(redZoom!) }
+    if (time >= 1.9) { within(greenZoom, incoming(time), `green clip at ${time} s`); greens.push(greenZoom!) }
+  }
+  // Before the transition the red clip is at 1×; across it, it grows every frame, past 1.5× by 2.2 s.
+  expect(red[0]).toBeLessThan(1.02)
+  for (let index = 1; index < red.length; index++) expect(red[index], `red zoom ${red.join(", ")}`).toBeGreaterThan(red[index - 1])
+  expect(red.at(-1)!).toBeGreaterThan(1.5)
+  // The green clip starts magnified and settles at 1× by the end.
+  expect(greens[0]).toBeGreaterThan(1.08)
+  for (let index = 1; index < greens.length; index++) expect(greens[index], `green zoom ${greens.join(", ")}`).toBeLessThanOrEqual(greens[index - 1] + 0.01)
+  expect(greens.at(-1)!).toBeLessThan(1.02)
 })
