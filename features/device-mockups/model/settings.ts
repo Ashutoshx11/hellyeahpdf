@@ -2,8 +2,9 @@
 
 import { CANVAS_SHAPES, clamp, type CanvasShape, type Tilt } from "./geometry.ts"
 import { FRAMES, type FrameId } from "./frames.ts"
+import { DEFAULT_WALLPAPER, isWallpaperId } from "../../../lib/graphics/wallpapers.ts"
 
-export type BackgroundKind = "gradient" | "solid" | "image" | "transparent"
+export type BackgroundKind = "wallpaper" | "gradient" | "solid" | "image" | "transparent"
 export type ExportFormat = "png" | "jpeg" | "webp"
 export type Finish = "graphite" | "silver"
 export type Arrangement = "row" | "fan"
@@ -13,6 +14,8 @@ export type MockupOptions = {
   finish: Finish
   background: BackgroundKind
   gradient: string
+  /** A wallpaper id from lib/graphics/wallpapers.ts. */
+  wallpaper: string
   solid: string
   /** Blur for an image background, % of the canvas's shorter side. */
   imageBlur: number
@@ -35,6 +38,7 @@ export const DEFAULTS: MockupOptions = {
   finish: "graphite",
   background: "gradient",
   gradient: "dusk",
+  wallpaper: DEFAULT_WALLPAPER,
   solid: "#f4f1ec",
   imageBlur: 0,
   shape: "16:9",
@@ -86,8 +90,9 @@ export function sanitizeOptions(value: Partial<MockupOptions> | null | undefined
   return {
     frame: pick(v.frame, FRAMES.map((frame) => frame.id), DEFAULTS.frame),
     finish: pick(v.finish, ["graphite", "silver"] as const, DEFAULTS.finish),
-    background: pick(v.background, ["gradient", "solid", "image", "transparent"] as const, DEFAULTS.background),
+    background: pick(v.background, ["wallpaper", "gradient", "solid", "image", "transparent"] as const, DEFAULTS.background),
     gradient: GRADIENTS.some((item) => item.id === v.gradient) ? v.gradient! : DEFAULTS.gradient,
+    wallpaper: typeof v.wallpaper === "string" && isWallpaperId(v.wallpaper) ? v.wallpaper : DEFAULTS.wallpaper,
     solid: typeof v.solid === "string" && hex.test(v.solid) ? v.solid : DEFAULTS.solid,
     imageBlur: number(v.imageBlur, 0, 6, DEFAULTS.imageBlur),
     shape: pick(v.shape, Object.keys(CANVAS_SHAPES) as CanvasShape[], DEFAULTS.shape),

@@ -1,0 +1,374 @@
+// Renders the Screen Recorder's (and Device Mockups') desktop wallpapers into public/wallpapers/.
+//
+// Original artwork, made only from the maths below: soft colour fields, layered wave sheets with a lit rim and
+// a soft shadow, translucent silk ribbons and dune ridges, finished with fine grain. Each wallpaper is a list
+// of layers drawn back to front in linear light; colours are mixed in Oklab so gradients stay clean.
+// Deterministic: the same script always writes the same pixels.
+//
+//   node scripts/generate-wallpapers.mjs            every wallpaper, 2560×1600, plus 320×200 thumbnails
+//   node scripts/generate-wallpapers.mjs tide dune  only these
+//   SCALE=0.25 node scripts/generate-wallpapers.mjs a quick small draft (written to /tmp, not public/)
+
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
+import sharp from "sharp"
+
+const SCALE = Number(process.env.SCALE ?? 1)
+const W = Math.round(2560 * SCALE)
+const H = Math.round(1600 * SCALE)
+const OUT = SCALE === 1 ? join(import.meta.dirname, "..", "public", "wallpapers") : (process.env.OUT ?? join(tmpdir(), "wallpaper-drafts"))
+
+/* ------------------------------------------------------------------ colour */
+
+const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const linearToSrgb = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
+const hex = (value) => [1, 3, 5].map((i) => srgbToLinear(parseInt(value.slice(i, i + 2), 16) / 255))
+
+function toOklab([r, g, b]) {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+function fromOklab([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((v) => Math.max(0, v))
+}
+
+/** A colour ramp (evenly spaced hex stops, or [position, hex] pairs) as a 1024-entry lookup in linear RGB. */
+function ramp(stops) {
+  const pairs = stops.map((stop, index) => (Array.isArray(stop) ? [stop[0], toOklab(hex(stop[1]))] : [index / Math.max(1, stops.length - 1), toOklab(hex(stop))]))
+  const lut = new Float32Array(1024 * 3)
+  for (let i = 0; i < 1024; i++) {
+    const t = i / 1023
+    let k = 0
+    while (k < pairs.length - 2 && t > pairs[k + 1][0]) k++
+    const [t0, c0] = pairs[k]
+    const [t1, c1] = pairs[Math.min(k + 1, pairs.length - 1)]
+    const f = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 0
+    const e = f * f * (3 - 2 * f)
+    const rgb = fromOklab([0, 1, 2].map((j) => c0[j] + (c1[j] - c0[j]) * e))
+    lut.set(rgb, i * 3)
+  }
+  return (t, out) => {
+    const i = Math.round(Math.min(1, Math.max(0, t)) * 1023) * 3
+    out[0] = lut[i]; out[1] = lut[i + 1]; out[2] = lut[i + 2]
+    return out
+  }
+}
+
+/* ------------------------------------------------------------------ noise */
+
+function hash(x, y, seed) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 2147483647)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295
+}
+/** Smooth value noise in [-1, 1]. */
+function noise(x, y, seed) {
+  const xi = Math.floor(x), yi = Math.floor(y)
+  const xf = x - xi, yf = y - yi
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf)
+  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed)
+  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1
+}
+const fbm = (x, y, seed) => noise(x, y, seed) * 0.65 + noise(x * 2.1, y * 2.1, seed + 7) * 0.35
+
+/* ------------------------------------------------------------------ layers */
+
+const ASPECT = W / H
+/** A curve across the frame: y (fraction of height) at x (fraction of width). */
+const curve = ({ y, tilt = 0, terms = [] }) => (x) => terms.reduce((sum, [amp, freq, phase]) => sum + amp * Math.sin(Math.PI * 2 * (freq * x + phase)), y + tilt * (x - 0.5))
+
+/** Per column: the curve's y in pixels and the factor that turns vertical distance into distance along the normal. */
+function columns(fn) {
+  const ys = new Float32Array(W), normal = new Float32Array(W), slope = new Float32Array(W)
+  for (let x = 0; x < W; x++) {
+    const u = x / (W - 1)
+    const y0 = fn(u) * H
+    const dy = (fn(u + 0.001) - fn(u - 0.001)) / 0.002 / ASPECT // dy/dx in pixels per pixel
+    ys[x] = y0
+    slope[x] = dy
+    normal[x] = 1 / Math.sqrt(1 + dy * dy)
+  }
+  return { ys, normal, slope }
+}
+
+const mixInto = (buf, i, c, a) => {
+  buf[i] += (c[0] - buf[i]) * a
+  buf[i + 1] += (c[1] - buf[i + 1]) * a
+  buf[i + 2] += (c[2] - buf[i + 2]) * a
+}
+
+/** The base: a gradient along `angle` (degrees, 0 = top to bottom), gently warped, with soft colour clouds. */
+function field(buf, { stops, angle = 0, warp = 0.08, clouds = [], seed = 1 }) {
+  const color = ramp(stops)
+  const lights = clouds.map((cloud) => ({ ...cloud, rgb: hex(cloud.color) }))
+  const rad = (angle * Math.PI) / 180
+  const dx = Math.sin(rad), dy = Math.cos(rad)
+  const span = Math.abs(dx) * ASPECT + Math.abs(dy)
+  const c = [0, 0, 0]
+  for (let y = 0; y < H; y++) {
+    const v = y / H
+    for (let x = 0; x < W; x++) {
+      const u = x / W
+      const wu = u + warp * fbm(u * 2.2, v * 2.2, seed)
+      const wv = v + warp * fbm(u * 2.2 + 9, v * 2.2 + 3, seed + 3)
+      const t = (((wu - 0.5) * ASPECT * dx + (wv - 0.5) * dy) / span) + 0.5
+      color(t, c)
+      const i = (y * W + x) * 3
+      buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]
+      for (const light of lights) {
+        const ex = (wu - light.x) * ASPECT / (light.rx ?? light.r), ey = (wv - light.y) / (light.ry ?? light.r)
+        const a = (light.alpha ?? 0.85) * Math.exp(-(ex * ex + ey * ey) * 2.2)
+        if (a > 0.002) mixInto(buf, i, light.rgb, a)
+      }
+    }
+  }
+}
+
+/**
+ * A sheet filling everything below (or above) a curve: its colour runs along `stops` with depth, a lit rim
+ * runs along its edge, and it lays a soft shadow on whatever is behind, just past the edge.
+ */
+function sheet(buf, { edge, above = false, stops, depth = 0.35, rim = 0.35, rimSize = 0.012, shadow = 0.35, shadowSize = 0.05, opacity = 1, sun = 0, sunX = 0.5, seed = 0 }) {
+  const { ys, normal, slope } = columns(curve(edge))
+  const color = ramp(stops)
+  const depthPx = depth * H, rimPx = rimSize * H, shadowPx = shadowSize * H
+  const c = [0, 0, 0]
+  const white = [1, 1, 1]
+  for (let x = 0; x < W; x++) {
+    const n = normal[x]
+    // Dune-style light: faces turned towards the sun are lighter.
+    const lit = sun ? 1 + sun * Math.tanh(slope[x] * 3) * Math.tanh((x / W - sunX) * 6) : 1
+    for (let y = 0; y < H; y++) {
+      const d = (above ? ys[x] - y : y - ys[x]) * n
+      const i = (y * W + x) * 3
+      if (d < -0.5) {
+        const dark = shadow * Math.exp(d / shadowPx)
+        if (dark > 0.002) {
+          const keep = 1 - dark * opacity
+          buf[i] *= keep; buf[i + 1] *= keep; buf[i + 2] *= keep
+        }
+        continue
+      }
+      const cover = Math.min(1, d + 0.5) * opacity
+      const grainy = seed ? 0.04 * fbm(x / H * 40, y / H * 6, seed) : 0
+      color(d / depthPx + grainy, c)
+      c[0] *= lit; c[1] *= lit; c[2] *= lit
+      const glow = rim * Math.exp(-d / rimPx)
+      if (glow > 0.002) { c[0] += (white[0] - c[0]) * glow; c[1] += (white[1] - c[1]) * glow; c[2] += (white[2] - c[2]) * glow }
+      mixInto(buf, i, c, cover)
+    }
+  }
+}
+
+/**
+ * A translucent ribbon of silk along a centre curve: `width` (fraction of height) swells and narrows where it
+ * twists, its colour runs along `stops` from left to right, and a fold of light runs along it.
+ */
+function ribbon(buf, { centre, width = 0.18, twist = [], stops, opacity = 0.85, gloss = 0.45, shade = 0.35, shadow = 0.25, shadowSize = 0.06 }) {
+  const { ys, normal } = columns(curve(centre))
+  const color = ramp(stops)
+  const c = [0, 0, 0]
+  const white = [1, 1, 1]
+  const shadowPx = shadowSize * H
+  for (let x = 0; x < W; x++) {
+    const u = x / (W - 1)
+    const turn = twist.reduce((sum, [freq, phase]) => sum * Math.cos(Math.PI * 2 * (freq * u + phase)), 1)
+    const half = Math.max(1.5, (width * H * (0.18 + 0.82 * Math.abs(turn))) / 2)
+    // Which way the silk faces: the fold of light slides across and fades out where it turns edge-on.
+    const face = Math.max(-1, Math.min(1, turn * 1.8))
+    const n = normal[x]
+    color(u, c)
+    const base = [c[0], c[1], c[2]]
+    for (let y = 0; y < H; y++) {
+      const d = (y - ys[x]) * n
+      const s = d / half
+      const i = (y * W + x) * 3
+      // Shadow below the ribbon.
+      if (s > 1) {
+        const dark = shadow * Math.exp(-(d - half) / shadowPx) * opacity
+        if (dark > 0.002) { const keep = 1 - dark; buf[i] *= keep; buf[i + 1] *= keep; buf[i + 2] *= keep }
+        continue
+      }
+      if (s < -1 - 1 / half) continue
+      const cover = Math.min(1, (1 - Math.abs(s)) * half + 0.5) * opacity
+      const f = s * face
+      const light = 1 - shade * (0.5 + 0.5 * f) * (0.5 + 0.5 * f)
+      c[0] = base[0] * light; c[1] = base[1] * light; c[2] = base[2] * light
+      const g = gloss * Math.exp(-(((f + 0.42) / 0.22) ** 2)) * (0.35 + 0.65 * Math.abs(turn))
+      if (g > 0.002) { c[0] += (white[0] - c[0]) * g; c[1] += (white[1] - c[1]) * g; c[2] += (white[2] - c[2]) * g }
+      mixInto(buf, i, c, cover)
+    }
+  }
+}
+
+/** A soft round glow (a low sun, a lamp behind the sheets), added in light. */
+function glow(buf, { x: gx, y: gy, r, color, strength = 0.6 }) {
+  const rgb = hex(color)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (x / W - gx) * ASPECT, dy = y / H - gy
+      const a = strength * Math.exp(-(dx * dx + dy * dy) / (r * r))
+      if (a < 0.002) continue
+      const i = (y * W + x) * 3
+      buf[i] += rgb[0] * a; buf[i + 1] += rgb[1] * a; buf[i + 2] += rgb[2] * a
+    }
+  }
+}
+
+/** Darker towards the corners. */
+function vignette(buf, strength) {
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (x / W - 0.5) * 2, dy = (y / H - 0.5) * 2
+      const keep = 1 - strength * Math.min(1, (dx * dx + dy * dy) / 2) ** 1.5
+      const i = (y * W + x) * 3
+      buf[i] *= keep; buf[i + 1] *= keep; buf[i + 2] *= keep
+    }
+  }
+}
+
+const LAYERS = { field, sheet, ribbon, glow, vignette: (buf, layer) => vignette(buf, layer.strength) }
+
+/* ------------------------------------------------------------------ wallpapers */
+
+// Light and dark, varied: layered sheets, silk ribbons, dunes and colour fields.
+export const ART = {
+  // Indigo sky falling into violet, rose and amber sheets that sweep up to the right: the default.
+  horizon: [
+    { type: "field", stops: ["#1a1d5c", "#3d2a8a", "#8a3f9e", "#e9786c"], angle: 20, clouds: [{ x: 0.85, y: 0.1, r: 0.35, color: "#6a5ae0", alpha: 0.45 }] },
+    { type: "glow", x: 0.7, y: 0.45, r: 0.3, color: "#ff9d7a", strength: 0.3 },
+    { type: "sheet", edge: { y: 0.36, tilt: -0.42, terms: [[0.08, 0.55, 0.1], [0.02, 1.7, 0.4]] }, stops: ["#8c5ce0", "#5a33a8", "#24175e"], depth: 0.55, rim: 0.3, shadow: 0.4, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.55, tilt: -0.46, terms: [[0.09, 0.5, 0.45], [0.02, 1.5, 0.2]] }, stops: ["#ff7fb0", "#c7418f", "#4d1866"], depth: 0.5, rim: 0.32, shadow: 0.45, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.72, tilt: -0.44, terms: [[0.08, 0.6, 0.75], [0.018, 1.9, 0.1]] }, stops: ["#ffaa7c", "#ee5f6f", "#701c50"], depth: 0.4, rim: 0.34, shadow: 0.45, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.9, tilt: -0.4, terms: [[0.07, 0.55, 0.25], [0.015, 2.2, 0.6]] }, stops: ["#ffd59c", "#ff8c5a", "#a32f48"], depth: 0.3, rim: 0.36, shadow: 0.45, shadowSize: 0.06 },
+    { type: "vignette", strength: 0.22 },
+  ],
+  // Deep ocean blues, layered like swell seen from above.
+  tide: [
+    { type: "field", stops: ["#0a1846", "#123689", "#1d68cc"], angle: 20, clouds: [{ x: 0.2, y: 0.15, r: 0.4, color: "#2a59c9", alpha: 0.5 }] },
+    { type: "sheet", edge: { y: 0.24, tilt: 0.38, terms: [[0.1, 0.5, 0.15], [0.025, 1.6, 0.3]] }, stops: ["#2f7de8", "#1846a8", "#0b2466"], depth: 0.6, rim: 0.22, shadow: 0.42, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.44, tilt: 0.36, terms: [[0.11, 0.45, 0.4], [0.025, 1.4, 0.7]] }, stops: ["#3fa8f5", "#1d64cc", "#0d2e7a"], depth: 0.55, rim: 0.26, shadow: 0.45, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.63, tilt: 0.34, terms: [[0.1, 0.55, 0.65], [0.02, 1.8, 0.1]] }, stops: ["#6fd0ff", "#2a8be6", "#103c92"], depth: 0.45, rim: 0.3, shadow: 0.45, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.82, tilt: 0.3, terms: [[0.08, 0.6, 0.9], [0.018, 2.1, 0.5]] }, stops: ["#b0ecff", "#4cb2f0", "#1a56b0"], depth: 0.35, rim: 0.34, shadow: 0.45, shadowSize: 0.06 },
+    { type: "vignette", strength: 0.2 },
+  ],
+  // Pale morning: cream, blush and apricot sheets with a lilac haze.
+  daybreak: [
+    { type: "field", stops: ["#fbf4ee", "#f5dfd8", "#eccbd3"], angle: 0, clouds: [{ x: 0.85, y: 0.12, r: 0.4, color: "#e2d6f6", alpha: 0.75 }, { x: 0.12, y: 0.18, r: 0.35, color: "#fff4e2", alpha: 0.75 }] },
+    { type: "sheet", edge: { y: 0.4, tilt: 0.36, terms: [[0.09, 0.5, 0.2], [0.02, 1.6, 0.6]] }, stops: ["#f3cfd6", "#e6a9b8", "#c98aa6"], depth: 0.55, rim: 0.5, shadow: 0.13, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.58, tilt: 0.38, terms: [[0.1, 0.45, 0.65], [0.02, 1.4, 0.1]] }, stops: ["#fad6c0", "#f0ab98", "#d98289"], depth: 0.5, rim: 0.55, shadow: 0.15, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.76, tilt: 0.34, terms: [[0.09, 0.55, 0.35], [0.018, 1.9, 0.8]] }, stops: ["#ffe5c9", "#f8bf98", "#ea9680"], depth: 0.4, rim: 0.6, shadow: 0.16, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.93, tilt: 0.3, terms: [[0.06, 0.6, 0.1]] }, stops: ["#fff2e3", "#fcd5b4"], depth: 0.25, rim: 0.55, shadow: 0.15, shadowSize: 0.05 },
+  ],
+  // Cool silk ribbons in periwinkle and lilac over a near-white field.
+  mist: [
+    { type: "field", stops: ["#f6f7fc", "#eaedf8", "#e1e4f4"], angle: 30, clouds: [{ x: 0.2, y: 0.85, r: 0.4, color: "#dbe6fb", alpha: 0.8 }, { x: 0.85, y: 0.15, r: 0.35, color: "#efe6f9", alpha: 0.8 }] },
+    { type: "ribbon", centre: { y: 0.34, tilt: 0.5, terms: [[0.13, 0.42, 0.12], [0.025, 1.2, 0.3]] }, width: 0.3, twist: [[0.4, 0.1]], stops: ["#a9bdf5", "#8fa4ee", "#b6a3ee"], opacity: 0.9, gloss: 0.6, shade: 0.32, shadow: 0.12, shadowSize: 0.07 },
+    { type: "ribbon", centre: { y: 0.66, tilt: 0.46, terms: [[0.14, 0.4, 0.5], [0.025, 1.1, 0.8]] }, width: 0.36, twist: [[0.44, 0.36]], stops: ["#8fb2f5", "#7c93ea", "#a58ee8"], opacity: 0.9, gloss: 0.65, shade: 0.34, shadow: 0.14, shadowSize: 0.08 },
+  ],
+  // Warm sand dunes under a pale sky, lit from the left.
+  dune: [
+    { type: "field", stops: [[0, "#e6edf5"], [0.42, "#f5ebdf"], [1, "#f1d1af"]], angle: 0, warp: 0.03, clouds: [{ x: 0.25, y: 0.28, r: 0.3, color: "#fff8ee", alpha: 0.8 }] },
+    { type: "sheet", edge: { y: 0.48, tilt: 0.06, terms: [[0.05, 0.8, 0.3], [0.02, 2.4, 0.1]] }, stops: ["#ebc7a3", "#e0b18a"], depth: 0.3, rim: 0.3, rimSize: 0.005, shadow: 0.06, sun: 0.08, sunX: 0.3, seed: 3 },
+    { type: "sheet", edge: { y: 0.58, tilt: -0.08, terms: [[0.08, 0.6, 0.6], [0.025, 1.9, 0.4]] }, stops: ["#e7b689", "#d69a69"], depth: 0.35, rim: 0.32, rimSize: 0.005, shadow: 0.08, sun: 0.12, sunX: 0.45, seed: 5 },
+    { type: "sheet", edge: { y: 0.7, tilt: 0.1, terms: [[0.09, 0.55, 0.15], [0.025, 1.7, 0.7]] }, stops: ["#e1a674", "#c47b4e"], depth: 0.35, rim: 0.32, rimSize: 0.005, shadow: 0.1, sun: 0.16, sunX: 0.6, seed: 7 },
+    { type: "sheet", edge: { y: 0.85, tilt: -0.08, terms: [[0.07, 0.7, 0.45], [0.02, 2, 0.2]] }, stops: ["#d6925f", "#ad633b"], depth: 0.3, rim: 0.32, rimSize: 0.005, shadow: 0.12, sun: 0.18, sunX: 0.35, seed: 9 },
+  ],
+  // A soft pastel colour field, peach, rose and lilac, with two pale veils drifting across it.
+  bloom: [
+    { type: "field", stops: ["#fde6e0", "#f6cfe3", "#dccff7"], angle: 120, warp: 0.18, seed: 4, clouds: [
+      { x: 0.12, y: 0.18, r: 0.36, color: "#ffc6a2", alpha: 0.95 },
+      { x: 0.72, y: 0.22, r: 0.32, color: "#f2a3cc", alpha: 0.85 },
+      { x: 0.42, y: 0.86, r: 0.42, color: "#b7acf2", alpha: 0.9 },
+      { x: 0.94, y: 0.88, r: 0.3, color: "#a4d0f5", alpha: 0.8 },
+    ] },
+    { type: "sheet", edge: { y: 0.52, tilt: -0.4, terms: [[0.1, 0.45, 0.2], [0.02, 1.4, 0.6]] }, stops: ["#fbe3f0", "#efc4e2", "#d2b8f0"], depth: 0.6, rim: 0.55, rimSize: 0.02, shadow: 0.08, shadowSize: 0.09, opacity: 0.6 },
+    { type: "sheet", edge: { y: 0.76, tilt: -0.36, terms: [[0.09, 0.5, 0.65], [0.02, 1.7, 0.1]] }, stops: ["#f9e4ff", "#d9c6f6", "#b9a8ee"], depth: 0.45, rim: 0.6, rimSize: 0.02, shadow: 0.1, shadowSize: 0.08, opacity: 0.65 },
+  ],
+  // Mint and teal sheets on a pale aqua field.
+  seafoam: [
+    { type: "field", stops: ["#f0fbf7", "#dbf3ee", "#c9ece7"], angle: 0, clouds: [{ x: 0.8, y: 0.12, r: 0.35, color: "#e8f8ff", alpha: 0.8 }] },
+    { type: "sheet", edge: { y: 0.38, tilt: -0.34, terms: [[0.09, 0.5, 0.2], [0.02, 1.7, 0.5]] }, stops: ["#bfeadf", "#99d9cc", "#76c4bb"], depth: 0.5, rim: 0.45, shadow: 0.1, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.56, tilt: -0.38, terms: [[0.1, 0.45, 0.55], [0.02, 1.5, 0.2]] }, stops: ["#9fe0d2", "#5cc0b4", "#2e9a99"], depth: 0.45, rim: 0.48, shadow: 0.13, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.73, tilt: -0.36, terms: [[0.09, 0.55, 0.85], [0.02, 1.9, 0.3]] }, stops: ["#7fd3c6", "#3eaaa6", "#1d7a86"], depth: 0.4, rim: 0.48, shadow: 0.15, shadowSize: 0.06 },
+    { type: "sheet", edge: { y: 0.9, tilt: -0.3, terms: [[0.06, 0.65, 0.4]] }, stops: ["#5cc0b9", "#228b93", "#145f74"], depth: 0.3, rim: 0.48, shadow: 0.16, shadowSize: 0.05 },
+  ],
+  // Glossy blue and violet silk on near-black.
+  silk: [
+    { type: "field", stops: ["#06070e", "#0c0f22", "#110b24"], angle: 40, clouds: [{ x: 0.7, y: 0.45, r: 0.45, color: "#1a1c4a", alpha: 0.7 }] },
+    { type: "ribbon", centre: { y: 0.24, tilt: 0.55, terms: [[0.15, 0.42, 0.15], [0.03, 1.2, 0.3]] }, width: 0.34, twist: [[0.42, 0.12]], stops: ["#1e3ba8", "#3a5ff0", "#7a5cf0"], opacity: 0.85, gloss: 0.55, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.52, tilt: 0.5, terms: [[0.16, 0.38, 0.5], [0.03, 1.1, 0.8]] }, width: 0.42, twist: [[0.46, 0.36]], stops: ["#2a50d8", "#5a6cf5", "#b06cf2"], opacity: 0.88, gloss: 0.6, shade: 0.6, shadow: 0.55, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.8, tilt: 0.46, terms: [[0.13, 0.45, 0.8], [0.03, 1.4, 0.2]] }, width: 0.3, twist: [[0.4, 0.66]], stops: ["#1a3cb8", "#3f6cf0", "#8d5cf0"], opacity: 0.85, gloss: 0.55, shade: 0.6, shadow: 0.5, shadowSize: 0.08 },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Dusk over dark dunes: plum sky, a low orange sun.
+  canyon: [
+    { type: "field", stops: [[0, "#1a1033"], [0.38, "#4a1d4f"], [0.6, "#c04d5a"], [1, "#2a0f1f"]], angle: 0, warp: 0.03 },
+    { type: "glow", x: 0.66, y: 0.48, r: 0.2, color: "#ffa05a", strength: 0.6 },
+    { type: "sheet", edge: { y: 0.53, tilt: -0.06, terms: [[0.045, 0.8, 0.3], [0.015, 2.4, 0.1]] }, stops: ["#7a2c4a", "#5a1f3c"], depth: 0.3, rim: 0.22, rimSize: 0.004, shadow: 0.22, sun: 0.14, sunX: 0.66, seed: 3 },
+    { type: "sheet", edge: { y: 0.64, tilt: 0.08, terms: [[0.07, 0.6, 0.6], [0.02, 1.8, 0.4]] }, stops: ["#5c1f3d", "#3e142e"], depth: 0.3, rim: 0.22, rimSize: 0.004, shadow: 0.3, sun: 0.18, sunX: 0.6, seed: 5 },
+    { type: "sheet", edge: { y: 0.77, tilt: -0.1, terms: [[0.08, 0.55, 0.15], [0.025, 1.6, 0.7]] }, stops: ["#3f1530", "#280c22"], depth: 0.3, rim: 0.22, rimSize: 0.004, shadow: 0.34, sun: 0.22, sunX: 0.7, seed: 7 },
+    { type: "sheet", edge: { y: 0.9, tilt: 0.06, terms: [[0.05, 0.7, 0.45], [0.018, 2, 0.2]] }, stops: ["#261020", "#150812"], depth: 0.25, rim: 0.16, rimSize: 0.004, shadow: 0.36, sun: 0.22, sunX: 0.5, seed: 9 },
+  ],
+  // Teal and green light ribbons over a polar night.
+  polar: [
+    { type: "field", stops: ["#03101a", "#06212b", "#041519"], angle: 10, clouds: [{ x: 0.3, y: 0.35, r: 0.45, color: "#0c3a44", alpha: 0.7 }] },
+    { type: "ribbon", centre: { y: 0.3, tilt: -0.5, terms: [[0.15, 0.38, 0.1], [0.035, 1.1, 0.6]] }, width: 0.38, twist: [[0.42, 0.22]], stops: ["#1fd1a3", "#19b6c9", "#2a7fe0"], opacity: 0.7, gloss: 0.5, shade: 0.65, shadow: 0.4, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.56, tilt: -0.46, terms: [[0.16, 0.42, 0.45], [0.03, 1.3, 0.2]] }, width: 0.44, twist: [[0.46, 0.56]], stops: ["#5be3a0", "#22c4b8", "#1d8fd6"], opacity: 0.72, gloss: 0.55, shade: 0.65, shadow: 0.45, shadowSize: 0.08 },
+    { type: "ribbon", centre: { y: 0.82, tilt: -0.4, terms: [[0.12, 0.45, 0.8]] }, width: 0.28, twist: [[0.4, 0.9]], stops: ["#18a487", "#138fa6", "#1a63b8"], opacity: 0.7, gloss: 0.5, shade: 0.65, shadow: 0.4, shadowSize: 0.08 },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Wine and rose sheets with a warm glow behind.
+  velvet: [
+    { type: "field", stops: ["#1c0712", "#3d0d24", "#5e1431"], angle: 160, clouds: [{ x: 0.3, y: 0.3, r: 0.4, color: "#7a1a3c", alpha: 0.55 }] },
+    { type: "glow", x: 0.3, y: 0.3, r: 0.3, color: "#ff5a7a", strength: 0.16 },
+    { type: "sheet", edge: { y: 0.34, tilt: -0.5, terms: [[0.09, 0.45, 0.15], [0.025, 1.5, 0.45]] }, stops: ["#a3264f", "#6b143a", "#3a0a22"], depth: 0.55, rim: 0.2, shadow: 0.5, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.53, tilt: -0.48, terms: [[0.1, 0.4, 0.5], [0.025, 1.3, 0.1]] }, stops: ["#d94a6e", "#962248", "#4a0c2a"], depth: 0.5, rim: 0.24, shadow: 0.55, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.71, tilt: -0.46, terms: [[0.09, 0.5, 0.85], [0.02, 1.7, 0.6]] }, stops: ["#f27c8c", "#c23a5c", "#621134"], depth: 0.4, rim: 0.28, shadow: 0.55, shadowSize: 0.07 },
+    { type: "sheet", edge: { y: 0.89, tilt: -0.42, terms: [[0.07, 0.55, 0.3]] }, stops: ["#ffa8a0", "#e0606f", "#7d1840"], depth: 0.3, rim: 0.32, shadow: 0.55, shadowSize: 0.06 },
+    { type: "vignette", strength: 0.25 },
+  ],
+  // Quiet neutral greys for when the work should be the only colour.
+  graphite: [
+    { type: "field", stops: ["#15171b", "#202329", "#2a2d34"], angle: 0, clouds: [{ x: 0.75, y: 0.2, r: 0.4, color: "#353841", alpha: 0.6 }] },
+    { type: "sheet", edge: { y: 0.4, tilt: 0.36, terms: [[0.09, 0.5, 0.2], [0.02, 1.6, 0.6]] }, stops: ["#3a3e46", "#2a2d33", "#1b1d21"], depth: 0.55, rim: 0.12, shadow: 0.55, shadowSize: 0.08 },
+    { type: "sheet", edge: { y: 0.6, tilt: 0.38, terms: [[0.1, 0.45, 0.6], [0.02, 1.4, 0.1]] }, stops: ["#4a4e57", "#33363d", "#1e2024"], depth: 0.5, rim: 0.14, shadow: 0.6, shadowSize: 0.08 },
+    { type: "sheet", edge: { y: 0.8, tilt: 0.34, terms: [[0.08, 0.55, 0.35], [0.018, 1.9, 0.8]] }, stops: ["#5b606a", "#3d4048", "#23252a"], depth: 0.4, rim: 0.16, shadow: 0.6, shadowSize: 0.07 },
+    { type: "vignette", strength: 0.3 },
+  ],
+}
+
+/* ------------------------------------------------------------------ output */
+
+function render(layers) {
+  const buf = new Float32Array(W * H * 3)
+  for (const layer of layers) LAYERS[layer.type](buf, layer)
+  // Fine monochrome grain (with dithering, so gradients never band), then 8-bit sRGB.
+  const out = new Uint8Array(W * H * 3)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 3
+      const grain = (hash(x, y, 77) + hash(x, y, 91) - 1) * 4.2
+      for (let k = 0; k < 3; k++) out[i + k] = Math.max(0, Math.min(255, Math.round(linearToSrgb(Math.min(1, buf[i + k])) * 255 + grain)))
+    }
+  }
+  return out
+}
+
+await mkdir(join(OUT, "thumbs"), { recursive: true })
+const only = process.argv.slice(2)
+for (const [id, layers] of Object.entries(ART)) {
+  if (only.length && !only.includes(id)) continue
+  const started = performance.now()
+  const pixels = render(layers)
+  const image = sharp(pixels, { raw: { width: W, height: H, channels: 3 } })
+  const full = await image.clone().webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(join(OUT, `${id}.webp`))
+  await image.clone().resize(320, 200).webp({ quality: 82 }).toFile(join(OUT, "thumbs", `${id}.webp`))
+  console.log(`${id}: ${(full.size / 1024).toFixed(0)} KB in ${((performance.now() - started) / 1000).toFixed(1)} s`)
+}

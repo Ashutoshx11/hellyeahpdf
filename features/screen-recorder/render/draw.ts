@@ -12,6 +12,7 @@ import { CAPTION_FONT_FAMILY, type CaptionCue } from "../../../lib/media/model/c
 import { FLAT, type Tilt } from "../../../lib/graphics/perspective.ts"
 import { tiltAt, zoomWeight } from "../model/camera3d.ts"
 import { at1080, cameraRect, coverCrop, frameRect, gradientLine, SHADOWS, wallpaper } from "../model/layout.ts"
+import { drawWallpaper } from "../../../lib/graphics/wallpapers.ts"
 import { framed, lookOf, sourceRect } from "../model/look.ts"
 import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
 import { splitAt, splitRects, lerpRect } from "../model/split.ts"
@@ -33,6 +34,9 @@ export const pictureOf = (image: CanvasImageSource, width: number, height: numbe
 })
 
 export type Pictures = { screen: Picture | null; camera: Picture | null; images: Map<string, Picture> }
+
+/** Where a wallpaper's decoded picture sits in `Pictures.images`, beside the project's own images. */
+export const wallpaperKey = (id: string) => `wallpaper:${id}`
 
 /** What doesn't change from frame to frame, worked out once per document. */
 export type Scene = { doc: ScreenProject; segs: Segment[]; zooms: ReturnType<typeof programZooms>; captions: CaptionCue[] }
@@ -128,16 +132,11 @@ export function drawBackground(context: Context2D, doc: ScreenProject, pictures:
     image.draw(context, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height)
   } else {
     const paper = wallpaper(background.kind === "wallpaper" ? background.id : "")
-    context.fillStyle = paper.base
-    context.fillRect(0, 0, width, height)
-    const diagonal = Math.hypot(width, height)
-    for (const glow of paper.glows) {
-      const gradient = context.createRadialGradient(glow.x * width, glow.y * height, 0, glow.x * width, glow.y * height, glow.r * diagonal * 0.7)
-      gradient.addColorStop(0, glow.color)
-      gradient.addColorStop(1, `${glow.color}00`)
-      context.fillStyle = gradient
-      context.fillRect(0, 0, width, height)
-    }
+    const picture = pictures.images.get(wallpaperKey(paper.id))
+    if (picture) {
+      const crop = coverCrop(picture.width, picture.height, width, height)
+      picture.draw(context, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height)
+    } else drawWallpaper(context, paper, width, height)
   }
 }
 
