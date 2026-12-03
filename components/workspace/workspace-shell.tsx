@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { PiList as Menu, PiSidebarSimple as PanelLeft } from "react-icons/pi"
 
 import { AppSidebar } from "@/components/workspace/app-sidebar"
@@ -22,6 +22,8 @@ const SIDEBAR_MIN = 240
 const SIDEBAR_MAX = 420
 const SIDEBAR_DEFAULT = 260
 const SIDEBAR_STORAGE_KEY = "sidebar-width"
+/** Full editors open with the studio sidebar folded away so the canvas gets the room; Ctrl+B still brings it back. */
+const EDITOR_PATHS = new Set(["/design", "/tools/design-editor", "/tools/screen-recorder", "/tools/device-mockups"])
 const EASE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 
 function getSavedWidth(): number {
@@ -42,7 +44,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
-  const [sidebarOpen, setSidebarOpen] = React.useState(true)
+  const pathname = usePathname()
+  const isEditor = EDITOR_PATHS.has(pathname)
+  const [pageSidebarOpen, setPageSidebarOpen] = React.useState(true)
+  const [editorSidebarOpen, setEditorSidebarOpen] = React.useState(false)
+  const sidebarOpen = isEditor ? editorSidebarOpen : pageSidebarOpen
+  const setSidebarOpen = isEditor ? setEditorSidebarOpen : setPageSidebarOpen
   const [focusMode, setFocusMode] = React.useState(false)
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
@@ -76,7 +83,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       setFocusMode(false)
       setSidebarOpen(true)
     } else setSidebarOpen((open) => !open)
-  }, [isMobile, focusMode])
+  }, [isMobile, focusMode, setSidebarOpen])
 
   const toggleFocus = React.useCallback(() => {
     if (isMobile) return setMobileNavOpen(false)

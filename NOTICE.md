@@ -53,10 +53,13 @@ third-party images are used or traced).
 
 ## Screenshot Studio
 
-Parts of the Design Editor are derived from [Screenshot Studio](https://github.com/opennookorg/screenshot-studio),
+Parts of the Design Editor, and the shared studio editor layout in `components/studio-editor/` used by the Design and Product Studio editors, are derived from [Screenshot Studio](https://github.com/opennookorg/screenshot-studio),
 Copyright 2025 Kartik Labhshetwar, licensed under the Apache License, Version 2.0. Screenshot Studio has no NOTICE file.
 The files below say so in a header comment, keep the copyright line, and state that they were modified:
 
+- `components/studio-editor/kit.tsx`: the editor layout (top bar, icon tab panels, folding uppercase sections,
+  visual preset tiles, framed canvas) after `components/editor/EditorLayout.tsx`, `EditorHeader.tsx` and
+  `style-tabs.tsx`, rewritten in this app's components and tokens.
 - `features/design-editor/model/presets.ts`: the social, store and standard canvas sizes (from
   `lib/constants/aspect-ratios.ts`), changed to exact pixel sizes, updated to the stores' current requirements and
   extended with Google Play, Product Hunt, Open Graph and banner sizes.
