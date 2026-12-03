@@ -8,6 +8,8 @@ import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { loadWallpaper, wallpaper } from "@/lib/graphics/wallpapers"
+import { WallpaperPicker } from "@/components/graphics/wallpaper-picker"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { exportMockup, renderMockup, type ShotSource } from "../lib/render"
@@ -65,6 +67,18 @@ function useElementWidth<T extends HTMLElement>() {
   return [ref, width] as const
 }
 
+/** The wallpaper's decoded picture once it has loaded (null before, or when no wallpaper is chosen). */
+function useWallpaper(id: string | null) {
+  const [loaded, setLoaded] = React.useState<{ id: string; bitmap: ImageBitmap } | null>(null)
+  React.useEffect(() => {
+    if (!id) return
+    let live = true
+    void loadWallpaper(wallpaper(id)).then((bitmap) => { if (live && bitmap) setLoaded({ id, bitmap }) }, () => undefined)
+    return () => { live = false }
+  }, [id])
+  return loaded && loaded.id === id ? loaded.bitmap : null
+}
+
 const imageFiles = (list: FileList | File[] | null | undefined) => Array.from(list ?? []).filter((file) => file.size > 0 && (file.type.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp)$/i.test(file.name)))
 
 export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
@@ -116,10 +130,15 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
   const background = backgroundBitmap && backgroundBitmap !== "failed" ? backgroundBitmap : null
   const output = outputSize(options.shape, options.scale)
   const base = CANVAS_SHAPES[options.shape]
+  const paper = useWallpaper(options.background === "wallpaper" ? options.wallpaper : null)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready` is derived from shots and bitmaps
-  const input = React.useMemo(() => ({ options, shots: ready, background }), [options, shots, bitmaps])
+  const input = React.useMemo(() => ({ options, shots: ready, background, wallpaper: paper }), [options, shots, bitmaps, paper])
 
-  const exportBlob = async (format: ExportFormat) => exportMockup({ ...input, options: { ...options, format } }, output)
+  const exportBlob = async (format: ExportFormat) => {
+    // An export never settles for the wallpaper's placeholder colour: it waits for the picture.
+    const picture = options.background === "wallpaper" ? await loadWallpaper(wallpaper(options.wallpaper)) : null
+    return exportMockup({ ...input, wallpaper: picture, options: { ...options, format } }, output)
+  }
   const download = async () => {
     if (!ready.length || busy) return
     setBusy("download"); setMessage(null)
@@ -416,10 +435,11 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
   onChooseImage: () => void
   onClearImage: () => void
 }) {
-  const kinds: { value: BackgroundKind; label: string }[] = [{ value: "gradient", label: "Gradient" }, { value: "solid", label: "Solid" }, { value: "image", label: "Image" }, { value: "transparent", label: "None" }]
+  const kinds: { value: BackgroundKind; label: string }[] = [{ value: "wallpaper", label: "Wallpaper" }, { value: "gradient", label: "Gradient" }, { value: "solid", label: "Solid" }, { value: "image", label: "Image" }, { value: "transparent", label: "None" }]
   return (
     <div className="space-y-3 border-t border-border pt-5">
       <Segmented label="Background" value={options.background} options={kinds} onChange={(background) => { set({ background }); if (background === "image" && !hasImage) onChooseImage() }} />
+      {options.background === "wallpaper" && <WallpaperPicker value={options.wallpaper} onChange={(id) => set({ wallpaper: id })} />}
       {options.background === "gradient" && (
         <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Gradients">
           {GRADIENTS.map((gradient) => (

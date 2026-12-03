@@ -10,6 +10,7 @@ import {
 } from "../model/geometry.ts"
 import { frameGeometry, screenSize, type FrameGeometry } from "../model/frames.ts"
 import { drawFrame, outline, type FrameShot } from "../../../lib/graphics/device-frames.ts"
+import { drawWallpaper, wallpaper } from "../../../lib/graphics/wallpapers.ts"
 import { DEFAULT_ADDRESS, gradientById, grainTile, MIME, type MockupOptions } from "../model/settings.ts"
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -20,6 +21,8 @@ export type RenderInput = {
   options: MockupOptions
   shots: ShotSource[]
   background?: { image: CanvasImageSource; size: Size } | null
+  /** The chosen wallpaper's decoded picture (its average colour shows until it has loaded). */
+  wallpaper?: ImageBitmap | null
   /** Fills behind a transparent background, for formats without transparency (JPG). */
   matte?: string
 }
@@ -63,6 +66,10 @@ function drawBackground(ctx: Ctx, size: Size, input: RenderInput) {
   if (options.background === "transparent" || (options.background === "image" && !input.background)) {
     ctx.clearRect(0, 0, width, height)
     if (input.matte) { ctx.fillStyle = input.matte; ctx.fillRect(0, 0, width, height) }
+    return
+  }
+  if (options.background === "wallpaper") {
+    drawWallpaper(ctx, wallpaper(options.wallpaper), width, height, input.wallpaper)
     return
   }
   if (options.background === "solid") {
