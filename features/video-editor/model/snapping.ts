@@ -3,7 +3,7 @@
  * or a trimmed edge, when they're within a few pixels. Alt turns it off; that's the caller's choice.
  */
 
-import { clipEnd, type VideoProject } from "./document.ts"
+import { clipEnd, zoomEnd, type VideoProject } from "./document.ts"
 
 /** Pixels within which an edge snaps. */
 export const SNAP_PX = 8
@@ -19,6 +19,11 @@ export function snapPoints(doc: VideoProject, playhead: number | null, exclude: 
       points.add(clip.start)
       points.add(clipEnd(clip))
     }
+  }
+  for (const zoom of doc.zooms) {
+    if (skip.has(zoom.id)) continue
+    points.add(zoom.start)
+    points.add(zoomEnd(zoom))
   }
   return [...points].sort((a, b) => a - b)
 }

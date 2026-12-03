@@ -1,21 +1,25 @@
 /**
  * Reading a project back from storage or a `.hyvideo` file. Every field is checked; a damaged project is refused
  * with the reason, never opened half-way. Format (docs/video-editor.md): a ZIP with
- *   project.json      { "format": "hellyeah-video-editor", "version": 1, "project": VideoProject }
+ *   project.json      { "format": "hellyeah-video-editor", "version": 2, "project": VideoProject }
+ * Version 1 files (before zoom regions, keyframes and the zoom transition) open with none of those.
  *   media/<assetId>   the original bytes of each file in the media bin, typed by project.assets[id].type
  */
 
 import {
   DOCUMENT_VERSION, EPSILON, FPS_CHOICES, MAX_FADE, MAX_SIDE, MAX_STILL, MAX_TRACKS, MAX_TRANSITION, MAX_VOLUME, MIN_CLIP,
-  adjacentBefore, clipEnd, isHexColor, maxTransition,
-  type Asset, type AssetKind, type Clip, type Crop, type Track, type Transform, type Transition, type VideoProject,
+  MIN_ZOOM_REGION, TRANSITION_KINDS, adjacentBefore, clipEnd, isHexColor, maxTransition, zoomEnd,
+  type Asset, type AssetKind, type Clip, type Crop, type MotionKey, type Track, type Transform, type Transition, type VideoProject, type ZoomRegion,
 } from "./document.ts"
+import { EASINGS, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH, type Easing } from "../../../lib/media/model/motion.ts"
 import { MAX_SPEED, MIN_SPEED } from "../../../lib/media/model/video-edit.ts"
 
 export const PROJECT_FORMAT = "hellyeah-video-editor"
 export const PROJECT_EXTENSION = ".hyvideo"
 export const PROJECT_FILE = "project.json"
 export const mediaPath = (id: string) => `media/${id}`
+/** Project file versions this editor opens. */
+export const PROJECT_VERSIONS: readonly number[] = [1, DOCUMENT_VERSION]
 
 /** Files the media bin takes, by kind. */
 export const MEDIA_TYPES: Record<AssetKind, RegExp> = {
@@ -62,7 +66,7 @@ export function parseProject(json: string): VideoProject {
   let value: unknown
   try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t a Video Editor project: project.json isn’t valid JSON.") }
   if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t a Video Editor project.")
-  if (value.version !== DOCUMENT_VERSION) throw new ProjectError(`This project was saved by another version of the editor (format ${String(value.version)}).`)
+  if (typeof value.version !== "number" || !PROJECT_VERSIONS.includes(value.version)) throw new ProjectError(`This project was saved by another version of the editor (format ${String(value.version)}).`)
   return parseDocument(value.project)
 }
 
@@ -83,6 +87,13 @@ export function parseDocument(value: unknown): VideoProject {
   const tracks = value.tracks.map((raw, index) => parseTrack(raw, index, assets, ids))
   if (!tracks.some((track) => track.kind === "video") || !tracks.some((track) => track.kind === "audio")) throw new ProjectError("A project needs at least one video track and one audio track.")
 
+  // Version 1 had no zoom regions.
+  if (value.zooms !== undefined && !Array.isArray(value.zooms)) throw new ProjectError("The project’s zoom regions are damaged.")
+  const zooms = ((value.zooms ?? []) as unknown[]).map((raw, index) => parseZoom(raw, `Zoom ${index + 1}`, ids))
+  for (let at = 1; at < zooms.length; at++) {
+    if (zooms[at].start < zoomEnd(zooms[at - 1]) - EPSILON) throw new ProjectError("Zoom regions overlap or are out of order.")
+  }
+
   return {
     version: DOCUMENT_VERSION,
     name: string(value.name, 120, "The project name") || "Untitled video",
@@ -90,7 +101,49 @@ export function parseDocument(value: unknown): VideoProject {
     background: color(value.background, "The background"),
     assets,
     tracks,
+    zooms,
   }
+}
+
+function easing(value: unknown, what: string): Easing {
+  if (!EASINGS.includes(value as Easing)) throw new ProjectError(`${what} has an unknown easing.`)
+  return value as Easing
+}
+
+function parseZoom(raw: unknown, what: string, ids: Set<string>): ZoomRegion {
+  if (!isObject(raw) || typeof raw.id !== "string" || !ID.test(raw.id) || ids.has(raw.id)) throw new ProjectError(`${what} has a missing or repeated id.`)
+  ids.add(raw.id)
+  if (!isObject(raw.focus)) throw new ProjectError(`${what} has no target.`)
+  const zoom: ZoomRegion = {
+    id: raw.id,
+    start: number(raw.start, 0, 48 * 3600, `${what}’s start`),
+    duration: number(raw.duration, MIN_ZOOM_REGION - EPSILON, MAX_STILL, `${what}’s length`),
+    depth: number(raw.depth, MIN_ZOOM_DEPTH, MAX_ZOOM_DEPTH, `${what}’s depth`),
+    focus: { x: number(raw.focus.x, 0, 1, `${what}’s target`), y: number(raw.focus.y, 0, 1, `${what}’s target`) },
+    easeIn: number(raw.easeIn, 0, MAX_ZOOM_EASE, `${what}’s ease-in`),
+    easeOut: number(raw.easeOut, 0, MAX_ZOOM_EASE, `${what}’s ease-out`),
+    easing: easing(raw.easing, what),
+  }
+  if (zoom.easeIn + zoom.easeOut > zoom.duration + EPSILON) throw new ProjectError(`${what}’s eases are longer than the region.`)
+  return zoom
+}
+
+function parseMotion(raw: unknown, what: string): MotionKey[] {
+  // Version 1 had no keyframes.
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || raw.length > 64) throw new ProjectError(`${what}’s keyframes are damaged.`)
+  const keys = raw.map((key): MotionKey => {
+    if (!isObject(key)) throw new ProjectError(`${what} has a damaged keyframe.`)
+    return {
+      time: number(key.time, -48 * 3600, 48 * 3600, `${what}’s keyframe time`),
+      x: number(key.x, -MAX_SIDE * 2, MAX_SIDE * 2, `${what}’s keyframe x`),
+      y: number(key.y, -MAX_SIDE * 2, MAX_SIDE * 2, `${what}’s keyframe y`),
+      scale: number(key.scale, 0.05, 10, `${what}’s keyframe scale`),
+      easing: easing(key.easing, `${what}’s keyframe`),
+    }
+  })
+  for (let at = 1; at < keys.length; at++) if (keys[at].time <= keys[at - 1].time) throw new ProjectError(`${what}’s keyframes are out of order.`)
+  return keys
 }
 
 function parseAsset(id: string, raw: unknown): Asset {
@@ -196,11 +249,12 @@ function parseClip(raw: unknown, what: string, trackKind: Track["kind"], assets:
     volume: number(raw.volume, 0, MAX_VOLUME, `${what}’s volume`),
     transform: parseTransform(raw.transform, what),
     crop: parseCrop(raw.crop, what),
+    motion: parseMotion(raw.motion, what),
   }
 }
 
 function parseTransition(raw: unknown, what: string): Transition {
-  if (!isObject(raw) || (raw.kind !== "crossfade" && raw.kind !== "dip")) throw new ProjectError(`${what} has an unknown transition.`)
+  if (!isObject(raw) || !TRANSITION_KINDS.includes(raw.kind as Transition["kind"])) throw new ProjectError(`${what} has an unknown transition.`)
   return { kind: raw.kind as Transition["kind"], duration: number(raw.duration, 0.1 - EPSILON, MAX_TRANSITION, `${what}’s transition length`) }
 }
 
