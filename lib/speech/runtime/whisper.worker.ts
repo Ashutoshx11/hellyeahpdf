@@ -35,6 +35,29 @@ if (onnx.wasm && ortVersion) {
 
 let loaded: { key: string; pipe: AutomaticSpeechRecognitionPipeline } | null = null
 
+/**
+ * ONNX Runtime isn't in the offline precache, so it is kept beside the model in transformers.js's cache, where
+ * transformers.js looks first. Saved from memory: transformers.js saves a clone of the download while it is still
+ * streaming, which can fail ("Cache.put() encountered a network error") and leave nothing to run on offline.
+ */
+async function keepRuntime() {
+  const paths = onnx.wasm?.wasmPaths as { mjs?: string; wasm?: string } | undefined
+  if (typeof caches === "undefined" || !paths) return
+  const cache = await caches.open(env.cacheKey).catch(() => null)
+  if (!cache) return
+  await Promise.all([[paths.wasm, "application/wasm"], [paths.mjs, "text/javascript"]].map(async ([url, type]) => {
+    if (!url || (await cache.match(url))) return
+    try {
+      const response = await fetch(url)
+      if (!response.ok) return
+      const bytes = await response.arrayBuffer()
+      await cache.put(url, new Response(bytes, { headers: { "content-type": type!, "content-length": String(bytes.byteLength) } }))
+    } catch {
+      // transformers.js fetches it itself and says why if that fails too.
+    }
+  }))
+}
+
 async function load(id: WhisperModelId, device: SpeechDevice) {
   const key = `${id}:${device}`
   if (loaded?.key === key) return loaded.pipe
@@ -48,7 +71,11 @@ async function load(id: WhisperModelId, device: SpeechDevice) {
   // Built from its parts rather than with pipeline(): given a progress callback, pipeline() (transformers.js
   // 4.3) looks files up at the "main" revision, ignoring the pinned one. Every part here gets the pin.
   const options = { revision: model.revision, progress_callback }
+  // AutoTokenizer first checks that tokenizer_config.json exists with no options, so at "main", which isn't in
+  // the cache: offline that check fails even with every file downloaded. Pinning the URL template pins it too.
+  env.remotePathTemplate = `{model}/resolve/${model.revision}/`
   // One after another: in parallel, files they share (the configs) would be fetched twice the first time.
+  await keepRuntime()
   const processor = await AutoProcessor.from_pretrained(model.repo, options)
   const tokenizer = await AutoTokenizer.from_pretrained(model.repo, options)
   const whisper = await WhisperForConditionalGeneration.from_pretrained(model.repo, { ...options, device, dtype: model.weights[device].dtype })

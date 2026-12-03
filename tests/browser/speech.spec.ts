@@ -167,10 +167,11 @@ test("Speech to Text transcribes a recording on this device and saves TXT, SRT, 
 
   // Only model files and this site's assets were fetched; the recording never left the page.
   // Every file downloaded once, at the pinned revision. (transformers.js also reads one byte of some files to
-  // learn their size; one of those probes ignores the pin. They carry no data from the page.)
-  expect(traffic.hf.every((path) => path.startsWith("/onnx-community/whisper-tiny/resolve/ff4177021cc41f7db950912b73ea4fdf7d01d8e7/")), traffic.hf.join("\n")).toBe(true)
+  // learn their size; those probes are pinned too and carry no data from the page.)
+  const pinned = "/onnx-community/whisper-tiny/resolve/ff4177021cc41f7db950912b73ea4fdf7d01d8e7/"
+  expect(traffic.hf.every((path) => path.startsWith(pinned)), traffic.hf.join("\n")).toBe(true)
   expect(new Set(traffic.hf).size).toBe(traffic.hf.length)
-  expect(traffic.probes.every((path) => path.startsWith("/onnx-community/whisper-tiny/resolve/"))).toBe(true)
+  expect(traffic.probes.every((path) => path.startsWith(pinned)), traffic.probes.join("\n")).toBe(true)
   expect(traffic.hf.some((path) => path.endsWith("/onnx/decoder_model_merged_quantized.onnx"))).toBe(true)
   expectNoUploads(traffic, baseURL!)
   const ort = traffic.requests.filter((request) => request.url().includes("/ort/"))
@@ -185,6 +186,44 @@ test("Speech to Text transcribes a recording on this device and saves TXT, SRT, 
   await expect(page.getByTestId("transcript")).toBeVisible({ timeout: 120_000 })
   await expect(consent(page)).toHaveCount(0)
   expect(traffic.hf.length).toBe(before)
+})
+
+test("a downloaded model works with no network: nothing is asked of Hugging Face", async ({ page, context }) => {
+  test.setTimeout(240_000)
+  const traffic = await watchNetwork(context)
+  const warnings: string[] = []
+  page.on("console", (message) => { if (/Failed to cache/.test(message.text())) warnings.push(message.text()) })
+  // The app itself offline (as a user who turned on "Offline use"), then the model downloaded once.
+  await page.goto("/dashboard")
+  await page.getByRole("button", { name: "Workspace settings" }).click()
+  await page.getByRole("switch", { name: "Offline use" }).click()
+  await expect(page.locator("[data-offline-state]")).toHaveAttribute("data-offline-state", "ready", { timeout: 60_000 })
+  await page.keyboard.press("Escape")
+  await page.goto("/tools/speech-to-text")
+  await page.getByLabel("Spoken language").selectOption("en")
+  await page.getByLabel("Choose a recording").setInputFiles(await jfk())
+  await transcribe(page, "Transcribe")
+  await expect(page.getByTestId("transcript")).toBeVisible({ timeout: 180_000 })
+
+  // ONNX Runtime, served by this site but not precached, was kept with the model.
+  const runtime = await page.evaluate(async () => (await (await caches.open("transformers-cache")).keys()).map((request) => new URL(request.url).pathname).filter((path) => path.startsWith("/ort/")))
+  expect(runtime.map((path) => path.split("/").pop()).sort()).toEqual(["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"])
+
+  await context.setOffline(true)
+  const online = traffic.requests.length
+  await page.reload()
+  await expect(page.getByTestId("model-status")).toContainText("Downloaded · ready")
+  await page.getByLabel("Spoken language").selectOption("en")
+  await page.getByLabel("Choose a recording").setInputFiles(await jfk())
+  await page.getByRole("button", { name: "Transcribe", exact: true }).click()
+  await expect(consent(page)).toHaveCount(0)
+  await expect(alert(page)).toHaveCount(0)
+  await expect(page.getByTestId("transcript")).toBeVisible({ timeout: 120_000 })
+  expect((await page.getByTestId("transcript").innerText()).toLowerCase()).toContain("your country")
+  const offline = traffic.requests.slice(online).map((request) => request.url()).filter((url) => url.startsWith("https://huggingface.co/"))
+  expect(offline).toEqual([])
+  expect(warnings).toEqual([])
+  await context.setOffline(false)
 })
 
 test("language detection and translation run, and the result says what was used", async ({ page, context }) => {
