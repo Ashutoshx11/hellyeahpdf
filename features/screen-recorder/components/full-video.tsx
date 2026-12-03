@@ -3,6 +3,7 @@
 import * as React from "react"
 import { ArrowLeft, ArrowRight, Clapperboard, FileVideo, Heading, Music2, Plus, Trash2, Upload, Video } from "lucide-react"
 
+import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu"
 import { cn } from "@/lib/utils"
 
 import { curveAt, MAX_DUCK, MAX_FADE, musicPosition, planMusic } from "../model/music"
@@ -17,7 +18,7 @@ import { makeId } from "../model/project"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import type { ScreenPlayer } from "../lib/player"
 import type { Peaks } from "../worker/protocol"
-import { Choice, ColorRow, MenuButton, MenuDivider, MenuItem, More, Section, SliderRow, softButton, SwitchRow, clock, toolButton } from "./ui"
+import { Choice, ColorRow, menuItemClass, More, Section, SliderRow, softButton, SwitchRow, clock, toolButton } from "./ui"
 import styles from "./screen-recorder.module.css"
 
 /* ------------------------------------------------------------------ adding */
@@ -40,9 +41,9 @@ type AddActions = { recordTake: () => void; addVideo: () => void; addTitle: (rol
 /** The editor's "Add" menu: another take (recorded or a file), a title card, background music. */
 export function AddMenu({ actions, disabled }: { actions: AddActions; disabled?: boolean }) {
   return (
-    <MenuButton label="Add" menuLabel="Add to the video" icon={<Plus className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true">Add</span>} disabled={disabled} testId="add-menu">
+    <MenuButton buttonClassName={toolButton} label="Add" menuLabel="Add to the video" icon={<Plus className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true">Add</span>} disabled={disabled} testId="add-menu">
       {(close) => {
-        const item = (label: string, icon: React.ReactNode, run: () => void, hint?: string) => <MenuItem icon={icon} label={label} hint={hint} onSelect={() => { close(); run() }} />
+        const item = (label: string, icon: React.ReactNode, run: () => void, hint?: string) => <MenuItem className={menuItemClass} icon={icon} label={label} hint={hint} onSelect={() => { close(); run() }} />
         return (
           <>
             {item("Record another take", <Video />, actions.recordTake)}
