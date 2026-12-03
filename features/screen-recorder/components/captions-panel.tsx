@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { fileStem, type ScreenProject } from "../model/project"
 import { toggleWords, wordIsCut, wordsFromPhrases } from "../model/transcript"
 import { subtitleCues } from "../model/captions-style"
+import { firstTakeStart } from "../model/takes"
 import { CaptionLookControls } from "./caption-look"
 import { TranslationSection } from "./caption-translation"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
@@ -40,7 +41,7 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
     if (!blob) return onNotice("The recording’s sound is missing.", true)
     const result = await speech.transcribe(new File([blob], source.name, { type: source.type }))
     if (!result) return
-    const words = wordsFromPhrases(result.cues, source.kind === "mic" ? source.offset : 0)
+    const words = wordsFromPhrases(result.cues, (source.kind === "mic" ? source.offset : 0) + firstTakeStart(doc))
     editor.commit((value) => ({ ...value, transcript: { words, language: result.language, model: result.model, source: source.kind === "mic" ? "mic" : "screen" } }))
     onNotice(`Transcribed ${words.length} word${words.length === 1 ? "" : "s"} with ${result.model}.`)
   }

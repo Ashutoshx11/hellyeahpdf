@@ -254,3 +254,8 @@ export function joinGain(list: Join[], program: number) {
   }
   return gain
 }
+
+/** Where the first take (the project's `sources`) starts on the project's time axis: after any intro card. */
+export function firstTakeStart(doc: Pick<ScreenProject, "clips">) {
+  return placeClips(doc.clips ?? []).find((item) => item.clip.kind === "take")?.start ?? 0
+}

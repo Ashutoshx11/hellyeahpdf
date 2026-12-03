@@ -116,6 +116,8 @@ export type ScreenProject = {
   music?: Music | null
   /** Stretches where the screen and camera are split (model/split.ts). */
   cameraLayouts?: LayoutRegion[]
+  /** The entry this project is saved as in Recordings (lib/library.ts), once it has been saved there. */
+  libraryId?: string
 }
 
 export const MIN_SPEED = 0.25

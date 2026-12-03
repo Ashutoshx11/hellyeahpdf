@@ -134,6 +134,7 @@ export function parseDocument(value: unknown): ScreenProject {
     ...(clips?.length ? { clips } : {}),
     ...(value.music === undefined ? {} : { music: value.music === null ? null : parseMusic(value.music, ids) }),
     ...(value.cameraLayouts === undefined ? {} : { cameraLayouts }),
+    ...(typeof value.libraryId === "string" && ID.test(value.libraryId) ? { libraryId: value.libraryId } : {}),
   }
 }
 

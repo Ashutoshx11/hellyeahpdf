@@ -11,23 +11,26 @@ import { setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
+import { clipsOf, removeClip } from "../model/takes"
 import { CaptionsPanel } from "./captions-panel"
 import { ChromaSection, LooksGallery, LookSections } from "./look-panel"
+import { CameraModeChoice, ClipEditor, MusicPanel } from "./full-video"
 import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
 
-type Tab = "style" | "camera" | "captions"
+type Tab = "style" | "camera" | "captions" | "music"
 
 export function Inspector({ editor, doc, onNotice }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void }) {
   const [tab, setTab] = React.useState<Tab>("style")
+  if (editor.selection?.lane === "clip") return <ClipEditor editor={editor} doc={doc} id={editor.selection.id} />
   if (editor.selection) return <ItemEditor editor={editor} doc={doc} />
   return (
     <div className="flex min-h-0 flex-col">
       <div className="sticky top-0 z-10 border-b border-border bg-card/95 p-2 backdrop-blur" role="tablist" aria-label="Settings">
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-foreground/[0.05] p-0.5">
-          {(["style", "camera", "captions"] as Tab[]).map((value) => (
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-foreground/[0.05] p-0.5">
+          {(["style", "camera", "captions", "music"] as Tab[]).map((value) => (
             <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
               className={cn("h-10 rounded-md text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7", tab === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-              {value === "style" ? "Style" : value === "camera" ? "Camera" : "Captions"}
+              {value === "style" ? "Style" : value === "camera" ? "Camera" : value === "captions" ? "Captions" : "Music"}
             </button>
           ))}
         </div>
@@ -36,6 +39,7 @@ export function Inspector({ editor, doc, onNotice }: { editor: ScreenEditor; doc
         {tab === "style" && <StylePanel editor={editor} doc={doc} onNotice={onNotice} />}
         {tab === "camera" && <CameraPanel editor={editor} doc={doc} onNotice={onNotice} />}
         {tab === "captions" && <CaptionsPanel editor={editor} doc={doc} onNotice={onNotice} />}
+        {tab === "music" && <MusicPanel editor={editor} doc={doc} onNotice={onNotice} />}
       </div>
     </div>
   )
@@ -243,7 +247,12 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
     const hidden = doc.cameraHidden.find((item) => item.id === selection.id)!
     range = hidden
     title = "Camera hidden"
-    body = <Section title="Camera hidden"><p className="text-[11px] leading-5 text-muted-foreground">The camera fades out for this part. Drag its ends on the timeline.</p></Section>
+    body = <CameraModeChoice editor={editor} doc={doc} lane="camera" id={hidden.id} />
+  } else if (selection.lane === "layout") {
+    const split = doc.cameraLayouts!.find((item) => item.id === selection.id)!
+    range = split
+    title = "Split screen"
+    body = <CameraModeChoice editor={editor} doc={doc} lane="layout" id={split.id} />
   } else {
     const annotation = doc.annotations.find((item) => item.id === selection.id)!
     range = annotation
@@ -273,6 +282,9 @@ export function removeItem(doc: ScreenProject, lane: NonNullable<ScreenEditor["s
     case "speed": return { ...doc, speeds: doc.speeds.filter((item) => item.id !== id) }
     case "camera": return { ...doc, cameraHidden: doc.cameraHidden.filter((item) => item.id !== id) }
     case "annotation": return { ...doc, annotations: doc.annotations.filter((item) => item.id !== id) }
+    case "layout": return { ...doc, cameraLayouts: (doc.cameraLayouts ?? []).filter((item) => item.id !== id) }
+    // The only take stays (start a new project instead).
+    case "clip": return clipsOf(doc).some((clip) => clip.kind === "take" && clip.id !== id) ? removeClip(doc, id) : doc
   }
 }
 
