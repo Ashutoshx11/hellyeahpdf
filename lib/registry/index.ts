@@ -1,4 +1,5 @@
 import { audioTools } from "./audio-tools.ts"
+import { designTools } from "./design-tools.ts"
 import { imageTools } from "./image-tools.ts"
 import { pdfTools } from "./pdf-tools.ts"
 import { plannedTools } from "./planned-tools.ts"
@@ -20,7 +21,7 @@ export const BRAND = {
 } as const
 
 /** Every tool, working and planned. */
-export const tools: Tool[] = [...pdfTools, ...imageTools, ...videoTools, ...audioTools, ...workflowTools, ...productTools, ...productMockupTools, ...plannedTools]
+export const tools: Tool[] = [...pdfTools, ...imageTools, ...videoTools, ...audioTools, ...workflowTools, ...productTools, ...productMockupTools, ...designTools, ...plannedTools]
 
 const byId = new Map(tools.map((tool) => [tool.id, tool]))
 const byRoute = new Map<string, Tool>(tools.filter((tool) => tool.route).map((tool) => [tool.route!, tool]))

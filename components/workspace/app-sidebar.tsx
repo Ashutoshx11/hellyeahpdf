@@ -14,6 +14,7 @@ import {
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { useActiveStudio } from "@/components/workspace/studio-rail"
+import { DesignSidebar } from "@/components/workspace/design-sidebar"
 import { WorkflowSidebar } from "@/components/workspace/workflow-sidebar"
 import { BRAND, getStudio, searchTools, studioCategories, studios, studioTools, type Category, type StudioId, type Tool } from "@/lib/registry"
 
@@ -201,6 +202,9 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                 </ul>
                 )}
                 {visibleGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">No matching tools.</p>}
+                {studio.id === "design" && (
+                  <DesignSidebar query={normalizedQuery} pathname={pathname} onNavigate={handleNavigate} linkClassName={childLinkClassName} headingClassName={headingClassName} />
+                )}
                 {studio.id === "workflow" && (
                   <WorkflowSidebar query={normalizedQuery} pathname={pathname} onNavigate={handleNavigate} linkClassName={childLinkClassName} headingClassName={headingClassName} />
                 )}

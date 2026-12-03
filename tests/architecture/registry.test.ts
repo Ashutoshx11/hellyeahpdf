@@ -284,3 +284,15 @@ test("search prefers the studio you're in on a tie, and changes nothing outside 
   assert.equal(searchTools("compress", undefined, "video")[0].id, "compress-video")
   assert.equal(searchTools("compress", undefined, "audio")[0].id, "compress-audio")
 })
+
+test("Design Studio is one working editor that its studio page opens, with nothing left planned in it", () => {
+  assert.deepEqual(studioTools("design").map((tool) => tool.id), ["design-editor"])
+  assert.equal(tools.filter((tool) => tool.studio === "design").length, 1, "the planned design tools were folded into the editor")
+  assert.equal(studios.find((studio) => studio.id === "design")?.status, "available")
+  assert.equal(getWorkspaceRoute("/design")?.planned, undefined)
+  assert.equal(getWorkspaceRoute("/tools/design-editor")?.kind, "tool")
+  assert.equal(studioForPath("/tools/design-editor"), "design")
+  for (const query of ["screenshot beautify", "og image", "code image", "thumbnail", "social graphic", "mockup"]) {
+    assert.ok(searchTools(query).some((tool) => tool.id === "design-editor"), query)
+  }
+})

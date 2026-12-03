@@ -5,21 +5,9 @@ function planned(studio: StudioId, category: string, id: string, name: string, d
   return { id, studio, category, name, description, icon, inputs, outputs, engine, execution: "local", requires: [], batch: false, workflow: false, keywords, status: "planned" }
 }
 
-const IMG: FileFormat[] = ["image"]
 const VID: FileFormat[] = ["video"]
 
 export const plannedTools: Tool[] = [
-
-  planned("design", "design-screenshots", "screenshot-beautifier", "Screenshot Beautifier", "Backgrounds, shadows and padding for screenshots.", "PiImageSquare", IMG, IMG, ["canvas"], ["pretty screenshot"]),
-  planned("design", "design-screenshots", "code-screenshot", "Code Screenshot", "Turn code into a clean image.", "PiCode", ["text"], IMG, ["canvas"], ["code image", "snippet"]),
-  planned("design", "design-social", "post-card", "X Post Card", "Turn a post into a shareable image.", "PiXLogo", ["none"], IMG, ["canvas"], ["tweet image"]),
-  planned("design", "design-social", "linkedin-carousel", "LinkedIn Carousel", "Multi-slide carousels as PDF.", "PiLinkedinLogo", ["none"], ["pdf"], ["canvas", "pdf-lib"], ["carousel", "slides"]),
-  planned("design", "design-social", "youtube-thumbnail", "YouTube Thumbnail", "Thumbnails at the right size.", "PiYoutubeLogo", IMG, IMG, ["canvas"], ["thumbnail"]),
-  planned("design", "design-social", "profile-banner", "Profile Picture & Banner", "Avatars and banners for every platform.", "PiUserSquare", IMG, IMG, ["canvas"], ["avatar", "header"]),
-  planned("design", "design-vector", "svg-editor", "SVG Editor", "Edit SVG files.", "PiBezierCurve", ["svg"], ["svg"], ["browser"], ["vector"]),
-  planned("design", "design-vector", "gradient-generator", "Gradient Generator", "Make gradients and export them as CSS or images.", "PiGradient", ["none"], IMG, ["canvas"], ["css gradient"]),
-  planned("design", "design-vector", "og-image", "Open Graph Image", "Social preview images for links.", "PiShareFat", ["none"], IMG, ["canvas"], ["og image", "social card"]),
-
   planned("motion", "motion-animate", "keyframe-animator", "Keyframe Animator", "Animate anything with keyframes.", "PiPath", ["svg", "image"], VID, ["webcodecs"], ["keyframes"]),
   planned("motion", "motion-animate", "logo-animation", "Logo Animation", "Animated logo reveals.", "PiSealCheck", ["svg", "image"], VID, ["webcodecs"], ["logo reveal"]),
   planned("motion", "motion-animate", "svg-animation", "SVG Animation", "Animate SVG paths and shapes.", "PiBezierCurve", ["svg"], ["svg", "video"], ["browser"], ["svg motion"]),

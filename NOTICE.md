@@ -51,6 +51,40 @@ third-party images are used or traced).
 > COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 > OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Screenshot Studio
+
+Parts of the Design Editor are derived from [Screenshot Studio](https://github.com/opennookorg/screenshot-studio),
+Copyright 2025 Kartik Labhshetwar, licensed under the Apache License, Version 2.0. Screenshot Studio has no NOTICE file.
+The files below say so in a header comment, keep the copyright line, and state that they were modified:
+
+- `features/design-editor/model/presets.ts`: the social, store and standard canvas sizes (from
+  `lib/constants/aspect-ratios.ts`), changed to exact pixel sizes, updated to the stores' current requirements and
+  extended with Google Play, Product Hunt, Open Graph and banner sizes.
+- `features/design-editor/model/motion.ts`: a subset of the motion presets and their easings (from
+  `lib/animation/presets.ts` and `lib/animation/interpolation.ts`), rewritten as plain keyframe data with a pure sampler.
+
+The editor's layout, renderer, frames, wallpapers, templates and code-card themes are this project's own; no
+Screenshot Studio component code is used. None of its assets are used: its wallpapers, backgrounds, overlays, device
+images and fonts (SF Pro) are under other or unclear terms, so the Design Editor uses this project's original
+wallpapers and drawn frames (`lib/graphics/`) and bundled OFL fonts. Its server features (screenshot cache in
+Postgres/R2, screenshotting a URL on a server, analytics, sign-in) were not brought over.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+The code images use [Shiki](https://github.com/shikijs/shiki) (MIT) and the VS Code themes it bundles (each MIT).
+The editor's fonts (Inter, Geist, JetBrains Mono, Instrument Serif, Caveat) are SIL Open Font License 1.1, installed
+from Fontsource and served from this site.
+
 ## AI models
 
 Remove Background, Upscale Image and Remove Objects download their model the first time they're used, from

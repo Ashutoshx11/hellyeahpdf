@@ -19,6 +19,7 @@ import {
   ConvertVideoPage,
   CropImagePage,
   DashboardContent,
+  DesignEditorPage,
   EditMetadataPage,
   EditPdfPage,
   ExtractAudioPage,
@@ -106,6 +107,8 @@ const pageManagementPaths = new Set([
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
+  // Design Studio is one editor, so its studio page opens it directly.
+  if (route.kind === "studio" && route.studio === "design") return <DesignEditorPage route={route} />
   if (route.kind === "studio") return route.studio === "workflow" ? <WorkflowStudioPage /> : <StudioPage route={route} />
   if (route.path === "/recent-files") return <RecentFilesPage route={route} />
   if (route.path === "/starred") return <StarredPage route={route} />
@@ -163,6 +166,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/video-editor") return <VideoEditorPage route={route} />
   if (route.path === "/tools/screen-recorder") return <ScreenRecorderPage route={route} />
   if (route.path === "/tools/podcast-editor") return <PodcastEditorPage route={route} />
+  if (route.path === "/tools/design-editor") return <DesignEditorPage route={route} />
   // Keyed by path so each page tool keeps its own files and settings.
   if (pageManagementPaths.has(route.path)) return <PageManagementToolPage key={route.path} route={route} />
 
