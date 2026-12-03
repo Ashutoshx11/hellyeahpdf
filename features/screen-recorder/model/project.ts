@@ -9,6 +9,7 @@
  */
 
 import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
+import type { Look } from "./look.ts"
 
 export const DOCUMENT_VERSION = 1
 export const PROJECT_FORMAT = "hellyeah-screen-recorder"
@@ -94,6 +95,8 @@ export type Style = {
   motionBlur: boolean
   screenVolume: number
   micVolume: number
+  /** Frame, 3D camera, crop and green-screen key (model/look.ts). Absent in older projects: no frame, flat, uncropped. */
+  look?: Look
 }
 
 /** One word of the transcript. Times are source seconds; `phrase` is which of Whisper's phrases it came from. */

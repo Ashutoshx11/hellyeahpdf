@@ -9,6 +9,7 @@ import {
   ASPECTS, CAMERA_POSITIONS, defaultStick, DOCUMENT_VERSION, isHexColor, MAX_RAMP, MAX_SPEED, MAX_ZOOM, MIN_SPEED, MIN_ZOOM, PROJECT_FORMAT, RESOLUTIONS,
   type Annotation, type Background, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
 } from "./project.ts"
+import { parseLook } from "./look.ts"
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -205,6 +206,17 @@ function parseStyle(raw: unknown, images: Record<string, ImageAsset>): Style {
     motionBlur: boolean(raw.motionBlur, "Motion blur"),
     screenVolume: number(raw.screenVolume, 0, 2, "The recording’s volume"),
     micVolume: number(raw.micVolume, 0, 2, "The microphone’s volume"),
+    ...lookField(raw.look),
+  }
+}
+
+/** The look (frame, 3D camera, crop, key) is optional: projects saved before it open without one. */
+function lookField(raw: unknown) {
+  try {
+    const look = parseLook(raw)
+    return look ? { look } : {}
+  } catch (error) {
+    throw new ProjectError(error instanceof Error ? error.message : "The look is damaged.")
   }
 }
 
