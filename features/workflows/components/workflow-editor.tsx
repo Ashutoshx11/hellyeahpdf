@@ -55,6 +55,8 @@ const settled = (statuses: StatusMap): StatusMap => Object.fromEntries(Object.en
   .map(([id, item]) => [id, item.status === "running" || item.status === "waiting" ? { status: "cancelled" as const } : item]))
 
 const isEditable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+/** Whether a panel is currently shown over the canvas (a sheet on small screens) rather than beside it. */
+const isSheet = (element: HTMLElement) => getComputedStyle(element).position === "absolute"
 const slug = (value: string) => value.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "workflow"
 
 function subscribeToTheme(callback: () => void) {
@@ -107,6 +109,10 @@ function Editor() {
   const hintTimer = React.useRef<number | undefined>(undefined)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
   const canvasRef = React.useRef<HTMLDivElement>(null)
+  const paletteRef = React.useRef<HTMLElement>(null)
+  const panelRef = React.useRef<HTMLElement>(null)
+  const nodesToggle = React.useRef<HTMLButtonElement>(null)
+  const detailsToggle = React.useRef<HTMLButtonElement>(null)
 
   const enginesLoad = React.useRef<Promise<BrowserExecutors> | null>(null)
   // The PDF and image engines (pdf.js, its worker, pdf-lib) load on first use, not with the canvas.
@@ -285,7 +291,7 @@ function Editor() {
     })
     setSelected(new Set([node.id]))
     setSelectedEdges(new Set())
-    setPaletteOpen(false)
+    closeSheets()
     if (!position) window.setTimeout(() => frame(node.id), 30)
   }
 
@@ -417,6 +423,7 @@ function Editor() {
       setMessage(results.length
         ? { tone: failed ? "error" : "info", text: `${failed ? `${failed} step${failed === 1 ? "" : "s"} failed; the rest finished. ` : "Done. "}${results.length} download${results.length === 1 ? "" : "s"} ready.` }
         : { tone: "error", text: "Nothing finished. Select a failed node to see why." })
+      setPaletteOpen(false)
       setPanelOpen(true)
     } catch (caught) {
       setMessage({ tone: "error", text: documentError(caught).message })
@@ -454,6 +461,27 @@ function Editor() {
     replaceGraph(result.graph, [`Imported “${result.graph.name}”.`, ...result.notes].join(" "))
   }
 
+  /* ------------------------------------------------------------- sheets */
+
+  // On small screens the node list and the settings are sheets over the canvas, one at a time. Opening one from
+  // its button moves focus into it; closing it while focus is inside hands focus back to that button.
+  function toggleSheet(which: "nodes" | "details") {
+    const opening = which === "nodes" ? !paletteOpen : !panelOpen
+    setPaletteOpen(which === "nodes" && opening)
+    setPanelOpen(which === "details" && opening)
+    const sheet = which === "nodes" ? paletteRef : panelRef
+    if (opening) window.requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }))
+  }
+
+  function closeSheets() {
+    const active = document.activeElement
+    const back = paletteRef.current?.contains(active) && isSheet(paletteRef.current) ? nodesToggle.current
+      : panelRef.current?.contains(active) && isSheet(panelRef.current) ? detailsToggle.current : null
+    setPaletteOpen(false)
+    setPanelOpen(false)
+    if (back?.checkVisibility()) back.focus()
+  }
+
   /* ----------------------------------------------------------- keyboard */
 
   React.useEffect(() => {
@@ -468,7 +496,7 @@ function Editor() {
         event.preventDefault()
         setSelected(new Set(graphRef.current.nodes.map((node) => node.id)))
       } else if (key === "escape") {
-        setSelected(new Set()); setSelectedEdges(new Set()); setPaletteOpen(false); setPanelOpen(false)
+        setSelected(new Set()); setSelectedEdges(new Set()); closeSheets()
       }
     }
     window.addEventListener("keydown", onKey)
@@ -604,14 +632,14 @@ function Editor() {
           {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
         </span>
         <div className="order-last flex w-full flex-wrap items-center gap-1.5 @3xl:order-none @3xl:w-auto">
-          <ToolButton icon={LayoutList} label="Nodes" onClick={() => setPaletteOpen((open) => !open)} className="@2xl:hidden" pressed={paletteOpen} />
+          <ToolButton ref={nodesToggle} icon={LayoutList} label="Nodes" collapse="narrow" onClick={() => toggleSheet("nodes")} className="@2xl:hidden" expanded={paletteOpen} controls="workflow-nodes" />
           <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
           <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
-          <ToolButton icon={Plus} label="New" collapse onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
-          <ToolButton icon={Save} label="Save" collapse onClick={save} disabled={running} />
-          <ToolButton icon={FileDown} label="Export" collapse onClick={exportGraph} disabled={running} />
-          <ToolButton icon={FileUp} label="Import" collapse onClick={() => importInput.current?.click()} disabled={running} />
-          <ToolButton icon={PanelRight} label="Details" iconOnly onClick={() => setPanelOpen((open) => !open)} className="@5xl:hidden" pressed={panelOpen} />
+          <ToolButton icon={Plus} label="New" collapse="wide" onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
+          <ToolButton icon={Save} label="Save" collapse="wide" onClick={save} disabled={running} />
+          <ToolButton icon={FileDown} label="Export" collapse="wide" onClick={exportGraph} disabled={running} />
+          <ToolButton icon={FileUp} label="Import" collapse="wide" onClick={() => importInput.current?.click()} disabled={running} />
+          <ToolButton ref={detailsToggle} icon={PanelRight} label="Details" iconOnly onClick={() => toggleSheet("details")} className="@5xl:hidden" expanded={panelOpen} controls="workflow-details" />
         </div>
         {running
           ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel" className="@3xl:order-last"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
@@ -621,17 +649,21 @@ function Editor() {
       <div className="relative flex min-h-0 flex-1">
         {/* A scrim behind whichever sheet is open, only while it is a sheet. */}
         {(paletteOpen || panelOpen) && (
-          <button type="button" aria-label="Close" tabIndex={-1} onClick={() => { setPaletteOpen(false); setPanelOpen(false) }}
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={closeSheets}
             className={`absolute inset-0 z-20 bg-black/25 ${panelOpen ? "@3xl:hidden" : "@2xl:hidden"}`} />
         )}
 
         <aside
+          ref={paletteRef}
+          id="workflow-nodes"
           aria-label="Nodes"
-          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
+          tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === "Escape" && paletteOpen) { event.stopPropagation(); closeSheets() } }}
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 outline-none bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
         >
           <div className="flex items-center justify-between px-4 pt-3 @2xl:hidden">
             <p className="text-sm font-semibold">Add a node</p>
-            <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
+            <button type="button" onClick={closeSheets} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
           </div>
           <NodePalette onAdd={(kind) => addNode(kind)} disabled={running} focusCategory={focusCategory} />
         </aside>
@@ -640,6 +672,8 @@ function Editor() {
           ref={canvasRef}
           className="workflow-flow relative min-w-0 flex-1"
           data-testid="workflow-canvas"
+          // Enter or Space on a focused node selects it (React Flow); like a click, that also opens its settings sheet.
+          onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && (event.target as HTMLElement).classList.contains("react-flow__node")) setPanelOpen(true) }}
           onDragOver={(event) => { if (event.dataTransfer.types.includes(NODE_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
           onDrop={(event) => {
             const kind = event.dataTransfer.getData(NODE_DRAG_TYPE)
@@ -697,8 +731,12 @@ function Editor() {
         </div>
 
         <aside
+          ref={panelRef}
+          id="workflow-details"
           aria-label="Node settings"
-          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-popover p-4 shadow-2xl
+          tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === "Escape" && panelOpen) { event.stopPropagation(); closeSheets() } }}
+          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl outline-none border-t border-border bg-popover p-4 shadow-2xl
             @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-3 @3xl:max-h-none @3xl:w-80 @3xl:rounded-2xl @3xl:border
             @5xl:static @5xl:block @5xl:w-80 @5xl:shrink-0 @5xl:rounded-none @5xl:border-0 @5xl:border-l @5xl:bg-transparent @5xl:shadow-none`}
         >
@@ -717,7 +755,7 @@ function Editor() {
               onDuplicate={() => duplicate([focused.id])}
               onDelete={() => removeElements([focused.id], [])}
               onDownload={(output) => void deliver(output)}
-              onClose={() => { setPanelOpen(false); setSelected(new Set()) }}
+              onClose={() => { closeSheets(); setSelected(new Set()) }}
             />
           ) : (
             <WorkflowOverview
@@ -772,16 +810,24 @@ function ConnectionHint({ hint, graph }: { hint: string | null; graph: WorkflowG
   )
 }
 
-function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", pressed }: {
-  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: boolean; className?: string; pressed?: boolean
-}) {
+// A button that shows only its icon below a width: "narrow" keeps the label from about 390px up, "wide" on large screens.
+const COLLAPSE = {
+  narrow: { button: "w-8 justify-center @[22rem]:w-auto @[22rem]:px-3", label: "hidden @[22rem]:inline" },
+  wide: { button: "w-8 justify-center @5xl:w-auto @5xl:px-3", label: "hidden @5xl:inline" },
+} as const
+
+const ToolButton = React.forwardRef<HTMLButtonElement, {
+  icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; iconOnly?: boolean; collapse?: keyof typeof COLLAPSE; className?: string
+  /** For a button that opens a sheet: whether it is open, and its id. */
+  expanded?: boolean; controls?: string
+}>(function ToolButton({ icon: Icon, label, onClick, disabled, iconOnly, collapse, className = "", expanded, controls }, ref) {
   return (
     <button
-      type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed}
-      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? "w-8 justify-center @5xl:w-auto @5xl:px-3" : "px-3"} ${className}`}
+      ref={ref} type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-expanded={expanded} aria-controls={controls}
+      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 text-[11px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-accent ${iconOnly ? "w-8 justify-center" : collapse ? COLLAPSE[collapse].button : "px-3"} ${className}`}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {!iconOnly && <span className={collapse ? "hidden @5xl:inline" : ""}>{label}</span>}
+      {!iconOnly && <span className={collapse ? COLLAPSE[collapse].label : ""}>{label}</span>}
     </button>
   )
-}
+})
