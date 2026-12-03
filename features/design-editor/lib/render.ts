@@ -300,7 +300,20 @@ function drawHero(ctx: Ctx, doc: DesignDocument, resources: Resources, options: 
     const sctx = context(sprite)
     sctx.setTransform(resolution, 0, 0, resolution, pad, pad)
     drawFrame(sctx, geometry, shots[index], doc.look.finish, 1 / resolution)
-    if (doc.look.edge > 0 && geometry.frame === "card") {
+    if (geometry.ring && doc.look.edge > 0) {
+      // The border: the ring between its outer edge and the window, in white or near-black at the chosen strength.
+      sctx.beginPath()
+      roundRect(sctx, geometry.ring, geometry.ring.radius)
+      roundRect(sctx, geometry.body, geometry.body.radius)
+      sctx.fillStyle = `rgba(${doc.look.edgeTone === "dark" ? "24,24,27" : "255,255,255"},${(doc.look.edge / 100).toFixed(3)})`
+      sctx.fill("evenodd")
+      // A hairline on the outer edge, so a light border still reads on a light background.
+      sctx.beginPath()
+      roundRect(sctx, { x: geometry.ring.x + 0.5 / resolution, y: geometry.ring.y + 0.5 / resolution, width: geometry.ring.width - 1 / resolution, height: geometry.ring.height - 1 / resolution }, geometry.ring.radius)
+      sctx.strokeStyle = doc.look.edgeTone === "dark" ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)"
+      sctx.lineWidth = 1 / resolution
+      sctx.stroke()
+    } else if (doc.look.edge > 0 && geometry.frame === "card") {
       sctx.beginPath()
       const inset = 0.75 / resolution
       roundRect(sctx, { x: inset, y: inset, width: geometry.size.width - inset * 2, height: geometry.size.height - inset * 2 }, geometry.body.radius)

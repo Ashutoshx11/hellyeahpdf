@@ -270,3 +270,25 @@ test("a card's edge can be light or dark, and an old or odd project reads as lig
   assert.equal(parseDocument({ ...dark, look: { ...dark.look, edgeTone: "purple" } }).look.edgeTone, "light")
   assert.equal(createDesign().look.edgeTone, "light")
 })
+
+test("a border is a real ring around a card or window, and projects keep its width", async () => {
+  const { frameGeometry } = await import("../../../lib/graphics/device-frames.ts")
+  const bare = frameGeometry("card", { width: 1000, height: 600 }, 2)
+  const ringed = frameGeometry("card", { width: 1000, height: 600 }, 2, 4)
+  assert.equal(bare.ring, undefined)
+  // 4% of the shorter side (600) is 24px on every side.
+  assert.deepEqual(ringed.size, { width: bare.size.width + 48, height: bare.size.height + 48 })
+  assert.equal(ringed.body.x, bare.body.x + 24)
+  assert.equal(ringed.screen.y, bare.screen.y + 24)
+  assert.deepEqual(ringed.silhouette, [ringed.ring])
+  assert.equal(ringed.ring!.radius, bare.body.radius + 24)
+  // Devices keep their own body; a border only follows the shot.
+  assert.equal(frameGeometry("phone", { width: 390, height: 844 }, 2, 4).ring, undefined)
+
+  const doc = withShot()
+  const wide = { ...doc, look: { ...doc.look, border: 99, edge: 100 } }
+  assert.equal(parseProject(serializeProject(wide)).look.border, 20)
+  const old = JSON.parse(serializeProject(doc))
+  delete old.document.look.border
+  assert.equal(parseProject(JSON.stringify(old)).look.border, 0)
+})

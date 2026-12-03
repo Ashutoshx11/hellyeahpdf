@@ -33,6 +33,8 @@ export type FrameGeometry = {
   base?: RoundRect
   neck?: Rect
   foot?: RoundRect
+  /** A border around a card or browser window (its outer edge); the window's body is its inner edge. */
+  ring?: RoundRect
   /** Phone side buttons, drawn just outside the body. */
   buttons?: Rect[]
   /** Camera: a pill on phones, a dot on tablets, laptops. */
@@ -60,9 +62,31 @@ export function screenSize(frame: FrameId, shot: Size): Size {
 
 /**
  * Lays out a frame around a screen of this size. `radius` is the card and browser corner radius as a % of the
- * shorter side; devices keep their own rounding.
+ * shorter side; devices keep their own rounding. `border`, also a % of the shorter side, wraps a card or browser
+ * window in a border of that width (the `ring`), which then casts the shadow.
  */
-export function frameGeometry(frame: FrameId, screen: Size, radius = 2): FrameGeometry {
+export function frameGeometry(frame: FrameId, screen: Size, radius = 2, border = 0): FrameGeometry {
+  const geometry = bareGeometry(frame, screen, radius)
+  const width = (Math.min(screen.width, screen.height) * clamp(border, 0, 20)) / 100
+  return width > 0 && followsShot(frame) ? bordered(geometry, width) : geometry
+}
+
+/** Moves a card or browser window `width` units in and puts a border of that width around it. */
+function bordered(g: FrameGeometry, width: number): FrameGeometry {
+  const move = <T extends Rect>(rect: T): T => ({ ...rect, x: rect.x + width, y: rect.y + width })
+  const ring = { x: 0, y: 0, width: g.size.width + width * 2, height: g.size.height + width * 2, radius: g.body.radius + width }
+  return {
+    ...g,
+    size: { width: ring.width, height: ring.height },
+    screen: move(g.screen),
+    body: move(g.body),
+    toolbar: g.toolbar && move(g.toolbar),
+    silhouette: [ring],
+    ring,
+  }
+}
+
+function bareGeometry(frame: FrameId, screen: Size, radius: number): FrameGeometry {
   const landscape = screen.width > screen.height
   const short = Math.min(screen.width, screen.height)
   const r = (short * clamp(radius, 0, 12)) / 100

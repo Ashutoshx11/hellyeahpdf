@@ -56,10 +56,15 @@ export type HeroLook = {
   /** Nudge from the centre, % of the canvas width and height. */
   offsetX: number
   offsetY: number
-  /** A thin light edge around a plain card (0 off – 100). */
+  /**
+   * How strong the border is (0 off – 100 solid). With no border width, an older design's thin light line around a
+   * plain card.
+   */
   edge: number
-  /** The edge's colour: a light rim or a dark one. */
+  /** The border's colour: light (white glass, a white mat) or dark. */
   edgeTone: EdgeTone
+  /** The border's width around a plain card or browser window, % of its shorter side (0 none – 20). */
+  border: number
 }
 
 export type CodeLanguage = "typescript" | "tsx" | "javascript" | "python" | "rust" | "go" | "bash" | "json" | "css" | "html" | "sql" | "java" | "swift" | "kotlin" | "ruby" | "php" | "yaml" | "markdown" | "c" | "cpp"
@@ -137,7 +142,7 @@ export const clampSide = (value: number) => clamp(Math.round(value), MIN_SIDE, M
 
 export const DEFAULT_LOOK: HeroLook = {
   frame: "browser-light", finish: "graphite", padding: 10, radius: 1.6, shadow: 55, tilt: { x: 0, y: 0, z: 0 },
-  arrangement: "row", gap: 4, scale: 100, offsetX: 0, offsetY: 0, edge: 0, edgeTone: "light",
+  arrangement: "row", gap: 4, scale: 100, offsetX: 0, offsetY: 0, edge: 0, edgeTone: "light", border: 0,
 }
 
 export const SAMPLE_CODE = `// Light work, done on your device
