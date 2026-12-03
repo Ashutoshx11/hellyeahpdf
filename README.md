@@ -71,12 +71,6 @@
 
 **P2P File Share** sends any file from one browser to another. Up to eight receivers can join one share code.
 
-### Planned
-
-This studio has a landing page that lists what's planned. It has no working tools yet.
-
-- **Motion Studio:** keyframe animator, logo and SVG animation, Lottie editor, animated backgrounds
-
 ## How it works
 
 | Area | Engine |
