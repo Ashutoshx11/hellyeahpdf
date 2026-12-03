@@ -30,7 +30,7 @@ export type Look = {
 export const LOOK_FRAMES: { id: LookFrame; label: string }[] = [
   { id: "none", label: "None" },
   { id: "browser-light", label: "Browser" },
-  { id: "browser-dark", label: "Dark browser" },
+  { id: "browser-dark", label: "Dark" },
   { id: "laptop", label: "Laptop" },
   { id: "monitor", label: "Monitor" },
 ]
