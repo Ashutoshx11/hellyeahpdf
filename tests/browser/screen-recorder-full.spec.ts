@@ -24,6 +24,15 @@ async function open(page: Page) {
   await expect(page.getByTestId("record-setup")).toBeVisible()
 }
 
+/** The left panel's tabs: Fill (wallpapers, gradients, colours), Frame (Looks, window, style, 3D, crop) and Webcam. */
+const lookTab = (page: Page, name: "Fill" | "Frame" | "Webcam") => page.getByRole("tab", { name, exact: true }).click()
+
+/** A solid #111827 background (the "Ink" colour tile). */
+async function inkBackground(page: Page) {
+  await lookTab(page, "Fill")
+  await page.getByRole("radiogroup", { name: "Colour", exact: true }).getByRole("radio", { name: "Ink" }).click()
+}
+
 async function importFile(page: Page, buffer: Buffer, name = "demo.mp4") {
   await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name, mimeType: "video/mp4", buffer })
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
@@ -85,7 +94,7 @@ test("two takes, an intro card and music ducked under the voice export as one MP
   await open(page)
   // Take A: red, with a 440 Hz "voice" (its own sound; it has no microphone). Take B: blue and silent.
   await importFile(page, await solid(page, "#ff0000", 3, "opus", 440), "take-a.mp4")
-  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
+  await inkBackground(page)
   await page.locator('input[aria-label="Choose a video to add as a take"]').setInputFiles({ name: "take-b.mp4", mimeType: "video/mp4", buffer: await solid(page, "#0000ff", 3) })
   await expect(page.getByTestId("clip-item")).toHaveCount(2)
   await expect(page.getByTestId("document-summary")).toContainText("2 takes")
@@ -106,7 +115,7 @@ test("two takes, an intro card and music ducked under the voice export as one MP
   // Music: a 2 s, 1000 Hz tone, looped under the whole video.
   await page.locator('input[aria-label="Choose background music"]').setInputFiles({ name: "music.webm", mimeType: "audio/webm", buffer: await makeAudio(page, { seconds: 2, tone: 1000 }) })
   await expect(page.getByTestId("music-waveform")).toBeVisible()
-  await page.getByRole("tab", { name: "Music" }).click()
+  await page.getByRole("tab", { name: "Audio" }).click()
   await expect(page.getByTestId("music-name")).toHaveText("music.webm")
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
 
@@ -205,8 +214,8 @@ test("split screen puts the screen and the camera side by side in the export", a
   test.setTimeout(180_000)
   await open(page)
   await importFile(page, await solid(page, "#ff0000", 4))
-  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
-  await page.getByRole("tab", { name: "Camera" }).click()
+  await inkBackground(page)
+  await lookTab(page, "Webcam")
   await page.locator('input[aria-label="Choose a camera video"]').setInputFiles({ name: "camera.mp4", mimeType: "video/mp4", buffer: await makeVideo(page, { container: "mp4", video: "avc", width: 320, height: 320, seconds: 4, fps: 30, pattern: "solid", color: "#00ff00" }) })
   await expect(page.getByRole("button", { name: "Split screen" })).toBeVisible()
   // Split from 2 s to the end.
@@ -294,9 +303,10 @@ test("a Look, a caption style and a speed ramp apply across takes: the laptop fr
   await expect(page.getByTestId("clip-item")).toHaveCount(2)
 
   // Keynote: a laptop frame, turned left for the whole video. Then a flat colour background (#111827) to measure against.
+  await lookTab(page, "Frame")
   await page.getByTestId("look-keynote").click()
   await expect(page.getByTestId("look-keynote")).toHaveAttribute("aria-checked", "true")
-  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
+  await inkBackground(page)
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
 
   // A burned-in caption in a magenta box at the top, said during take B; and on take B 4× from its start to 5 s,
@@ -311,7 +321,8 @@ test("a Look, a caption style and a speed ramp apply across takes: the laptop fr
   })
   await expect(page.getByTestId("clip-item")).toHaveCount(2)
   // The Look's frame survived the round trip (the gallery no longer marks Keynote, since the background changed).
-  await expect(page.getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true")
+  await lookTab(page, "Frame")
+  await expect(page.getByRole("radio", { name: "Laptop" })).toHaveAttribute("aria-checked", "true")
 
   // A: 3 s. B: 3–4 s at 4× (0.25 s), the ramp 4×→1× over 4–6 s (2·ln 4 / 3 s), 6–7 s at 1×.
   const expected = 3 + 0.25 + (2 * Math.log(4)) / 3 + 1

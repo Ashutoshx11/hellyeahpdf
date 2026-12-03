@@ -6,24 +6,15 @@ import { ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import styles from "./screen-recorder.module.css"
+import { PanelSection, SliderField } from "@/components/studio-editor/kit"
 
 /**
- * The inspector's building blocks. Settings are free rows grouped under sentence-case section labels, not cards; a
- * fixed choice is a row of equal buttons; sliders are for continuous amounts (after OpenScreen's editor rules).
+ * The panels' building blocks, on the studio editor kit: folding sections under small uppercase titles, a fixed
+ * choice as a segmented row, sliders with the name and value above a thin track (after Screenshot Studio's panels).
  */
 
-export function Section({ title, children, action, className }: { title: string; children: React.ReactNode; action?: React.ReactNode; className?: string }) {
-  const id = React.useId()
-  return (
-    <section aria-labelledby={id} className={cn("space-y-3 px-4 py-4", className)}>
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <h3 id={id} className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
+export function Section({ id, title, children, action, className, defaultOpen }: { id?: string; title: string; children: React.ReactNode; action?: React.ReactNode; className?: string; defaultOpen?: boolean }) {
+  return <PanelSection id={`sr-${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} title={title} action={action} className={className} defaultOpen={defaultOpen}>{children}</PanelSection>
 }
 
 /** Which "More" disclosures are open, kept while the inspector switches tabs and selections. */
@@ -54,8 +45,8 @@ export function Choice<T extends string | number>({ label, value, options, onCha
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className={cn("mb-1.5 text-[11px] text-muted-foreground", hideLabel && "sr-only")}>{label}</legend>
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <legend className={cn("mb-1.5 text-[12px] text-foreground/85", hideLabel && "sr-only")}>{label}</legend>
+      <div className="grid gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={String(option.value)}
@@ -65,8 +56,8 @@ export function Choice<T extends string | number>({ label, value, options, onCha
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 text-[11px] font-medium tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-8",
-              value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground",
+              "flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-medium whitespace-nowrap tabular-nums outline-none transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-7",
+              value === option.value ? "bg-background text-foreground shadow-sm ring-1 ring-border dark:bg-foreground/[0.09] dark:ring-foreground/[0.06]" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
             )}
           >
             {option.label}
@@ -89,36 +80,16 @@ export function SliderRow({ label, value, min, max, step = 1, format, onChange, 
   /** When the drag ends (one undo step). Defaults to onChange. */
   onCommit?: (value: number) => void
 }) {
-  const id = React.useId()
-  const percent = ((value - min) / (max - min)) * 100
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
-      <label htmlFor={id} className="text-[11px] text-muted-foreground">{label}</label>
-      <span className="text-[11px] text-muted-foreground tabular-nums">{format ? format(value) : value}</span>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        onPointerUp={(event) => onCommit?.(Number(event.currentTarget.value))}
-        onKeyUp={(event) => onCommit?.(Number(event.currentTarget.value))}
-        className={cn(styles.slider, "col-span-2 h-11 w-full cursor-pointer appearance-none bg-transparent @4xl:h-5")}
-        style={{ "--fill": `${Math.max(0, Math.min(100, percent))}%` } as React.CSSProperties}
-      />
-    </div>
-  )
+  return <SliderField label={label} value={value} min={min} max={max} step={step} format={format} onChange={onChange} onCommit={onCommit} />
 }
 
 export function SwitchRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
       className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 @4xl:min-h-7">
-      <span className="text-[11px] text-muted-foreground">{label}</span>
-      <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors", checked ? "bg-emerald-500" : "bg-foreground/15")}>
-        <span className={cn("absolute top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform", checked ? "translate-x-[16px]" : "translate-x-[2px]")} />
+      <span className="text-[12px] text-foreground/85">{label}</span>
+      <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors", checked ? "bg-foreground" : "bg-foreground/15")}>
+        <span className={cn("absolute top-[2px] size-[14px] rounded-full shadow-sm transition-transform", checked ? "translate-x-[16px] bg-background" : "translate-x-[2px] bg-white dark:bg-foreground/80")} />
       </span>
     </button>
   )
@@ -129,7 +100,7 @@ const SWATCHES = ["#ffffff", "#0b0d12", "#f43f5e", "#f59e0b", "#10b981", "#3b82f
 export function ColorRow({ label, value, onChange, swatches = SWATCHES }: { label: string; value: string; onChange: (value: string) => void; swatches?: string[] }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[11px] text-muted-foreground">{label}</legend>
+      <legend className="mb-1.5 text-[12px] text-foreground/85">{label}</legend>
       <div className="flex flex-wrap items-center gap-1.5">
         {swatches.map((swatch) => (
           <button key={swatch} type="button" aria-label={swatch} aria-pressed={value.toLowerCase() === swatch} onClick={() => onChange(swatch)}

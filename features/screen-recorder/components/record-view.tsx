@@ -171,7 +171,7 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
 
   if (phase.kind === "countdown" || phase.kind === "recording" || phase.kind === "asking") {
     return (
-      <div className={cn(styles.root, styles.stage, "relative flex h-full min-h-[420px] flex-col items-center justify-center overflow-hidden p-4")} data-testid="recording">
+      <div className={cn(styles.root, "relative flex min-h-[420px] w-full flex-col items-center justify-center overflow-hidden p-4 @4xl:absolute @4xl:inset-0 @4xl:min-h-0")} data-testid="recording">
         {streams && (
           <div className="relative w-full max-w-4xl">
             <video ref={screenVideo} autoPlay muted playsInline className={cn("aspect-video w-full rounded-xl bg-black object-contain shadow-2xl", cameraOnly && "-scale-x-100")} data-testid="live-screen" />
@@ -211,7 +211,7 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
 
   if (phase.kind === "processing") {
     return (
-      <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite">
+      <div className="flex min-h-[320px] w-full flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite">
         <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
         <p className="text-sm">{phase.label}…</p>
         <div className="w-56"><ProgressBar value={phase.value} label={phase.label} /></div>
@@ -220,64 +220,75 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
   }
 
   const option = (key: keyof Options, label: string, detail: string, Icon: typeof Mic, disabled = false) => (
-    <button type="button" role="switch" aria-checked={options[key]} disabled={disabled} onClick={() => set({ [key]: !options[key] })}
-      className={cn("flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+    <button type="button" role="switch" aria-checked={options[key]} disabled={disabled} onClick={() => set({ [key]: !options[key] })} title={detail}
+      className={cn("flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
         options[key] ? "border-foreground/20 bg-foreground/[0.05]" : "border-border hover:bg-foreground/[0.03]")}>
-      <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", options[key] ? "bg-foreground text-background" : "bg-foreground/[0.06] text-muted-foreground")}><Icon className="size-4" aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1"><span className="block text-[12px] font-medium">{label}</span><span className="block text-[11px] leading-4 text-muted-foreground">{detail}</span></span>
-      <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors", options[key] ? "bg-emerald-500" : "bg-foreground/15")} aria-hidden="true">
-        <span className={cn("absolute top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform", options[key] ? "translate-x-[16px]" : "translate-x-[2px]")} />
+      <Icon className={cn("size-3.5 shrink-0", options[key] ? "text-foreground" : "text-muted-foreground")} aria-hidden="true" />
+      <span className="min-w-0 flex-1"><span className="block truncate text-[12px] font-medium">{label}</span><span className="block truncate text-[11px] leading-4 text-muted-foreground">{detail}</span></span>
+      <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition-colors", options[key] ? "bg-foreground" : "bg-foreground/15")} aria-hidden="true">
+        <span className={cn("absolute top-[2px] size-[14px] rounded-full shadow-sm transition-transform", options[key] ? "translate-x-[16px] bg-background" : "translate-x-[2px] bg-white dark:bg-foreground/80")} />
       </span>
     </button>
   )
 
+  /** One of the three ways in: record the screen, record yourself, or open a video. */
+  const choice = (Icon: typeof Mic, title: string, detail: string, props: React.ButtonHTMLAttributes<HTMLButtonElement> & { "data-testid": string }, selected?: boolean) => (
+    <button type="button" {...props}
+      className={cn("group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left outline-none transition-[background-color,border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring @lg:min-h-[108px] @lg:flex-col @lg:items-start @lg:gap-2",
+        selected ? "border-foreground/70 bg-foreground/[0.04] shadow-[0_0_0_1px_var(--foreground)]" : "border-border hover:border-foreground/25 hover:bg-foreground/[0.03]")}>
+      <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors", selected ? "bg-foreground text-background" : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground")}><Icon className="size-4" aria-hidden="true" /></span>
+      <span className="min-w-0"><span className="block text-[12px] font-semibold">{title}</span><span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{detail}</span></span>
+    </button>
+  )
+
   return (
-    <div className={cn(styles.root, styles.stage, "flex h-full min-h-0 flex-col items-center overflow-y-auto px-4 py-8 sm:py-12")} data-testid="record-setup">
+    <div className={cn(styles.root, "relative flex w-full flex-col items-center px-3 py-6 @4xl:absolute @4xl:inset-0 @4xl:overflow-y-auto @4xl:px-6 @4xl:py-10")} data-testid="record-setup">
       <input ref={fileInput} type="file" accept={`video/*,.mp4,.webm,.mov,.mkv,${PROJECT_EXTENSION},application/zip`} className="sr-only" tabIndex={-1} aria-label="Choose a screen recording or project"
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) onOpenProject(file); else onImport(file) }} />
-      <div className="w-full max-w-[520px]">
+      <div className="my-auto w-full max-w-[600px]">
         {recovered && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm" role="status" data-testid="recover">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm" role="status" data-testid="recover">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400"><History className="size-4" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1 text-[12px] leading-5"><span className="font-medium">An unfinished recording was found</span><span className="block text-[11px] text-muted-foreground">Started {new Date(recovered.meta.startedAt).toLocaleString()} · {formatBytes(recovered.bytes)}</span></span>
             <span className="flex gap-1.5">
-              <button type="button" className="h-9 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => void recover()}>Recover</button>
-              <button type="button" className="h-9 rounded-lg px-3 text-[11px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { void discardTake(recovered.meta.id); setRecovered(null) }}>Discard</button>
+              <button type="button" className="h-11 rounded-lg bg-foreground px-3 text-[12px] font-semibold text-background outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8" onClick={() => void recover()}>Recover</button>
+              <button type="button" className="h-11 rounded-lg px-3 text-[12px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8" onClick={() => { void discardTake(recovered.meta.id); setRecovered(null) }}>Discard</button>
             </span>
           </div>
         )}
 
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-16px_rgba(0,0,0,0.2)] sm:p-6">
+        <div className="rounded-2xl border border-border bg-card/95 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur @lg:p-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold tracking-tight">{append ? "Record another take" : cameraOnly ? "Record yourself" : "Record your screen"}</h2>
-              <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{cameraOnly ? "Just the camera and microphone, for a talking-head clip. You get the same editor: looks, zooms, captions and cuts. Nothing is uploaded." : "A screen, window or tab. The microphone and camera are recorded as separate tracks, so you can edit them later. Nothing is uploaded."}</p>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{append ? "Add a take" : "New video"}</p>
+              <h2 className="mt-1 text-[15px] font-semibold tracking-tight">{append ? "Record another take" : cameraOnly ? "Record yourself" : "Record your screen"}</h2>
+              <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{cameraOnly ? "Just the camera and microphone, for a talking-head clip. Same editor: looks, zooms, captions and cuts." : "A screen, window or tab. Microphone and camera are separate tracks you can edit later."} Nothing is uploaded.</p>
             </div>
             {onCancel && <button type="button" onClick={onCancel} aria-label="Back to the editor" title="Back to the editor" className="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8"><X className="size-4" aria-hidden="true" /></button>}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-foreground/[0.05] p-1" role="radiogroup" aria-label="What to record">
-            {([[false, "Screen", MonitorUp], [true, "Camera only", Camera]] as const).map(([value, label, Icon]) => (
-              <button key={label} type="button" role="radio" aria-checked={cameraOnly === value} onClick={() => set({ cameraOnly: value })} data-testid={value ? "mode-camera" : "mode-screen"}
-                className={cn("flex h-10 items-center justify-center gap-2 rounded-lg text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", cameraOnly === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                <Icon className="size-3.5" aria-hidden="true" /> {label}
-              </button>
-            ))}
+          <div className="mt-4 grid grid-cols-1 gap-2 @lg:grid-cols-3">
+            <div role="radiogroup" aria-label="What to record" className="contents">
+              {choice(MonitorUp, "Record screen", "A screen, window or tab, with your voice", { role: "radio", "aria-checked": !cameraOnly, onClick: () => set({ cameraOnly: false }), "data-testid": "mode-screen" }, !cameraOnly)}
+              {choice(Camera, "Record with camera", "Just you: webcam and microphone", { role: "radio", "aria-checked": cameraOnly, onClick: () => set({ cameraOnly: true }), "data-testid": "mode-camera" }, cameraOnly)}
+            </div>
+            {choice(FileVideo, "Open a video", `MP4, WebM, MOV or a ${PROJECT_EXTENSION} project`, { onClick: () => fileInput.current?.click(), "data-testid": "import" })}
           </div>
 
           {!supported ? (
-            <p className="mt-5 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2.5 text-[12px] leading-5 text-muted-foreground" data-testid="unsupported">
-              {cameraOnly && !ability.devices ? "This browser can’t use the camera." : !ability.screen && !cameraOnly ? "This browser can’t record the screen. Phones and tablets don’t allow it; on a computer, use a current Chrome, Edge, Firefox or Safari. “Camera only” works here." : "This browser can’t record video (MediaRecorder is missing)."} You can still edit a recording you already have.
+            <p className="mt-4 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2.5 text-[12px] leading-5 text-muted-foreground" data-testid="unsupported">
+              {cameraOnly && !ability.devices ? "This browser can’t use the camera." : !ability.screen && !cameraOnly ? "This browser can’t record the screen. Phones and tablets don’t allow it; on a computer, use a current Chrome, Edge, Firefox or Safari. “Record with camera” works here." : "This browser can’t record video (MediaRecorder is missing)."} You can still edit a recording you already have.
             </p>
           ) : (
             <>
-              <div className="mt-5 grid gap-2">
+              <p className="mt-4 mb-2 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase" aria-hidden="true">Record</p>
+              <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
                 {option("mic", "Microphone", "Your voice, as its own track", Mic, !ability.devices)}
-                {!cameraOnly && option("camera", "Camera", "A webcam bubble you can move and restyle", Camera, !ability.devices)}
-                {!cameraOnly && option("systemAudio", "Tab and system audio", "Sound from a shared tab (or the whole screen on Windows)", Volume2)}
-                {option("countdown", "Countdown", "Three seconds before recording starts", Timer)}
+                {!cameraOnly && option("camera", "Camera", "A webcam bubble to move and restyle", Camera, !ability.devices)}
+                {!cameraOnly && option("systemAudio", "Tab and system audio", "Sound from a shared tab or screen", Volume2)}
+                {option("countdown", "Countdown", "Three seconds before it starts", Timer)}
               </div>
-              <button type="button" onClick={() => void start()} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-[13px] font-semibold text-background shadow-sm outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="start-recording">
+              <button type="button" onClick={() => void start()} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-[13px] font-semibold text-background shadow-sm outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="start-recording">
                 <span className="size-2.5 rounded-full bg-red-500" aria-hidden="true" /> Start recording
               </button>
               {!editor.keepFiles && <p className="mt-2 text-[11px] leading-4 text-muted-foreground">“Keep files after reload” is off, so a take is kept only in memory until you save it.</p>}
@@ -285,12 +296,7 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
           )}
           {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-[11px] leading-5 text-destructive" role="alert" data-testid="record-error">{error}</p>}
         </div>
-
-        <button type="button" onClick={() => fileInput.current?.click()} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-foreground/20 px-4 py-4 text-left outline-none transition-colors hover:border-foreground/35 hover:bg-foreground/[0.02] focus-visible:ring-2 focus-visible:ring-ring" data-testid="import">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.06] text-muted-foreground"><FileVideo className="size-4" aria-hidden="true" /></span>
-          <span className="min-w-0"><span className="block text-[12px] font-medium">Edit a recording you already have</span><span className="block text-[11px] leading-4 text-muted-foreground">Drop an MP4, WebM or MOV here, or a {PROJECT_EXTENSION} project, or choose a file</span></span>
-          <MonitorUp className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </button>
+        <p className="mt-3 text-center"><span className="inline-block rounded-full border border-border bg-card/90 px-3 py-1 text-[11px] leading-4 text-muted-foreground backdrop-blur">Or drop a video or {PROJECT_EXTENSION} project anywhere on the page</span></p>
       </div>
     </div>
   )

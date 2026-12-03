@@ -1,22 +1,23 @@
 "use client"
 
 import * as React from "react"
-import { Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, X } from "lucide-react"
+import { Check, Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Monitor, MonitorPlay, RectangleHorizontal, Redo2, Save, Undo2, Video, X } from "lucide-react"
 
 import { MenuButton, MenuItem } from "@/components/media-tools/menu"
-import { ActionButton } from "@/components/ui/action-button"
+import { BarDivider, barButton, CanvasArea, CanvasPill, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
-import { clamp, createProject, defaultStick, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
+import { clamp, createProject, defaultStick, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type Aspect, type Resolution, type ScreenProject } from "../model/project"
 import { addCut, freeSlot, programDuration, segments, setSpeed } from "../model/timeline"
 import { clipAt, clipsOf, hasClips, isTake, placeClips, trimTake, updateClip } from "../model/takes"
 import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
 import { useScreenEditor, type SaveState, type ScreenEditor } from "../hooks/use-screen-editor"
 import { readActivity } from "../lib/jobs"
-import { outputSize } from "../model/layout"
+import { DEFAULT_WALLPAPER, outputSize } from "../model/layout"
+import { wallpaper, wallpaperUrl } from "@/lib/graphics/wallpapers"
 import { packProject, unpackProject } from "../lib/project-file"
 import type { ScreenPlayer } from "../lib/player"
 import { ExportDialog } from "./export-dialog"
@@ -26,6 +27,7 @@ import { actionFor, ariaShortcut, formatBinding, SHORTCUT_ACTIONS } from "../lib
 import { AddMenu, addTitle } from "./full-video"
 import { RecordingsDialog } from "./recordings"
 import { Inspector, removeItem } from "./inspector"
+import { LookPanel } from "./look-panel"
 import { PlayerContext } from "./player-context"
 import { RecordView } from "./record-view"
 import { Stage } from "./stage"
@@ -50,6 +52,43 @@ function outputRatio(doc: ScreenProject) {
   return size.width / size.height
 }
 
+/** Stacked, the editor grows with its content and the page scrolls; side by side, it fills the screen. */
+const FRAME_CLASS = "h-auto min-h-full @4xl:h-full"
+
+const ASPECTS: [Aspect, string][] = [["16:9", "Landscape"], ["9:16", "Vertical"], ["1:1", "Square"], ["4:3", "Classic"]]
+const RESOLUTIONS: Resolution[] = [720, 1080, 1440, 2160]
+const resolutionName = (value: Resolution) => (value === 2160 ? "4K" : `${value}p`)
+
+/** Behind the record card: the project's wallpaper, softened, so the empty canvas already looks like a video. */
+function RecordBackdrop({ doc }: { doc: ScreenProject }) {
+  const background = doc.style.background
+  const paper = wallpaper(background.kind === "wallpaper" ? background.id : DEFAULT_WALLPAPER)
+  const url = wallpaperUrl(paper) ?? wallpaperUrl(wallpaper(DEFAULT_WALLPAPER))
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: paper.base }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a decorative local wallpaper */}
+      {url && <img src={url} alt="" decoding="async" draggable={false} className="size-full object-cover opacity-90" />}
+      <div className="absolute inset-0 bg-background/35 dark:bg-background/45" />
+    </div>
+  )
+}
+
+/** Whether the editor is stacked: a probe element that only shows from the @4xl container width up. */
+function useStacked() {
+  const [stacked, setStacked] = React.useState(false)
+  const observer = React.useRef<ResizeObserver | null>(null)
+  const probe = React.useCallback((element: HTMLSpanElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    if (!element) return
+    const check = () => setStacked(element.offsetWidth === 0)
+    check()
+    observer.current = new ResizeObserver(check)
+    observer.current.observe(element)
+  }, [])
+  return { probe, stacked }
+}
+
 /** The page's shortcuts; the timeline handles its own zoom keys. */
 const EDITOR_ACTIONS = SHORTCUT_ACTIONS.filter((action) => !action.startsWith("timeline"))
 
@@ -71,6 +110,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
   const [suggesting, setSuggesting] = React.useState(false)
   const [showShortcuts, setShowShortcuts] = React.useState(false)
   const shortcuts = useShortcuts()
+  const { probe, stacked } = useStacked()
   const imageInput = React.useRef<HTMLInputElement>(null)
   const videoInput = React.useRef<HTMLInputElement>(null)
   const musicInput = React.useRef<HTMLInputElement>(null)
@@ -319,10 +359,134 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
 
   const showRecorder = !hasTake || recording
   const screen = doc.sources.screen
+  const editing = !showRecorder && !busy
+  const openShortcuts = () => { player?.pause(); setShowShortcuts(true) }
+  const setStyle = (patch: Partial<ScreenProject["style"]>) => commit((value) => ({ ...value, style: { ...value.style, ...patch } }))
+
+  const summary = screen && !recording
+    ? <span title={doc.name} data-testid="document-summary">{doc.name} · {hasClips(doc) ? plural(clipsOf(doc).filter((clip) => clip.kind === "take").length, "take") : `${screen.width} × ${screen.height}`} · {clock(length)}</span>
+    : "Record, edit and export, on this device"
+
+  // Side by side, the aspect ratio and resolution sit in the middle of the bar; stacked, before Export.
+  const outputMenus = (
+    <span className="flex items-center gap-0.5" role="group" aria-label="Output">
+      <MenuButton buttonClassName={barButton("ghost")} label={`Aspect ratio: ${doc.style.aspect}`} menuLabel="Aspect ratio" icon={<RectangleHorizontal className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true" className="tabular-nums">{doc.style.aspect}</span>} testId="aspect-menu">
+        {(close) => ASPECTS.map(([aspect, name]) => (
+          <MenuItem key={aspect} className={menuItemClass} icon={doc.style.aspect === aspect ? <Check /> : <span />} label={`${aspect} ${name}`} hint={doc.style.aspect === aspect ? "Selected" : undefined} onSelect={() => { close(); setStyle({ aspect }) }} />
+        ))}
+      </MenuButton>
+      <BarDivider />
+      <MenuButton buttonClassName={barButton("ghost")} label={`Resolution: ${resolutionName(doc.style.resolution)}`} menuLabel="Resolution" icon={<Monitor className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true" className="tabular-nums">{resolutionName(doc.style.resolution)}</span>} testId="resolution-menu">
+        {(close) => RESOLUTIONS.map((resolution) => (
+          <MenuItem key={resolution} className={menuItemClass} icon={doc.style.resolution === resolution ? <Check /> : <span />} label={resolutionName(resolution)} hint={doc.style.resolution === resolution ? "Selected" : undefined} onSelect={() => { close(); setStyle({ resolution }) }} />
+        ))}
+      </MenuButton>
+    </span>
+  )
+
+  const topBar = (
+    <>
+{/* Tells the page whether the editor is stacked (the @4xl container query), to place the timeline. */}
+      <span ref={probe} className="pointer-events-none absolute hidden size-px @4xl:block" aria-hidden="true" />
+      <EditorTopBar icon={MonitorPlay} title={route.title} subtitle={summary}
+        start={(
+          <>
+            <button type="button" className={barButton("ghost")} onClick={() => { player?.pause(); setLibrary(true) }} aria-label="Recordings" title="Recordings saved in this browser" aria-haspopup="dialog" data-testid="open-recordings">
+              <Library className="size-3.5" aria-hidden="true" /><span className="hidden @6xl:inline" aria-hidden="true">Recordings</span>
+            </button>
+            {editing && (
+              <span className="flex items-center gap-0.5" role="toolbar" aria-label="Editor tools">
+                <BarDivider />
+                <AddMenu actions={addActions} disabled={Boolean(busy)} />
+                <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title={`Undo (${formatBinding(shortcuts.undo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.undo)}><Undo2 className="size-3.5" aria-hidden="true" /></button>
+                <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title={`Redo (${formatBinding(shortcuts.redo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.redo)}><Redo2 className="size-3.5" aria-hidden="true" /></button>
+              </span>
+            )}
+          </>
+        )}
+        center={editing && !stacked && outputMenus}
+        end={editing ? (
+          <span className="flex items-center gap-0.5" role="toolbar" aria-label="Project">
+            {stacked && outputMenus}
+            {hasTake && <SaveStatus state={editor.saveState} />}
+            {/* Side by side: the project's actions as icons. Stacked: in the More menu, to keep one row. */}
+            <span className="hidden items-center gap-0.5 @4xl:flex">
+              <button type="button" className={toolButton} onClick={openShortcuts} aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${formatBinding(shortcuts.openShortcuts)})`} aria-haspopup="dialog" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
+              <BarDivider />
+              <button type="button" className={toolButton} onClick={newProject} title="New project (start over)" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
+              <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
+            </span>
+            <MenuButton className="@4xl:hidden" buttonClassName={toolButton} label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+              {(close) => (
+                <>
+                  <MenuItem className={menuItemClass} icon={<FilePlus2 />} label="New project" onSelect={() => { close(); newProject() }} />
+                  <MenuItem className={menuItemClass} icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} onSelect={() => { close(); projectInput.current?.click() }} />
+                  <MenuItem className={menuItemClass} icon={<Keyboard />} label="Keyboard shortcuts" onSelect={() => { close(); openShortcuts() }} />
+                </>
+              )}
+            </MenuButton>
+            <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={Boolean(busy)} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project" data-testid="save-project"><Save className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={cn(barButton("primary"), "ml-1.5")} onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog" data-testid="export"><Download className="size-3.5" aria-hidden="true" /> Export</button>
+          </span>
+        ) : (
+          <span className="hidden items-center gap-1.5 rounded-full border border-border bg-card/60 px-2.5 py-1 text-[11px] text-muted-foreground @2xl:flex"><LockKeyhole className="size-3" aria-hidden="true" /> Stays on this device</span>
+        )} />
+      {notice && (
+        <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-foreground/[0.03] text-muted-foreground")} role={notice.error ? "alert" : "status"} data-testid="editor-notice">
+          <span className="min-w-0 flex-1">{notice.text}</span>
+          <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
+        </div>
+      )}
+    </>
+  )
+
+  const timeline = editing && (
+    <div className="min-w-0 shrink-0 @4xl:max-h-[44svh] @4xl:overflow-y-auto" data-testid="timeline-area">
+      <Timeline editor={editor} doc={doc} player={player} actions={actions} />
+    </div>
+  )
+
+  let frame: React.ReactNode
+  if (busy) {
+    frame = (
+      <EditorFrame topBar={topBar} className={FRAME_CLASS}>
+        <CanvasArea label="Working" className="min-h-[420px]">
+          <div className="flex flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite" data-testid="busy">
+            <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+            <p className="text-[13px]">{busy.label}…</p>
+            <div className="w-56"><ProgressBar value={busy.value} label={busy.label} /></div>
+          </div>
+        </CanvasArea>
+      </EditorFrame>
+    )
+  } else if (showRecorder) {
+    frame = (
+      <EditorFrame topBar={topBar} className={FRAME_CLASS}>
+        <CanvasArea label="Record" className="min-h-[560px]">
+          <RecordBackdrop doc={doc} />
+          <RecordView editor={editor} onImport={(file) => void importRecording(file)} onOpenProject={(file) => void openProject(file)} onCancel={hasTake ? () => setRecording(false) : undefined}
+            onNotice={onNotice} append={recording === "append" && hasTake} />
+        </CanvasArea>
+      </EditorFrame>
+    )
+  } else {
+    frame = (
+      <EditorFrame topBar={topBar} testId="workspace" className={FRAME_CLASS}
+        left={<LookPanel editor={editor} doc={doc} onNotice={onNotice} />}
+        right={<Inspector editor={editor} doc={doc} onNotice={onNotice} zoomActions={actions} />}
+        below={stacked ? undefined : timeline}>
+        <CanvasArea label="Preview" className="h-[min(64svh,calc((100cqw_-_26px)/var(--sr-ratio)_+_26px))] min-h-0 flex-none @4xl:h-auto @4xl:min-h-[260px] @4xl:flex-1"
+          pill={stacked ? undefined : <CanvasPill icon={Video} onClick={addActions.recordTake}>Record another take</CanvasPill>}>
+          <div className="absolute inset-0"><Stage editor={editor} doc={doc} onPlayer={onPlayer} /></div>
+        </CanvasArea>
+        {stacked && timeline}
+      </EditorFrame>
+    )
+  }
 
   return (
     <PlayerContext.Provider value={player}>
-      <div className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden")} data-testid="screen-recorder"
+      <div className={cn(styles.root, "@container h-full min-h-0 overflow-y-auto @4xl:overflow-hidden")} data-testid="screen-recorder" style={{ "--sr-ratio": outputRatio(doc) } as React.CSSProperties}
         onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }} onDrop={onDrop}>
         <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose an image to add"
           onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addImage(file) }} />
@@ -333,85 +497,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         <input ref={projectInput} type="file" accept={`${PROJECT_EXTENSION},application/zip`} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open"
           onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void openProject(file) }} />
 
-        {/* The app's floating buttons sit over the top right corner: the first row keeps clear of them. */}
-        <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1.5">
-          <div className="order-0 flex min-w-0 flex-1 items-baseline gap-2 @4xl:flex-none @4xl:shrink @4xl:basis-auto">
-            <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
-            {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={doc.name} data-testid="document-summary">{doc.name} · {hasClips(doc) ? plural(clipsOf(doc).filter((clip) => clip.kind === "take").length, "take") : `${screen.width} × ${screen.height}`} · {clock(length)}</span>}
-          </div>
-          {!showRecorder && (
-            <>
-              {/* Stacked, the tools go on a second row under the title. */}
-              <span className="order-2 h-0 basis-full @4xl:hidden" aria-hidden="true" />
-              <div className="order-3 -ml-2 flex items-center gap-0.5 @4xl:order-none @4xl:ml-0" role="toolbar" aria-label="Editor tools">
-              <AddMenu actions={addActions} disabled={Boolean(busy)} />
-              <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-              <button type="button" className={toolButton} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title={`Undo (${formatBinding(shortcuts.undo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.undo)}><Undo2 className="size-3.5" aria-hidden="true" /></button>
-              <button type="button" className={toolButton} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title={`Redo (${formatBinding(shortcuts.redo)})`} aria-keyshortcuts={ariaShortcut(shortcuts.redo)}><Redo2 className="size-3.5" aria-hidden="true" /></button>
-            </div>
-            </>
-          )}
-          <span className={cn("order-1 ml-auto flex shrink-0 items-center gap-1 md:mr-[180px] @4xl:order-none", !showRecorder && "@4xl:md:mr-0")}>
-            {hasTake && <SaveStatus state={editor.saveState} />}
-            <button type="button" className={toolButton} onClick={() => { player?.pause(); setLibrary(true) }} aria-label="Recordings" title="Recordings saved in this browser" aria-haspopup="dialog" data-testid="open-recordings"><Library className="size-3.5" aria-hidden="true" /><span className="hidden @6xl:inline" aria-hidden="true">Recordings</span></button>
-            {showRecorder && <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[11px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>}
-          </span>
-          {!showRecorder && (
-              <span className="order-4 -mr-2 ml-auto flex items-center gap-0.5 @4xl:order-none @4xl:ml-0 @4xl:md:mr-[180px]" role="toolbar" aria-label="Project">
-                {/* Side by side: the project's actions as icons. Stacked: in the More menu, to keep one row. */}
-                <span className="hidden items-center gap-0.5 @4xl:flex">
-                  <button type="button" className={toolButton} onClick={() => { player?.pause(); setShowShortcuts(true) }} aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${formatBinding(shortcuts.openShortcuts)})`} aria-haspopup="dialog" data-testid="open-shortcuts"><Keyboard className="size-3.5" aria-hidden="true" /></button>
-                  <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-                  <button type="button" className={toolButton} onClick={newProject} title="New project (start over)" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
-                  <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
-                </span>
-                <MenuButton className="@4xl:hidden" buttonClassName={toolButton} label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
-                  {(close) => (
-                    <>
-                      <MenuItem className={menuItemClass} icon={<FilePlus2 />} label="New project" onSelect={() => { close(); newProject() }} />
-                      <MenuItem className={menuItemClass} icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} onSelect={() => { close(); projectInput.current?.click() }} />
-                      <MenuItem className={menuItemClass} icon={<Keyboard />} label="Keyboard shortcuts" onSelect={() => { close(); player?.pause(); setShowShortcuts(true) }} />
-                    </>
-                  )}
-                </MenuButton>
-                <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={Boolean(busy)} title={`Save as a project file (${PROJECT_EXTENSION}) with its recordings`} aria-label="Save project" data-testid="save-project"><Save className="size-3.5" aria-hidden="true" /></button>
-                <ActionButton size="sm" className="ml-1.5" contentClassName="h-11 @4xl:h-8" onClick={() => { player?.pause(); setExporting(true) }} aria-haspopup="dialog" data-testid="export"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
-              </span>
-          )}
-        </header>
-
-        {notice && (
-          <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.error ? "alert" : "status"} data-testid="editor-notice">
-            <span className="min-w-0 flex-1">{notice.text}</span>
-            <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
-          </div>
-        )}
-
-        {busy ? (
-          <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite" data-testid="busy">
-            <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm">{busy.label}…</p>
-            <div className="w-56"><ProgressBar value={busy.value} label={busy.label} /></div>
-          </div>
-        ) : showRecorder ? (
-          <div className="min-h-0 flex-1">
-            <RecordView editor={editor} onImport={(file) => void importRecording(file)} onOpenProject={(file) => void openProject(file)} onCancel={hasTake ? () => setRecording(false) : undefined}
-              onNotice={onNotice} append={recording === "append" && hasTake} />
-          </div>
-        ) : (
-          <div className={cn(styles.workspace, "grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]")} data-testid="workspace">
-            {/* Stacked, the preview is as tall as the video at this width needs (up to 60% of the screen). */}
-            <div style={{ "--sr-ratio": outputRatio(doc) } as React.CSSProperties} className={cn(styles.workspacePreview, "order-1 flex h-[min(60svh,calc((100cqw_-_24px)/var(--sr-ratio)_+_24px))] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
-              <Stage editor={editor} doc={doc} onPlayer={onPlayer} />
-            </div>
-            <aside className={cn(styles.workspaceInspector, "order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l")} aria-label="Properties">
-              <Inspector editor={editor} doc={doc} onNotice={onNotice} />
-            </aside>
-            <div className={cn(styles.workspaceTimeline, "order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto")}>
-              <Timeline editor={editor} doc={doc} player={player} actions={actions} />
-            </div>
-          </div>
-        )}
+        {frame}
 
         {showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
         {exporting && <ExportDialog doc={doc} media={editor.media} onClose={() => setExporting(false)} />}

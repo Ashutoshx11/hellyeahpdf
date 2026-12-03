@@ -29,6 +29,15 @@ async function open(page: Page) {
   await expect(page.getByTestId("record-setup")).toBeVisible()
 }
 
+/** The left panel's tabs: Fill (wallpapers, gradients, colours), Frame (Looks, window, style, 3D, crop) and Webcam. */
+const lookTab = (page: Page, name: "Fill" | "Frame" | "Webcam") => page.getByRole("tab", { name, exact: true }).click()
+
+/** A solid #111827 background (the "Ink" colour tile). */
+async function inkBackground(page: Page) {
+  await lookTab(page, "Fill")
+  await page.getByRole("radiogroup", { name: "Colour", exact: true }).getByRole("radio", { name: "Ink" }).click()
+}
+
 async function importFile(page: Page, buffer: Buffer, name = "demo.mp4") {
   await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name, mimeType: "video/mp4", buffer })
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
@@ -50,10 +59,10 @@ test("an imported recording gets a zoom, a background, a webcam bubble and text,
   await expect(page.getByTestId("clip")).toBeVisible()
 
   // Background: a solid colour, so the export's corners can be checked.
-  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
+  await inkBackground(page)
 
   // Webcam: an imported camera video (a recording would bring its own).
-  await page.getByRole("tab", { name: "Camera" }).click()
+  await lookTab(page, "Webcam")
   await page.locator('input[aria-label="Choose a camera video"]').setInputFiles({ name: "camera.mp4", mimeType: "video/mp4", buffer: await makeVideo(page, { container: "mp4", video: "avc", width: 320, height: 320, seconds: 4, fps: 30, pattern: "solid", color: "#00ff00" }) })
   await expect(page.locator('[data-lane="camera"]').first().or(page.getByRole("button", { name: "Hide camera" }))).toBeVisible()
 
@@ -358,27 +367,33 @@ test("a take interrupted by a reload is offered back and opens in the editor", a
   await expect(page.getByTestId("recover")).toHaveCount(0)
 })
 
-// With the app's sidebar open, a 1024–1279 px screen leaves the editor 672–895 px: preview and inspector go side by
-// side with the timeline below; narrower (a tablet) it stays one column.
+// The editor opens with the app's sidebar folded. From a 1024 px screen the Look panel, the preview and the
+// Properties panel sit side by side with the timeline across the bottom; on a tablet it is one column: the preview,
+// its timeline right under it, then the panels.
 for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]] as const) {
-  test(`at ${width} px the preview and inspector are ${sideBySide ? "side by side" : "stacked"}, with nothing scrolling sideways`, async ({ page }) => {
+  test(`at ${width} px the panels are ${sideBySide ? "beside the preview" : "stacked under it"}, with nothing scrolling sideways`, async ({ page }) => {
     test.setTimeout(60_000)
     await page.setViewportSize({ width, height })
     await open(page)
     await importFile(page, await screenVideo(page, 2))
     const stage = (await page.getByTestId("stage").boundingBox())!
+    const look = (await page.getByRole("complementary", { name: "Look" }).boundingBox())!
     const inspector = (await page.getByRole("complementary", { name: "Properties" }).boundingBox())!
     const timeline = (await page.getByTestId("play").boundingBox())!
     if (sideBySide) {
+      expect(look.x + look.width).toBeLessThanOrEqual(stage.x + 1)
       expect(inspector.x).toBeGreaterThanOrEqual(stage.x + stage.width - 1)
-      expect(Math.abs(inspector.y - stage.y)).toBeLessThan(2)
+      expect(Math.abs(inspector.y - look.y)).toBeLessThan(2)
       expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
+      expect(timeline.y).toBeGreaterThan(look.y + look.height - 1)
       expect(stage.height).toBeGreaterThan(220)
-      await expect(page.getByRole("button", { name: "Wallpaper" })).toBeInViewport()
+      await expect(page.getByRole("tab", { name: "Fill" })).toBeInViewport()
+      await expect(page.getByRole("radiogroup", { name: "Wallpaper", exact: true })).toBeInViewport()
     } else {
-      expect(inspector.y).toBeGreaterThan(stage.y + stage.height - 1)
+      expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
+      expect(look.y).toBeGreaterThan(timeline.y)
+      expect(inspector.y).toBeGreaterThan(look.y + look.height - 1)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-    await page.screenshot({ path: `/tmp/claude-1000/gaps2/recorder-layout-${width}.png` })
   })
 }

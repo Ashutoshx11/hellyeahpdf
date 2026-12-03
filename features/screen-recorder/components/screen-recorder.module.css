@@ -1,5 +1,5 @@
 /*
- * The Screen Recorder's own styles: the slider, the timeline (after OpenScreen's editor: one soft hue per lane kind
+ * The Screen Recorder's own styles: the timeline (after OpenScreen's editor: one soft hue per lane kind
  * from the app's --timeline-* tokens, dark ink, a halo ring on the selected item, a violet playhead) and the stage.
  *
  * Spacing is a 4 px scale: 4 / 8 / 12 / 16 (Tailwind 1 / 2 / 3 / 4). Text: 13 px section titles, 12 px controls and
@@ -30,57 +30,11 @@
   --sr-accent: oklch(0.72 0.12 166);
 }
 
-/* ------------------------------------------------------------------ slider */
-
-.slider::-webkit-slider-runnable-track {
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--sr-accent) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
-}
-.slider::-moz-range-track {
-  height: 5px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-.slider::-moz-range-progress {
-  height: 5px;
-  border-radius: 999px;
-  background: var(--sr-accent);
-}
-.slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -4.5px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
-  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
-}
-.slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
-}
-.slider:active::-webkit-slider-thumb {
-  transform: scale(1.12);
-}
-.slider:focus-visible {
-  outline: none;
-}
-.slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sr-accent) 45%, transparent);
-}
-
 /* ------------------------------------------------------------------- stage */
 
+/* The preview sits on the editor kit's canvas card, which draws the well around it. */
 .stage {
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
-    color-mix(in oklab, var(--muted) 35%, var(--background));
+  background: transparent;
 }
 
 .canvas {
@@ -277,51 +231,6 @@
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
-}
-
-/* --------------------------------------------------------------- workspace */
-
-/*
- * On a laptop-sized screen with the app's sidebar open (1024–1279 px wide), the editor gets 672–895 px: too narrow
- * for the full layout (@4xl), too wide to waste on one column where the inspector falls below the fold. There the
- * preview and a narrower inspector sit side by side with the timeline under both. These rules are unlayered, so
- * they win over the one-column utilities on the same elements, and only apply in that range.
- */
-@media (min-width: 64rem) {
-  @container (min-width: 42rem) and (max-width: 55.999rem) {
-    .workspace {
-      flex: 1 1 0%;
-      min-height: 0;
-      grid-template-columns: minmax(0, 1fr) 264px;
-      grid-template-rows: minmax(240px, 1fr) auto;
-    }
-    .workspacePreview {
-      order: 0;
-      grid-column: 1;
-      grid-row: 1;
-      height: auto;
-      min-height: 0;
-    }
-    .workspaceInspector {
-      order: 0;
-      grid-column: 2;
-      grid-row: 1;
-      overflow-y: auto;
-      border-top-width: 0;
-      border-left-width: 1px;
-    }
-    .workspaceTimeline {
-      order: 0;
-      grid-column: 1 / span 2;
-      grid-row: 2;
-      max-height: 44svh;
-      overflow-y: auto;
-    }
-    /* A pointer screen: the desktop lane height, not the touch one. */
-    .workspaceTimeline .lanes {
-      --lane: 30px;
-    }
-  }
 }
 
 /* ------------------------------------------------------- takes, titles, music */
