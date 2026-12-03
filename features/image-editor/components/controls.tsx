@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 /** Compact, labelled controls for the editor's side panel (the same look as the other image tools' settings). */
 
-export const labelClass = "text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
 const boxClass = "flex h-8 min-w-0 items-center rounded-lg border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring"
 
 export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
@@ -14,7 +14,7 @@ export function Section({ title, children, action }: { title: string; children: 
   return (
     <section aria-labelledby={id} className="space-y-3 border-b border-border px-4 py-4 last:border-b-0">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={id} className="text-xs font-semibold">{title}</h3>
+        <h3 id={id} className="text-[12px]/[16px] font-semibold">{title}</h3>
         {action}
       </div>
       {children}
@@ -80,9 +80,9 @@ export function NumberInput({ label, value, min = -100_000, max = 100_000, step 
             const number = Number(event.target.value)
             if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(min, number)))
           }}
-          className="w-full min-w-0 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none dark:[color-scheme:dark]"
+          className="h-full w-full min-w-0 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none dark:[color-scheme:dark]"
         />
-        {suffix && <span className="pl-1 text-[10px] text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="pl-1 text-[11px] text-muted-foreground">{suffix}</span>}
       </span>
     </label>
   )
@@ -94,7 +94,7 @@ export function ColorInput({ label, value, onChange, disabled }: { label: string
       <span className={labelClass}>{label}</span>
       <span className={cn(boxClass, "mt-1 gap-2")}>
         <input type="color" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="size-5 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0 disabled:cursor-not-allowed" />
-        <span className="truncate font-mono text-[10px] text-muted-foreground uppercase">{value}</span>
+        <span className="truncate font-mono text-[11px] text-muted-foreground uppercase">{value}</span>
       </span>
     </label>
   )

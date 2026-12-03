@@ -133,8 +133,8 @@ function RecordingPanel({ clips, plan, onToggle, onAll }: { clips: ReturnType<ty
     <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="recording-heading" onDragOver={(event) => { if (clip) event.preventDefault() }} onDrop={(event) => { if (clip && event.dataTransfer.files.length) { event.preventDefault(); clips.add(event.dataTransfer.files) } }}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="recording-heading" className="text-sm font-medium">Recording</h2>
-          <p className="mt-1 truncate text-xs text-muted-foreground">{clip ? describeAudio(clip.file, clip.probe) : "A talk, podcast or voice note. One at a time."}</p>
+          <h2 id="recording-heading" className="text-[13px]/[18px] font-medium">Recording</h2>
+          <p className="mt-1 truncate text-[12px]/[16px] text-muted-foreground">{clip ? describeAudio(clip.file, clip.probe) : "A talk, podcast or voice note. One at a time."}</p>
         </div>
         {clip && (
           <div className="flex gap-2">
@@ -149,9 +149,9 @@ function RecordingPanel({ clips, plan, onToggle, onAll }: { clips: ReturnType<ty
           <DropZone onChoose={choose} onFiles={(files) => clips.add(files)} title="Drop a recording here" hint="Pauses are found from its loudness and shown on the waveform. Videos work too." button="Choose audio" />
         </div>
       ) : clip.status === "failed" ? (
-        <p className="m-5 flex items-start gap-2 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-xs text-destructive" role="alert" data-testid="clip-error"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> {clip.error}</p>
+        <p className="m-5 flex items-start gap-2 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[12px]/[16px] text-destructive" role="alert" data-testid="clip-error"><CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> {clip.error}</p>
       ) : !plan || clip.status !== "ready" ? (
-        <div className="m-5 flex h-36 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border text-xs text-muted-foreground">
+        <div className="m-5 flex h-36 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border text-[12px]/[16px] text-muted-foreground">
           <span className="flex items-center"><LoaderCircle className="mr-2 size-3.5 animate-spin" aria-hidden="true" /> Listening for pauses…</span>
           <ProgressBar value={clip.progress} label={`Reading ${clip.file.name}`} className="max-w-48" />
         </div>

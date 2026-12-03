@@ -129,12 +129,12 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
             <ColorField label="Background" value={options.background} onChange={(background) => setOptions({ background })} />
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Common backgrounds">
               {BACKGROUNDS.map((swatch) => (
-                <button key={swatch.value} type="button" aria-pressed={options.background === swatch.value} onClick={() => setOptions({ background: swatch.value })} className={cn("flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", options.background === swatch.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
+                <button key={swatch.value} type="button" aria-pressed={options.background === swatch.value} onClick={() => setOptions({ background: swatch.value })} className={cn("flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", options.background === swatch.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
                   <span className="size-3 rounded-sm border border-border" style={{ background: swatch.value }} aria-hidden="true" /> {swatch.label}
                 </button>
               ))}
             </div>
-            <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Fills the frame wherever the photo doesn’t reach. It doesn’t replace the background in the photo itself.</p>
+            <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">Fills the frame wherever the photo doesn’t reach. It doesn’t replace the background in the photo itself.</p>
           </div>
           <Segmented label="Print sheet" value={options.sheet} options={[{ value: "4x6", label: "4 × 6 in" }, { value: "a4", label: "A4" }]} onChange={(sheet) => setOptions({ sheet })} />
           <p className="-mt-3 text-[11px] leading-5 text-muted-foreground" data-testid="sheet-count">
@@ -163,7 +163,7 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
             )}
             {!file && <p className="text-[11px] leading-5 text-muted-foreground">Add a photo to start.</p>}
             {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-            <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+            <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Everything happens in this browser tab. Nothing is uploaded.
             </div>
@@ -174,8 +174,8 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
       <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="passport-heading">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="passport-heading" className="text-sm font-medium">Your photo</h2>
-            <p className={cn("mt-1 text-xs text-muted-foreground", file && "truncate")}>{file ? `${file.name} · ${formatBytes(file.size)}${natural ? ` · ${natural.width} × ${natural.height}` : ""}` : "A clear, front-facing photo in good light. JPG, PNG, WebP or AVIF."}</p>
+            <h2 id="passport-heading" className="text-[13px]/[18px] font-medium">Your photo</h2>
+            <p className={cn("mt-1 text-[12px]/[16px] text-muted-foreground", file && "truncate")}>{file ? `${file.name} · ${formatBytes(file.size)}${natural ? ` · ${natural.width} × ${natural.height}` : ""}` : "A clear, front-facing photo in good light. JPG, PNG, WebP or AVIF."}</p>
           </div>
           {file && (
             <div className="flex gap-2">
@@ -226,7 +226,7 @@ function PresetPicker({ value, onChange, disabled }: { value: string; onChange: 
   const choices = [...PASSPORT_PRESETS.map((preset) => ({ id: preset.id, label: preset.label, size: formatSize(preset) })), { id: "custom", label: "Custom size", size: "mm or in" }]
   return (
     <fieldset>
-      <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Size</legend>
+      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Size</legend>
       <div className="mt-2 grid gap-1.5">
         {choices.map((choice) => (
           <button
@@ -238,7 +238,7 @@ function PresetPicker({ value, onChange, disabled }: { value: string; onChange: 
             className={cn("flex min-h-9 items-center justify-between gap-3 rounded-xl border px-3 text-left text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", value === choice.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}
           >
             <span className="min-w-0 truncate">{choice.label}</span>
-            <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">{choice.size}</span>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{choice.size}</span>
           </button>
         ))}
       </div>
@@ -293,7 +293,7 @@ function PassportResults({ result }: { result: Saved }) {
   const { layout } = result
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="passport-result" aria-live="polite">
-      <h3 className="text-sm font-medium">Ready to print</h3>
+      <h3 className="text-[13px]/[18px] font-medium">Ready to print</h3>
       <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
         Photo: {formatSize(result.preset)}, {presetPixels(result.preset).width} × {presetPixels(result.preset).height} px, 300 dpi, {formatBytes(result.photo.size)}.
         Sheet: {layout.cells.length} copies, {result.sheetSize.width} × {result.sheetSize.height} px. Print the sheet at 100% (actual size), not “fit to page”.
@@ -301,11 +301,11 @@ function PassportResults({ result }: { result: Saved }) {
       <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] items-end gap-4">
         <figure className="flex flex-col items-center gap-2">
           <ResultImage blob={result.photo} label="The finished passport photo" className="max-h-56 w-auto" />
-          <figcaption className="text-[10px] text-muted-foreground">Single photo</figcaption>
+          <figcaption className="text-[11px] text-muted-foreground">Single photo</figcaption>
         </figure>
         <figure className="flex flex-col items-center gap-2">
           <ResultImage blob={result.sheetJpg} label="The print sheet" className="max-h-56 w-auto" />
-          <figcaption className="text-[10px] text-muted-foreground">Print sheet</figcaption>
+          <figcaption className="text-[11px] text-muted-foreground">Print sheet</figcaption>
         </figure>
       </div>
     </div>

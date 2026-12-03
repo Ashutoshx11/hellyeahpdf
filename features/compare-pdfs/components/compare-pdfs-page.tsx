@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeftRight, Download, FileText, ImageIcon, LoaderCircle, LockKeyhole, Minus, Plus, Replace, Trash2, Upload } from "lucide-react"
+import { ArrowLeftRight, Download, FileText, ImageIcon, LoaderCircle, Minus, Plus, Replace, Trash2, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { compareDocuments, type CompareProgress, type CompareResult } from "@/lib/document-runtime/compare/compare-documents"
@@ -16,6 +16,7 @@ import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Side = "original" | "revised"
 type Rect = [number, number, number, number]
@@ -157,20 +158,10 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1500px] flex-col px-5 py-8 sm:px-7">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide className="flex flex-1 flex-col">
       {dialog}
-      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-foreground sm:text-4xl">{route.title}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
 
-      <div className="mt-6 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
           <FileSlot label="Original" source={original} busy={adding.original} disabled={adding.original} onFiles={(files) => void addFile("original", files)} onRemove={() => setOriginal(null)} />
           <div className="flex justify-center">
@@ -181,7 +172,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
           <FileSlot label="Revised" source={revised} busy={adding.revised} disabled={adding.revised} onFiles={(files) => void addFile("revised", files)} onRemove={() => setRevised(null)} />
 
           {comparing && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+            <p className="flex items-center gap-2 text-[12px]/[16px] text-muted-foreground" aria-live="polite">
               <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
               {current?.progress?.stage === "looking" ? `Looking at page ${current.progress.done} of ${current.progress.total}…` : `Reading the words${current?.progress ? ` · ${current.progress.done} of ${current.progress.total} pages` : ""}…`}
             </p>
@@ -191,7 +182,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
 
           {result && (
             <div className="space-y-3 border-t border-border pt-4">
-              <p className="text-sm font-medium" role="status">
+              <p className="text-[13px]/[18px] font-medium" role="status">
                 {result.changes === null ? "These files are too different to compare word by word."
                   : counts.changed + counts.visual + counts.pages === 0 ? "No differences found."
                   : [
@@ -217,16 +208,16 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
                 <ActionButton size="md" onClick={() => void downloadMarked()} disabled={!exportMarks.length || exporting}>
                   {exporting ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />} Download marked-up copy
                 </ActionButton>
-                <button type="button" onClick={downloadReport} disabled={!list.length} className="h-9 rounded-xl border border-border text-xs font-medium hover:bg-accent disabled:opacity-35">Download list of changes (.txt)</button>
+                <button type="button" onClick={downloadReport} disabled={!list.length} className="h-9 rounded-xl border border-border text-[12px]/[16px] font-medium hover:bg-accent disabled:opacity-35">Download list of changes (.txt)</button>
               </div>
-              <p className="text-[10px] leading-4 text-muted-foreground">The marked-up copy is the revised PDF with new words highlighted and notes where words were removed, as comments any PDF reader can show or delete.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">The marked-up copy is the revised PDF with new words highlighted and notes where words were removed, as comments any PDF reader can show or delete.</p>
             </div>
           )}
         </aside>
 
         <section ref={pagesRef} aria-label="Pages side by side" className="min-w-0">
           {!result ? (
-            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-dashed border-border px-6 text-center text-sm text-muted-foreground">
+            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-dashed border-border px-6 text-center text-[13px]/[18px] text-muted-foreground">
               <Replace className="mb-4 size-8 text-muted-foreground/60" aria-hidden="true" />
               {key ? "Comparing…" : "Add the original and the revised PDF. Their words are compared in reading order, and each pair of pages is checked for changed pictures and layout."}
             </div>
@@ -251,7 +242,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
@@ -303,23 +294,23 @@ function FileSlot({ label, source, busy, disabled, onFiles, onRemove }: { label:
   const [dragging, setDragging] = React.useState(false)
   return (
     <div>
-      <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
+      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
       <input ref={input} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label={`Choose the ${label.toLowerCase()} PDF`} onChange={(event) => { if (event.target.files) onFiles(event.target.files); event.target.value = "" }} />
       {source ? (
         <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-border bg-background/40 p-2.5">
           <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium">{source.file.name}</span>
-            <span className="block text-[10px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
+            <span className="block truncate text-[12px]/[16px] font-medium">{source.file.name}</span>
+            <span className="block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
           </span>
-          <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="h-7 rounded-lg border border-border px-2 text-[10px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
+          <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="h-7 rounded-lg border border-border px-2 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
           <button type="button" aria-label={`Remove ${source.file.name}`} disabled={disabled} onClick={onRemove} className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
         </div>
       ) : (
         <button type="button" disabled={disabled} onClick={() => input.current?.click()}
           onDragEnter={(event) => { event.preventDefault(); setDragging(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragging(false)}
           onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
-          className={`mt-2 flex h-20 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-xs text-muted-foreground disabled:opacity-50 ${dragging ? "border-primary bg-primary/[0.07]" : "border-border hover:border-primary/50 hover:text-foreground"}`}>
+          className={`mt-2 flex h-20 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-[12px]/[16px] text-muted-foreground disabled:opacity-50 ${dragging ? "border-primary bg-primary/[0.07]" : "border-border hover:border-primary/50 hover:text-foreground"}`}>
           {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />} {busy ? "Reading…" : `Add the ${label.toLowerCase()} PDF`}
         </button>
       )}

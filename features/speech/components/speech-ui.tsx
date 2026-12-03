@@ -1,45 +1,33 @@
 "use client"
 
 import * as React from "react"
-import { FileAudio, LockKeyhole, Replace, ShieldCheck, Trash2 } from "lucide-react"
+import { FileAudio, Replace, ShieldCheck, Trash2 } from "lucide-react"
 
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 /** Layout and small controls the speech tools share, matching the image tools' look. */
 
 export function SpeechToolLayout({ route, children, aside, badge = "Recordings never leave this device" }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode; badge?: string }) {
   return (
     // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
-    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> {badge}
-        </span>
-      </header>
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy={badge}>
       <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
 export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label={`${title} settings`}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
-        <h2 className="text-base font-semibold">{title}</h2>
-      </div>
+    <InspectorPanel aria-label={`${title} settings`}>
+      <InspectorHeader icon={icon} eyebrow="Settings" title={title} />
       <div className="mt-5 space-y-5">{children}</div>
-    </aside>
+    </InspectorPanel>
   )
 }
 
@@ -49,8 +37,8 @@ export function Panel({ id, title, detail, actions, children, className }: { id:
     <section className={cn("placeholder-panel min-w-0 overflow-hidden rounded-3xl", className)} aria-labelledby={id}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h2 id={id} className="text-sm font-medium">{title}</h2>
-          {detail && <div className="mt-1 truncate text-xs text-muted-foreground">{detail}</div>}
+          <h2 id={id} className="text-[13px]/[18px] font-medium">{title}</h2>
+          {detail && <div className="mt-1 truncate text-[12px]/[16px] text-muted-foreground">{detail}</div>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
@@ -59,7 +47,7 @@ export function Panel({ id, title, detail, actions, children, className }: { id:
   )
 }
 
-export const labelClass = "text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
 
 export function Segmented<T extends string>({ label, value, options, onChange, disabled }: {
   label: string
@@ -112,7 +100,7 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", hint, on
         <span className="font-mono text-[11px] text-foreground tabular-nums">{value}{suffix}</span>
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className="mt-2.5 w-full accent-foreground disabled:opacity-40" />
-      {hint && <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   )
 }
@@ -123,7 +111,7 @@ export function SelectField({ label, value, options, onChange, disabled }: { lab
     <div>
       <label htmlFor={id} className={labelClass}>{label}</label>
       <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}
-        className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-xs text-foreground outline-none focus:border-primary disabled:opacity-40 dark:[color-scheme:dark]">
+        className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary disabled:opacity-40 dark:[color-scheme:dark]">
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </div>
@@ -133,7 +121,7 @@ export function SelectField({ label, value, options, onChange, disabled }: { lab
 export function Toggle({ label, description, checked, onChange, disabled }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
-      <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{description}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">{label}</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{description}</span></span>
       <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-muted")}><span className={cn("absolute top-0.5 size-4 rounded-full shadow-sm transition-transform", checked ? "translate-x-[18px] bg-primary-foreground" : "translate-x-0.5 bg-white dark:bg-foreground/80")} /></span>
     </button>
   )
@@ -158,7 +146,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
 
 export function PrivacyNote({ children = "Everything happens in this browser tab. Your recording is never uploaded." }: { children?: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+    <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
       <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
       <span>{children}</span>
     </div>
@@ -180,7 +168,7 @@ export function DropZone({ title, hint, action, onChoose, onFiles, icon }: { tit
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">{icon ?? <FileAudio className="size-6" aria-hidden="true" />}</span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">{hint}</span>
       <ActionLabel className="mt-5">{action}</ActionLabel>
     </button>
   )

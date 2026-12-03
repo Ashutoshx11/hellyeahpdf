@@ -38,7 +38,6 @@ import {
   Layers3,
   LayoutGrid,
   LoaderCircle,
-  LockKeyhole,
   Minimize2,
   Plus,
   Scissors,
@@ -52,10 +51,12 @@ import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, 
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const toolConfigs: Record<PageToolSlug, {
   icon: typeof FileText
@@ -246,25 +247,14 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   }
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {passwordDialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="selected-files-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-              <h2 id="selected-files-heading" className="text-sm font-medium">Your PDFs</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <h2 id="selected-files-heading" className="text-[13px]/[18px] font-medium">Your PDFs</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">
                 {files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages} pages · ${formatBytes(totalSize)}` : config.helper}
               </p>
             </div>
@@ -299,19 +289,19 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                   {isReading ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
                 </span>
                 <span className="mt-5 text-base font-medium text-foreground">{isReading ? "Reading your PDF…" : `Drop ${acceptsMultiple ? "PDFs" : "a PDF"} here`}</span>
-                <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">or choose {acceptsMultiple ? `up to ${config.maximumFiles} files` : "one file"} from this device</span>
+                <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose {acceptsMultiple ? `up to ${config.maximumFiles} files` : "one file"} from this device</span>
                 <ActionLabel className="mt-5">Choose {acceptsMultiple ? "PDFs" : "PDF"}</ActionLabel>
-                <span className="mt-4 text-[10px] text-muted-foreground">Maximum 250 MB per file</span>
+                <span className="mt-4 text-[11px] text-muted-foreground">Maximum 250 MB per file</span>
               </button>
             </div>
           ) : (
-            <div className="min-h-[430px] p-4 sm:p-5">
+            <div className="p-4 sm:p-5">
               <ol className="space-y-2">
                 {files.map((item, index) => (
                   <li key={`${item.file.name}-${item.file.lastModified}-${index}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                      <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                       <span className="mt-0.5 block text-[11px] text-muted-foreground">{item.pageCount} page{item.pageCount === 1 ? "" : "s"} · {formatBytes(item.file.size)}</span>
                     </span>
                     {acceptsMultiple && (
@@ -324,8 +314,11 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                   </li>
                 ))}
               </ol>
+              {files.length === 1 && !acceptsMultiple && (
+                <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
+              )}
               {files.length < config.minimumFiles && (
-                <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
+                <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-[12px]/[16px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
                   <Plus className="size-4" aria-hidden="true" /> Add {config.minimumFiles - files.length} more PDF{config.minimumFiles - files.length === 1 ? "" : "s"}
                 </button>
               )}
@@ -333,11 +326,8 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true" /></span>
-          <p className="mt-5 text-[10px] font-medium tracking-[0.1em] text-primary uppercase">{config.eyebrow}</p>
-          <h2 className="mt-1 text-base font-semibold">Output settings</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">{config.helper}</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<Icon aria-hidden="true" />} eyebrow={config.eyebrow} title="Output settings" description={config.helper} />
 
           <div className="mt-6 border-t border-border pt-5">
             <ToolOptions tool={tool} options={options} pageCount={files[0]?.pageCount ?? 0} onChange={updateOptions} />
@@ -345,7 +335,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
 
           {isProcessing && (
             <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>Processing locally</span><span>{progress}%</span></div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Processing locally</span><span>{progress}%</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>
             </div>
           )}
@@ -367,13 +357,13 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
 
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Processing happens in this tab. Files are never uploaded or retained.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
@@ -385,13 +375,13 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
 }) {
   if (tool === "compress-pdf") return (
     <div className="space-y-4">
-      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
+      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} columns={2} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
       {options.compression === "target" && (
         <label className="block">
-          <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Target size (MB)</span>
+          <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Target size (MB)</span>
           <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
-            <input type="number" min={0.01} step={0.1} defaultValue={options.compressionTargetMb} onChange={(event) => onChange({ compressionTargetMb: Number(event.target.value) })} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
-            <span className="text-[10px] text-muted-foreground">MB</span>
+            <input type="number" min={0.01} step={0.1} defaultValue={options.compressionTargetMb} onChange={(event) => onChange({ compressionTargetMb: Number(event.target.value) })} className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none" />
+            <span className="text-[11px] text-muted-foreground">MB</span>
           </span>
         </label>
       )}
@@ -501,7 +491,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
       <div className="grid grid-cols-3 gap-2">
         {EDGE_POSITIONS.map((position) => (
           <label key={position} className="block min-w-0">
-            <span className="text-[10px] font-medium tracking-[0.04em] text-muted-foreground">{positionLabels[position]}</span>
+            <span className="text-[11px] font-medium tracking-[0.04em] text-muted-foreground">{positionLabels[position]}</span>
             <input value={options.headerFooter[position]} onChange={(event) => onChange({ headerFooter: { ...options.headerFooter, [position]: event.target.value } })} className="mt-1 h-9 w-full rounded-lg border border-border bg-background/30 px-2 text-[11px] text-foreground outline-none focus:border-primary" />
           </label>
         ))}
@@ -622,7 +612,7 @@ function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]
       {rules.map((rule, index) => (
         <fieldset key={index} className="space-y-2 rounded-xl border border-border bg-background/30 p-3" aria-label={`Rule ${index + 1}`}>
           <div className="flex items-center justify-between">
-            <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Rule {index + 1}</legend>
+            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Rule {index + 1}</legend>
             {rules.length > 1 && <FileAction label={`Remove rule ${index + 1}`} icon={Trash2} onClick={() => onChange(rules.filter((_, at) => at !== index))} destructive />}
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -652,10 +642,10 @@ function PagesSetting({ options, hint, onChange }: { options: PageToolOptions; h
 function ColorSetting({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
       <span className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-border bg-background/30 px-2 focus-within:border-primary">
         <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
-        <span className="font-mono text-[10px] text-muted-foreground">{value}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{value}</span>
       </span>
     </label>
   )
@@ -665,11 +655,11 @@ function SettingNote({ children }: { children: React.ReactNode }) {
   return <p className="rounded-xl border border-border bg-background/30 px-3 py-3 text-[11px] leading-5 text-muted-foreground">{children}</p>
 }
 
-function SegmentedControl({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+function SegmentedControl({ label, value, options, onChange, columns }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; columns?: number }) {
   return (
     <fieldset>
-      <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
+      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium ${value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{option.label}</button>)}
       </div>
     </fieldset>
@@ -679,9 +669,9 @@ function SegmentedControl({ label, value, options, onChange }: { label: string; 
 function TextSetting({ label, value, placeholder, hint, onChange }: { label: string; value: string; placeholder: string; hint: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-xs text-foreground outline-none focus:border-primary" />
-      <span className="mt-1.5 block text-[10px] leading-4 text-muted-foreground">{hint}</span>
+      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary" />
+      <span className="mt-1.5 block text-[11px] leading-4 text-muted-foreground">{hint}</span>
     </label>
   )
 }
@@ -689,8 +679,8 @@ function TextSetting({ label, value, placeholder, hint, onChange }: { label: str
 function SelectSetting({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-xs text-foreground outline-none focus:border-primary">
+      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary">
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </label>
@@ -700,10 +690,10 @@ function SelectSetting({ label, value, options, onChange }: { label: string; val
 function NumberSetting({ label, value, suffix, min = 0, max = 50, onChange }: { label: string; value: number; suffix: string; min?: number; max?: number; onChange: (value: number) => void }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
       <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
-        <input type="number" min={min} max={max} step={1} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value))))} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
-        <span className="text-[10px] text-muted-foreground">{suffix}</span>
+        <input type="number" min={min} max={max} step={1} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value))))} className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none" />
+        <span className="text-[11px] text-muted-foreground">{suffix}</span>
       </span>
     </label>
   )
@@ -712,7 +702,7 @@ function NumberSetting({ label, value, suffix, min = 0, max = 50, onChange }: { 
 function ToggleSetting({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left">
-      <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{description}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">{label}</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{description}</span></span>
       <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} /></span>
     </button>
   )

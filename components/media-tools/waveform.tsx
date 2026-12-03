@@ -235,7 +235,7 @@ export function Waveform({ peaks, duration, label, selection, onSelectionChange,
           <span className="pointer-events-none absolute inset-y-0 z-20 w-px bg-foreground" style={{ left: `${fractionOf(playhead, duration) * 100}%` }} data-testid="waveform-playhead" aria-hidden="true" />
         )}
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums" aria-hidden="true">
+      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted-foreground tabular-nums" aria-hidden="true">
         <span>0:00</span>
         <span>{formatTime(duration / 2)}</span>
         <span>{formatTime(duration, { tenths: duration < 60 })}</span>

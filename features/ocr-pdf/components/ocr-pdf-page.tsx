@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, FileText, LoaderCircle, LockKeyhole, ShieldCheck, Square, Trash2, Upload } from "lucide-react"
+import { Check, Download, FileText, LoaderCircle, ShieldCheck, Square, Trash2, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -13,7 +13,8 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; words: number; recognised: number; skipped: number; note: string | null }
 
@@ -108,28 +109,17 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
   const overall = progress && progress.pages ? ((progress.page - 1 + (progress.stage === "reading" ? progress.fraction : 0)) / progress.pages) * 100 : 0
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="ocr-source-heading">
-          <h2 id="ocr-source-heading" className="text-sm font-medium">Your scanned PDF</h2>
+          <h2 id="ocr-source-heading" className="text-[13px]/[18px] font-medium">Your scanned PDF</h2>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a scanned PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
           {source ? (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{source.file.name}</span>
+                <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
               </span>
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
@@ -149,7 +139,8 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
                 {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a scanned PDF here"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
           <p className="mt-4 text-[11px] leading-5 text-muted-foreground">The pages stay exactly as they are. The recognised words are laid invisibly over them, so you can search, select and copy the text.</p>
@@ -159,14 +150,14 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
           <Segmented label="Language" value={languages.join("+")} options={OCR_LANGUAGES.map((option) => [option.value.join("+"), option.label])} disabled={Boolean(busy)} onChange={(value) => setLanguages(value.split("+") as OcrLanguage[])} />
           <Segmented label="Detail" value={String(dpi)} options={[["200", "Standard"], ["300", "Small print"]]} disabled={Boolean(busy)} onChange={(value) => setDpi(Number(value))} />
           <button type="button" role="switch" aria-checked={skipText} disabled={Boolean(busy)} onClick={() => setSkipText(!skipText)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left">
-            <span className="min-w-0 flex-1"><span className="block text-xs font-medium">Skip pages that already have text</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">Avoids doubling text on pages that are already searchable.</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">Skip pages that already have text</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">Avoids doubling text on pages that are already searchable.</span></span>
             <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${skipText ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${skipText ? "translate-x-[18px]" : "translate-x-0.5"}`} /></span>
           </button>
-          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[10px] leading-4 text-muted-foreground">The first run downloads the OCR engine and language (about 6 MB); it’s kept for next time. Each page takes a few seconds.</p>
+          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground">The first run downloads the OCR engine and language (about 6 MB); it’s kept for next time. Each page takes a few seconds.</p>
 
           {busy === "ocr" && progress && (
             <div aria-live="polite">
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>{stageLabel}</span><span>{Math.round(overall)}%</span></div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>{stageLabel}</span><span>{Math.round(overall)}%</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${overall}%` }} /></div>
             </div>
           )}
@@ -181,27 +172,27 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
           {result && !error && source && (
             <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
               <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {result.words} words read on {result.recognised} page{result.recognised === 1 ? "" : "s"}{result.skipped ? ` · ${result.skipped} already had text` : ""}</p>
-              {result.note && <p className="text-[10px] leading-4 text-muted-foreground">{result.note}</p>}
+              {result.note && <p className="text-[11px] leading-4 text-muted-foreground">{result.note}</p>}
               <div className="flex gap-3">
                 {result.pdf && <button type="button" onClick={() => downloadPdfArtifact(result.pdf!.blob, result.pdf!.fileName)} className="text-[11px] font-semibold text-primary hover:underline">Download searchable PDF</button>}
                 <button type="button" onClick={() => downloadPdfArtifact(result.text, `${stem(source.file.name)}.txt`)} className="text-[11px] font-semibold text-primary hover:underline">Download text (.txt)</button>
               </div>
             </div>
           )}
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Tesseract reads the pages in this tab. Nothing is uploaded.
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
 function Segmented({ label, value, options, disabled, onChange }: { label: string; value: string; options: Array<[string, string]>; disabled: boolean; onChange: (value: string) => void }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
+      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
       <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map(([option, text]) => <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium disabled:opacity-50 ${value === option ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{text}</button>)}
       </div>

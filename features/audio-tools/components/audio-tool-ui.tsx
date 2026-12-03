@@ -1,34 +1,25 @@
 "use client"
 
 import * as React from "react"
-import { Cpu, LockKeyhole, Music, ShieldCheck } from "lucide-react"
+import { Cpu, Music, ShieldCheck } from "lucide-react"
 
 import { ActionLabel } from "@/components/ui/action-button"
 import { codecLabel, formatBytes, formatTime } from "@/lib/media/model/formats"
 import { PATH_LABEL, type MediaPath, type MediaProbe } from "@/lib/media/model/types"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 /** The page frame every audio tool shares: heading, privacy note, the work on the left and settings on the right. */
 export function AudioToolLayout({ route, children, aside }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode }) {
   return (
     // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
-    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Audio never leaves this device
-        </span>
-      </header>
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Audio never leaves this device">
       <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
@@ -72,7 +63,7 @@ export function DropZone({ onChoose, onFiles, title, hint, button }: { onChoose:
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Music className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">{hint}</span>
       <ActionLabel className="mt-5">{button}</ActionLabel>
     </button>
   )
@@ -89,19 +80,16 @@ export function describeAudio(file: File, probe?: MediaProbe) {
 
 export function PathTag({ path }: { path?: MediaPath }) {
   if (!path) return null
-  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[10px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
+  return <span className="ml-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[11px] text-muted-foreground" data-path={path}><Cpu className="size-2.5" aria-hidden="true" />{PATH_LABEL[path]}</span>
 }
 
 /** The settings card on the right. */
 export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label={`${title} settings`}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
-        <h2 className="text-base font-semibold">{title}</h2>
-      </div>
+    <InspectorPanel aria-label={`${title} settings`}>
+      <InspectorHeader icon={icon} eyebrow="Settings" title={title} />
       <div className="mt-5 space-y-5">{children}</div>
-    </aside>
+    </InspectorPanel>
   )
 }
 
@@ -124,7 +112,7 @@ export function NoticeLine({ notice }: { notice: Notice | null }) {
 
 export function PrivacyLine() {
   return (
-    <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+    <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
       <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
       Everything happens in this browser tab. Nothing is uploaded.
     </div>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, FileText, LoaderCircle, LockKeyhole, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { Check, Download, FileText, LoaderCircle, ShieldCheck, Trash2, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { BLANK_SENSITIVITY, blankPages, type BlankSensitivity } from "@/lib/document-runtime/analysis/blank-pages"
@@ -12,7 +12,8 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Result = { blob: Blob; fileName: string; removed: number; left: number }
 
@@ -111,36 +112,25 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
   }
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="blank-source-heading">
-          <h2 id="blank-source-heading" className="text-sm font-medium">Your PDF</h2>
+          <h2 id="blank-source-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
           {source ? (
             <>
               <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{source.file.name}</span>
+                  <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
                   <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
                 </span>
                 <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
                 <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setResult(null); setError(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
               </div>
               {busy === "scanning" && (
-                <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite"><LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Looking at page {Math.min((current?.done ?? 0) + 1, source.pageCount)} of {source.pageCount}…</p>
+                <p className="mt-6 flex items-center gap-2 text-[12px]/[16px] text-muted-foreground" aria-live="polite"><LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Looking at page {Math.min((current?.done ?? 0) + 1, source.pageCount)} of {source.pageCount}…</p>
               )}
               {scans && (
                 <>
@@ -156,7 +146,7 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
                             <img src={scan.thumbnail} alt="" className={`mx-auto max-h-32 w-auto ${removing ? "opacity-40" : ""}`} />
                             {removing && <span className="absolute inset-0 flex items-center justify-center"><Trash2 className="size-6 text-destructive" aria-hidden="true" /></span>}
                           </button>
-                          <span className="mt-1 block text-center text-[10px] text-muted-foreground">{index + 1}</span>
+                          <span className="mt-1 block text-center text-[11px] text-muted-foreground">{index + 1}</span>
                         </li>
                       )
                     })}
@@ -178,14 +168,15 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
                 {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
         </section>
 
         <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
           <fieldset disabled={Boolean(busy)}>
-            <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Sensitivity</legend>
+            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Sensitivity</legend>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               {(Object.keys(BLANK_SENSITIVITY) as BlankSensitivity[]).map((option) => (
                 <button key={option} type="button" aria-pressed={sensitivity === option} onClick={() => { setSensitivity(option); setScan((value) => value && { ...value, overrides: new Map() }); setResult(null) }}
@@ -193,10 +184,10 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
               ))}
             </div>
           </fieldset>
-          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[10px] leading-4 text-muted-foreground">{BLANK_SENSITIVITY[sensitivity].hint}</p>
+          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground">{BLANK_SENSITIVITY[sensitivity].hint}</p>
 
           {scans && (
-            <p className="text-xs" aria-live="polite">
+            <p className="text-[12px]/[16px]" aria-live="polite">
               {chosen.length ? <>{chosen.length} blank page{chosen.length === 1 ? "" : "s"} to remove: <span className="font-medium">{pageList(chosen)}</span></> : "No blank pages found. Click a page to remove it anyway, or try another sensitivity."}
             </p>
           )}
@@ -211,12 +202,12 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
               <button type="button" onClick={() => downloadPdfArtifact(result.blob, result.fileName)} className="text-[11px] font-semibold text-primary hover:underline">Download again</button>
             </div>
           )}
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+          <div className="flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Pages are looked at in this tab. Links and form fields on the pages you keep stay as they are.
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }

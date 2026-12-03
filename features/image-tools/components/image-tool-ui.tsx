@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, CircleAlert, Download, ImageIcon, LoaderCircle, LockKeyhole, ShieldCheck, Square, Trash2, Upload, X } from "lucide-react"
+import { Check, CircleAlert, Download, ImageIcon, LoaderCircle, ShieldCheck, Square, Trash2, Upload, X } from "lucide-react"
 
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -9,27 +9,18 @@ import { cn } from "@/lib/utils"
 
 import type { ImageBatch, ImageItem } from "../hooks/use-image-batch"
 import { formatBytes, IMAGE_ACCEPT } from "../model/formats"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 /** The page frame every image tool shares: heading, privacy note, files on the left and settings on the right. */
 export function ImageToolLayout({ route, children, aside }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode }) {
   return (
     // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
-    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Images never leave this device
-        </span>
-      </header>
-      <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Images never leave this device">
+      <div className="mt-8 grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
@@ -96,7 +87,7 @@ export function DropZone({ title, hint, action, onChoose, onFiles, className }: 
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
-      <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</span>
+      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">{hint}</span>
       <ActionLabel className="mt-5">{action}</ActionLabel>
     </button>
   )
@@ -134,8 +125,8 @@ export function ImageFilesPanel({ batch, heading, above, detail, pending, select
     <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="image-files-heading" onDragOver={(event) => { if (items.length) event.preventDefault() }} onDrop={(event) => { if (items.length) drop(event) }}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="image-files-heading" className="text-sm font-medium">{heading}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{items.length ? `${items.length} image${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "JPG, PNG, WebP, AVIF, GIF and BMP. As many as you like."}</p>
+          <h2 id="image-files-heading" className="text-[13px]/[18px] font-medium">{heading}</h2>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} image${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "JPG, PNG, WebP, AVIF, GIF and BMP. As many as you like."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex gap-2">
@@ -161,7 +152,7 @@ export function ImageFilesPanel({ batch, heading, above, detail, pending, select
                 <>
                   <Thumb file={item.file} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{item.file.name}</span>
+                    <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
                     <RowStatus item={item} detail={detail} pending={pending} workingLabel={workingLabel} />
                   </span>
                 </>
@@ -257,7 +248,7 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
       )}
       {!items.length && <p className="text-[11px] leading-5 text-muted-foreground">Add images to start.</p>}
       {notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
-      <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+      <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
         Everything happens in this browser tab. Nothing is uploaded.
       </div>
@@ -268,12 +259,9 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
 /** The settings card on the right. */
 export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label={`${title} settings`}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
-        <h2 className="text-base font-semibold">{title}</h2>
-      </div>
+    <InspectorPanel aria-label={`${title} settings`}>
+      <InspectorHeader icon={icon} eyebrow="Settings" title={title} />
       <div className="mt-5 space-y-5">{children}</div>
-    </aside>
+    </InspectorPanel>
   )
 }

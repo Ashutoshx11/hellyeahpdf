@@ -278,7 +278,7 @@ export function CollagePage({ route }: { route: WorkspaceRoute }) {
             {!photos.length && <p className="text-[11px] leading-5 text-muted-foreground">Add photos to start.</p>}
             {photos.length > 0 && empty > 0 && !running && <p className="text-[11px] leading-5 text-muted-foreground">{empty} cell{empty === 1 ? " is" : "s are"} empty. Add a photo to {empty === 1 ? "it" : "each"}, or pick a layout with fewer cells.</p>}
             {message && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", message.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
-            <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+            <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Everything happens in this browser tab. Nothing is uploaded.
             </div>
@@ -289,8 +289,8 @@ export function CollagePage({ route }: { route: WorkspaceRoute }) {
       <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="collage-heading">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="collage-heading" className="text-sm font-medium">Your collage</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{photos.length ? `${photos.length} of up to ${MAX_PHOTOS} photos · ${layout.label}` : `2 to ${MAX_PHOTOS} photos. JPG, PNG, WebP, AVIF, GIF or BMP.`}</p>
+            <h2 id="collage-heading" className="text-[13px]/[18px] font-medium">Your collage</h2>
+            <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{photos.length ? `${photos.length} of up to ${MAX_PHOTOS} photos · ${layout.label}` : `2 to ${MAX_PHOTOS} photos. JPG, PNG, WebP, AVIF, GIF or BMP.`}</p>
           </div>
           {photos.length > 0 && (
             <div className="flex gap-2">
@@ -353,7 +353,7 @@ function LayoutIcon({ layout }: { layout: CollageLayout }) {
 function LayoutPicker({ value, count, onChange, disabled }: { value: string; count: number; onChange: (layout: CollageLayout) => void; disabled?: boolean }) {
   return (
     <fieldset>
-      <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Layout</legend>
+      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Layout</legend>
       <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5">
         {COLLAGE_LAYOUTS.map((layout) => {
           const active = layout.id === value
@@ -373,12 +373,12 @@ function LayoutPicker({ value, count, onChange, disabled }: { value: string; cou
               )}
             >
               <LayoutIcon layout={layout} />
-              <span className={cn("font-mono text-[9px] tabular-nums", fits ? "font-semibold text-foreground" : "")}>{layout.cells.length}</span>
+              <span className={cn("font-mono text-[11px] tabular-nums", fits ? "font-semibold text-foreground" : "")}>{layout.cells.length}</span>
             </button>
           )
         })}
       </div>
-      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">The number is how many photos each layout holds{count ? `; bold ones fit your ${count}` : ""}.</p>
+      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">The number is how many photos each layout holds{count ? `; bold ones fit your ${count}` : ""}.</p>
     </fieldset>
   )
 }
@@ -436,7 +436,7 @@ function CollageCanvas({ layout, ratio, options, cells, photos, selected, disabl
                 {...dropProps}
                 data-cell={index}
                 aria-label={`Cell ${index + 1}, empty. Select it, then pick a photo below.`}
-                className={cn("absolute flex flex-col items-center justify-center gap-1 border border-dashed border-foreground/25 bg-background/60 text-[10px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring", ring)}
+                className={cn("absolute flex flex-col items-center justify-center gap-1 border border-dashed border-foreground/25 bg-background/60 text-[11px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring", ring)}
                 style={style}
               >
                 <Plus className="size-4" aria-hidden="true" />
@@ -499,7 +499,7 @@ function CellToolbar({ index, count, photo, cell, natural, frame, disabled, onPl
   const small = "flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background/30 px-2.5 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
   return (
     <div className="space-y-3 rounded-2xl border border-border bg-card p-3 shadow-sm" role="group" aria-label={`Cell ${index + 1} controls`} data-testid="cell-toolbar">
-      <p className="truncate text-xs"><span className="font-medium">Cell {index + 1} of {count}</span> <span className="text-muted-foreground">· {photo ? photo.file.name : "empty: pick a photo below"}</span></p>
+      <p className="truncate text-[12px]/[16px]"><span className="font-medium">Cell {index + 1} of {count}</span> <span className="text-muted-foreground">· {photo ? photo.file.name : "empty: pick a photo below"}</span></p>
       <div className="flex flex-wrap items-center gap-2">
         {cell && frame && <div className="w-full max-w-60 min-w-0"><ZoomControls placement={cell.placement} limits={COVER_LIMITS} natural={natural} frame={frame} onChange={onPlacement} disabled={disabled} label={`Zoom cell ${index + 1}`} /></div>}
         <div className="flex flex-wrap gap-1.5">
@@ -535,7 +535,7 @@ function TrayThumb({ photo, cellNumber, selectable, disabled, onPick, onRemove }
         {/* eslint-disable-next-line @next/next/no-img-element -- a local blob thumbnail */}
         <img ref={ref} alt="" draggable={false} className="size-full object-cover" />
       </div>
-      {cellNumber && <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/60 px-1 font-mono text-[9px] text-white tabular-nums" aria-hidden="true">{cellNumber}</span>}
+      {cellNumber && <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/60 px-1 font-mono text-[11px] text-white tabular-nums" aria-hidden="true">{cellNumber}</span>}
       <button type="button" onClick={onRemove} disabled={disabled} aria-label={`Remove ${photo.file.name}`} title="Remove" className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm outline-none hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
         <X className="size-3" aria-hidden="true" />
       </button>
@@ -546,7 +546,7 @@ function TrayThumb({ photo, cellNumber, selectable, disabled, onPick, onRemove }
 function PhotoTray({ photos, cells, selected, disabled, onPick, onRemove, onAdd }: { photos: Photo[]; cells: CollageCell[]; selected: number | null; disabled: boolean; onPick: (id: string) => void; onRemove: (id: string) => void; onAdd: () => void }) {
   return (
     <div>
-      <h3 className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Photos</h3>
+      <h3 className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Photos</h3>
       <ul className="mt-2 flex flex-wrap gap-2.5" aria-label="Photos">
         {photos.map((photo) => {
           const at = cells.findIndex((cell) => cell?.photo === photo.id)
@@ -558,7 +558,7 @@ function PhotoTray({ photos, cells, selected, disabled, onPick, onRemove, onAdd 
           </li>
         )}
       </ul>
-      <p className="mt-2 text-[10px] leading-4 text-muted-foreground">{selected !== null ? `Pick a photo to put it in cell ${selected + 1}; one already in another cell swaps places.` : "Select a cell, then pick a photo for it, or drag a photo onto a cell."}</p>
+      <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{selected !== null ? `Pick a photo to put it in cell ${selected + 1}; one already in another cell swaps places.` : "Select a cell, then pick a photo for it, or drag a photo onto a cell."}</p>
     </div>
   )
 }

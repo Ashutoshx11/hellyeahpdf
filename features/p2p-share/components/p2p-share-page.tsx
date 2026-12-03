@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { formatRate, formatSize, uniqueNames, type IncomingFile } from "../model/protocol"
 import { createShareCode, parseShareCode, shareLink } from "../model/share-code"
 import { Receiver, Sender, type OpenSession, type ReceiverState, type ReceiverView, type SenderState } from "../model/transfer"
+import { ToolPage, PrivacyNote } from "@/components/workspace/page-layout"
 
 // WebRTC code loads only once someone shares or receives.
 const open: OpenSession = async (code, handlers) => (await import("../lib/session")).openSession(code, handlers)
@@ -113,7 +114,7 @@ function FileRow({ name, size, children, detail }: { name: string; size: number;
     <li className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileIcon className="size-[18px]" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{name}</span>
+        <span className="block truncate text-[13px]/[18px] font-medium">{name}</span>
         <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatSize(size)}</span>
         {detail}
       </span>
@@ -153,8 +154,8 @@ function SendPanel() {
       <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="send-files-heading">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div>
-            <h2 id="send-files-heading" className="text-sm font-medium">Files to send</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{state.files.length ? `${state.files.length} file${state.files.length === 1 ? "" : "s"} · ${formatSize(totalSize)}` : "Any kind of file, up to 2 GB each."}</p>
+            <h2 id="send-files-heading" className="text-[13px]/[18px] font-medium">Files to send</h2>
+            <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{state.files.length ? `${state.files.length} file${state.files.length === 1 ? "" : "s"} · ${formatSize(totalSize)}` : "Any kind of file, up to 2 GB each."}</p>
           </div>
           {state.files.length > 0 && (
             <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()}>
@@ -180,7 +181,7 @@ function SendPanel() {
             >
               <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Send className="size-6" aria-hidden="true" /></span>
               <span className="mt-5 text-base font-medium text-foreground">Drop files to send</span>
-              <span className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">PDFs, photos, videos, anything. They go straight to the other device and are never uploaded.</span>
+              <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">PDFs, photos, videos, anything. They go straight to the other device and are never uploaded.</span>
               <ActionLabel className="mt-5">Choose files</ActionLabel>
             </button>
           ) : (
@@ -198,7 +199,7 @@ function SendPanel() {
       <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label="Share">
         {state.phase === "sharing" && state.code && link ? (
           <div>
-            <p className="flex items-center gap-2 text-xs font-medium text-primary"><Radio className="size-3.5 animate-pulse" aria-hidden="true" /> Sharing</p>
+            <p className="flex items-center gap-2 text-[12px]/[16px] font-medium text-primary"><Radio className="size-3.5 animate-pulse" aria-hidden="true" /> Sharing</p>
             <h2 className="mt-3 text-base font-semibold">Open this on the other device</h2>
             <div className="mt-4 flex justify-center"><QrCode text={link} /></div>
             <p className="mt-4 text-[11px] text-muted-foreground">Or enter this code under Receive:</p>
@@ -213,13 +214,13 @@ function SendPanel() {
             </div>
 
             <div className="mt-5 border-t border-border pt-4">
-              <h3 className="text-xs font-medium">Devices</h3>
+              <h3 className="text-[12px]/[16px] font-medium">Devices</h3>
               {state.receivers.length === 0 ? (
-                <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" role="status"><LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Waiting for someone to open the link…</p>
+                <p className="mt-2 flex items-center gap-2 text-[12px]/[16px] text-muted-foreground" role="status"><LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Waiting for someone to open the link…</p>
               ) : (
                 <ul className="mt-2 space-y-3" aria-label="Connected devices">
                   {state.receivers.map((entry, index) => (
-                    <li key={entry.peerId} className="text-xs" data-receiver-status={entry.status}>
+                    <li key={entry.peerId} className="text-[12px]/[16px]" data-receiver-status={entry.status}>
                       <p className="flex items-center justify-between gap-2">
                         <span className="font-medium">Device {index + 1}</span>
                         <span className={entry.status === "failed" ? "text-destructive" : "text-muted-foreground"}>{receiverStatus[entry.status]}</span>
@@ -247,7 +248,7 @@ function SendPanel() {
           <div>
             <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Wifi className="size-5" aria-hidden="true" /></span>
             <h2 className="mt-5 text-base font-semibold">{state.phase === "stopped" ? "Sharing stopped" : "How it works"}</h2>
-            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-5 text-muted-foreground">
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-[12px] leading-5 text-muted-foreground">
               <li>Add files and create a link.</li>
               <li>Open the link on the other device, scan the QR code, or type the code under Receive.</li>
               <li>Files go directly between the two browsers, encrypted. Nothing is uploaded.</li>
@@ -314,7 +315,7 @@ function ReceivePanel({ initialCode }: { initialCode: string | null }) {
       <section className="placeholder-panel mx-auto max-w-xl rounded-3xl p-6 sm:p-8" aria-labelledby="receive-heading">
         <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ArrowDownToLine className="size-5" aria-hidden="true" /></span>
         <h2 id="receive-heading" className="mt-5 text-lg font-semibold">Receive files</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Open the sender’s link on this device, or type the code they see.</p>
+        <p className="mt-2 text-[13px] leading-6 text-muted-foreground">Open the sender’s link on this device, or type the code they see.</p>
         <form className="mt-5 flex flex-col gap-3 sm:flex-row" onSubmit={connect}>
           <label className="sr-only" htmlFor="share-code-input">Share code or link</label>
           <input
@@ -326,12 +327,12 @@ function ReceivePanel({ initialCode }: { initialCode: string | null }) {
             spellCheck={false}
             aria-invalid={invalid}
             aria-describedby={invalid ? "share-code-error" : undefined}
-            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 font-mono text-sm tracking-[0.06em] uppercase outline-none placeholder:normal-case placeholder:tracking-normal focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 font-mono text-[13px]/[18px] tracking-[0.06em] uppercase outline-none placeholder:normal-case placeholder:tracking-normal focus-visible:ring-2 focus-visible:ring-ring"
           />
           <ActionButton type="submit" disabled={!typed.trim()}>Connect</ActionButton>
         </form>
-        {invalid && <p id="share-code-error" className="mt-3 text-xs text-destructive" role="alert">That isn’t a share code. Codes have 16 letters and numbers, like 7K2Q-M9XD-4TRB-HC0W.</p>}
-        {state.notice && <p className="mt-3 text-xs text-destructive" role="alert">{state.notice}</p>}
+        {invalid && <p id="share-code-error" className="mt-3 text-[12px]/[16px] text-destructive" role="alert">That isn’t a share code. Codes have 16 letters and numbers, like 7K2Q-M9XD-4TRB-HC0W.</p>}
+        {state.notice && <p className="mt-3 text-[12px]/[16px] text-destructive" role="alert">{state.notice}</p>}
       </section>
     )
   }
@@ -340,7 +341,7 @@ function ReceivePanel({ initialCode }: { initialCode: string | null }) {
     <section className="placeholder-panel mx-auto max-w-2xl overflow-hidden rounded-3xl" aria-labelledby="receive-heading">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="receive-heading" className="text-sm font-medium">
+          <h2 id="receive-heading" className="text-[13px]/[18px] font-medium">
             {looking ? "Looking for the sender…" : state.phase === "ready" ? `${state.offered.length} file${state.offered.length === 1 ? "" : "s"} ready to receive` : state.phase === "receiving" ? "Receiving…" : state.phase === "done" ? "All files received" : "Share ended"}
           </h2>
           <p className="mt-1 font-mono text-[11px] tracking-[0.06em] text-muted-foreground">{state.code}</p>
@@ -354,17 +355,17 @@ function ReceivePanel({ initialCode }: { initialCode: string | null }) {
         {looking && (
           <div className="flex flex-col items-center py-10 text-center" role="status">
             <LoaderCircle className="size-6 animate-spin text-primary" aria-hidden="true" />
-            <p className="mt-4 text-sm font-medium">{state.phase === "connecting" ? "Connecting…" : "Connected. Waiting for the sender’s files…"}</p>
-            {slow && <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">Still looking. Check the code is right and the sender’s page is open with files added. Both devices need internet to find each other.</p>}
+            <p className="mt-4 text-[13px]/[18px] font-medium">{state.phase === "connecting" ? "Connecting…" : "Connected. Waiting for the sender’s files…"}</p>
+            {slow && <p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">Still looking. Check the code is right and the sender’s page is open with files added. Both devices need internet to find each other.</p>}
           </div>
         )}
 
-        {state.notice && <p className={cn("rounded-xl border px-3 py-2.5 text-xs leading-5", state.phase === "ended" || state.phase === "ready" ? "border-amber-500/25 bg-amber-500/10 text-foreground" : "border-destructive/20 bg-destructive/10 text-destructive")} role="alert">{state.notice}</p>}
+        {state.notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[12px] leading-5", state.phase === "ended" || state.phase === "ready" ? "border-amber-500/25 bg-amber-500/10 text-foreground" : "border-destructive/20 bg-destructive/10 text-destructive")} role="alert">{state.notice}</p>}
 
         {state.phase === "receiving" && (
           <div className="space-y-2">
             <ProgressBar value={percent(state.received, state.total)} label="Received" />
-            <p className="text-xs text-muted-foreground">{formatSize(state.received)} of {formatSize(state.total)}{state.rate > 0 ? ` · ${formatRate(state.rate)}` : ""}</p>
+            <p className="text-[12px]/[16px] text-muted-foreground">{formatSize(state.received)} of {formatSize(state.total)}{state.rate > 0 ? ` · ${formatRate(state.rate)}` : ""}</p>
           </div>
         )}
 
@@ -439,18 +440,7 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
   }, [])
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" /> Straight to the other device, encrypted
-        </span>
-      </header>
-
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy={<PrivacyNote icon={ShieldCheck}>Straight to the other device, encrypted</PrivacyNote>}>
       <div className="mt-8 mb-6 flex justify-center">
         <div className="inline-flex rounded-xl border border-border bg-card/60 p-1" role="group" aria-label="Send or receive">
           {(["send", "receive"] as const).map((option) => (
@@ -459,7 +449,7 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
               type="button"
               aria-pressed={mode === option}
               onClick={() => setMode(option)}
-              className={cn("flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors", mode === option ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+              className={cn("flex h-9 items-center gap-2 rounded-lg px-4 text-[13px]/[18px] font-medium transition-colors", mode === option ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               {option === "send" ? <Send className="size-4" aria-hidden="true" /> : <ArrowDownToLine className="size-4" aria-hidden="true" />}
               {option === "send" ? "Send" : "Receive"}
@@ -474,6 +464,6 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
         <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         Public relays only help the two browsers find each other, using a hash of the code; files travel directly and encrypted. Some office or mobile networks block direct connections; if it can’t connect, try the same Wi-Fi.
       </p>
-    </div>
+    </ToolPage>
   )
 }

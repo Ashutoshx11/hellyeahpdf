@@ -102,7 +102,7 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
             )}
             {!file && <p className="text-[11px] leading-5 text-muted-foreground">Add an image to start.</p>}
             {notice && <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground" role="status">{notice}</p>}
-            <div className="flex items-start gap-2 pt-1 text-[10px] leading-4 text-muted-foreground">
+            <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Everything happens in this browser tab. Nothing is uploaded.
             </div>
@@ -113,8 +113,8 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
       <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="svg-heading">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="svg-heading" className="text-sm font-medium">Image to trace</h2>
-            <p className={cn("mt-1 text-xs text-muted-foreground", file && "truncate")}>{file ? `${file.name} · ${formatBytes(file.size)}` : "A logo, icon or drawing works best. JPG, PNG, WebP, AVIF, GIF or BMP."}</p>
+            <h2 id="svg-heading" className="text-[13px]/[18px] font-medium">Image to trace</h2>
+            <p className={cn("mt-1 text-[12px]/[16px] text-muted-foreground", file && "truncate")}>{file ? `${file.name} · ${formatBytes(file.size)}` : "A logo, icon or drawing works best. JPG, PNG, WebP, AVIF, GIF or BMP."}</p>
           </div>
           {file && (
             <div className="flex gap-2">
@@ -165,8 +165,8 @@ function Pane({ title, detail, children }: { title: string; detail?: string; chi
   return (
     <figure className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border px-3 py-2">
-        <span className="text-xs font-medium">{title}</span>
-        {detail && <span className="text-[10px] text-muted-foreground tabular-nums" data-testid="svg-stats">{detail}</span>}
+        <span className="text-[12px]/[16px] font-medium">{title}</span>
+        {detail && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="svg-stats">{detail}</span>}
       </figcaption>
       <div className={cn("flex min-h-56 flex-1 items-center justify-center p-3", "bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-[length:14px_14px]")}>{children}</div>
     </figure>

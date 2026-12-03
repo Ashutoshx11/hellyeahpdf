@@ -27,7 +27,7 @@ function FrameThumb({ frame, onDownload }: { frame: VideoFrame; onDownload: () =
     <li className="group relative overflow-hidden rounded-xl border border-border bg-muted/40" data-frame-time={frame.time}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, not something next/image can optimise */}
       <img ref={ref} alt={`Frame at ${formatTime(frame.time, { tenths: true })}`} decoding="async" className="aspect-video w-full object-cover" />
-      <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-white">{formatTime(frame.time, { tenths: true })}</span>
+      <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[11px] text-white">{formatTime(frame.time, { tenths: true })}</span>
       <button type="button" aria-label={`Download ${frame.file.name}`} title={`Download ${frame.file.name}`} onClick={onDownload} className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-lg bg-black/60 text-white hover:bg-black/80">
         <Download className="size-3.5" aria-hidden="true" />
       </button>
@@ -41,7 +41,7 @@ function FramesResult({ item, batch }: { item: VideoItem; batch: VideoBatch }) {
   return (
     <div className="space-y-2 rounded-2xl border border-border bg-card/60 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium">{frames.length} frame{frames.length === 1 ? "" : "s"} from {item.file.name}</p>
+        <p className="text-[12px]/[16px] font-medium">{frames.length} frame{frames.length === 1 ? "" : "s"} from {item.file.name}</p>
         {frames.length > 1 && <button type="button" onClick={() => void batch.downloadZip(frames.map((frame) => frame.file), `${base}-frames.zip`)} className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Download these as ZIP</button>}
       </div>
       <ul className="grid max-h-[360px] grid-cols-2 gap-2 overflow-y-auto @lg:grid-cols-3 @3xl:grid-cols-4" aria-label="Extracted frames">

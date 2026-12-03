@@ -81,7 +81,7 @@ export function CropEditor({ file, aspect, box, onChange }: { file: File; aspect
   return (
     <div className="mb-4 rounded-2xl border border-border bg-background/30 p-3 sm:p-4">
       <div className="flex items-center justify-center overflow-hidden rounded-xl bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-[length:16px_16px] p-4 sm:p-6">
-        {broken && <p className="py-16 text-center text-xs text-muted-foreground">This browser can’t show a preview of {file.name}. A centred crop will still be tried.</p>}
+        {broken && <p className="py-16 text-center text-[12px]/[16px] text-muted-foreground">This browser can’t show a preview of {file.name}. A centred crop will still be tried.</p>}
         {!broken && (
           <div className="relative inline-block max-w-full touch-none select-none">
             {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview */}

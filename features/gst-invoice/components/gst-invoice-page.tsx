@@ -20,6 +20,9 @@ import {
 } from "react-icons/pi"
 import { toast } from "sonner"
 
+import { ToolPage } from "@/components/workspace/page-layout"
+import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
+
 import PixelSoftPillButton from "@/components/ui/pixel-soft-pill-button"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import {
@@ -62,19 +65,19 @@ const GUIDE_STEPS: ReadonlyArray<{ id: GuideStep; label: string; hint: string }>
   { id: "Review", label: "Review", hint: "Check & download" },
 ]
 
-const inputClass = "gst-field h-11 w-full rounded-xl border border-border bg-background px-3 font-sans text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-muted-foreground/60 hover:border-foreground/25 focus:border-foreground/45 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:shadow-none dark:hover:border-white/20"
+const inputClass = "gst-field h-11 w-full rounded-xl border border-border bg-background px-3 font-sans text-[13px]/[18px] text-foreground shadow-sm outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-muted-foreground/60 hover:border-foreground/25 focus:border-foreground/45 focus:ring-2 focus:ring-foreground/10 dark:border-white/12 dark:shadow-none dark:hover:border-white/20"
 const textareaClass = `${inputClass} h-auto min-h-20 resize-y py-3`
-const quietButton = "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/70 bg-card px-4 text-sm font-medium text-foreground transition-[background-color,transform] duration-100 hover:bg-muted active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
-const primaryButton = "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background transition-[opacity,transform] duration-100 hover:opacity-88 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
-const previewEditField = "w-full min-w-0 cursor-text rounded-[5px] border border-transparent bg-transparent px-1.5 py-1 font-sans text-sm text-zinc-900 outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-zinc-400 hover:border-zinc-200 hover:bg-zinc-50/75 focus:border-zinc-400 focus:bg-white focus:shadow-[0_0_0_3px_rgba(161,161,170,0.18)]"
+const quietButton = "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/70 bg-card px-4 text-[13px]/[18px] font-medium text-foreground transition-[background-color,transform] duration-100 hover:bg-muted active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+const primaryButton = "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[13px]/[18px] font-semibold text-background transition-[opacity,transform] duration-100 hover:opacity-88 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+const previewEditField = "min-h-8 w-full min-w-0 cursor-text rounded-[5px] border border-transparent bg-transparent px-1.5 py-1 font-sans text-[13px]/[18px] text-zinc-900 outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-zinc-400 hover:border-zinc-200 hover:bg-zinc-50/75 focus:border-zinc-400 focus:bg-white focus:shadow-[0_0_0_3px_rgba(161,161,170,0.18)]"
 const previewSelectField = `${previewEditField} cursor-pointer`
-const previewTableField = "w-full min-w-[3rem] cursor-text rounded border border-transparent bg-transparent px-1 py-1 font-sans text-[10px] text-zinc-900 outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-zinc-400 hover:border-zinc-200 hover:bg-zinc-50 focus:border-zinc-400 focus:bg-white focus:shadow-[0_0_0_2px_rgba(161,161,170,0.2)]"
+const previewTableField = "min-h-8 w-full min-w-[3rem] cursor-text rounded border border-transparent bg-transparent px-1 py-1 font-sans text-[11px] text-zinc-900 outline-none transition-[border-color,box-shadow,background-color] duration-100 placeholder:text-zinc-400 hover:border-zinc-200 hover:bg-zinc-50 focus:border-zinc-400 focus:bg-white focus:shadow-[0_0_0_2px_rgba(161,161,170,0.2)]"
 const previewGrowingField = "resize-none overflow-hidden [field-sizing:content]"
 
 function Field({ label, hint, required, children, className = "" }: { label: string; hint?: string; required?: boolean; children: ReactNode; className?: string }) {
   return (
     <label className={`block min-w-0 ${className}`}>
-      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}{required ? " *" : ""}</span>
+      <span className="mb-1.5 block text-[12px]/[16px] font-medium text-muted-foreground">{label}{required ? " *" : ""}</span>
       {children}
       {hint ? <span className="mt-1.5 block text-[11px] leading-4 text-muted-foreground">{hint}</span> : null}
     </label>
@@ -84,7 +87,7 @@ function Field({ label, hint, required, children, className = "" }: { label: str
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center gap-3 py-1">
-      <span className="shrink-0 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">{children}</span>
+      <span className="shrink-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{children}</span>
       <span className="h-px flex-1 bg-border/60" />
     </div>
   )
@@ -108,46 +111,46 @@ function InvoicePaper({ data, totals, compact = false, editor }: { data: GstInvo
               <div className="min-w-0 flex-1">
                 <textarea rows={1} aria-label="Business name" title="Click to edit business name" className={`${previewEditField} ${previewGrowingField} text-xl font-bold leading-tight md:text-2xl`} value={data.seller.tradeName} onChange={(event) => editor.updateSeller({ tradeName: event.target.value })} placeholder={data.seller.legalName || "Your business"} />
                 <div className="mt-1 max-w-md text-zinc-500">
-                  <textarea rows={1} aria-label="Business address line 1" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-xs leading-5 text-zinc-600`} value={data.seller.address1} onChange={(event) => editor.updateSeller({ address1: event.target.value })} placeholder="Business address" />
-                  <textarea rows={1} aria-label="Business address line 2" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-xs leading-5 text-zinc-600`} value={data.seller.address2} onChange={(event) => editor.updateSeller({ address2: event.target.value })} placeholder="Area / locality" />
+                  <textarea rows={1} aria-label="Business address line 1" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-[12px] leading-5 text-zinc-600`} value={data.seller.address1} onChange={(event) => editor.updateSeller({ address1: event.target.value })} placeholder="Business address" />
+                  <textarea rows={1} aria-label="Business address line 2" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-[12px] leading-5 text-zinc-600`} value={data.seller.address2} onChange={(event) => editor.updateSeller({ address2: event.target.value })} placeholder="Area / locality" />
                   <div className="grid grid-cols-[1fr_1.35fr_0.7fr] gap-1">
-                    <input aria-label="Business city" title="Click to edit city" className={`${previewEditField} text-xs text-zinc-600`} value={data.seller.city} onChange={(event) => editor.updateSeller({ city: event.target.value })} placeholder="City" />
-                    <select aria-label="Business state" title="Click to edit state" className={`${previewSelectField} text-xs text-zinc-600`} value={data.seller.stateCode} onChange={(event) => editor.updateSeller({ stateCode: event.target.value })}><option value="">State</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select>
-                    <input aria-label="Business PIN code" title="Click to edit PIN code" className={`${previewEditField} text-xs text-zinc-600`} inputMode="numeric" value={data.seller.pin} onChange={(event) => editor.updateSeller({ pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="PIN" />
+                    <input aria-label="Business city" title="Click to edit city" className={`${previewEditField} text-[12px]/[16px] text-zinc-600`} value={data.seller.city} onChange={(event) => editor.updateSeller({ city: event.target.value })} placeholder="City" />
+                    <select aria-label="Business state" title="Click to edit state" className={`${previewSelectField} text-[12px]/[16px] text-zinc-600`} value={data.seller.stateCode} onChange={(event) => editor.updateSeller({ stateCode: event.target.value })}><option value="">State</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select>
+                    <input aria-label="Business PIN code" title="Click to edit PIN code" className={`${previewEditField} text-[12px]/[16px] text-zinc-600`} inputMode="numeric" value={data.seller.pin} onChange={(event) => editor.updateSeller({ pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="PIN" />
                   </div>
                 </div>
-                <label className="mt-1 flex items-center gap-1 text-xs font-semibold"><span>GSTIN</span><input aria-label="Seller GSTIN" title="Click to edit seller GSTIN" className={`${previewEditField} py-0.5 text-xs font-semibold uppercase`} value={data.seller.gstin} onChange={(event) => { const gstin = event.target.value.toUpperCase().replace(/\s/g, "").slice(0, 15); editor.updateSeller({ gstin, pan: derivePan(gstin), ...(gstin.length >= 2 ? { stateCode: gstin.slice(0, 2) } : {}) }) }} placeholder="Add GSTIN" /></label>
+                <label className="mt-1 flex items-center gap-1 text-[12px]/[16px] font-semibold"><span>GSTIN</span><input aria-label="Seller GSTIN" title="Click to edit seller GSTIN" className={`${previewEditField} py-0.5 text-[12px]/[16px] font-semibold uppercase`} value={data.seller.gstin} onChange={(event) => { const gstin = event.target.value.toUpperCase().replace(/\s/g, "").slice(0, 15); editor.updateSeller({ gstin, pan: derivePan(gstin), ...(gstin.length >= 2 ? { stateCode: gstin.slice(0, 2) } : {}) }) }} placeholder="Add GSTIN" /></label>
               </div>
             </div>
             <div className="w-36 shrink-0 text-right md:w-48">
-              <select aria-label="Invoice type" title="Click to change invoice type" className={`${previewSelectField} text-right text-xs font-bold uppercase`} value={data.invoice.invoiceType} onChange={(event) => editor.updateInvoice({ invoiceType: event.target.value as GstInvoiceConfig["invoiceType"] })}><option>Tax Invoice</option><option>Bill of Supply</option><option>Export Invoice</option></select>
+              <select aria-label="Invoice type" title="Click to change invoice type" className={`${previewSelectField} text-right text-[12px]/[16px] font-bold uppercase`} value={data.invoice.invoiceType} onChange={(event) => editor.updateInvoice({ invoiceType: event.target.value as GstInvoiceConfig["invoiceType"] })}><option>Tax Invoice</option><option>Bill of Supply</option><option>Export Invoice</option></select>
               <input aria-label="Invoice number" title="Click to edit invoice number" className={`${previewEditField} mt-1 text-right text-lg font-bold`} maxLength={16} value={data.invoice.invoiceNumber} onChange={(event) => editor.updateInvoice({ invoiceNumber: event.target.value })} />
-              <input aria-label="Invoice date" title="Click to edit invoice date" className={`${previewEditField} mt-1 text-right text-xs text-zinc-500`} type="date" value={data.invoice.invoiceDate} onChange={(event) => editor.updateInvoice({ invoiceDate: event.target.value })} />
+              <input aria-label="Invoice date" title="Click to edit invoice date" className={`${previewEditField} mt-1 text-right text-[12px]/[16px] text-zinc-500`} type="date" value={data.invoice.invoiceDate} onChange={(event) => editor.updateInvoice({ invoiceDate: event.target.value })} />
             </div>
           </header>
           <section className="grid gap-6 border-b border-zinc-200 py-7 md:grid-cols-2">
             <div className="min-w-0">
               <p className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">Bill to</p>
               <textarea rows={1} aria-label="Customer name" title="Click to edit customer name" className={`${previewEditField} ${previewGrowingField} mt-1 text-base font-bold leading-5`} value={data.buyer.tradeName} onChange={(event) => editor.updateBuyer({ tradeName: event.target.value })} placeholder={data.buyer.legalName || "Customer"} />
-              <textarea rows={1} aria-label="Customer address line 1" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-xs leading-5 text-zinc-600`} value={data.buyer.address1} onChange={(event) => editor.updateBuyer({ address1: event.target.value })} placeholder="Customer address" />
-              <textarea rows={1} aria-label="Customer address line 2" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-xs leading-5 text-zinc-600`} value={data.buyer.address2} onChange={(event) => editor.updateBuyer({ address2: event.target.value })} placeholder="Area / locality" />
+              <textarea rows={1} aria-label="Customer address line 1" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-[12px] leading-5 text-zinc-600`} value={data.buyer.address1} onChange={(event) => editor.updateBuyer({ address1: event.target.value })} placeholder="Customer address" />
+              <textarea rows={1} aria-label="Customer address line 2" title="Click to edit address" className={`${previewEditField} ${previewGrowingField} text-[12px] leading-5 text-zinc-600`} value={data.buyer.address2} onChange={(event) => editor.updateBuyer({ address2: event.target.value })} placeholder="Area / locality" />
               <div className="grid grid-cols-[1fr_1.35fr_0.7fr] gap-1">
-                <input aria-label="Customer city" title="Click to edit city" className={`${previewEditField} text-xs text-zinc-600`} value={data.buyer.city} onChange={(event) => editor.updateBuyer({ city: event.target.value })} placeholder="City" />
-                <select aria-label="Customer state" title="Click to edit state" className={`${previewSelectField} text-xs text-zinc-600`} value={data.buyer.stateCode} onChange={(event) => editor.updateBuyer({ stateCode: event.target.value })}><option value="">State</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select>
-                <input aria-label="Customer PIN code" title="Click to edit PIN code" className={`${previewEditField} text-xs text-zinc-600`} inputMode="numeric" value={data.buyer.pin} onChange={(event) => editor.updateBuyer({ pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="PIN" />
+                <input aria-label="Customer city" title="Click to edit city" className={`${previewEditField} text-[12px]/[16px] text-zinc-600`} value={data.buyer.city} onChange={(event) => editor.updateBuyer({ city: event.target.value })} placeholder="City" />
+                <select aria-label="Customer state" title="Click to edit state" className={`${previewSelectField} text-[12px]/[16px] text-zinc-600`} value={data.buyer.stateCode} onChange={(event) => editor.updateBuyer({ stateCode: event.target.value })}><option value="">State</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select>
+                <input aria-label="Customer PIN code" title="Click to edit PIN code" className={`${previewEditField} text-[12px]/[16px] text-zinc-600`} inputMode="numeric" value={data.buyer.pin} onChange={(event) => editor.updateBuyer({ pin: event.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="PIN" />
               </div>
-              <label className="mt-1 flex items-center gap-1 text-xs font-semibold"><span>GSTIN</span><input aria-label="Buyer GSTIN" title="Click to edit buyer GSTIN" className={`${previewEditField} py-0.5 text-xs font-semibold uppercase`} value={data.buyer.gstin} onChange={(event) => { const gstin = event.target.value.toUpperCase().replace(/\s/g, "").slice(0, 15); editor.updateBuyer({ gstin, pan: derivePan(gstin), ...(gstin.length >= 2 ? { stateCode: gstin.slice(0, 2) } : {}) }) }} placeholder="Add GSTIN" /></label>
+              <label className="mt-1 flex items-center gap-1 text-[12px]/[16px] font-semibold"><span>GSTIN</span><input aria-label="Buyer GSTIN" title="Click to edit buyer GSTIN" className={`${previewEditField} py-0.5 text-[12px]/[16px] font-semibold uppercase`} value={data.buyer.gstin} onChange={(event) => { const gstin = event.target.value.toUpperCase().replace(/\s/g, "").slice(0, 15); editor.updateBuyer({ gstin, pan: derivePan(gstin), ...(gstin.length >= 2 ? { stateCode: gstin.slice(0, 2) } : {}) }) }} placeholder="Add GSTIN" /></label>
             </div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 self-start text-sm">
-              <dt className="self-center text-zinc-500">Place of supply</dt><dd className="text-right font-medium"><select aria-label="Place of supply" title="Click to change place of supply" className={`${previewSelectField} py-1 text-right text-xs`} value={data.invoice.placeOfSupply} onChange={(event) => editor.updateInvoice({ placeOfSupply: event.target.value })}><option value="">Select state</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></dd>
-              <dt className="self-center text-zinc-500">Supply type</dt><dd className="text-right font-medium"><select aria-label="Supply type" title="Click to change supply type" className={`${previewSelectField} py-1 text-right text-xs`} value={data.invoice.supplyType} onChange={(event) => editor.updateInvoice({ supplyType: event.target.value as GstInvoiceConfig["supplyType"] })}><option value="B2B">B2B</option><option value="B2C">B2C</option></select></dd>
-              <dt className="self-center text-zinc-500">Due date</dt><dd className="text-right font-medium"><input aria-label="Payment due date" title="Click to edit payment due date" className={`${previewEditField} py-1 text-right text-xs`} type="date" value={data.invoice.dueDate} onChange={(event) => editor.updateInvoice({ dueDate: event.target.value })} /></dd>
-              <dt className="self-center text-zinc-500">Reverse charge</dt><dd className="text-right font-medium"><select aria-label="Reverse charge" title="Click to change reverse charge" className={`${previewSelectField} py-1 text-right text-xs`} value={data.invoice.reverseCharge ? "yes" : "no"} onChange={(event) => editor.updateInvoice({ reverseCharge: event.target.value === "yes" })}><option value="no">No</option><option value="yes">Yes</option></select></dd>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 self-start text-[13px]/[18px]">
+              <dt className="self-center text-zinc-500">Place of supply</dt><dd className="text-right font-medium"><select aria-label="Place of supply" title="Click to change place of supply" className={`${previewSelectField} py-1 text-right text-[12px]/[16px]`} value={data.invoice.placeOfSupply} onChange={(event) => editor.updateInvoice({ placeOfSupply: event.target.value })}><option value="">Select state</option>{GST_STATES.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></dd>
+              <dt className="self-center text-zinc-500">Supply type</dt><dd className="text-right font-medium"><select aria-label="Supply type" title="Click to change supply type" className={`${previewSelectField} py-1 text-right text-[12px]/[16px]`} value={data.invoice.supplyType} onChange={(event) => editor.updateInvoice({ supplyType: event.target.value as GstInvoiceConfig["supplyType"] })}><option value="B2B">B2B</option><option value="B2C">B2C</option></select></dd>
+              <dt className="self-center text-zinc-500">Due date</dt><dd className="text-right font-medium"><input aria-label="Payment due date" title="Click to edit payment due date" className={`${previewEditField} py-1 text-right text-[12px]/[16px]`} type="date" value={data.invoice.dueDate} onChange={(event) => editor.updateInvoice({ dueDate: event.target.value })} /></dd>
+              <dt className="self-center text-zinc-500">Reverse charge</dt><dd className="text-right font-medium"><select aria-label="Reverse charge" title="Click to change reverse charge" className={`${previewSelectField} py-1 text-right text-[12px]/[16px]`} value={data.invoice.reverseCharge ? "yes" : "no"} onChange={(event) => editor.updateInvoice({ reverseCharge: event.target.value === "yes" })}><option value="no">No</option><option value="yes">Yes</option></select></dd>
             </dl>
           </section>
           <div className="overflow-x-auto py-7">
-            <table className={`${compact ? "w-full text-[10px] [&_td]:px-1.5 [&_th]:px-1.5" : "w-full min-w-[650px] text-sm"} border-collapse text-left`}>
-              <thead><tr className="bg-zinc-900 text-xs text-white"><th className="rounded-l-md py-3 pr-3 pl-3">Description</th><th className="px-3">HSN/SAC</th><th className="px-3 text-right">Qty</th><th className="px-3 text-right">Rate</th><th className="px-3 text-right">GST</th><th className="rounded-r-md py-3 pr-3 pl-3 text-right">Amount</th></tr></thead>
+            <table className={`${compact ? "w-full text-[11px] [&_td]:px-1.5 [&_th]:px-1.5" : "w-full min-w-[650px] text-[13px]/[18px]"} border-collapse text-left`}>
+              <thead><tr className="bg-zinc-900 text-[12px]/[16px] text-white"><th className="rounded-l-md py-3 pr-3 pl-3">Description</th><th className="px-3">HSN/SAC</th><th className="px-3 text-right">Qty</th><th className="px-3 text-right">Rate</th><th className="px-3 text-right">GST</th><th className="rounded-r-md py-3 pr-3 pl-3 text-right">Amount</th></tr></thead>
               <tbody>{totals.lines.map((item, index) => <tr className="border-b border-zinc-100" key={item.id}>
                 <td className="py-4 pr-3 font-medium"><textarea rows={1} aria-label={`Item ${index + 1} description`} title="Click to edit item description" className={`${previewTableField} ${previewGrowingField} leading-4`} value={item.description} onChange={(event) => editor.updateItem(item.id, { description: event.target.value })} placeholder={`Item ${index + 1}`} /></td>
                 <td className="px-3 text-zinc-500"><input aria-label={`Item ${index + 1} HSN or SAC`} title="Click to edit HSN or SAC" className={previewTableField} inputMode="numeric" value={item.hsn} onChange={(event) => editor.updateItem(item.id, { hsn: event.target.value.replace(/\D/g, "").slice(0, 8) })} placeholder="—" /></td>
@@ -161,13 +164,13 @@ function InvoicePaper({ data, totals, compact = false, editor }: { data: GstInvo
           <section className="ml-auto w-full max-w-sm border-t border-zinc-200 pt-5">
             <SummaryRows totals={totals} preview />
           </section>
-          <p className="mt-6 text-sm font-semibold">{amountInWords(totals.grandTotal)}</p>
+          <p className="mt-6 text-[13px]/[18px] font-semibold">{amountInWords(totals.grandTotal)}</p>
           <section className="mt-12 grid gap-10 border-t border-zinc-200 pt-7 md:grid-cols-2">
-            <div className="space-y-5 text-sm">
-              <div><p className="text-xs font-bold text-zinc-400 uppercase">Notes</p><textarea aria-label="Invoice notes" title="Click to edit notes" className={`${previewEditField} ${previewGrowingField} mt-1 min-h-16 text-xs leading-5 text-zinc-600`} value={data.invoice.notes} onChange={(event) => editor.updateInvoice({ notes: event.target.value })} placeholder="Add a note" /></div>
-              <div><p className="text-xs font-bold text-zinc-400 uppercase">Terms & Conditions</p><textarea aria-label="Invoice terms and conditions" title="Click to edit terms and conditions" className={`${previewEditField} ${previewGrowingField} mt-1 min-h-24 text-xs leading-5 text-zinc-600`} value={data.invoice.terms} onChange={(event) => editor.updateInvoice({ terms: event.target.value })} placeholder="Add terms and conditions" /></div>
+            <div className="space-y-5 text-[13px]/[18px]">
+              <div><p className="text-[12px]/[16px] font-bold text-zinc-400 uppercase">Notes</p><textarea aria-label="Invoice notes" title="Click to edit notes" className={`${previewEditField} ${previewGrowingField} mt-1 min-h-16 text-[12px] leading-5 text-zinc-600`} value={data.invoice.notes} onChange={(event) => editor.updateInvoice({ notes: event.target.value })} placeholder="Add a note" /></div>
+              <div><p className="text-[12px]/[16px] font-bold text-zinc-400 uppercase">Terms & Conditions</p><textarea aria-label="Invoice terms and conditions" title="Click to edit terms and conditions" className={`${previewEditField} ${previewGrowingField} mt-1 min-h-24 text-[12px] leading-5 text-zinc-600`} value={data.invoice.terms} onChange={(event) => editor.updateInvoice({ terms: event.target.value })} placeholder="Add terms and conditions" /></div>
             </div>
-            {data.invoice.showSignature ? <div className="flex min-h-28 items-end justify-end"><div className="w-48 border-t border-zinc-300 pt-2 text-center text-sm font-semibold"><input aria-label="Signature label" title="Click to edit signature label" className={`${previewEditField} text-center text-xs font-semibold`} value={data.invoice.signatureLabel} onChange={(event) => editor.updateInvoice({ signatureLabel: event.target.value })} /></div></div> : null}
+            {data.invoice.showSignature ? <div className="flex min-h-28 items-end justify-end"><div className="w-48 border-t border-zinc-300 pt-2 text-center text-[13px]/[18px] font-semibold"><input aria-label="Signature label" title="Click to edit signature label" className={`${previewEditField} text-center text-[12px]/[16px] font-semibold`} value={data.invoice.signatureLabel} onChange={(event) => editor.updateInvoice({ signatureLabel: event.target.value })} /></div></div> : null}
           </section>
     </article>
   )
@@ -196,7 +199,7 @@ function SummaryRows({ totals, preview = false }: { totals: GstInvoiceTotals; pr
     ["Cess", totals.cess], ["Round off", totals.roundOff],
   ] as const
   return (
-    <dl className="space-y-3 text-sm">
+    <dl className="space-y-3 text-[13px]/[18px]">
       {rows.filter(([, value], index) => index === 0 || Math.abs(value) > 0.0001).map(([label, value]) => <div className="flex justify-between gap-4" key={label}><dt className={subtle}>{label}</dt><dd className="font-medium">{formatInr(value)}</dd></div>)}
       <div className={`flex justify-between gap-4 border-t pt-3 ${preview ? "border-zinc-200" : "border-border/70"}`}><dt className="font-semibold">Grand total</dt><dd className="text-lg font-bold">{formatInr(totals.grandTotal)}</dd></div>
     </dl>
@@ -205,7 +208,7 @@ function SummaryRows({ totals, preview = false }: { totals: GstInvoiceTotals; pr
 
 function GuidedSteps({ active, onSelect }: { active: GuideStep; onSelect: (step: GuideStep) => void }) {
   return (
-    <nav aria-label="Invoice setup steps" className="grid grid-cols-4 gap-1.5 border-b border-black/12 bg-white/35 p-2 shadow-[0_8px_18px_-20px_rgba(0,0,0,0.5)] dark:border-white/[0.07] dark:bg-black/15 dark:shadow-[0_8px_20px_-18px_rgba(0,0,0,0.9)]">
+    <nav aria-label="Invoice setup steps" className="@container grid grid-cols-4 gap-1.5 border-b border-black/12 bg-white/35 p-2 shadow-[0_8px_18px_-20px_rgba(0,0,0,0.5)] dark:border-white/[0.07] dark:bg-black/15 dark:shadow-[0_8px_20px_-18px_rgba(0,0,0,0.9)]">
       {GUIDE_STEPS.map((step, index) => {
         const selected = active === step.id
         return (
@@ -214,12 +217,12 @@ function GuidedSteps({ active, onSelect }: { active: GuideStep; onSelect: (step:
             key={step.id}
             aria-current={selected ? "step" : undefined}
             onClick={() => onSelect(step.id)}
-            className={`group flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left outline-none transition-[background-color,color,box-shadow] duration-100 focus-visible:ring-2 focus-visible:ring-foreground/30 ${selected ? "bg-foreground text-background shadow-[0_3px_10px_-5px_rgba(0,0,0,0.45)]" : "text-neutral-600 hover:bg-black/[0.045] hover:text-foreground dark:text-neutral-400 dark:hover:bg-white/[0.045] dark:hover:text-foreground"}`}
+            className={`group flex min-w-0 flex-col items-center gap-1 rounded-lg px-1.5 py-2 text-center outline-none @sm:flex-row @sm:gap-2 @sm:px-2.5 @sm:text-left transition-[background-color,color,box-shadow] duration-100 focus-visible:ring-2 focus-visible:ring-foreground/30 ${selected ? "bg-foreground text-background shadow-[0_3px_10px_-5px_rgba(0,0,0,0.45)]" : "text-neutral-600 hover:bg-black/[0.045] hover:text-foreground dark:text-neutral-400 dark:hover:bg-white/[0.045] dark:hover:text-foreground"}`}
           >
-            <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${selected ? "bg-background/15" : "border border-current/20"}`}>{index + 1}</span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-semibold">{step.label}</span>
-              <span className={`mt-0.5 block truncate text-[9px] ${selected ? "opacity-65" : "opacity-75"}`}>{step.hint}</span>
+            <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${selected ? "bg-background/15" : "border border-current/20"}`}>{index + 1}</span>
+            <span className="min-w-0 max-w-full">
+              <span className="block truncate text-[12px]/[16px] font-semibold">{step.label}</span>
+              <span className={`mt-0.5 hidden truncate text-[11px] @2xl:block ${selected ? "opacity-65" : "opacity-75"}`}>{step.hint}</span>
             </span>
           </button>
         )
@@ -232,7 +235,7 @@ function GuidedSection({ title, description, children }: { title: string; descri
   return (
     <section className="border-b border-black/10 py-6 first:pt-0 last:border-b-0 last:pb-0 dark:border-white/[0.07]">
       <header className="mb-5 px-0.5">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <h2 className="text-[13px]/[18px] font-semibold text-foreground">{title}</h2>
         <p className="mt-1 text-[11px] leading-4 text-neutral-600 dark:text-muted-foreground">{description}</p>
       </header>
       <div>{children}</div>
@@ -248,7 +251,7 @@ function StepActions({ onBack, onNext, nextLabel }: { onBack?: () => void; onNex
         <SoftPillButton
           type="button"
           variant="primary"
-          className="text-sm font-semibold"
+          className="text-[13px]/[18px] font-semibold"
           contentClassName="flex h-10 items-center justify-center gap-2 px-4"
           roundedClassName="rounded-xl"
           onClick={onNext}
@@ -260,7 +263,7 @@ function StepActions({ onBack, onNext, nextLabel }: { onBack?: () => void; onNex
   )
 }
 
-export function GstInvoicePage() {
+export function GstInvoicePage({ route }: { route: WorkspaceRoute }) {
   const [data, setData] = useState<GstInvoiceData>(() => createDefaultGstInvoice())
   const [activeStep, setActiveStep] = useState<GuideStep>("Details")
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit")
@@ -344,8 +347,8 @@ export function GstInvoicePage() {
   const itemsEditor = <ItemsForm items={data.items} totals={totals} onChange={updateItem} onAdd={() => setData((current) => ({ ...current, items: [...current.items, createGstLineItem()] }))} onDuplicate={(id) => setData((current) => ({ ...current, items: current.items.flatMap((item) => item.id === id ? [item, { ...item, id: crypto.randomUUID() }] : [item]) }))} onDelete={(id) => setData((current) => ({ ...current, items: current.items.length === 1 ? current.items : current.items.filter((item) => item.id !== id) }))} />
 
   return (
-    <div className="@container gst-invoice-workspace min-h-full px-2 pb-2 pt-10 font-sans md:pr-3 md:pb-3 md:pl-0 md:pt-10">
-      <div className="mx-auto isolate overflow-hidden">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide className="@container gst-invoice-workspace mt-8 font-sans">
+      <div className="isolate overflow-hidden rounded-3xl border border-border bg-card/30 shadow-sm">
         <div className="relative z-20 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-black/12 bg-white/25 px-3 py-2 shadow-[0_8px_22px_-20px_rgba(0,0,0,0.48)] backdrop-blur-sm dark:border-white/[0.07] dark:bg-black/10 dark:shadow-[0_8px_24px_-18px_rgba(0,0,0,0.9)] md:px-4">
           <div className="flex items-center gap-2">
             <PixelSoftPillButton type="button" className="text-[11px] font-medium" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={saveTemplate}><PiFloppyDisk className="size-3.5 shrink-0" aria-hidden="true" /> Save template</PixelSoftPillButton>
@@ -353,15 +356,15 @@ export function GstInvoicePage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="hidden items-center gap-2 sm:flex"><span className="text-[11px] font-medium text-neutral-600 dark:text-muted-foreground">GST ready</span><div className="h-1.5 w-20 overflow-hidden rounded-full bg-neutral-300 dark:bg-muted"><div className="h-full rounded-full bg-foreground transition-[width]" style={{ width: `${completed / checks.length * 100}%` }} /></div><span className="text-[11px] font-semibold text-foreground">{completed}/{checks.length}</span></div>
-            <div className="flex rounded-lg border border-border bg-background p-0.5 @min-[980px]:hidden"><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "edit" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("edit")}>Edit</button><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "preview" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("preview")}>Preview</button></div>
+            <div className="flex rounded-lg border border-border bg-background p-0.5 @min-[860px]:hidden"><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "edit" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("edit")}>Edit</button><button className={`h-7 rounded-md px-3 text-[11px] font-medium ${mobileView === "preview" ? "bg-foreground text-background" : "text-muted-foreground"}`} onClick={() => setMobileView("preview")}>Preview</button></div>
             <PixelSoftPillButton type="button" className="hidden text-[11px] font-medium sm:block" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => setPreviewOpen(true)}><PiArrowsOutSimple className="size-3.5 shrink-0" aria-hidden="true" /> Full preview</PixelSoftPillButton>
             <PixelSoftPillButton type="button" className="hidden text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50 sm:block" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => void downloadPdf(true)} disabled={busy}><PiPrinter className="size-3.5 shrink-0" aria-hidden="true" /> Print</PixelSoftPillButton>
             <SoftPillButton type="button" variant="primary" aria-busy={busy} className="text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-50" contentClassName="flex h-8 w-28 items-center justify-center gap-2" roundedClassName="rounded-lg" onClick={() => void downloadPdf()} disabled={busy}><PiDownloadSimple className="size-3.5 shrink-0" aria-hidden="true" /> {busy ? "Preparing…" : "Download"}</SoftPillButton>
           </div>
         </div>
 
-        <div className="grid @min-[980px]:h-[calc(100svh-8.25rem)] @min-[980px]:grid-cols-[minmax(430px,0.92fr)_minmax(520px,1.08fr)]">
-          <main className={`${mobileView === "preview" ? "hidden @min-[980px]:flex" : "flex"} relative z-10 min-h-0 min-w-0 flex-col overflow-hidden border-r border-black/15 bg-white/15 shadow-[10px_0_30px_-28px_rgba(0,0,0,0.55)] dark:border-border/70 dark:bg-transparent dark:shadow-[12px_0_34px_-28px_rgba(0,0,0,0.95)]`}>
+        <div className="grid @min-[860px]:h-[max(560px,calc(100svh-10rem))] @min-[860px]:grid-cols-[minmax(380px,0.92fr)_minmax(440px,1.08fr)]">
+          <main className={`${mobileView === "preview" ? "hidden @min-[860px]:flex" : "flex"} relative z-10 min-h-0 min-w-0 flex-col overflow-hidden border-r border-black/15 bg-white/15 shadow-[10px_0_30px_-28px_rgba(0,0,0,0.55)] dark:border-border/70 dark:bg-transparent dark:shadow-[12px_0_34px_-28px_rgba(0,0,0,0.95)]`}>
             <GuidedSteps active={activeStep} onSelect={selectStep} />
             <div ref={editorRef} className="min-h-0 flex-1 space-y-0 overflow-y-auto overscroll-contain px-4 py-5 [scrollbar-color:rgba(128,128,128,0.45)_transparent] [scrollbar-width:thin] md:px-6 md:py-6">
               {activeStep === "Details" ? <>
@@ -381,7 +384,7 @@ export function GstInvoicePage() {
                   <div className="space-y-5">
                     <div className="grid border-y border-black/10 sm:grid-cols-2 dark:border-white/[0.07]">
                       {checks.map((check) => (
-                        <div key={check.label} className="flex items-center gap-2 border-b border-black/10 px-1 py-3 text-xs last:border-b-0 odd:sm:border-r dark:border-white/[0.07]">
+                        <div key={check.label} className="flex items-center gap-2 border-b border-black/10 px-1 py-3 text-[12px]/[16px] last:border-b-0 odd:sm:border-r dark:border-white/[0.07]">
                           {check.complete ? <PiCheckCircleFill className="size-4 shrink-0 text-foreground" aria-hidden="true" /> : <PiCircle className="size-4 shrink-0 text-muted-foreground/55" aria-hidden="true" />}
                           <span className={check.complete ? "font-medium text-foreground" : "text-muted-foreground"}>{check.label}</span>
                         </div>
@@ -406,19 +409,19 @@ export function GstInvoicePage() {
             </div>
           </main>
 
-          <aside className={`${mobileView === "edit" ? "hidden @min-[980px]:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-neutral-200/70 dark:bg-background/25`}>
+          <aside className={`${mobileView === "edit" ? "hidden @min-[860px]:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-neutral-200/70 dark:bg-background/25`}>
             <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-black/12 bg-white/25 px-4 py-1.5 dark:border-border/70 dark:bg-transparent">
-              <div className="min-w-0"><p className="text-xs font-semibold text-foreground">Live invoice</p><p className="truncate text-[10px] text-muted-foreground">Click any value to edit it directly</p></div>
-              <div className="text-right"><p className="text-[10px] text-muted-foreground">Grand total</p><p className="text-sm font-bold text-foreground">{formatInr(totals.grandTotal)}</p></div>
+              <div className="min-w-0"><p className="text-[12px]/[16px] font-semibold text-foreground">Live invoice</p><p className="truncate text-[11px] text-muted-foreground">Click any value to edit it directly</p></div>
+              <div className="text-right"><p className="text-[11px] text-muted-foreground">Grand total</p><p className="text-[13px]/[18px] font-bold text-foreground">{formatInr(totals.grandTotal)}</p></div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-color:rgba(128,128,128,0.45)_transparent] [scrollbar-width:thin] md:p-7 md:pb-12">
-              <InvoicePaper data={data} totals={totals} compact editor={previewEditor} />
+              <FitToWidth width={595}><InvoicePaper data={data} totals={totals} compact editor={previewEditor} /></FitToWidth>
             </div>
           </aside>
         </div>
       </div>
       {previewOpen ? <InvoicePreview data={data} totals={totals} onClose={() => setPreviewOpen(false)} onDownload={() => void downloadPdf()} onPrint={() => void downloadPdf(true)} editor={previewEditor} busy={busy} /> : null}
-    </div>
+    </ToolPage>
   )
 }
 
@@ -525,17 +528,17 @@ function InvoiceForm({ value, onChange }: { value: GstInvoiceConfig; onChange: (
     <div className="grid gap-4 md:grid-cols-2">
       <Field label="Invoice type" required><select className={inputClass} value={value.invoiceType} onChange={(e) => onChange({ invoiceType: e.target.value as GstInvoiceConfig["invoiceType"] })}><option>Tax Invoice</option><option>Bill of Supply</option><option>Export Invoice</option></select></Field>
       <Field label="Supply type"><select className={inputClass} value={value.supplyType} onChange={(e) => onChange({ supplyType: e.target.value as GstInvoiceConfig["supplyType"] })}><option value="B2B">B2B — Business to Business</option><option value="B2C">B2C — Business to Consumer</option></select></Field>
-      <Field label="Invoice number" required hint="Maximum 16 characters under GST invoice rules"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><input className={inputClass} value={value.invoiceNumber} maxLength={16} onChange={(e) => onChange({ invoiceNumber: e.target.value })} /><SoftPillButton type="button" className="text-xs font-medium" contentClassName="flex h-11 items-center px-4" roundedClassName="rounded-xl" onClick={() => onChange({ invoiceNumber: generateInvoiceNumber(value.invoiceNumber, value.invoiceDate) })}>Auto</SoftPillButton></div></Field>
+      <Field label="Invoice number" required hint="Maximum 16 characters under GST invoice rules"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><input className={inputClass} value={value.invoiceNumber} maxLength={16} onChange={(e) => onChange({ invoiceNumber: e.target.value })} /><SoftPillButton type="button" className="text-[12px]/[16px] font-medium" contentClassName="flex h-11 items-center px-4" roundedClassName="rounded-xl" onClick={() => onChange({ invoiceNumber: generateInvoiceNumber(value.invoiceNumber, value.invoiceDate) })}>Auto</SoftPillButton></div></Field>
       <Field label="Invoice date" required><input className={inputClass} type="date" value={value.invoiceDate} onChange={(e) => onChange({ invoiceDate: e.target.value })} /></Field>
       <Field label="Payment due date"><input className={inputClass} type="date" value={value.dueDate} onChange={(e) => onChange({ dueDate: e.target.value })} /></Field>
       <Field label="Place of supply" required hint="State where goods or services are consumed"><StateSelect value={value.placeOfSupply} onChange={(placeOfSupply) => onChange({ placeOfSupply })} placeholder="Select place of supply" /></Field>
     </div>
-    <label className="flex cursor-pointer items-center gap-3 border-y border-border/70 py-4"><input className="size-4 accent-foreground" type="checkbox" checked={value.reverseCharge} onChange={(e) => onChange({ reverseCharge: e.target.checked })} /><span><span className="block text-sm font-medium">Reverse charge applicable</span><span className="mt-0.5 block text-[11px] text-muted-foreground">Buyer is liable to pay GST directly where applicable</span></span></label>
+    <label className="flex cursor-pointer items-center gap-3 border-y border-border/70 py-4"><input className="size-4 accent-foreground" type="checkbox" checked={value.reverseCharge} onChange={(e) => onChange({ reverseCharge: e.target.checked })} /><span><span className="block text-[13px]/[18px] font-medium">Reverse charge applicable</span><span className="mt-0.5 block text-[11px] text-muted-foreground">Buyer is liable to pay GST directly where applicable</span></span></label>
     <SectionLabel>Display options</SectionLabel>
     <Field label="Signature block label" className="max-w-sm"><input className={inputClass} value={value.signatureLabel} onChange={(e) => onChange({ signatureLabel: e.target.value })} /></Field>
     <div className="grid gap-3">
-      <label className="flex items-center gap-3 text-sm font-medium"><input className="size-4 accent-foreground" type="checkbox" checked={value.showSignature} onChange={(e) => onChange({ showSignature: e.target.checked })} />Show signature block</label>
-      <label className="flex items-start gap-3 text-sm font-medium"><input className="mt-0.5 size-4 accent-foreground" type="checkbox" checked={value.roundOff} onChange={(e) => onChange({ roundOff: e.target.checked })} /><span>Round off grand total<span className="block text-[11px] font-normal text-muted-foreground">Rounds to the nearest rupee and shows the adjustment</span></span></label>
+      <label className="flex items-center gap-3 text-[13px]/[18px] font-medium"><input className="size-4 accent-foreground" type="checkbox" checked={value.showSignature} onChange={(e) => onChange({ showSignature: e.target.checked })} />Show signature block</label>
+      <label className="flex items-start gap-3 text-[13px]/[18px] font-medium"><input className="mt-0.5 size-4 accent-foreground" type="checkbox" checked={value.roundOff} onChange={(e) => onChange({ roundOff: e.target.checked })} /><span>Round off grand total<span className="block text-[11px] font-normal text-muted-foreground">Rounds to the nearest rupee and shows the adjustment</span></span></label>
     </div>
     <SectionLabel>Notes & terms</SectionLabel>
     <Field label="Notes (shown on invoice)"><textarea className={textareaClass} value={value.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
@@ -545,12 +548,12 @@ function InvoiceForm({ value, onChange }: { value: GstInvoiceConfig; onChange: (
 
 function ItemsForm({ items, totals, onChange, onAdd, onDuplicate, onDelete }: { items: GstLineItem[]; totals: GstInvoiceTotals; onChange: (id: string, patch: Partial<GstLineItem>) => void; onAdd: () => void; onDuplicate: (id: string) => void; onDelete: (id: string) => void }) {
   return <div>
-    <div className="mb-4 flex items-center justify-between gap-4"><div><h2 className="text-sm font-semibold">Line items</h2><p className="mt-1 text-[11px] text-muted-foreground">Add an HSN code for goods or SAC code for services.</p></div><button className={primaryButton} onClick={onAdd}><PiPlus /> Add item</button></div>
+    <div className="mb-4 flex items-center justify-between gap-4"><div><h2 className="text-[13px]/[18px] font-semibold">Line items</h2><p className="mt-1 text-[11px] text-muted-foreground">Add an HSN code for goods or SAC code for services.</p></div><button className={primaryButton} onClick={onAdd}><PiPlus /> Add item</button></div>
     <div className="border-t border-border/70">
       {items.map((item, index) => {
         const total = totals.lines.find((line) => line.id === item.id)
         return <article key={item.id} className="border-b border-border/70 py-5">
-          <header className="mb-4 flex items-center justify-between"><span className="text-xs font-semibold text-foreground">Item {String(index + 1).padStart(2, "0")}</span><div className="flex gap-1"><button className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onDuplicate(item.id)} aria-label="Duplicate item"><PiCopy /></button><button className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30" onClick={() => onDelete(item.id)} disabled={items.length === 1} aria-label="Delete item"><PiTrash /></button></div></header>
+          <header className="mb-4 flex items-center justify-between"><span className="text-[12px]/[16px] font-semibold text-foreground">Item {String(index + 1).padStart(2, "0")}</span><div className="flex gap-1"><button className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onDuplicate(item.id)} aria-label="Duplicate item"><PiCopy /></button><button className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30" onClick={() => onDelete(item.id)} disabled={items.length === 1} aria-label="Delete item"><PiTrash /></button></div></header>
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Description of goods / services" required className="md:col-span-3"><textarea className={textareaClass} value={item.description} onChange={(e) => onChange(item.id, { description: e.target.value })} placeholder="Full description of goods or service…" /></Field>
             <Field label="HSN / SAC code"><input className={inputClass} value={item.hsn} onChange={(e) => onChange(item.id, { hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })} placeholder={item.isService ? "9983" : "8471"} /></Field>
@@ -560,13 +563,13 @@ function ItemsForm({ items, totals, onChange, onAdd, onDuplicate, onDelete }: { 
             <Field label="Discount"><div className="grid grid-cols-[1fr_90px] gap-2"><input className={inputClass} type="number" min="0" step="0.01" value={item.discount} onChange={(e) => onChange(item.id, { discount: Number(e.target.value) })} /><select className={inputClass} value={item.discountType} onChange={(e) => onChange(item.id, { discountType: e.target.value as GstLineItem["discountType"] })}><option value="percent">%</option><option value="flat">₹</option></select></div></Field>
             <Field label="GST rate"><select className={inputClass} value={item.gstRate} onChange={(e) => onChange(item.id, { gstRate: Number(e.target.value) })}>{[0, 0.1, 0.25, 1.5, 3, 5, 6, 7.5, 12, 18, 28].map((rate) => <option value={rate} key={rate}>{rate}%</option>)}</select></Field>
             <Field label="Cess rate"><input className={inputClass} type="number" min="0" step="0.01" value={item.cessRate} onChange={(e) => onChange(item.id, { cessRate: Number(e.target.value) })} /></Field>
-            <label className="flex items-center gap-3 self-end pb-3 text-sm"><input className="size-4 accent-foreground" type="checkbox" checked={item.isService} onChange={(e) => onChange(item.id, { isService: e.target.checked })} />Service item (SAC)</label>
+            <label className="flex items-center gap-3 self-end pb-3 text-[13px]/[18px]"><input className="size-4 accent-foreground" type="checkbox" checked={item.isService} onChange={(e) => onChange(item.id, { isService: e.target.checked })} />Service item (SAC)</label>
           </div>
-          <dl className="mt-5 grid grid-cols-3 divide-x divide-border/60 border-y border-border/60 text-center text-xs"><div className="py-3"><dt className="text-muted-foreground">Taxable</dt><dd className="mt-1 font-semibold">{formatInr(total?.taxable ?? 0)}</dd></div><div className="py-3"><dt className="text-muted-foreground">Tax</dt><dd className="mt-1 font-semibold">{formatInr((total?.tax ?? 0) + (total?.cess ?? 0))}</dd></div><div className="py-3"><dt className="text-muted-foreground">Line total</dt><dd className="mt-1 font-semibold">{formatInr(total?.total ?? 0)}</dd></div></dl>
+          <dl className="mt-5 grid grid-cols-3 divide-x divide-border/60 border-y border-border/60 text-center text-[12px]/[16px]"><div className="py-3"><dt className="text-muted-foreground">Taxable</dt><dd className="mt-1 font-semibold">{formatInr(total?.taxable ?? 0)}</dd></div><div className="py-3"><dt className="text-muted-foreground">Tax</dt><dd className="mt-1 font-semibold">{formatInr((total?.tax ?? 0) + (total?.cess ?? 0))}</dd></div><div className="py-3"><dt className="text-muted-foreground">Line total</dt><dd className="mt-1 font-semibold">{formatInr(total?.total ?? 0)}</dd></div></dl>
         </article>
       })}
     </div>
-    <button className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground" onClick={onAdd}><PiPlus /> Add another item</button>
+    <button className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-[13px]/[18px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground" onClick={onAdd}><PiPlus /> Add another item</button>
   </div>
 }
 
@@ -580,6 +583,20 @@ function OtherForm({ value, totals, onChange }: { value: GstOtherCharges; totals
       <Field label="Other charges label"><input className={inputClass} value={value.otherLabel} onChange={(e) => onChange({ otherLabel: e.target.value })} placeholder="Packaging, handling…" /></Field>
     </div>
     <SectionLabel>Invoice summary</SectionLabel>
-    <div className="border-y border-border/70 py-5"><SummaryRows totals={totals} /><p className="mt-5 border-t border-border/60 pt-4 text-xs italic text-muted-foreground">{amountInWords(totals.grandTotal)}</p></div>
+    <div className="border-y border-border/70 py-5"><SummaryRows totals={totals} /><p className="mt-5 border-t border-border/60 pt-4 text-[12px]/[16px] italic text-muted-foreground">{amountInWords(totals.grandTotal)}</p></div>
   </div>
+}
+
+/** Shows a fixed-width page scaled down to fit its column, like a print preview, never below 75%. */
+function FitToWidth({ width, children }: { width: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setScale(Math.max(0.75, Math.min(1, entry.contentRect.width / width))))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [width])
+  return <div ref={ref}><div style={{ zoom: scale }}>{children}</div></div>
 }

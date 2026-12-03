@@ -46,7 +46,7 @@ function PasswordDialog({ pending, onFinish }: { pending: Pending; onFinish: (pa
       >
         <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><LockKeyhole className="size-5" aria-hidden="true" /></span>
         <h2 id={titleId} className="mt-4 text-base font-semibold">Enter the password</h2>
-        <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">“{pending.fileName}” is password-protected.</p>
+        <p className="mt-1 break-words text-[12px] leading-5 text-muted-foreground">“{pending.fileName}” is password-protected.</p>
         <label className="mt-4 block">
           <span className="sr-only">PDF password</span>
           <span className="flex h-10 items-center gap-2 rounded-xl border border-border bg-background/40 px-3 focus-within:border-primary">
@@ -60,12 +60,12 @@ function PasswordDialog({ pending, onFinish }: { pending: Pending; onFinish: (pa
               aria-invalid={pending.retry}
               aria-describedby={pending.retry ? `${titleId}-error` : undefined}
               placeholder="PDF password"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              className="min-w-0 flex-1 bg-transparent text-[13px]/[18px] outline-none"
             />
           </span>
         </label>
         {pending.retry && <p id={`${titleId}-error`} role="alert" className="mt-2 text-[11px] text-destructive">That password didn’t work. Check it and try again.</p>}
-        <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Used only on this device to open the file. It isn’t saved or sent anywhere.</p>
+        <p className="mt-3 text-[11px] leading-4 text-muted-foreground">Used only on this device to open the file. It isn’t saved or sent anywhere.</p>
         <div className="mt-5 flex justify-end gap-2">
           <ActionButton tone="secondary" size="md" onClick={() => onFinish(null)}>Skip this file</ActionButton>
           <ActionButton size="md" type="submit" disabled={!password}>Unlock</ActionButton>

@@ -48,7 +48,7 @@ export function EditStage({ file, size, label, videoRef, overlay, onTime }: {
   return (
     <div className="rounded-2xl border border-border bg-black/90 p-2 sm:p-3">
       {broken && (
-        <p className="flex aspect-video items-center justify-center gap-2 px-6 text-center text-xs leading-5 text-white/70">
+        <p className="flex aspect-video items-center justify-center gap-2 px-6 text-center text-[12px] leading-5 text-white/70">
           <Clapperboard className="size-4 shrink-0" aria-hidden="true" /> This browser can’t play this format here, but the tool can still process it.
         </p>
       )}
@@ -71,7 +71,7 @@ export function EditStage({ file, size, label, videoRef, overlay, onTime }: {
         <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="flex size-8 items-center justify-center rounded-lg text-white/80 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
           {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
         </button>
-        <span className="text-[10px] text-white/60">{size.width}×{size.height}</span>
+        <span className="text-[11px] text-white/60">{size.width}×{size.height}</span>
       </div>
     </div>
   )
@@ -188,7 +188,7 @@ export function Timeline({ duration, fps, time, onSeek, range, onRange, onToggle
           <span className="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 bg-foreground" />
         </Thumb>
       </div>
-      <p className="flex flex-wrap justify-between gap-x-3 text-[10px] text-muted-foreground">
+      <p className="flex flex-wrap justify-between gap-x-3 text-[11px] text-muted-foreground">
         <span className="font-mono tabular-nums" data-testid="playhead-time">{formatTime(time, { tenths: true })} / {formatTime(duration, { tenths: true })}</span>
         <span>, . frame · Shift+arrows 1 s{range && onRange ? " · I / O set in and out" : ""}</span>
       </p>
@@ -363,7 +363,7 @@ export function FramePreview({ videoRef, plan, label, time }: { videoRef: React.
   return (
     <figure className="flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-card/60 p-3">
       <canvas ref={canvasRef} width={Math.round(plan.width * scale)} height={Math.round(plan.height * scale)} role="img" aria-label={label} className="max-w-full rounded-md bg-black" data-testid="frame-preview" />
-      <figcaption className="text-[10px] text-muted-foreground">Output {plan.width}×{plan.height}</figcaption>
+      <figcaption className="text-[11px] text-muted-foreground">Output {plan.width}×{plan.height}</figcaption>
     </figure>
   )
 }

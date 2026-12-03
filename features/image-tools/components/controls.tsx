@@ -6,19 +6,20 @@ import { cn } from "@/lib/utils"
 
 /** Small settings controls for the image tools' side panels, matching the PDF tools' settings. */
 
-const labelClass = "text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
 
 export function Segmented<T extends string>({ label, value, options, onChange, columns }: {
   label: string
   value: T
   options: { value: T; label: string; disabled?: boolean; title?: string }[]
   onChange: (value: T) => void
-  columns?: number
+  /** A number of columns, or "fit" to give each option the room its label needs, so no label wraps. */
+  columns?: number | "fit"
 }) {
   return (
     <fieldset>
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -30,6 +31,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             className={cn(
               "min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
               value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+              columns === "fit" && "whitespace-nowrap",
             )}
           >
             {option.label}
@@ -58,7 +60,7 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", hint, on
         <span className="font-mono text-[11px] text-foreground tabular-nums">{value}{suffix}</span>
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-2.5 w-full accent-foreground" />
-      {hint && <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   )
 }
@@ -101,9 +103,9 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
             if (event.target.value === "") onChange(undefined)
             else if (Number.isFinite(number) && number >= min) onChange(Math.min(max, round(number)))
           }}
-          className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/60 dark:[color-scheme:dark]"
+          className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none placeholder:text-muted-foreground/60 dark:[color-scheme:dark]"
         />
-        {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="text-[11px] text-muted-foreground">{suffix}</span>}
       </span>
     </label>
   )
@@ -112,7 +114,7 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
 export function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{description}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">{label}</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{description}</span></span>
       <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-muted")}><span className={cn("absolute top-0.5 size-4 rounded-full shadow-sm transition-transform", checked ? "translate-x-[18px] bg-primary-foreground" : "translate-x-0.5 bg-white dark:bg-foreground/80")} /></span>
     </button>
   )
@@ -124,7 +126,7 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
       <span className={labelClass}>{label}</span>
       <span className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-border bg-background/30 px-2 focus-within:border-primary">
         <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
-        <span className="font-mono text-[10px] text-muted-foreground uppercase">{value}</span>
+        <span className="font-mono text-[11px] text-muted-foreground uppercase">{value}</span>
       </span>
     </label>
   )

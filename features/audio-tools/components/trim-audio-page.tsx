@@ -127,8 +127,8 @@ function ClipsPanel({ clips, options }: { clips: AudioClips; options: MergeOptio
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id="clips-heading" className="text-sm font-medium">Clips</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{list.length ? `${list.length} clip${list.length === 1 ? "" : "s"}. ${list.length > 1 ? "They’re joined in this order." : "Add more to merge them."}` : "Trim one file, or add several to join them."}</p>
+          <h2 id="clips-heading" className="text-[13px]/[18px] font-medium">Clips</h2>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{list.length ? `${list.length} clip${list.length === 1 ? "" : "s"}. ${list.length > 1 ? "They’re joined in this order." : "Add more to merge them."}` : "Trim one file, or add several to join them."}</p>
         </div>
         {list.length > 0 && (
           <div className="flex gap-2">
@@ -181,9 +181,9 @@ function ClipsPanel({ clips, options }: { clips: AudioClips; options: MergeOptio
                     </button>
                   )}
                   <button type="button" aria-pressed={isSelected} aria-label={`Edit ${clip.file.name}`} onClick={() => clips.select(clip.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-xs font-medium text-muted-foreground tabular-nums">{list.length > 1 ? index + 1 : <Music className="size-4" aria-hidden="true" />}</span>
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-[12px]/[16px] font-medium text-muted-foreground tabular-nums">{list.length > 1 ? index + 1 : <Music className="size-4" aria-hidden="true" />}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium" title={clip.file.name}>{clip.file.name}</span>
+                      <span className="block truncate text-[13px]/[18px] font-medium" title={clip.file.name}>{clip.file.name}</span>
                       {clip.status === "reading" ? (
                         <span className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground"><LoaderCircle className="size-3 shrink-0 animate-spin" aria-hidden="true" /> Reading <ProgressBar value={clip.progress} label={`Reading ${clip.file.name}`} className="max-w-32" /></span>
                       ) : clip.status === "failed" ? (
@@ -211,7 +211,7 @@ function ClipEditor({ clip, clips, options, index }: { clip: Clip; clips: AudioC
   const ready = clip.status === "ready" && clip.analysis && clip.probe
   if (!ready) {
     return (
-      <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground">
+      <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-border text-[12px]/[16px] text-muted-foreground">
         {clip.status === "failed" ? "This clip can’t be used." : <><LoaderCircle className="mr-2 size-3.5 animate-spin" aria-hidden="true" /> Drawing the waveform…</>}
         <audio ref={audioRef} className="hidden" />
       </div>

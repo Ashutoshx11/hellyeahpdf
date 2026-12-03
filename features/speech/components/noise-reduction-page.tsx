@@ -235,7 +235,7 @@ function Compare({ original, cleaned }: { original: Blob; cleaned: Blob }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Compare">
-        <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">A/B</span>
+        <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">A/B</span>
         {(["before", "after"] as const).map((side) => (
           <button key={side} type="button" aria-pressed={listening === side} onClick={() => switchTo(side)}
             className={cn("min-h-9 rounded-xl border px-3 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", listening === side ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>
@@ -252,7 +252,7 @@ function Compare({ original, cleaned }: { original: Blob; cleaned: Blob }) {
 function Player({ label, audioRef, active, onPlay }: { label: string; audioRef: React.RefObject<HTMLAudioElement | null>; active: boolean; onPlay: () => void }) {
   return (
     <figure className={cn("rounded-2xl border bg-card p-3 shadow-sm", active ? "border-primary/50 ring-1 ring-primary/30" : "border-border")}>
-      <figcaption className="mb-2 text-xs font-medium">{label}</figcaption>
+      <figcaption className="mb-2 text-[12px]/[16px] font-medium">{label}</figcaption>
       <audio ref={audioRef} controls preload="metadata" onPlay={onPlay} className="w-full" aria-label={`${label} noise reduction`} data-testid={`audio-${label.toLowerCase()}`} />
     </figure>
   )

@@ -9,7 +9,6 @@ import {
   Download,
   FileImage,
   LoaderCircle,
-  LockKeyhole,
   Plus,
   RotateCw,
   ScanLine,
@@ -19,6 +18,7 @@ import {
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -203,25 +203,19 @@ export function ScanDocumentPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-5 py-10 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Scan &amp; Workflow</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">Scan Document</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Capture or add page photos, arrange them, and export one polished PDF.</p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
-          {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-primary">{activeWorkflow.name}</span>}
-          <span className="flex items-center gap-2"><LockKeyhole className="size-4 text-primary" aria-hidden="true" /> Local processing only</span>
-        </div>
-      </header>
+    <ToolPage eyebrow="Scan & Workflow" title="Scan Document" description="Capture or add page photos, arrange them, and export one polished PDF." className="flex flex-1 flex-col" header={
+      <div className="flex flex-wrap items-center gap-2">
+        {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-[11px] text-primary">{activeWorkflow.name}</span>}
+        <PrivacyNote>Local processing only</PrivacyNote>
+      </div>
+    }>
 
       <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="scan-pages-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
             <div>
-              <h2 id="scan-pages-heading" className="text-sm font-medium">Pages</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{pages.length ? `${pages.length} page${pages.length === 1 ? "" : "s"} ready` : "JPG, PNG, or WebP"}</p>
+              <h2 id="scan-pages-heading" className="text-[13px]/[18px] font-medium">Pages</h2>
+              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{pages.length ? `${pages.length} page${pages.length === 1 ? "" : "s"} ready` : "JPG, PNG, or WebP"}</p>
             </div>
             <div className="flex gap-2">
               <ActionButton tone="secondary" size="md" onClick={() => cameraInputRef.current?.click()}>
@@ -247,8 +241,8 @@ export function ScanDocumentPage() {
                   <ScanLine className="size-6" aria-hidden="true" />
                 </span>
                 <span className="mt-5 text-base font-medium text-foreground">Add your first page</span>
-                <span className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
-                <span className="mt-5 flex items-center gap-2 text-xs font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
+                <span className="mt-2 max-w-xs text-[13px] leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
+                <span className="mt-5 flex items-center gap-2 text-[12px]/[16px] font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
               </button>
             </div>
           ) : (
@@ -259,12 +253,12 @@ export function ScanDocumentPage() {
                     {/* A blob URL is required here because pages are chosen locally at runtime. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={page.previewUrl} alt={`Page ${index + 1}: ${page.file.name}`} className="h-full w-full object-contain transition-transform" style={{ transform: `rotate(${page.rotation}deg) scale(${page.rotation % 180 ? 0.72 : 1})` }} />
-                    <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-medium text-white backdrop-blur">{index + 1}</span>
+                    <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[11px] font-medium text-white backdrop-blur">{index + 1}</span>
                   </div>
                   <div className="p-3">
                     <div className="flex items-center gap-2">
                       <FileImage className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <p className="min-w-0 flex-1 truncate text-xs font-medium">{page.file.name}</p>
+                      <p className="min-w-0 flex-1 truncate text-[12px]/[16px] font-medium">{page.file.name}</p>
                     </div>
                     <div className="mt-3 flex items-center gap-1">
                       <PageAction label="Move up" disabled={index === 0} onClick={() => movePage(index, -1)} icon={ArrowUp} />
@@ -280,12 +274,8 @@ export function ScanDocumentPage() {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <ScanLine className="size-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-5 text-base font-semibold tracking-tight">Finish your scan</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Choose how the pages should look in the final PDF.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<ScanLine aria-hidden="true" />} eyebrow="Output" title="Finish your scan" description="Choose how the pages should look in the final PDF." />
 
           <fieldset className="mt-6">
             <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Page color</legend>
@@ -296,7 +286,7 @@ export function ScanDocumentPage() {
                   type="button"
                   onClick={() => setSelectedColorMode(mode.value)}
                   aria-pressed={colorMode === mode.value}
-                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-xs font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
+                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-[12px]/[16px] font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
                 >
                   {mode.label}
                   {colorMode === mode.value && <Check className="size-3.5 text-primary" aria-hidden="true" />}
@@ -306,7 +296,7 @@ export function ScanDocumentPage() {
           </fieldset>
 
           <div className="my-6 border-t border-border" />
-          <div className="space-y-3 text-xs text-muted-foreground">
+          <div className="space-y-3 text-[12px]/[16px] text-muted-foreground">
             <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
             <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground">{pages.length}</span></p>
           </div>
@@ -320,9 +310,9 @@ export function ScanDocumentPage() {
             {isExporting ? "Creating PDF…" : "Download PDF"}
           </ActionButton>
           {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
-        </aside>
+        </InspectorPanel>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

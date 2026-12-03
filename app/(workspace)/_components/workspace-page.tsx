@@ -111,7 +111,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (["/about", "/technical-blog", "/sponsor", "/donate"].includes(route.path)) return <ContentPage route={route} />
   if (route.path === "/tools/scan-document") return <ScanDocumentPage />
   if (route.path === "/tools/workflow-builder") return <WorkflowBuilderPage />
-  if (route.path === "/tools/gst-invoice") return <GstInvoicePage />
+  if (route.path === "/tools/gst-invoice") return <GstInvoicePage route={route} />
   if (route.path === "/tools/pos-billing") return <PosBillingPage />
   if (route.path === "/tools/gst-filing-prep") return <GstFilingPrepPage />
   if (route.path === "/tools/sign-pdf") return <SignPdfPage route={route} />

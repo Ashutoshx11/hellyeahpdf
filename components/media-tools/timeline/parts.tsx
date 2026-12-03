@@ -36,7 +36,7 @@ export const RulerTicks = React.memo(function RulerTicks({ zoom, from, to }: { z
       style={{ left: timeToPx(tick.time, zoom), top: PLAYHEAD_HEAD }}
     >
       {tick.major && (
-        <span className="absolute top-2.5 left-0 -translate-x-1/2 text-[10px] leading-3 whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>
+        <span className="absolute top-2.5 left-0 -translate-x-1/2 text-[11px] leading-3 whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>
       )}
     </span>
   ))

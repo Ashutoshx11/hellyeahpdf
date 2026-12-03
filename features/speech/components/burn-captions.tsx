@@ -86,7 +86,7 @@ export function BurnCaptions({ file, cues, maxChars, style, onStyle, format, onF
   return (
     <section className="space-y-4 border-t border-border pt-5" aria-labelledby="burn-heading" data-testid="burn-captions">
       <div>
-        <h3 id="burn-heading" className="flex items-center gap-2 text-sm font-medium"><Flame className="size-4 text-primary" aria-hidden="true" /> Burn into the video</h3>
+        <h3 id="burn-heading" className="flex items-center gap-2 text-[13px]/[18px] font-medium"><Flame className="size-4 text-primary" aria-hidden="true" /> Burn into the video</h3>
         <p className="mt-1 text-[11px] leading-4 text-muted-foreground">Draws the captions onto the picture, so they show everywhere, even where subtitle files aren’t supported. The preview shows the style.</p>
       </div>
       <Slider label="Text size" value={Math.round(style.fontSize * 1000) / 10} min={CAPTION_FONT_SIZE.min * 100} max={CAPTION_FONT_SIZE.max * 100} step={0.5} suffix="% of height"

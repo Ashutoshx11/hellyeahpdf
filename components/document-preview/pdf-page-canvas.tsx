@@ -32,12 +32,12 @@ export function PdfPageCanvas({ document, pageNumber, width, zoom = "fit", thumb
 
   return (
     <div className={thumbnail ? "relative flex h-[94px] w-[72px] items-center justify-center" : "relative min-h-40"} data-render-state={status}>
-      {status === "loading" && <span className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-muted-foreground" role={thumbnail ? undefined : "status"}>
+      {status === "loading" && <span className="absolute inset-0 flex items-center justify-center gap-2 text-[12px]/[16px] text-muted-foreground" role={thumbnail ? undefined : "status"}>
         <PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{!thumbnail && `Rendering page ${pageNumber}…`}
       </span>}
       <canvas ref={canvasRef} role="img" aria-label={`PDF page ${pageNumber}`} aria-hidden={status !== "ready"} data-pdf-page={pageNumber}
         className={`mx-auto block bg-white shadow-sm ${status === "ready" ? "opacity-100" : "opacity-0"}`} />
-      {status === "error" && <div role={thumbnail ? undefined : "alert"} className={thumbnail ? "text-muted-foreground" : "max-w-sm p-5 text-center text-xs leading-5 text-foreground"}>
+      {status === "error" && <div role={thumbnail ? undefined : "alert"} className={thumbnail ? "text-muted-foreground" : "max-w-sm p-5 text-center text-[12px] leading-5 text-foreground"}>
         <PiFilePdf className="mx-auto size-5" aria-hidden="true" />{!thumbnail && <p className="mt-2">{error} Use Retry preview above to reopen the document.</p>}
       </div>}
     </div>
