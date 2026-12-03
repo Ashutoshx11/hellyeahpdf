@@ -1,10 +1,10 @@
 import type { FrameId } from "../model/frames"
 
 /** Small line drawings of each frame for the picker; our own generic shapes. */
-export function FrameIcon({ frame }: { frame: FrameId }) {
+export function FrameIcon({ frame, className = "h-6 w-9" }: { frame: FrameId; className?: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinejoin: "round" as const, strokeLinecap: "round" as const }
   return (
-    <svg viewBox="0 0 40 28" className="h-6 w-9" aria-hidden="true">
+    <svg viewBox="0 0 40 28" className={className} aria-hidden="true">
       {frame === "phone" && <><rect x="14" y="2" width="12" height="24" rx="3" {...common} /><rect x="18" y="4" width="4" height="1.4" rx="0.7" fill="currentColor" /></>}
       {frame === "tablet" && <><rect x="10" y="2.5" width="20" height="23" rx="2.5" {...common} /><circle cx="20" cy="4.6" r="0.6" fill="currentColor" /></>}
       {frame === "laptop" && <><rect x="8" y="4" width="24" height="15" rx="1.6" {...common} /><path d="M4 21.5h32l-1.5 2H5.5z" {...common} /></>}

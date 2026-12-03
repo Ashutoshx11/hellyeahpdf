@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, ArrowRight, Check, Clipboard, Download, ImageIcon, LoaderCircle, MonitorSmartphone, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Clipboard, Download, Ellipsis, ImageIcon, LoaderCircle, LockKeyhole, Plus, Trash2, Upload, X } from "lucide-react"
 
-import { labelClass, Note, Segmented, Slider } from "@/components/media-tools/controls"
+import { MenuButton, MenuItem } from "@/components/media-tools/menu"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -20,7 +20,8 @@ import {
   type BackgroundKind, type ExportFormat, type MockupOptions,
 } from "../model/settings"
 import { FrameIcon } from "./frame-icon"
-import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
+import { Choice, choiceClass, More, Section, SliderRow, toolButton } from "./ui"
+import styles from "./device-mockups.module.css"
 
 type Shot = { id: string; file: File; address: string }
 type Decoded = { image: ImageBitmap; size: Size }
@@ -53,19 +54,6 @@ function useBitmaps(entries: { id: string; file: File }[]) {
     return () => { alive = false }
   }, [entries])
   return bitmaps
-}
-
-function useElementWidth<T extends HTMLElement>() {
-  const ref = React.useRef<T>(null)
-  const [width, setWidth] = React.useState(0)
-  React.useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, width] as const
 }
 
 /** The wallpaper's decoded picture once it has loaded (null before, or when no wallpaper is chosen). */
@@ -170,166 +158,194 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
     return next
   })
 
+
+  const frameLabel = FRAMES.find((frame) => frame.id === options.frame)!.label
+  const full = shots.length >= MAX_SHOTS
+  const chooseShots = () => inputRef.current?.click()
+  const clear = () => { setShots([]); setMessage(null); setCopied(false) }
+  const notice = broken.length
+    ? { tone: "error" as const, text: `${broken.map((shot) => `“${shot.file.name}”`).join(", ")} couldn’t be opened. Remove ${broken.length === 1 ? "it" : "them"} or try another file.` }
+    : message
+  const copyLabel = copied ? "Copied as PNG" : "Copy to clipboard"
+  const transparent = options.background === "transparent" || (options.background === "image" && !background)
+
   return (
-    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Screenshots never leave this device">
-      <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="placeholder-panel h-fit min-w-0 overflow-hidden rounded-3xl @4xl:sticky @4xl:top-6" aria-labelledby="mockup-heading" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (shots.length < MAX_SHOTS) add(event.dataTransfer.files) }}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <div className="min-w-0">
-              <h2 id="mockup-heading" className="text-[13px]/[18px] font-medium">Your mockup</h2>
-              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{shots.length ? `${shots.length} of ${MAX_SHOTS} screenshots · ${base.label} · ${FRAMES.find((frame) => frame.id === options.frame)!.label}` : "Drop, paste or choose 1 to 3 screenshots."}</p>
-            </div>
-            {shots.length > 0 && (
-              <div className="flex gap-2">
-                <ActionButton tone="secondary" size="md" onClick={() => { setShots([]); setMessage(null) }} aria-label="Remove all screenshots"><X className="size-4" aria-hidden="true" /> Clear</ActionButton>
-                <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={shots.length >= MAX_SHOTS}><Upload className="size-4" aria-hidden="true" /> Add</ActionButton>
-              </div>
-            )}
-          </div>
-          <input ref={inputRef} className="sr-only" type="file" accept={ACCEPT} multiple aria-label="Choose screenshots" tabIndex={-1} onChange={(event) => { add(event.target.files); event.target.value = "" }} />
+    <div className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden")} data-testid="device-mockups"
+      onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
+      onDrop={(event) => { event.preventDefault(); if (!full) add(event.dataTransfer.files) }}>
+      <input ref={inputRef} className="sr-only" type="file" accept={ACCEPT} multiple aria-label="Choose screenshots" tabIndex={-1} onChange={(event) => { add(event.target.files); event.target.value = "" }} />
+      <input ref={backgroundRef} className="sr-only" type="file" accept={ACCEPT} aria-label="Choose a background image" tabIndex={-1} onChange={(event) => {
+        const file = imageFiles(event.target.files)[0]
+        if (file) { setBackgroundFile(file); set({ background: "image" }) }
+        event.target.value = ""
+      }} />
 
-          <div className="p-3 sm:p-5">
-            {!shots.length ? (
-              <EmptyDrop onChoose={() => inputRef.current?.click()} onFiles={add} />
-            ) : (
-              <div className="space-y-4">
-                <Preview input={input} transparent={options.background === "transparent" || (options.background === "image" && !background)} ratio={base.width / base.height} waiting={ready.length < shots.length - broken.length} />
-                <ShotTray
-                  shots={shots}
-                  bitmaps={bitmaps}
-                  browser={isBrowser(options.frame)}
-                  onAddress={(id, address) => setShots((list) => list.map((shot) => (shot.id === id ? { ...shot, address } : shot)))}
-                  onMove={move}
-                  onRemove={(id) => setShots((list) => list.filter((shot) => shot.id !== id))}
-                  onAdd={() => inputRef.current?.click()}
-                />
-              </div>
+      {/* One row. The app's floating buttons sit over the top right corner, so the actions keep clear of them. */}
+      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border px-4 py-1.5">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
+          <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="mockup-summary">
+            {shots.length ? `${shots.length} of ${MAX_SHOTS} screenshots · ${base.label} · ${frameLabel}` : "Screenshots never leave this device"}
+          </span>
+        </div>
+        <div className="-mr-2 flex shrink-0 items-center gap-0.5 md:mr-[180px]" role="toolbar" aria-label="Mockup">
+          {/* Side by side: the actions as buttons. Stacked: in the More menu, to keep one row. */}
+          <span className="hidden items-center gap-0.5 @4xl:flex">
+            <button type="button" className={toolButton} onClick={chooseShots} disabled={full} title={full ? `Up to ${MAX_SHOTS} screenshots` : "Add screenshots"} aria-label="Add screenshots"><Upload className="size-3.5" aria-hidden="true" /><span aria-hidden="true">Add</span></button>
+            <button type="button" className={toolButton} onClick={clear} disabled={!shots.length} title="Remove all screenshots" aria-label="Remove all screenshots"><Trash2 className="size-3.5" aria-hidden="true" /></button>
+            <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+            <button type="button" className={toolButton} onClick={() => void copy()} disabled={!ready.length || busy !== null} title={copyLabel} aria-label={copyLabel}>
+              {busy === "copy" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : copied ? <Check className="size-3.5" aria-hidden="true" /> : <Clipboard className="size-3.5" aria-hidden="true" />}
+              <span className="hidden @6xl:inline" aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
+            </button>
+          </span>
+          <MenuButton className="@4xl:hidden" buttonClassName={toolButton} label="More" menuLabel="Mockup" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+            {(close) => (
+              <>
+                <MenuItem icon={<Upload />} label="Add screenshots" hint={`${shots.length} of ${MAX_SHOTS}`} disabled={full} onSelect={() => { close(); chooseShots() }} />
+                <MenuItem icon={copied ? <Check /> : <Clipboard />} label={copyLabel} disabled={!ready.length || busy !== null} onSelect={() => { close(); void copy() }} />
+                <MenuItem icon={<Trash2 />} label="Remove all screenshots" disabled={!shots.length} onSelect={() => { close(); clear() }} />
+              </>
             )}
-          </div>
-        </section>
+          </MenuButton>
+          <ActionButton size="sm" className="ml-1.5" contentClassName="h-11 @4xl:h-8" onClick={() => void download()} disabled={!ready.length || busy !== null}>
+            {busy === "download" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />} Download {{ png: "PNG", jpeg: "JPG", webp: "WebP" }[options.format]}
+          </ActionButton>
+        </div>
+      </header>
 
-        <InspectorPanel aria-label="Mockup settings">
-          <InspectorHeader icon={<MonitorSmartphone aria-hidden="true" />} eyebrow="Settings" title="Mockup" />
-          <div className="mt-5 space-y-5">
-            <fieldset>
-              <legend className={labelClass}>Frame</legend>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {FRAMES.map((frame) => (
-                  <button key={frame.id} type="button" aria-pressed={options.frame === frame.id} title={frame.hint} onClick={() => set({ frame: frame.id })}
-                    className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-[11px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      options.frame === frame.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>
-                    <FrameIcon frame={frame.id} />
-                    <span className="text-center">{frame.label}</span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            {!followsShot(options.frame) && (
-              <Segmented label="Finish" value={options.finish} options={[{ value: "graphite", label: "Graphite" }, { value: "silver", label: "Silver" }]} onChange={(finish) => set({ finish })} />
-            )}
+      {notice && (
+        <div className={cn("flex shrink-0 items-start gap-2 border-b px-4 py-2 text-[11px]", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>
+          <span className="min-w-0 flex-1">{notice.text}</span>
+          {message && <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:my-0 @4xl:size-5" onClick={() => setMessage(null)}><X className="size-3" aria-hidden="true" /></button>}
+        </div>
+      )}
 
-            <BackgroundControls
-              options={options}
-              set={set}
-              hasImage={Boolean(background)}
-              imageName={backgroundFile?.name}
-              onChooseImage={() => backgroundRef.current?.click()}
-              onClearImage={() => setBackgroundFile(null)}
+      <div className="grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @6xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* Stacked, the stage is as tall as the mockup needs at this width (up to 60% of the screen). */}
+        <div style={{ "--dm-ratio": base.width / base.height } as React.CSSProperties}
+          className={cn(styles.stage, "relative min-w-0 @4xl:h-auto @4xl:min-h-0", shots.length ? "h-[min(60svh,calc((100cqw_-_24px)/var(--dm-ratio)_+_24px))]" : "h-[min(60svh,400px)] min-h-[300px]")}>
+          {!shots.length
+            ? <EmptyDrop onChoose={chooseShots} />
+            : <Preview input={input} transparent={transparent} ratio={base.width / base.height} waiting={ready.length < shots.length - broken.length} />}
+        </div>
+
+        <aside className="min-h-0 border-t border-border bg-card/40 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l" aria-label="Mockup settings">
+          <Section title="Screenshots" action={<span className="text-[11px] text-muted-foreground tabular-nums">{shots.length} of {MAX_SHOTS}</span>}>
+            <ShotList
+              shots={shots}
+              bitmaps={bitmaps}
+              browser={isBrowser(options.frame)}
+              onAddress={(id, address) => setShots((list) => list.map((shot) => (shot.id === id ? { ...shot, address } : shot)))}
+              onMove={move}
+              onRemove={(id) => setShots((list) => list.filter((shot) => shot.id !== id))}
+              onAdd={chooseShots}
             />
-            <input ref={backgroundRef} className="sr-only" type="file" accept={ACCEPT} aria-label="Choose a background image" tabIndex={-1} onChange={(event) => {
-              const file = imageFiles(event.target.files)[0]
-              if (file) { setBackgroundFile(file); set({ background: "image" }) }
-              event.target.value = ""
-            }} />
+          </Section>
 
-            <div className="space-y-4 border-t border-border pt-5">
-              <Segmented label="Canvas" value={options.shape} options={(Object.keys(CANVAS_SHAPES) as CanvasShape[]).map((value) => ({ value, label: CANVAS_SHAPES[value].label }))} onChange={(shape) => set({ shape })} />
-              <Slider label="Padding" value={options.padding} min={0} max={30} step={0.5} suffix="%" onChange={(padding) => set({ padding })} />
-              {shots.length > 1 && <Slider label="Spacing" value={options.gap} min={0} max={15} step={0.5} suffix="%" onChange={(gap) => set({ gap })} />}
-              {followsShot(options.frame) && <Slider label="Corner radius" value={options.radius} min={0} max={8} step={0.25} suffix="%" onChange={(radius) => set({ radius })} />}
-              <Slider label="Shadow" value={options.shadow} min={0} max={100} onChange={(shadow) => set({ shadow })} />
+          <Section title="Frame">
+            <div className="grid grid-cols-2 gap-1 @xl:grid-cols-4 @4xl:grid-cols-2" role="group" aria-label="Frame">
+              {FRAMES.map((frame) => (
+                <button key={frame.id} type="button" aria-pressed={options.frame === frame.id} title={frame.hint} onClick={() => set({ frame: frame.id })} className={cn(choiceClass(options.frame === frame.id), "justify-start px-2")}>
+                  <FrameIcon frame={frame.id} className="h-4 w-6 shrink-0" />
+                  <span className="truncate">{frame.label}</span>
+                </button>
+              ))}
             </div>
+            {!followsShot(options.frame) && (
+              <Choice label="Finish" value={options.finish} options={[{ value: "graphite", label: "Graphite" }, { value: "silver", label: "Silver" }]} onChange={(finish) => set({ finish })} />
+            )}
+          </Section>
 
-            <div className="space-y-4 border-t border-border pt-5">
-              <fieldset>
-                <legend className={labelClass}>Angle</legend>
-                <div className="mt-2 grid grid-cols-5 gap-1.5">
-                  {TILT_PRESETS.map((preset) => {
-                    const active = preset.tilt.x === options.tilt.x && preset.tilt.y === options.tilt.y && preset.tilt.z === options.tilt.z
-                    return (
-                      <button key={preset.id} type="button" aria-pressed={active} title={preset.label} aria-label={preset.label} onClick={() => set({ tilt: preset.tilt })}
-                        className={cn("flex h-11 items-center justify-center rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>
-                        <TiltGlyph tilt={preset.tilt} />
-                      </button>
-                    )
-                  })}
-                </div>
-              </fieldset>
-              <Slider label="Tilt back" value={options.tilt.x} min={TILT_LIMITS.x[0]} max={TILT_LIMITS.x[1]} suffix="°" onChange={(x) => setTilt({ x })} />
-              <Slider label="Turn" value={options.tilt.y} min={TILT_LIMITS.y[0]} max={TILT_LIMITS.y[1]} suffix="°" onChange={(y) => setTilt({ y })} />
-              <Slider label="Rotate" value={options.tilt.z} min={TILT_LIMITS.z[0]} max={TILT_LIMITS.z[1]} suffix="°" onChange={(z) => setTilt({ z })} />
-              {shots.length > 1 && <Segmented label="Arrange" value={options.arrangement} options={[{ value: "row", label: "Row" }, { value: "fan", label: "Fan inward" }]} onChange={(arrangement) => set({ arrangement })} />}
-            </div>
+          <Section title="Background">
+            <BackgroundControls options={options} set={set} hasImage={Boolean(background)} imageName={backgroundFile?.name}
+              onChooseImage={() => backgroundRef.current?.click()} onClearImage={() => setBackgroundFile(null)} />
+          </Section>
 
-            <div className="space-y-4 border-t border-border pt-5">
-              <Segmented label="Save as" value={options.format} options={[{ value: "png", label: "PNG" }, { value: "jpeg", label: "JPG" }, { value: "webp", label: "WebP" }]} onChange={(format) => set({ format })} />
-              {options.format !== "png" && <Slider label="Quality" value={options.quality} min={50} max={100} suffix="%" onChange={(quality) => set({ quality })} />}
-              <Segmented label="Scale" value={String(options.scale) as "1" | "2" | "3"} options={[{ value: "1", label: "1x" }, { value: "2", label: "2x" }, { value: "3", label: "3x" }]} onChange={(scale) => set({ scale: Number(scale) as 1 | 2 | 3 })} />
-              <Note>
-                <span className="text-foreground" data-testid="mockup-size">{output.width} × {output.height} px</span>{" "}
-                {options.format === "jpeg" && options.background === "transparent" ? "JPG can’t be see-through, so the background is white." : options.format === "png" ? "PNG keeps every pixel sharp." : ""}
-              </Note>
-              <div className="space-y-2">
-                <ActionButton onClick={() => void download()} disabled={!ready.length || busy !== null} className="w-full">
-                  {busy === "download" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Download {{ png: "PNG", jpeg: "JPG", webp: "WebP" }[options.format]}
-                </ActionButton>
-                <ActionButton tone="secondary" onClick={() => void copy()} disabled={!ready.length || busy !== null} className="w-full">
-                  {busy === "copy" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : copied ? <Check className="size-4" aria-hidden="true" /> : <Clipboard className="size-4" aria-hidden="true" />} {copied ? "Copied as PNG" : "Copy to clipboard"}
-                </ActionButton>
-              </div>
-              {!shots.length && <p className="text-[11px] leading-5 text-muted-foreground">Add a screenshot to start. You can also paste one with Ctrl+V.</p>}
-              {broken.length > 0 && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{broken.map((shot) => `“${shot.file.name}”`).join(", ")} couldn’t be opened. Remove {broken.length === 1 ? "it" : "them"} or try another file.</p>}
-              {message && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", message.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
-              <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
-                <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                Everything happens in this browser tab. Nothing is uploaded.
-              </div>
+          <Section title="Layout">
+            <Choice label="Canvas" value={options.shape} options={(Object.keys(CANVAS_SHAPES) as CanvasShape[]).map((value) => ({ value, label: CANVAS_SHAPES[value].label }))} onChange={(shape) => set({ shape })} />
+            <SliderRow label="Padding" value={options.padding} min={0} max={30} step={0.5} suffix="%" onChange={(padding) => set({ padding })} />
+            {shots.length > 1 && <SliderRow label="Spacing" value={options.gap} min={0} max={15} step={0.5} suffix="%" onChange={(gap) => set({ gap })} />}
+            {shots.length > 1 && <Choice label="Arrange" value={options.arrangement} options={[{ value: "row", label: "Row" }, { value: "fan", label: "Fan inward" }]} onChange={(arrangement) => set({ arrangement })} />}
+            <SliderRow label="Shadow" value={options.shadow} min={0} max={100} onChange={(shadow) => set({ shadow })} />
+            {followsShot(options.frame) && (
+              <More id="layout">
+                <SliderRow label="Corner radius" value={options.radius} min={0} max={8} step={0.25} suffix="%" onChange={(radius) => set({ radius })} />
+              </More>
+            )}
+          </Section>
+
+          <Section title="Angle">
+            <div className="grid grid-cols-5 gap-1" role="group" aria-label="Angle">
+              {TILT_PRESETS.map((preset) => {
+                const active = preset.tilt.x === options.tilt.x && preset.tilt.y === options.tilt.y && preset.tilt.z === options.tilt.z
+                return (
+                  <button key={preset.id} type="button" aria-pressed={active} title={preset.label} aria-label={preset.label} onClick={() => set({ tilt: preset.tilt })} className={choiceClass(active)}>
+                    <TiltGlyph tilt={preset.tilt} />
+                  </button>
+                )
+              })}
             </div>
-          </div>
-        </InspectorPanel>
+            <More id="angle" label="Fine-tune">
+              <SliderRow label="Tilt back" value={options.tilt.x} min={TILT_LIMITS.x[0]} max={TILT_LIMITS.x[1]} suffix="°" onChange={(x) => setTilt({ x })} />
+              <SliderRow label="Turn" value={options.tilt.y} min={TILT_LIMITS.y[0]} max={TILT_LIMITS.y[1]} suffix="°" onChange={(y) => setTilt({ y })} />
+              <SliderRow label="Rotate" value={options.tilt.z} min={TILT_LIMITS.z[0]} max={TILT_LIMITS.z[1]} suffix="°" onChange={(z) => setTilt({ z })} />
+            </More>
+          </Section>
+
+          <Section title="Export">
+            <Choice label="Format" value={options.format} options={[{ value: "png", label: "PNG" }, { value: "jpeg", label: "JPG" }, { value: "webp", label: "WebP" }]} onChange={(format) => set({ format })} />
+            <Choice label="Scale" value={String(options.scale) as "1" | "2" | "3"} options={[{ value: "1", label: "1x" }, { value: "2", label: "2x" }, { value: "3", label: "3x" }]} onChange={(scale) => set({ scale: Number(scale) as 1 | 2 | 3 })} />
+            {options.format !== "png" && <SliderRow label="Quality" value={options.quality} min={50} max={100} suffix="%" onChange={(quality) => set({ quality })} />}
+            <p className="text-[11px] leading-4 text-muted-foreground">
+              <span className="text-foreground tabular-nums" data-testid="mockup-size">{output.width} × {output.height} px</span>
+              {options.format === "jpeg" && options.background === "transparent" ? " · JPG can’t be see-through, so the background is white." : options.format === "png" ? " · PNG keeps every pixel sharp." : ""}
+            </p>
+            <p className="flex items-start gap-1.5 text-[11px] leading-4 text-muted-foreground">
+              <LockKeyhole className="mt-px size-3 shrink-0" aria-hidden="true" /> Everything happens in this tab. Nothing is uploaded.
+            </p>
+          </Section>
+        </aside>
       </div>
-    </ToolPage>
+    </div>
   )
 }
 
 /* ------------------------------------------------------------------ parts */
 
-function EmptyDrop({ onChoose, onFiles }: { onChoose: () => void; onFiles: (files: FileList) => void }) {
-  const [dragging, setDragging] = React.useState(false)
+function EmptyDrop({ onChoose }: { onChoose: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onChoose}
-      onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
-      onDragOver={(event) => event.preventDefault()}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setDragging(false); onFiles(event.dataTransfer.files) }}
-      className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[400px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
-    >
-      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
-      <span className="mt-5 text-base font-medium text-foreground">Drop screenshots here</span>
-      <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or paste one with Ctrl+V, or choose up to {MAX_SHOTS} from this device. Then pick a frame and a background.</span>
-      <ActionLabel className="mt-5">Choose screenshots</ActionLabel>
-    </button>
+    <div className="absolute inset-3 flex items-center justify-center @4xl:inset-6">
+      <button type="button" onClick={onChoose}
+        className="group flex size-full max-h-[440px] max-w-[640px] flex-col items-center justify-center rounded-2xl border border-dashed border-foreground/15 bg-background/40 px-6 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-foreground/[0.05] text-muted-foreground group-hover:text-foreground"><ImageIcon className="size-5" aria-hidden="true" /></span>
+        <span className="mt-4 text-[13px] font-semibold text-foreground">Drop screenshots here</span>
+        <span className="mt-1 max-w-xs text-[12px] leading-5 text-muted-foreground">Paste one with Ctrl+V, or choose up to {MAX_SHOTS} from this device.</span>
+        <ActionLabel className="mt-4">Choose screenshots</ActionLabel>
+      </button>
+    </div>
   )
 }
 
-/** The mockup drawn at the size it's shown (times the screen's pixel density), redrawn when anything changes. */
+function useElementSize<T extends HTMLElement>() {
+  const ref = React.useRef<T>(null)
+  const [size, setSize] = React.useState({ width: 0, height: 0 })
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, size] as const
+}
+
+/** The mockup drawn at the size it's shown (times the screen's pixel density), as large as the stage allows. */
 function Preview({ input, transparent, ratio, waiting }: { input: Parameters<typeof renderMockup>[1]; transparent: boolean; ratio: number; waiting: boolean }) {
-  const [boxRef, boxWidth] = useElementWidth<HTMLDivElement>()
+  const [boxRef, box] = useElementSize<HTMLDivElement>()
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
-  const width = Math.max(1, Math.min(boxWidth, 620 * ratio))
-  const height = width / ratio
+  const width = Math.max(1, Math.floor(Math.min(box.width, box.height * ratio)))
+  const height = Math.max(1, Math.floor(width / ratio))
   React.useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || width < 2) return
@@ -342,9 +358,11 @@ function Preview({ input, transparent, ratio, waiting }: { input: Parameters<typ
     return () => cancelAnimationFrame(frame)
   }, [input, width, height])
   return (
-    <div ref={boxRef} className={cn("relative flex justify-center overflow-hidden rounded-2xl border border-border", transparent ? "bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-[length:16px_16px]" : "bg-background/30")}>
-      <canvas ref={canvasRef} data-testid="mockup-preview" role="img" aria-label="Mockup preview" style={{ width, height }} className="block max-w-full" />
-      {waiting && <span className="absolute inset-0 flex items-center justify-center text-[12px]/[16px] text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" /> Opening screenshots…</span>}
+    <div ref={boxRef} className="absolute inset-3 flex items-center justify-center @4xl:inset-6">
+      <div className={cn("relative overflow-hidden rounded-md", styles.canvas, transparent && styles.checker)} style={{ width, height }}>
+        <canvas ref={canvasRef} data-testid="mockup-preview" role="img" aria-label="Mockup preview" style={{ width, height }} className="block" />
+        {waiting && <span className="absolute inset-0 flex items-center justify-center bg-background/40 text-[12px] text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" /> Opening screenshots…</span>}
+      </div>
     </div>
   )
 }
@@ -360,10 +378,10 @@ function Thumb({ image }: { image?: ImageBitmap }) {
     const ctx = canvas.getContext("2d")!
     ctx.drawImage(image, (96 - image.width * scale) / 2, 0, image.width * scale, image.height * scale)
   }, [image])
-  return <canvas ref={ref} aria-hidden="true" className="h-11 w-16 shrink-0 rounded-lg border border-border bg-muted object-cover" />
+  return <canvas ref={ref} aria-hidden="true" className="h-8 w-12 shrink-0 rounded-md bg-muted shadow-[0_0_0_1px_var(--border)]" />
 }
 
-function ShotTray({ shots, bitmaps, browser, onAddress, onMove, onRemove, onAdd }: {
+function ShotList({ shots, bitmaps, browser, onAddress, onMove, onRemove, onAdd }: {
   shots: Shot[]
   bitmaps: Map<string, Decoded | "failed">
   browser: boolean
@@ -372,42 +390,48 @@ function ShotTray({ shots, bitmaps, browser, onAddress, onMove, onRemove, onAdd 
   onRemove: (id: string) => void
   onAdd: () => void
 }) {
-  const small = "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
+  const icon = cn(toolButton, "px-0")
   return (
-    <div>
-      <h3 className={labelClass}>Screenshots, left to right</h3>
-      <ol className="mt-2 space-y-2" aria-label="Screenshots">
-        {shots.map((shot, index) => {
-          const decoded = bitmaps.get(shot.id)
-          return (
-            <li key={shot.id} data-shot={shot.file.name} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:flex-nowrap sm:gap-3">
-              <Thumb image={decoded && decoded !== "failed" ? decoded.image : undefined} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px]/[18px] font-medium">{shot.file.name}</span>
-                {browser ? (
+    <div className="space-y-1">
+      {shots.length > 0 && (
+        <ol className="space-y-1" aria-label="Screenshots, left to right">
+          {shots.map((shot, index) => {
+            const decoded = bitmaps.get(shot.id)
+            return (
+              <li key={shot.id} data-shot={shot.file.name} className="rounded-lg bg-foreground/[0.04] p-2">
+                <div className="flex items-center gap-2">
+                  <Thumb image={decoded && decoded !== "failed" ? decoded.image : undefined} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-medium" title={shot.file.name}>{shot.file.name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground tabular-nums">{decoded && decoded !== "failed" ? `${decoded.size.width} × ${decoded.size.height} px` : decoded === "failed" ? "Couldn’t be opened" : "Opening…"}</span>
+                  </span>
+                  {shots.length > 1 && (
+                    <>
+                      <button type="button" className={icon} disabled={index === 0} onClick={() => onMove(index, -1)} aria-label={`Move ${shot.file.name} left`} title="Move left"><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
+                      <button type="button" className={icon} disabled={index === shots.length - 1} onClick={() => onMove(index, 1)} aria-label={`Move ${shot.file.name} right`} title="Move right"><ArrowRight className="size-3.5" aria-hidden="true" /></button>
+                    </>
+                  )}
+                  <button type="button" className={cn(icon, "hover:bg-destructive/10 hover:text-destructive")} onClick={() => onRemove(shot.id)} aria-label={`Remove ${shot.file.name}`} title="Remove"><X className="size-3.5" aria-hidden="true" /></button>
+                </div>
+                {browser && (
                   <input
                     value={shot.address}
                     placeholder={DEFAULT_ADDRESS}
                     onChange={(event) => onAddress(shot.id, cleanAddress(event.target.value))}
                     aria-label={`Address bar text for ${shot.file.name}`}
-                    className="mt-1 h-7 w-full rounded-lg border border-border bg-background/40 px-2 font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary"
+                    title="Address bar text"
+                    className="mt-2 h-11 w-full rounded-md border border-border bg-background/60 px-2 font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40 @4xl:h-8"
                   />
-                ) : (
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{decoded && decoded !== "failed" ? `${decoded.size.width} × ${decoded.size.height} px` : decoded === "failed" ? "Couldn’t be opened" : "Opening…"}</span>
                 )}
-              </span>
-              <span className="flex">
-                <button type="button" className={small} disabled={index === 0} onClick={() => onMove(index, -1)} aria-label={`Move ${shot.file.name} left`} title="Move left"><ArrowLeft className="size-3.5" aria-hidden="true" /></button>
-                <button type="button" className={small} disabled={index === shots.length - 1} onClick={() => onMove(index, 1)} aria-label={`Move ${shot.file.name} right`} title="Move right"><ArrowRight className="size-3.5" aria-hidden="true" /></button>
-                <button type="button" className={cn(small, "hover:bg-destructive/10 hover:text-destructive")} onClick={() => onRemove(shot.id)} aria-label={`Remove ${shot.file.name}`} title="Remove"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-              </span>
-            </li>
-          )
-        })}
-      </ol>
+              </li>
+            )
+          })}
+        </ol>
+      )}
       {shots.length < MAX_SHOTS && (
-        <button type="button" onClick={onAdd} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <Plus className="size-3.5" aria-hidden="true" /> Add a screenshot to show {shots.length + 1} side by side
+        <button type="button" onClick={onAdd} title={shots.length ? `Show ${shots.length + 1} side by side` : `Up to ${MAX_SHOTS}, shown side by side`}
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-foreground/15 text-[11px] font-medium whitespace-nowrap text-muted-foreground outline-none hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
+          <Plus className="size-3.5" aria-hidden="true" /> {shots.length ? "Add a screenshot" : "Choose screenshots"}
         </button>
       )}
     </div>
@@ -422,51 +446,58 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
   onChooseImage: () => void
   onClearImage: () => void
 }) {
-  const kinds: { value: BackgroundKind; label: string }[] = [{ value: "wallpaper", label: "Wallpaper" }, { value: "gradient", label: "Gradient" }, { value: "solid", label: "Solid" }, { value: "image", label: "Image" }, { value: "transparent", label: "None" }]
+  // "None" (see-through) is the first colour, so the four kinds fit one row without wrapping.
+  const kinds: { value: BackgroundKind; label: string }[] = [{ value: "wallpaper", label: "Wallpaper" }, { value: "gradient", label: "Gradient" }, { value: "solid", label: "Colour" }, { value: "image", label: "Image" }]
+  const kind = options.background === "transparent" ? "solid" : options.background
+  const swatch = (active: boolean) => cn("size-8 shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring @4xl:size-6", active ? "ring-2 ring-foreground/70" : "shadow-[0_0_0_1px_rgb(0_0_0/0.12)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.15)]")
   return (
-    <div className="space-y-3 border-t border-border pt-5">
-      <Segmented label="Background" value={options.background} options={kinds} columns={3} onChange={(background) => { set({ background }); if (background === "image" && !hasImage) onChooseImage() }} />
+    <>
+      <Choice label="Background" hideLabel value={kind} options={kinds} onChange={(background) => { set({ background }); if (background === "image" && !hasImage) onChooseImage() }} />
       {options.background === "wallpaper" && <WallpaperPicker value={options.wallpaper} onChange={(id) => set({ wallpaper: id })} />}
       {options.background === "gradient" && (
         <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Gradients">
           {GRADIENTS.map((gradient) => (
             <button key={gradient.id} type="button" aria-pressed={options.gradient === gradient.id} aria-label={gradient.label} title={gradient.label} onClick={() => set({ gradient: gradient.id })}
-              className={cn("aspect-square rounded-xl outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring", options.gradient === gradient.id ? "ring-2 ring-primary" : "ring-1 ring-black/10 dark:ring-white/10")}
+              className={cn("aspect-[16/10] rounded-md outline-none ring-offset-2 ring-offset-card transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring", options.gradient === gradient.id ? "ring-2 ring-foreground/80" : "shadow-[0_0_0_1px_rgb(0_0_0/0.1)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.1)]")}
               style={{ background: `linear-gradient(${gradient.angle}deg, ${gradient.stops.join(", ")})` }} />
           ))}
         </div>
       )}
-      {options.background === "solid" && (
-        <div className="flex items-center gap-1.5">
+      {(options.background === "solid" || options.background === "transparent") && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={options.background === "transparent"} aria-label="None" title="No background: see-through in PNG and WebP" onClick={() => set({ background: "transparent" })}
+            className={cn(swatch(options.background === "transparent"), styles.checker, "bg-background")} />
           {SWATCHES.map((color) => (
-            <button key={color} type="button" aria-pressed={options.solid === color} aria-label={`Colour ${color}`} onClick={() => set({ solid: color })}
-              className={cn("size-8 rounded-lg outline-none ring-offset-2 ring-offset-card focus-visible:ring-2 focus-visible:ring-ring", options.solid === color ? "ring-2 ring-primary" : "ring-1 ring-black/10 dark:ring-white/15")} style={{ background: color }} />
+            <button key={color} type="button" aria-pressed={options.background === "solid" && options.solid === color} aria-label={`Colour ${color}`} title={color} onClick={() => set({ background: "solid", solid: color })}
+              className={swatch(options.background === "solid" && options.solid === color)} style={{ background: color }} />
           ))}
-          <label className="relative ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background/30 px-2" title="Pick any colour">
-            <input type="color" value={options.solid} onChange={(event) => set({ solid: event.target.value })} aria-label="Background colour" className="size-5 cursor-pointer rounded border-0 bg-transparent p-0" />
-            <span className="font-mono text-[11px] text-muted-foreground uppercase">{options.solid}</span>
+          <label className={cn(swatch(false), "relative flex cursor-pointer items-center justify-center overflow-hidden border border-dashed border-foreground/30 text-[11px] text-muted-foreground shadow-none dark:shadow-none")} title="Pick any colour">
+            <span aria-hidden="true">+</span>
+            <input type="color" value={options.solid} onChange={(event) => set({ background: "solid", solid: event.target.value })} aria-label="Background colour" className="absolute inset-0 cursor-pointer opacity-0" />
           </label>
         </div>
       )}
-      {options.background === "image" && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <ActionButton tone="secondary" size="md" onClick={onChooseImage} className="min-w-0 flex-1"><ImageIcon className="size-4 shrink-0" aria-hidden="true" /> <span className="truncate">{imageName ?? "Choose an image"}</span></ActionButton>
-            {hasImage && <button type="button" onClick={onClearImage} aria-label="Remove background image" className="flex size-9 items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-destructive"><X className="size-4" aria-hidden="true" /></button>}
-          </div>
-          {hasImage && <Slider label="Blur" value={options.imageBlur} min={0} max={6} step={0.25} suffix="%" onChange={(imageBlur) => set({ imageBlur })} />}
-        </div>
-      )}
       {options.background === "transparent" && <p className="text-[11px] leading-4 text-muted-foreground">See-through in PNG and WebP; the shadow stays.</p>}
-    </div>
+      {options.background === "image" && (
+        <>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={onChooseImage} className={cn(choiceClass(false), "min-w-0 flex-1 justify-start px-2.5")}>
+              <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{imageName ?? "Choose an image"}</span>
+            </button>
+            {hasImage && <button type="button" onClick={onClearImage} aria-label="Remove background image" title="Remove background image" className={cn(toolButton, "px-0 hover:text-destructive")}><X className="size-3.5" aria-hidden="true" /></button>}
+          </div>
+          {hasImage && <SliderRow label="Blur" value={options.imageBlur} min={0} max={6} step={0.25} suffix="%" onChange={(imageBlur) => set({ imageBlur })} />}
+        </>
+      )}
+    </>
   )
 }
 
 /** A tiny tilted rectangle for each angle preset, drawn with the same CSS transform idea. */
 function TiltGlyph({ tilt }: { tilt: Tilt }) {
   return (
-    <span className="block size-6 [perspective:60px]" aria-hidden="true">
-      <span className="block size-full rounded-[4px] border-[1.5px] border-current bg-current/10" style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotateZ(${tilt.z}deg) scale(0.8)` }} />
+    <span className="block size-5 [perspective:60px]" aria-hidden="true">
+      <span className="block size-full rounded-[3px] border-[1.5px] border-current bg-current/10" style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotateZ(${tilt.z}deg) scale(0.8)` }} />
     </span>
   )
 }

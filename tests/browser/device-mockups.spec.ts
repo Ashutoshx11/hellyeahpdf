@@ -139,6 +139,8 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
   await page.getByRole("button", { name: "Browser (dark)" }).click()
   await page.getByLabel("Address bar text for pasted.png").fill("https://app.example.dev/insights")
   await expect(page.getByLabel("Address bar text for pasted.png")).toHaveValue("app.example.dev/insights")
+  // "None" (see-through) is the first colour.
+  await page.getByRole("button", { name: "Colour", exact: true }).click()
   await page.getByRole("button", { name: "None", exact: true }).click()
   await page.getByRole("button", { name: "1x", exact: true }).click()
   await page.getByRole("button", { name: "4:3", exact: true }).click()
