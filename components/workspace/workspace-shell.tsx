@@ -50,6 +50,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const latestWidthRef = React.useRef(SIDEBAR_DEFAULT)
   const controlsRef = React.useRef<HTMLDivElement>(null)
   const [controlsWidth, setControlsWidth] = React.useState<number>()
+  const [scrolled, setScrolled] = React.useState(false)
 
   // The corner tab is cut to fit the top-right buttons, which change from page to page (tools add a star).
   React.useEffect(() => {
@@ -253,9 +254,18 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <CornerDecorator isOpen={railVisible} controlsWidth={controlsWidth} />
+          {/* Once the page scrolls, content fades into the surface just under the top-right tab instead of sliding
+              beneath it and looking clipped. A painted strip, not a mask, so overlays inside the page are never cut. */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-3.5 right-0 z-30 hidden h-14 transition-opacity duration-200 dock:block ${scrolled && railVisible ? "opacity-100" : "opacity-0"}`}
+            style={{ width: (controlsWidth ?? 58) + 200, background: "linear-gradient(to bottom, var(--chat-background) 50%, transparent)", maskImage: "linear-gradient(to right, transparent, #000 120px)", WebkitMaskImage: "linear-gradient(to right, transparent, #000 120px)" }}
+          />
 
           {/* When the floating button sits over this corner, push the page down to clear it. */}
-          <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}>
+          <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}
+            onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+          >
             {children}
           </div>
         </main>
