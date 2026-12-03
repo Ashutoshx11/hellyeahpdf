@@ -24,6 +24,8 @@ type ToolCardProps = {
   action?: React.ReactNode
   /** Picks the art for cards whose name isn't a registry tool, such as workflow templates. */
   studio?: StudioId
+  /** A bigger card with room beside the text for the picture, for studios with only one or two tools. */
+  featured?: boolean
 }
 
 export function PlannedTag() {
@@ -31,10 +33,11 @@ export function PlannedTag() {
 }
 
 /**
- * The one card every tool list uses (Home, studios, category pages, Starred): icon, name and description,
- * with the tool's illustration faded into the top-right corner.
+ * The one card every tool list uses (Home, studios, category pages, Starred): icon, name and description, with the
+ * tool's illustration as a small picture in the top-right corner. The picture stays above the title, and titles start
+ * at the same height in every card, so a row of cards lines up whatever the description length.
  */
-export function ToolCard({ name, description, icon, href, planned = false, action, studio }: ToolCardProps) {
+export function ToolCard({ name, description, icon, href, planned = false, action, studio, featured = false }: ToolCardProps) {
   const Icon = typeof icon === "string" ? registryIcons[icon] : icon
   const clickable = Boolean(href)
   return (
@@ -43,38 +46,43 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
         {...(clickable ? { as: Link, href } : { as: "div", "aria-disabled": true, role: undefined })}
         variant="secondary"
         roundedClassName="rounded-2xl"
-        contentClassName="flex h-full flex-col justify-between"
+        contentClassName="flex h-full flex-col"
         className={cn(
-          "relative h-full min-h-[148px] overflow-hidden rounded-2xl p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative h-full overflow-hidden rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          featured ? "min-h-[208px] p-6" : "min-h-[148px] p-5",
           clickable ? "hover:-translate-y-0.5" : "cursor-default opacity-70 active:scale-100",
         )}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-3 -right-3 z-0 h-[120px] w-[145px] opacity-40 saturate-75 transition-all duration-300 ease-out select-none group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-hover:opacity-62 sm:-top-2 sm:-right-2 sm:h-[135px] sm:w-[165px] dark:opacity-18 dark:group-hover:opacity-35 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
-        >
-          <ToolCardGraphic toolName={name} icon={Icon} studio={studio} className="h-full w-full text-neutral-950 dark:text-white" />
-        </div>
-
-        <div className="relative z-10 flex w-full items-start justify-between">
-          <span className="flex size-10 items-center justify-center rounded-xl border border-black/10 bg-black/[0.04] text-neutral-900 transition-colors group-hover:border-black/20 group-hover:bg-black/[0.08] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:border-white/[0.14] dark:group-hover:bg-white/[0.08]">
-            <Icon className="size-[18px]" aria-hidden="true" />
-          </span>
-          {planned ? <PlannedTag /> : (
-            <PiArrowUpRight className="size-4 text-neutral-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200" aria-hidden="true" />
+          className={cn(
+            "pointer-events-none absolute z-0 flex select-none",
+            featured ? "top-2 right-3 h-[64px] w-[84px] sm:inset-y-0 sm:right-6 sm:h-auto sm:w-[168px] sm:items-center" : "top-2 right-3 h-[64px] w-[84px]",
           )}
+        >
+          <div className={cn("w-full opacity-55 saturate-75 transition-[opacity,transform] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:opacity-80 dark:opacity-35 dark:group-hover:opacity-55", featured ? "h-full sm:h-[136px]" : "h-full")}>
+            <ToolCardGraphic toolName={name} icon={Icon} studio={studio} className="h-full w-full text-neutral-950 dark:text-white" />
+          </div>
         </div>
 
-        <div className={cn("relative z-10 mt-auto pt-5", action && "pr-16")}>
-          <span className="block text-[15px] font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white">
-            {name}
-            {!clickable && <span className="sr-only"> (planned)</span>}
+        <span className={cn("relative z-10 flex items-center justify-center rounded-xl border border-black/10 bg-black/[0.04] text-neutral-900 transition-colors group-hover:border-black/20 group-hover:bg-black/[0.08] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:border-white/[0.14] dark:group-hover:bg-white/[0.08]", featured ? "size-11" : "size-10")}>
+          <Icon className={featured ? "size-5" : "size-[18px]"} aria-hidden="true" />
+        </span>
+
+        <div className={cn("relative z-10 mt-5", action && "pr-16", featured && "sm:mt-auto sm:pr-[208px]")}>
+          <span className="flex items-start justify-between gap-3">
+            <span className={cn("block font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white", featured ? "text-[17px] leading-6" : "text-[15px] leading-5")}>
+              {name}
+              {!clickable && <span className="sr-only"> (planned)</span>}
+            </span>
+            {planned ? <PlannedTag /> : (
+              <PiArrowUpRight className="mt-0.5 size-4 shrink-0 text-neutral-400 transition-[transform,color] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200" aria-hidden="true" />
+            )}
           </span>
-          {description && <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-muted-foreground" title={description}>{description}</p>}
+          {description && <p className={cn("mt-1.5 line-clamp-3 text-muted-foreground", featured ? "max-w-[46ch] text-[13px] leading-5" : "text-[12px] leading-[18px]")} title={description}>{description}</p>}
         </div>
       </SoftPillButton>
       {action && <div className="absolute right-4 bottom-4 z-20">{action}</div>}
     </div>
   )
 }
-

@@ -59,7 +59,21 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon, st
       return <WhiteboardGraphic className={className} />
     default:
       // Image, video, audio and the other studios get art of their own kind, not a document page.
-      if (studio && studio !== "pdf") return <StudioCardGraphic studio={studio} className={className} />
+      // The tool's own icon sits on the studio art, so cards in one studio don't all show the same picture.
+      if (studio && studio !== "pdf") {
+        if (!Icon) return <StudioCardGraphic studio={studio} className={className} />
+        return (
+          <div className={`relative ${className ?? "h-full w-full"}`}>
+            <StudioCardGraphic studio={studio} className="h-full w-full" />
+            <span
+              className="absolute right-[4%] bottom-[2%] flex aspect-square w-[30%] items-center justify-center rounded-full text-[var(--tool-accent,#dd626c)]"
+              style={{ background: "color-mix(in srgb, var(--tool-accent, #dd626c) 14%, var(--card, white))", boxShadow: "0 0 0 1.5px color-mix(in srgb, var(--tool-accent, #dd626c) 55%, transparent)" }}
+            >
+              <Icon className="size-[52%]" aria-hidden="true" />
+            </span>
+          </div>
+        )
+      }
       if (Icon) {
         return <UniversalToolGraphic icon={Icon} className={className} />
       }
