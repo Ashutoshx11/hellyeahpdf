@@ -9,8 +9,8 @@ export const studios: Studio[] = [
     description: "Video tools for everyday edits: compress and convert, trim and merge, captions, GIFs and social formats." },
   { id: "audio", name: "Audio Studio", route: "/audio", icon: "PiWaveform", status: "available", tagline: "Clean up, convert and transcribe audio.",
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },
-  { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "available", tagline: "Launch videos, screen recordings and mockups.",
-    description: "Make product launch videos and demos: screen recordings with automatic zoom, smooth cursors, device mockups and trailers." },
+  { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "available", tagline: "Screen recordings, demos and mockups.",
+    description: "Make product demos: record your screen and polish it with backgrounds, zooms, a webcam bubble and captions, and put screenshots in device mockups. Launch videos are coming." },
   { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "planned", tagline: "Social graphics, thumbnails and beautiful screenshots.",
     description: "Quick, good-looking graphics: screenshot and code images, social posts, thumbnails, banners and Open Graph images." },
   { id: "motion", name: "Motion Studio", route: "/motion", icon: "PiSparkle", status: "planned", tagline: "Keyframe animation, animated type and logos.",
@@ -46,7 +46,7 @@ export const categories: Category[] = [
   { id: "audio-enhance", studio: "audio", name: "Enhance & Transcribe", description: "Cleaner voice, less noise, and text from speech.", icon: "PiMicrophone" },
 
   { id: "product-video", studio: "product", name: "Launch Videos", description: "Cinematic launches, trailers and feature announcements.", icon: "PiRocketLaunch" },
-  { id: "product-capture", studio: "product", name: "Capture & Mockups", description: "Screen recordings, zooms, cursors and device frames.", icon: "PiVideoCamera" },
+  { id: "product-capture", studio: "product", name: "Capture & Mockups", description: "Screen recordings with zooms, webcam and captions, and device frames.", icon: "PiVideoCamera" },
 
   { id: "design-social", studio: "design", name: "Social Graphics", description: "Posts, carousels, thumbnails and banners.", icon: "PiShareFat" },
   { id: "design-screenshots", studio: "design", name: "Screenshots & Code", description: "Beautified screenshots and code images.", icon: "PiCode" },

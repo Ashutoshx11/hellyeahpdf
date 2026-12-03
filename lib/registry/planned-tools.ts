@@ -13,8 +13,6 @@ export const plannedTools: Tool[] = [
 
   planned("product", "product-video", "launch-video", "Launch Video", "Cinematic product launch videos and trailers from templates.", "PiRocketLaunch", ["image", "video"], VID, ["webcodecs"], ["trailer", "announcement"]),
   planned("product", "product-video", "animated-typography", "Animated Typography", "Feature announcements in moving type.", "PiTextAa", ["none"], VID, ["webcodecs"], ["kinetic type"]),
-  planned("product", "product-capture", "screen-recorder", "Screen Recorder", "Record your screen with automatic zoom and smooth cursor.", "PiCursorClick", ["none"], VID, ["webcodecs"], ["screen capture", "walkthrough", "demo"]),
-  planned("product", "product-capture", "gif-demo", "GIF Demo", "Short looping product demos.", "PiGif", VID, ["gif"], ["webcodecs"], ["gif"]),
 
   planned("design", "design-screenshots", "screenshot-beautifier", "Screenshot Beautifier", "Backgrounds, shadows and padding for screenshots.", "PiImageSquare", IMG, IMG, ["canvas"], ["pretty screenshot"]),
   planned("design", "design-screenshots", "code-screenshot", "Code Screenshot", "Turn code into a clean image.", "PiCode", ["text"], IMG, ["canvas"], ["code image", "snippet"]),
