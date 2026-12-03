@@ -30,6 +30,9 @@ comment.
 - The Screen Recorder's keyboard shortcut model: bindings, conflict checks, formatting and merging saved choices with
   the defaults (`features/screen-recorder/lib/shortcuts.ts`), and the idea of a caption translation kept beside the
   transcript rather than rewriting it.
+- The Screen Recorder's split-screen block layout (`features/screen-recorder/model/split.ts`, from OpenScreen's
+  `computeCompositeLayout`: the screen keeps its aspect, the camera shares its edge and stays near square, the block
+  is contain-fitted into the padded frame).
 
 None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the Screen Recorder's
 wallpapers are CSS gradients made for this project.

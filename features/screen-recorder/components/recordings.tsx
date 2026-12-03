@@ -123,7 +123,7 @@ export function RecordingsDialog({ editor, doc, player, onClose, onOpened }: { e
         </div>
 
         <div className="space-y-2 border-b border-border px-5 py-3">
-          <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground" data-testid="storage-used">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground" data-testid="storage-used">
             <span>Recordings use <span className="font-medium text-foreground tabular-nums">{formatBytes(libraryBytes)}</span>{doc ? <> · open project {formatBytes(currentBytes)}</> : null}</span>
             {estimate && estimate.quota > 0 && <span className="tabular-nums">{formatBytes(estimate.usage)} of {formatBytes(estimate.quota)} in this browser</span>}
           </div>

@@ -60,7 +60,7 @@ export function AddMenu({ actions, disabled }: { actions: AddActions; disabled?:
     <div ref={root} className="relative">
       <button type="button" className={toolButton} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((value) => !value)} data-testid="add-menu"><Plus className="size-3.5" aria-hidden="true" /> Add</button>
       {open && (
-        <div role="menu" aria-label="Add to the video" className="absolute top-full left-0 z-30 mt-1 w-60 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl">
+        <div role="menu" aria-label="Add to the video" className="absolute top-full left-0 z-30 mt-1 w-72 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl">
           {item("Record another take", <Video className="size-3.5" />, actions.recordTake)}
           {item("Add a video file", <FileVideo className="size-3.5" />, actions.addVideo, "MP4, WebM, MOV")}
           <div className="my-1 h-px bg-border" />
