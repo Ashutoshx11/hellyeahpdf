@@ -82,7 +82,7 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
         {start && <><span className="mx-1 hidden h-5 w-px shrink-0 bg-border @md:block" aria-hidden="true" /><div className="flex shrink-0 items-center gap-0.5">{start}</div></>}
       </div>
       <div className="order-last flex min-w-0 basis-full items-center justify-center gap-1 @4xl:order-none @4xl:flex-1 @4xl:basis-auto">{center}</div>
-      <div className="flex shrink-0 items-center gap-1 dock:mr-[132px]">{end}</div>
+      <div className="flex shrink-0 items-center gap-1 dock:mr-[104px]">{end}</div>
     </header>
   )
 }

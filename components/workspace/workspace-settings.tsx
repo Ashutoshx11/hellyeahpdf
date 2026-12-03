@@ -20,7 +20,17 @@ function applyBoringMode(isBoring: boolean) {
   document.documentElement.classList.toggle("expressive-mode", !isBoring)
 }
 
-export function WorkspaceSettings() {
+type WorkspaceSettingsProps = {
+  /** Classes for the button, so it can sit in the corner or in the studio rail. */
+  triggerClassName?: string
+  /** Where the menu opens from the button. */
+  side?: "top" | "right" | "bottom" | "left"
+  align?: "start" | "center" | "end"
+  /** Wraps the button, for example in the rail's tooltip. */
+  wrapTrigger?: (trigger: React.ReactElement) => React.ReactElement
+}
+
+export function WorkspaceSettings({ triggerClassName, side = "bottom", align = "end", wrapTrigger }: WorkspaceSettingsProps = {}) {
   const { theme, setTheme } = useTheme()
   const [boringMode, setBoringMode] = React.useState(() => {
     if (typeof window === "undefined") return true
@@ -46,17 +56,19 @@ export function WorkspaceSettings() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label="Workspace settings"
-          className="flex size-7 items-center justify-center rounded-md text-foreground transition-none hover:bg-muted/50 data-[state=open]:bg-muted/60"
-        >
-          <SlidersHorizontal className="size-4" aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
+      {(wrapTrigger ?? ((trigger) => trigger))(
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Workspace settings"
+            className={triggerClassName ?? "flex size-7 items-center justify-center rounded-md text-foreground transition-none hover:bg-muted/50 data-[state=open]:bg-muted/60"}
+          >
+            <SlidersHorizontal className={triggerClassName ? "size-[18px]" : "size-4"} aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>,
+      )}
 
-      <DropdownMenuContent align="end" sideOffset={8} className="w-[232px] rounded-xl border-border bg-popover/96 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl">
+      <DropdownMenuContent side={side} align={align} sideOffset={8} className="w-[232px] rounded-xl border-border bg-popover/96 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl">
         <div className="flex h-9 items-center justify-between gap-3 px-1.5">
           <span className="text-[13px] font-medium">Theme</span>
           <div className="flex items-center rounded-full border border-border bg-background/70 p-0.5" role="radiogroup" aria-label="Color theme">

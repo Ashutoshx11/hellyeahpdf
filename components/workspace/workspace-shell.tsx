@@ -12,7 +12,6 @@ import { CommandPalette } from "@/components/workspace/command-palette"
 import { StarTool } from "@/components/workspace/star-tool"
 import { StudioRail } from "@/components/workspace/studio-rail"
 import { DownloadNamePrompt } from "@/components/workspace/download-name-prompt"
-import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
 import { useIsShellDrawer } from "@/hooks/use-mobile"
 import { handOffFile } from "@/lib/workspace/open-file"
 
@@ -171,7 +170,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${floatingVisible ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
           <StarTool />
           <ThemeToggle />
-          <WorkspaceSettings />
         </div>
       </div>
       <DownloadNamePrompt />

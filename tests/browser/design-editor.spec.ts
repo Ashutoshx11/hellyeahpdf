@@ -105,7 +105,7 @@ test("clicking Design Studio opens the editor, not a page of cards", async ({ pa
   // The editor opens with the studio sidebar folded, and the top bar's actions stay clear of the corner buttons.
   await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0)
   const exportBox = (await page.getByTestId("open-export").boundingBox())!
-  for (const name of [/Switch to (light|dark) mode/, "Workspace settings"]) {
+  for (const name of [/Switch to (light|dark) mode/]) {
     const corner = (await page.getByRole("button", { name }).boundingBox())!
     expect(exportBox.x + exportBox.width, `Export clears ${name}`).toBeLessThan(corner.x)
   }
