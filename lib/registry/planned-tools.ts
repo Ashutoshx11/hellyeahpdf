@@ -10,10 +10,6 @@ const VID: FileFormat[] = ["video"]
 
 export const plannedTools: Tool[] = [
 
-
-  planned("product", "product-video", "launch-video", "Launch Video", "Cinematic product launch videos and trailers from templates.", "PiRocketLaunch", ["image", "video"], VID, ["webcodecs"], ["trailer", "announcement"]),
-  planned("product", "product-video", "animated-typography", "Animated Typography", "Feature announcements in moving type.", "PiTextAa", ["none"], VID, ["webcodecs"], ["kinetic type"]),
-
   planned("design", "design-screenshots", "screenshot-beautifier", "Screenshot Beautifier", "Backgrounds, shadows and padding for screenshots.", "PiImageSquare", IMG, IMG, ["canvas"], ["pretty screenshot"]),
   planned("design", "design-screenshots", "code-screenshot", "Code Screenshot", "Turn code into a clean image.", "PiCode", ["text"], IMG, ["canvas"], ["code image", "snippet"]),
   planned("design", "design-social", "post-card", "X Post Card", "Turn a post into a shareable image.", "PiXLogo", ["none"], IMG, ["canvas"], ["tweet image"]),
