@@ -23,6 +23,7 @@ import { RecordView } from "./record-view"
 import { Stage } from "./stage"
 import { Timeline, type TimelineActions } from "./timeline"
 import { clock, isTyping, ProgressBar, toolButton } from "./ui"
+import styles from "./screen-recorder.module.css"
 
 type Notice = { text: string; error?: boolean }
 
@@ -245,7 +246,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
 
   return (
     <PlayerContext.Provider value={player}>
-      <div className="@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden" data-testid="screen-recorder"
+      <div className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden")} data-testid="screen-recorder"
         onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }} onDrop={onDrop}>
         <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose an image to add"
           onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addImage(file) }} />

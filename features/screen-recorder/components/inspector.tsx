@@ -79,7 +79,7 @@ function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scre
             {WALLPAPERS.map((paper) => (
               <button key={paper.id} type="button" role="radio" aria-checked={background.kind === "wallpaper" && background.id === paper.id} aria-label={paper.name} title={paper.name}
                 onClick={() => setBackground({ kind: "wallpaper", id: paper.id })}
-                className={cn("aspect-square rounded-lg outline-none ring-offset-2 ring-offset-card transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring", background.kind === "wallpaper" && background.id === paper.id && "ring-2 ring-foreground/70")}
+                className={cn("aspect-square rounded-lg shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)] outline-none ring-offset-2 ring-offset-card transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring", background.kind === "wallpaper" && background.id === paper.id && "ring-2 ring-foreground/70")}
                 style={{ background: wallpaperCss(paper) }} />
             ))}
           </div>
