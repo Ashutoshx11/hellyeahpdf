@@ -178,6 +178,6 @@ The same check runs on what autosave restores, so a damaged saved project is rep
 
 ## Planned
 
-- **Keyframes** (animating position, scale, opacity and volume over a clip). Not built: the document has no keyframe fields, and opening a project drops any it doesn't know.
+- **Keyframes for opacity and volume.** Position and scale keyframes are built (see Keyframes above); opacity and volume still change for the whole clip only.
 - Separating a video's sound onto its own audio track.
 - An ffmpeg.wasm export path for browsers without WebCodecs.
