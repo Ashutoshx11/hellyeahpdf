@@ -60,6 +60,19 @@ export function RecordingsDialog({ editor, doc, player, onClose, onOpened }: { e
     return () => opener?.focus({ preventScroll: true })
   }, [])
 
+  // Escape closes (or cancels a delete), wherever the focus is: a button disabled while saving drops it to the page.
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || working) return
+      event.stopPropagation()
+      event.preventDefault()
+      if (confirming) setConfirming(null)
+      else onClose()
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [working, confirming, onClose])
+
   async function run(label: string, work: () => Promise<void>) {
     setWorking(label)
     setMessage(null)
@@ -102,7 +115,6 @@ export function RecordingsDialog({ editor, doc, player, onClose, onOpened }: { e
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget && !working) onClose() }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label="Recordings" tabIndex={-1} data-testid="recordings"
-        onKeyDown={(event) => { if (event.key === "Escape" && !working) { event.stopPropagation(); if (confirming) setConfirming(null); else onClose() } }}
         className="@container flex max-h-[min(100svh,720px)] w-full max-w-xl flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-2xl outline-none sm:rounded-2xl">
         <div className="flex items-center gap-2 border-b border-border px-5 py-3">
           <h2 className="text-sm font-semibold">Recordings</h2>
