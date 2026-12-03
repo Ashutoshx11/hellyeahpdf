@@ -200,7 +200,7 @@ function Workspace({ editor, doc, route }: { editor: ReturnType<typeof useMotion
         <div className="flex min-h-[320px] flex-1 items-center justify-center gap-2 p-6 text-sm" role="status" aria-live="polite"><LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden="true" /> {busy}…</div>
       ) : (
         <div className={cn(styles.workspace, "grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_336px]")} data-testid="workspace">
-          <div className={cn(styles.workspacePreview, "order-1 flex h-[min(52svh,440px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
+          <div className={cn(styles.workspacePreview, "order-1 flex min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
             <Stage doc={doc} library={library} onPlayer={onPlayer} />
           </div>
           <aside className={cn(styles.workspaceInspector, "order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l")} aria-label="Properties">

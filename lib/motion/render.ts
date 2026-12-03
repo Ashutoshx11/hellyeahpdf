@@ -622,7 +622,7 @@ function drawOutro(f: Frame, scene: OutroScene, local: number) {
   ctx.translate(width / 2, logoTop + logoSize / 2)
   ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop)
   ctx.translate(-width / 2, -(logoTop + logoSize / 2))
-  drawLogo(f, width / 2, logoTop, logoSize, f.doc.name || scene.title)
+  drawLogo(f, width / 2, logoTop, logoSize, scene.url.replace(/^https?:\/\/(www\.)?/, "") || scene.title)
   ctx.restore()
   drawAnimatedText(ctx, scene.title, title, (width - maxWidth) / 2, titleTop, { time: local, animation: { ...scene.text, delay: scene.text.delay + 0.25 } })
   const after = 0.25 + scene.text.delay + animationEnd(scene.text) * 0.5 + 0.2

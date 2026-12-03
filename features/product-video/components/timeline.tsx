@@ -43,42 +43,43 @@ function TimelineFrame({ duration, player, children, label }: { duration: number
     const rect = ruler.current?.getBoundingClientRect()
     if (!rect || !player) return
     player.pause()
-    player.seek((clientX - rect.left - TIMELINE_GUTTER) / zoom)
+    player.seek((clientX - rect.left) / zoom)
   }
   const contentWidth = TIMELINE_GUTTER * 2 + duration * zoom
   return (
     <div ref={ref} className="min-w-0 overflow-x-auto overscroll-x-contain" style={{ "--ruler": "34px", "--lane": "46px" } as React.CSSProperties}>
       <div className="relative" style={{ width: contentWidth, minWidth: "100%" }}>
-        <Ruler
-          ref={ruler}
-          zoom={zoom}
-          from={0}
-          to={duration}
-          role="slider"
-          tabIndex={0}
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={Number(duration.toFixed(2))}
-          aria-valuenow={Number(time.toFixed(2))}
-          aria-valuetext={clock(time)}
-          style={{ paddingLeft: TIMELINE_GUTTER }}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId)
-            seekTo(event.clientX)
-          }}
-          onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) seekTo(event.clientX) }}
-          onKeyDown={(event) => {
-            if (!player) return
-            const step = event.shiftKey ? 1 : 0.1
-            if (event.key === "ArrowLeft") { event.preventDefault(); player.seek(player.time - step) }
-            if (event.key === "ArrowRight") { event.preventDefault(); player.seek(player.time + step) }
-            if (event.key === "Home") { event.preventDefault(); player.seek(0) }
-            if (event.key === "End") { event.preventDefault(); player.seek(duration) }
-          }}
-        >
-          <div className="absolute inset-0" style={{ left: TIMELINE_GUTTER }} />
-        </Ruler>
-        <div className="relative" style={{ paddingLeft: TIMELINE_GUTTER, paddingRight: TIMELINE_GUTTER }}>
+        <div className="border-b border-border/70">
+          <Ruler
+            ref={ruler}
+            zoom={zoom}
+            from={0}
+            to={duration}
+            role="slider"
+            tabIndex={0}
+            aria-label={label}
+            aria-valuemin={0}
+            aria-valuemax={Number(duration.toFixed(2))}
+            aria-valuenow={Number(time.toFixed(2))}
+            aria-valuetext={clock(time)}
+            className="border-b-0"
+            style={{ marginLeft: TIMELINE_GUTTER, width: duration * zoom + TIMELINE_GUTTER }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId)
+              seekTo(event.clientX)
+            }}
+            onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) seekTo(event.clientX) }}
+            onKeyDown={(event) => {
+              if (!player) return
+              const step = event.shiftKey ? 1 : 0.1
+              if (event.key === "ArrowLeft") { event.preventDefault(); player.seek(player.time - step) }
+              if (event.key === "ArrowRight") { event.preventDefault(); player.seek(player.time + step) }
+              if (event.key === "Home") { event.preventDefault(); player.seek(0) }
+              if (event.key === "End") { event.preventDefault(); player.seek(duration) }
+            }}
+          />
+        </div>
+        <div className="relative space-y-0.5 pb-2">
           {children(zoom)}
         </div>
         <Playhead x={TIMELINE_GUTTER + timeToPx(time, zoom)} time={time} />

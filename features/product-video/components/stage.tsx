@@ -87,7 +87,8 @@ export function Stage({ doc, library, onPlayer, transparent }: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={box} className={cn(styles.stage, "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden")}>
+      <div ref={box} className={cn(styles.stage, "relative flex max-h-[64svh] min-h-0 items-center justify-center overflow-hidden [aspect-ratio:var(--pv-aspect)] @4xl:max-h-none @4xl:flex-1 @4xl:[aspect-ratio:auto]")}
+        style={{ "--pv-aspect": `${aspect.width} / ${aspect.height}` } as React.CSSProperties}>
         <canvas
           ref={canvas}
           data-testid="preview-canvas"
