@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 import type { Annotation, ScreenProject, ZoomRegion } from "../model/project"
 import { segments, sourceToProgram } from "../model/timeline"
+import { CaptionHandle } from "./caption-handle"
 import { cameraAt, cameraTransform, programZooms, type Rect } from "../model/zoom"
 import { annotationFont, noteTransform, pinPoint, screenRect, unpinPoint, type NoteTransform } from "../render/draw"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
@@ -96,6 +97,7 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
       />
       {picking && zoom && cssW > 0 && <ZoomPicker editor={editor} doc={doc} zoom={zoom} frame={frame} />}
       {cropping && !playing && cssW > 0 && <CropOverlay editor={editor} doc={doc} frame={frame} />}
+      {!playing && !picking && !cropping && cssW > 0 && <CaptionHandle editor={editor} doc={doc} frame={frame} />}
       {annotation && !playing && !cropping && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} pin={pin} />}
     </div>
   )

@@ -8,13 +8,14 @@
  * is drawn at several moments across the frame's shutter time and averaged.
  */
 
-import { paintCaption, CAPTION_FONT_FAMILY, type CaptionCue } from "../../../lib/media/model/captions.ts"
+import { CAPTION_FONT_FAMILY, type CaptionCue } from "../../../lib/media/model/captions.ts"
 import { FLAT, type Tilt } from "../../../lib/graphics/perspective.ts"
 import { tiltAt, zoomWeight } from "../model/camera3d.ts"
 import { at1080, cameraRect, coverCrop, frameRect, gradientLine, SHADOWS, wallpaper } from "../model/layout.ts"
 import { framed, lookOf, sourceRect } from "../model/look.ts"
 import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
 import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
+import { drawCaptions } from "./captions.ts"
 import { captionCues } from "../model/transcript.ts"
 import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
 import { keyedCamera } from "./chroma.ts"
@@ -92,10 +93,7 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
   drawCamera(context, scene, pictures.camera, program, width, height)
   const pin = noteTransform(doc, camera, width, height)
   for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height, annotation.stick ? pin : null)
-  if (doc.style.captions.burn && scene.captions.length) {
-    context.setTransform(1, 0, 0, 1, 0, 0)
-    paintCaption(context, { kind: "captions", cues: scene.captions, style: doc.style.captions.style }, time, { width, height })
-  }
+  if (doc.style.captions.burn) drawCaptions(context, doc, time, width, height)
   context.setTransform(1, 0, 0, 1, 0, 0)
   context.globalAlpha = 1
 }

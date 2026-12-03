@@ -11,6 +11,7 @@ import {
 } from "./project.ts"
 import { parseLook } from "./look.ts"
 import { MAX_SPEED_RAMP } from "./ramps.ts"
+import { cleanCaptionLook, type CaptionLook, type CaptionTranslation } from "./captions-style.ts"
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -210,6 +211,7 @@ function parseStyle(raw: unknown, images: Record<string, ImageAsset>): Style {
         background: boolean(caption.background, "The caption backdrop"),
         position: oneOf(caption.position, ["bottom", "top"] as const, "The caption position"),
       },
+      ...(raw.captions.look === undefined ? {} : { look: parseCaptionLook(raw.captions.look) }),
     },
     motionBlur: boolean(raw.motionBlur, "Motion blur"),
     screenVolume: number(raw.screenVolume, 0, 2, "The recording’s volume"),
@@ -235,5 +237,23 @@ function parseTranscript(raw: unknown) {
     const start = number(item.start, -60, LONG, `Word ${index + 1}’s time`)
     return { start, end: number(item.end, start, LONG, `Word ${index + 1}’s time`), text: string(item.text, 200, `Word ${index + 1}`), phrase: number(item.phrase, 0, 1e6, `Word ${index + 1}’s phrase`) }
   })
-  return { words, language: string(raw.language, 20, "The transcript’s language"), model: string(raw.model, 80, "The transcript’s model"), source: oneOf(raw.source, ["mic", "screen"] as const, "The transcript’s audio") }
+  return {
+    words, language: string(raw.language, 20, "The transcript’s language"), model: string(raw.model, 80, "The transcript’s model"), source: oneOf(raw.source, ["mic", "screen"] as const, "The transcript’s audio"),
+    ...(raw.translation === undefined ? {} : { translation: parseTranslation(raw.translation) }),
+  }
+}
+
+function parseCaptionLook(raw: unknown): CaptionLook {
+  if (!isObject(raw)) throw new ProjectError("The caption look is damaged.")
+  return cleanCaptionLook(raw as Partial<CaptionLook>)
+}
+
+function parseTranslation(raw: unknown): CaptionTranslation {
+  if (!isObject(raw)) throw new ProjectError("The caption translation is damaged.")
+  const cues = list(raw.cues, "The translated captions", 50_000).map((item, index) => {
+    if (!isObject(item)) throw new ProjectError(`Translated caption ${index + 1} is damaged.`)
+    const start = number(item.start, 0, LONG, `Translated caption ${index + 1}’s start`)
+    return { start, end: number(item.end, start, LONG, `Translated caption ${index + 1}’s end`), text: string(item.text, 2000, `Translated caption ${index + 1}`) }
+  })
+  return { language: string(raw.language, 20, "The translation’s language"), model: string(raw.model, 80, "The translation’s model"), cues, show: boolean(raw.show, "Whether the translation shows") }
 }
