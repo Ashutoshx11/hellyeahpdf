@@ -3,7 +3,7 @@
  * second of timeline.
  */
 
-import { clampTo, zoomAroundPoint } from "../../../components/media-tools/timeline/scale.ts"
+import { clampTo, zoomAroundPoint } from "../../../lib/media/model/timeline-scale.ts"
 
 export const MIN_ZOOM = 4
 export const MAX_ZOOM = 800
@@ -11,7 +11,7 @@ export const DEFAULT_ZOOM = 60
 
 export const clampZoom = (zoom: number) => clampTo(zoom, { min: MIN_ZOOM, max: MAX_ZOOM }, DEFAULT_ZOOM)
 
-export { pxToTime, rulerLabel, rulerTicks, timeToPx } from "../../../components/media-tools/timeline/scale.ts"
+export { pxToTime, rulerLabel, rulerTicks, timeToPx } from "../../../lib/media/model/timeline-scale.ts"
 export const ZOOM_RANGE = { min: MIN_ZOOM, max: MAX_ZOOM }
 
 /** Zoom that fits `duration` into `width` pixels, leaving a little room after the end. */

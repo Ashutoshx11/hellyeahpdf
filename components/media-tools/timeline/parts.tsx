@@ -17,7 +17,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-import { rulerLabel, rulerTicks, timeToPx } from "./scale"
+import { rulerLabel, rulerTicks, timeToPx } from "@/lib/media/model/timeline-scale"
 
 /** Space before time zero, so the first label and the playhead's head aren't cut off at the edge. */
 export const TIMELINE_GUTTER = 16

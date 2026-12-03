@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { sliderToZoom, zoomToSlider, type ZoomRange } from "./scale"
+import { sliderToZoom, zoomToSlider, type ZoomRange } from "@/lib/media/model/timeline-scale"
 
 /**
  * Zooming a timeline from its scroll area: Ctrl/⌘ + wheel (which is also what a trackpad pinch sends) and a two-finger
