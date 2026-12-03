@@ -81,8 +81,8 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
           <RegistryIcon name={entry.icon} className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-semibold leading-4 text-foreground">{entry.name}</span>
-          <span className="block truncate text-[10px] leading-4 text-muted-foreground">{flow}</span>
+          <span className="block truncate text-[13px] font-semibold leading-4 text-foreground">{entry.name}</span>
+          <span className="block truncate text-[11px] leading-4 text-muted-foreground">{flow}</span>
         </span>
         <span
           className={`size-2 shrink-0 rounded-full ${status === "running" ? "animate-pulse" : ""}`}
@@ -93,7 +93,7 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
       </div>
 
       {inputs.length > 1 && (
-        <div className="space-y-[6px] px-3 pb-1 text-[10px] text-muted-foreground">
+        <div className="space-y-[6px] px-3 pb-1 text-[11px] text-muted-foreground">
           {inputs.map((socket) => <p key={socket.id} className="h-4 leading-4">{socket.label}</p>)}
         </div>
       )}
@@ -119,10 +119,10 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
         </div>
       )}
 
-      {(status === "completed" && data.detail) && <p className="border-t border-border/70 px-3 py-1.5 text-[10.5px] text-[var(--wf-ok)]">{data.detail}</p>}
-      {status === "skipped" && <p className="border-t border-border/70 px-3 py-1.5 text-[10.5px] text-muted-foreground">Skipped: an earlier step failed.</p>}
+      {(status === "completed" && data.detail) && <p className="border-t border-border/70 px-3 py-1.5 text-[11px] text-[var(--wf-ok)]">{data.detail}</p>}
+      {status === "skipped" && <p className="border-t border-border/70 px-3 py-1.5 text-[11px] text-muted-foreground">Skipped: an earlier step failed.</p>}
       {message && (
-        <p className={`flex gap-1.5 border-t border-border/70 px-3 py-1.5 text-[10.5px] leading-[14px] ${failure ? "text-[var(--wf-fail)]" : "text-[var(--wf-warn)]"}`} role={failure ? "alert" : undefined}>
+        <p className={`flex gap-1.5 border-t border-border/70 px-3 py-1.5 text-[11px] leading-[14px] ${failure ? "text-[var(--wf-fail)]" : "text-[var(--wf-warn)]"}`} role={failure ? "alert" : undefined}>
           <CircleAlert className="mt-px size-3 shrink-0" aria-hidden="true" />
           <span className="line-clamp-3 min-w-0">{message}</span>
         </p>
