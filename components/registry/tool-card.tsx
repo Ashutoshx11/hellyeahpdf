@@ -58,10 +58,10 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
           className={cn(
             "pointer-events-none absolute z-0 flex select-none",
             // Beside the arrow (or the wider Planned tag), never over the title.
-            featured ? "top-3 right-11 h-[52px] w-[68px] sm:inset-y-0 sm:right-14 sm:h-auto sm:w-[168px] sm:items-center" : cn("top-3 h-[52px] w-[68px]", planned ? "right-[88px]" : "right-11"),
+            featured ? "top-3 right-11 h-[52px] w-[68px] sm:inset-y-0 sm:right-12 sm:h-auto sm:w-[140px] sm:items-center" : cn("top-3 h-[52px] w-[68px]", planned ? "right-[88px]" : "right-11"),
           )}
         >
-          <div className={cn("w-full opacity-55 saturate-75 transition-[opacity,transform] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:opacity-80 dark:opacity-35 dark:group-hover:opacity-55", featured ? "h-full sm:h-[136px]" : "h-full")}>
+          <div className={cn("w-full opacity-55 saturate-75 transition-[opacity,transform] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:opacity-80 dark:opacity-35 dark:group-hover:opacity-55", featured ? "h-full sm:h-[112px]" : "h-full")}>
             <ToolCardGraphic toolName={name} icon={Icon} studio={studio} className="h-full w-full text-neutral-950 dark:text-white" />
           </div>
         </div>
@@ -76,12 +76,12 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
           )}
         </span>
 
-        <div className={cn("relative z-10 mt-5", action && "pr-16", featured && "sm:mt-auto sm:pr-[240px]")}>
+        <div className={cn("relative z-10 mt-5", action && "pr-16", featured && "sm:mt-auto sm:pr-[176px]")}>
           <span className={cn("block font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white", featured ? "text-[17px] leading-6" : "text-[15px] leading-5")}>
             {name}
             {!clickable && <span className="sr-only"> (planned)</span>}
           </span>
-          {description && <p className={cn("mt-1.5 line-clamp-3 text-muted-foreground", featured ? "max-w-[46ch] text-[13px] leading-5" : "text-[12px] leading-[18px]")} title={description}>{description}</p>}
+          {description && <p className={cn("mt-1.5 text-muted-foreground", featured ? "line-clamp-4 max-w-[46ch] text-[13px] leading-5" : "line-clamp-3 text-[12px] leading-[18px]")} title={description}>{description}</p>}
         </div>
       </SoftPillButton>
       {action && <div className="absolute right-4 bottom-4 z-20">{action}</div>}
