@@ -22,7 +22,8 @@
   - ← / → move 1 s (Shift: 5 s);
   - S splits;
   - Delete or Backspace deletes the selected clip (Shift: ripple delete);
-  - Ctrl/⌘ + Z undoes, and Ctrl/⌘ + Shift + Z or Ctrl + Y redoes.
+  - Ctrl/⌘ + Z undoes, and Ctrl/⌘ + Shift + Z or Ctrl + Y redoes;
+  - ? opens the **Keyboard shortcuts** dialog (also in the header, or its More menu on narrow screens).
 
   None of these act while you type in a field. The app's Ctrl + K, Ctrl + B and Ctrl + Shift + B keep working.
 - **Remove silence, per clip.** Pauses quieter and longer than the values you set are cut, leaving the amount you choose on each side. This uses the same detector as the Remove Silence tool. The kept parts become clips laid end to end with 10 ms join fades, and later clips on the track move up. The panel shows how many pauses it will cut, and their total length, before you press the button.
@@ -58,6 +59,16 @@
   - **Output:** MP4 (H.264 and AAC) or WebM (VP9 and Opus), with progress, cancel, a preview and a download.
 - **Autosave.** The open episode is saved to this browser's IndexedDB as you work, in the database `hell-yeah-podcast-editor`. The document is stored as data and each recording as a Blob, so a reload brings it back. The **Keep files after reload** setting turns this off and deletes what was kept.
 - **Project files.** **Save project** downloads a `.hypodcast` file, and **Open** opens one (see below). You can also drop one on the editor.
+
+## Layout and design
+
+The editor follows the Screen Recorder's house style (after OpenScreen's editor). It is one column on phones and tablets, and the timeline and a 360 px side panel sit side by side from 840 px of editor width (`@4xl`; the app's rem is 15 px).
+
+- **Header.** One row: the title and episode summary, the save status, undo and redo, then the project actions as icons (Keyboard shortcuts, New, Open, Save). Stacked, New, Open and Keyboard shortcuts move into a More (⋯) menu so the row never wraps.
+- **Toolbar.** One row at every width: go to start, play, stop, the time, split, then zoom and snapping on the right. On narrow editors the zoom slider, zoom buttons and stop give way (pinch zooms), and Fit stays.
+- **Tracks.** Each track takes its own calm hue from the app's `--timeline-*` tokens, in order: sky, violet, amber, mint, coral, then round again. Its clips and the chip by its name share the hue; clip text is the timeline's dark ink, which reads on every hue in both themes. Lanes are an even 64 px (100 px stacked, so every track control is a 44 px target). An empty lane says how to fill it.
+- **Side panel.** Six tabs in one segmented row that doesn't wrap. Sections have 13 px titles on a 4 px spacing scale, with 12 px controls and body text and 11 px labels; nothing is smaller than 11 px. Controls are 32 px side by side and 44 px stacked. Settings few people change fold under a More-style row: what counts as a pause, the episode level by hand and how loudness is measured, the ducking's timing and threshold, the transcript's spoken language, and the audiogram's colours and background image.
+- **Dialogs** share one header bar (an icon, a 13 px title and a close button).
 
 ## How it works
 

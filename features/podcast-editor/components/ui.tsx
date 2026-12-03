@@ -131,7 +131,8 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   )
 }
 
-const field = "flex h-11 items-center rounded-lg border border-border bg-background/40 px-2 focus-within:border-foreground/40 focus-within:ring-1 focus-within:ring-ring @4xl:h-8"
+/** The box around a number field; the field inside is the 44 px (32 px with the border, side by side) target. */
+const field = "flex items-center rounded-lg border border-border bg-background/40 px-2 focus-within:border-foreground/40 focus-within:ring-1 focus-within:ring-ring"
 
 /**
  * A number box that keeps what's typed until it's a valid number, then reports it on Enter or when it loses focus.
@@ -172,7 +173,7 @@ export function NumberBox({ label, value, min, max, step = 0.1, suffix, onCommit
           onBlur={() => { setFocused(false); commit() }}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-          className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
+          className="h-11 min-w-0 flex-1 bg-transparent text-[12px] @4xl:h-[30px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
         />
         {suffix && <span className="text-[11px] text-muted-foreground">{suffix}</span>}
       </span>
