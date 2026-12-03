@@ -12,6 +12,25 @@ BentoPDF's separately licensed components (Hyper Compress, Kura) are not used.
 Third-party engines shipped from `node_modules` keep their own licenses; each `public/` engine folder
 carries its LICENSE or NOTICE file.
 
+## OpenScreen
+
+The media timelines' look and parts of their code (`components/media-tools/timeline/`, used by the Video Editor and
+the Podcast Editor) are adapted from [OpenScreen](https://github.com/siddharthvaddem/openscreen), Copyright (c)
+Siddharth Vaddem and OpenScreen contributors, MIT License. Files that contain adapted code say so in a header comment.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+> rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+> persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+> Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+> WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+> OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## AI models
 
 Remove Background, Upscale Image and Remove Objects download their model the first time they're used, from
