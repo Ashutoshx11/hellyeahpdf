@@ -123,13 +123,13 @@ export function ExportDialog({ doc, media, onClose }: { doc: ScreenProject; medi
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
           }
         }}
-        className="@container max-h-[100svh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-popover p-5 text-popover-foreground shadow-2xl outline-none sm:rounded-2xl"
+        className="flex max-h-[100svh] w-full max-w-md flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-2xl outline-none sm:max-h-[86svh] sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Export</h2>
-          <button type="button" className="-mr-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
+        <div className="flex items-center gap-2 border-b border-border px-5 py-2">
+          <h2 className="text-[13px] font-semibold">Export</h2>
+          <button type="button" className="-mr-2 ml-auto flex size-11 @4xl:size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close export" disabled={working} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
         </div>
-        <div className="mt-4 space-y-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-4">
           <Choice<Format> label="Format" value={format} onChange={(value) => { setFormat(value); reset() }} options={[{ value: "mp4", label: "MP4 video", disabled: working }, { value: "gif", label: "GIF", disabled: working }]} />
           {format === "mp4" ? (
             <>
@@ -168,7 +168,7 @@ export function ExportDialog({ doc, media, onClose }: { doc: ScreenProject; medi
               <ActionButton className="w-full" onClick={() => downloadPdfArtifact(done.file, done.file.name)}><Download className="size-4" aria-hidden="true" /> Download {done.file.name}</ActionButton>
             </div>
           )}
-          <p className="text-[10px] leading-4 text-muted-foreground">Rendered in this tab with the browser’s own encoders (WebCodecs). Nothing is uploaded.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Rendered in this tab with the browser’s own encoders (WebCodecs). Nothing is uploaded.</p>
         </div>
       </div>
     </div>

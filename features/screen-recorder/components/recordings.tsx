@@ -115,11 +115,11 @@ export function RecordingsDialog({ editor, doc, player, onClose, onOpened }: { e
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget && !working) onClose() }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label="Recordings" tabIndex={-1} data-testid="recordings"
-        className="@container flex max-h-[min(100svh,720px)] w-full max-w-xl flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-2xl outline-none sm:rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-border px-5 py-3">
-          <h2 className="text-sm font-semibold">Recordings</h2>
+        className="flex max-h-[min(100svh,720px)] w-full max-w-xl flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-2xl outline-none sm:rounded-2xl">
+        <div className="flex items-center gap-2 border-b border-border px-5 py-2">
+          <h2 className="text-[13px] font-semibold">Recordings</h2>
           <span className="text-[11px] text-muted-foreground">saved in this browser</span>
-          <button type="button" className="-mr-2 ml-auto flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close recordings" disabled={Boolean(working)} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
+          <button type="button" className="-mr-2 ml-auto flex size-11 @4xl:size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30" aria-label="Close recordings" disabled={Boolean(working)} onClick={onClose}><X className="size-4" aria-hidden="true" /></button>
         </div>
 
         <div className="space-y-2 border-b border-border px-5 py-3">
