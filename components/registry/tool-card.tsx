@@ -76,7 +76,7 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
           )}
         </span>
 
-        <div className={cn("relative z-10 mt-5", action && "pr-16", featured && "sm:mt-auto sm:pr-[176px]")}>
+        <div className={cn("relative z-10 mt-5", action && "pr-16", featured && "sm:pr-[176px]")}>
           <span className={cn("block font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white", featured ? "text-[17px] leading-6" : "text-[15px] leading-5")}>
             {name}
             {!clickable && <span className="sr-only"> (planned)</span>}
