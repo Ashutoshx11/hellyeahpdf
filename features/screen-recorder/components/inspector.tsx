@@ -5,7 +5,8 @@ import { ArrowLeft, ImagePlus, Trash2, Upload } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { WALLPAPERS, wallpaperCss } from "../model/layout"
+import { DEFAULT_WALLPAPER } from "../model/layout"
+import { WallpaperPicker } from "@/components/graphics/wallpaper-picker"
 import { MAX_SPEED, MIN_SPEED, type Annotation, type Aspect, type Background, type CameraPosition, type CameraStyle, type Resolution, type ScreenProject, type Shadow, type Style, type ZoomEasing } from "../model/project"
 import { setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
@@ -76,20 +77,13 @@ function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scre
         <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose a background image" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseImage(file) }} />
         <Choice<Background["kind"]> label="Kind" hideLabel value={kind} onChange={(value) => {
           if (value === kind) return
-          if (value === "wallpaper") setBackground({ kind: "wallpaper", id: "dusk" })
+          if (value === "wallpaper") setBackground({ kind: "wallpaper", id: DEFAULT_WALLPAPER })
           else if (value === "solid") setBackground({ kind: "solid", color: "#111827" })
           else if (value === "gradient") setBackground({ kind: "gradient", from: "#6366f1", to: "#ec4899", angle: 135 })
           else imageInput.current?.click()
         }} options={[{ value: "wallpaper", label: "Wallpaper" }, { value: "solid", label: "Colour" }, { value: "gradient", label: "Gradient" }, { value: "image", label: "Image" }]} />
         {kind === "wallpaper" && (
-          <div className="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Wallpaper">
-            {WALLPAPERS.map((paper) => (
-              <button key={paper.id} type="button" role="radio" aria-checked={background.kind === "wallpaper" && background.id === paper.id} aria-label={paper.name} title={paper.name}
-                onClick={() => setBackground({ kind: "wallpaper", id: paper.id })}
-                className={cn("aspect-square rounded-lg shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)] outline-none ring-offset-2 ring-offset-card transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring", background.kind === "wallpaper" && background.id === paper.id && "ring-2 ring-foreground/70")}
-                style={{ background: wallpaperCss(paper) }} />
-            ))}
-          </div>
+          <WallpaperPicker value={background.kind === "wallpaper" ? background.id : null} onChange={(id) => setBackground({ kind: "wallpaper", id })} />
         )}
         {background.kind === "solid" && <ColorRow label="Colour" value={background.color} onChange={(color) => setBackground({ kind: "solid", color })} swatches={["#ffffff", "#f4f4f5", "#111827", "#0b0d12", "#1e3a8a", "#064e3b", "#7c2d12", "#581c87"]} />}
         {background.kind === "gradient" && (
