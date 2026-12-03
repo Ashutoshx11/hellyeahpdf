@@ -9,7 +9,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type SelectedImage = { id: string; file: File; previewUrl: string }
 type PageSize = Extract<PdfJobRequest, { operation: "pdf.from-images" }>["pageSize"]
@@ -183,11 +183,8 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Images className="size-5" aria-hidden="true" /></span>
-          <p className="mt-5 text-[10px] font-medium tracking-[0.1em] text-primary uppercase">One image per page</p>
-          <h2 className="mt-1 text-base font-semibold">Output settings</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">JPG and PNG are placed as-is, with no re-compression. Other formats are converted losslessly.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<Images aria-hidden="true" />} eyebrow="One image per page" title="Output settings" description="JPG and PNG are placed as-is, with no re-compression. Other formats are converted losslessly." />
 
           <div className="mt-6 space-y-4 border-t border-border pt-5">
             <Segmented label="Page size" value={pageSize} onChange={(value) => { setPageSize(value as PageSize); changed() }} options={[{ value: "a4", label: "A4" }, { value: "letter", label: "Letter" }, { value: "image", label: "Fit image" }]} />
@@ -222,7 +219,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Processing happens in this tab. Images are never uploaded or retained.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

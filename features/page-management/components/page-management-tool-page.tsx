@@ -55,7 +55,7 @@ import { usePasswordPrompt } from "@/components/document-preview/password-prompt
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const toolConfigs: Record<PageToolSlug, {
   icon: typeof FileText
@@ -322,11 +322,8 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true" /></span>
-          <p className="mt-5 text-[10px] font-medium tracking-[0.1em] text-primary uppercase">{config.eyebrow}</p>
-          <h2 className="mt-1 text-base font-semibold">Output settings</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">{config.helper}</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<Icon aria-hidden="true" />} eyebrow={config.eyebrow} title="Output settings" description={config.helper} />
 
           <div className="mt-6 border-t border-border pt-5">
             <ToolOptions tool={tool} options={options} pageCount={files[0]?.pageCount ?? 0} onChange={updateOptions} />
@@ -360,7 +357,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Processing happens in this tab. Files are never uploaded or retained.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

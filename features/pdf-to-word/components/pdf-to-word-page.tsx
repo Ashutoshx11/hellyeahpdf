@@ -16,7 +16,7 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
@@ -150,8 +150,8 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <h2 className="text-base font-semibold">What you get</h2>
+        <InspectorPanel>
+          <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="Output" title="What you get" />
           <ul className="mt-3 list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted-foreground">
             {format === "txt" ? <>
               <li>A UTF-8 .txt file with the text in reading order, one paragraph per block.</li>
@@ -200,7 +200,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Text is read by pdf.js in this tab. Nothing is uploaded.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

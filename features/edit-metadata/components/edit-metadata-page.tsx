@@ -11,7 +11,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const empty: PdfMetadata = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" }
 const fields: Array<[keyof PdfMetadata, string, string]> = [
@@ -131,9 +131,8 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <h2 className="text-base font-semibold">Save</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="Document details" title="Save" description="Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here." />
           <ActionButton onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} className="mt-5 w-full">
             {busy === "saving" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Save details
           </ActionButton>
@@ -151,7 +150,7 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Read and written in this tab. Nothing is uploaded.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

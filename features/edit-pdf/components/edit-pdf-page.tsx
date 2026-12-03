@@ -15,8 +15,8 @@ import { takeHandedOffFile } from "@/lib/workspace/open-file"
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
 import { createRedactionTracker } from "../model/redaction-tracker"
-import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { InspectorHeader, InspectorPanel, ToolPage } from "@/components/workspace/page-layout"
 
 
 // Minimal views of the EmbedPDF plugins this screen calls.
@@ -270,24 +270,28 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
         </div>
       ) : (
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-            onDragOver={(event) => event.preventDefault()}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(event) => { event.preventDefault(); setIsDragging(false); void choose(event.dataTransfer.files) }}
-            className={`group flex min-h-[420px] w-full flex-col items-center justify-center rounded-3xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-card/30 hover:border-primary/50"}`}
-          >
-            <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-              {status === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-            </span>
-            <span className="mt-5 text-base font-medium text-foreground">{status === "reading" ? "Reading your PDF…" : "Drop a PDF to edit"}</span>
-            <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
-          </button>
-          <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 text-xs leading-5 text-muted-foreground">
-            <h2 className="text-base font-semibold text-foreground">What you can do</h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-4">
+          <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="edit-file-heading">
+            <h2 id="edit-file-heading" className="text-sm font-medium">Your PDF</h2>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void choose(event.dataTransfer.files) }}
+              className={`group mt-4 flex min-h-[380px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
+            >
+              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
+                {status === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
+              </span>
+              <span className="mt-5 text-base font-medium text-foreground">{status === "reading" ? "Reading your PDF…" : "Drop a PDF to edit"}</span>
+              <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
+            </button>
+          </section>
+          <InspectorPanel className="text-xs leading-5 text-muted-foreground">
+            <InspectorHeader icon={<FilePen aria-hidden="true" />} eyebrow="Edit & annotate" title="What you can do" />
+            <ul className="mt-5 list-disc space-y-1.5 border-t border-border pt-5 pl-4">
               <li>Highlight, underline and strike out text; add comments and free text.</li>
               <li>Draw shapes, lines and ink; add images and your signature.</li>
               <li>Fill in PDF forms.</li>
@@ -297,7 +301,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Runs on the open-source EmbedPDF editor and Google’s PDFium engine, entirely in this tab. Nothing is uploaded.
             </div>
-          </aside>
+          </InspectorPanel>
         </div>
       )}
     </ToolPage>

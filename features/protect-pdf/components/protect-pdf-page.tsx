@@ -10,8 +10,8 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Permissions = { allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
 const permissionLabels: Array<[keyof Permissions, string]> = [["allowPrinting", "Allow printing"], ["allowCopying", "Allow copying text"], ["allowEditing", "Allow editing"]]
@@ -133,13 +133,14 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
               <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <h2 className="text-base font-semibold">Password</h2>
-          <div className="mt-4 space-y-3">
+        <InspectorPanel>
+          <InspectorHeader icon={<LockKeyhole aria-hidden="true" />} eyebrow="AES-256 encryption" title="Password" />
+          <div className="mt-6 space-y-3 border-t border-border pt-5">
             {passwordInput("Password to open", password, setPassword)}
             {passwordInput("Type it again", confirm, setConfirm)}
             <button type="button" onClick={() => setVisible((current) => !current)} className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground">
@@ -180,7 +181,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             HellYeah never keeps your password. If you forget it, the protected file can’t be opened.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

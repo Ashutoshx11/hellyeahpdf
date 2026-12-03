@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 
 import type { ImageBatch, ImageItem } from "../hooks/use-image-batch"
 import { formatBytes, IMAGE_ACCEPT } from "../model/formats"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 /** The page frame every image tool shares: heading, privacy note, files on the left and settings on the right. */
 export function ImageToolLayout({ route, children, aside }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode }) {
@@ -259,12 +259,9 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
 /** The settings card on the right. */
 export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label={`${title} settings`}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
-        <h2 className="text-base font-semibold">{title}</h2>
-      </div>
+    <InspectorPanel aria-label={`${title} settings`}>
+      <InspectorHeader icon={icon} eyebrow="Settings" title={title} />
       <div className="mt-5 space-y-5">{children}</div>
-    </aside>
+    </InspectorPanel>
   )
 }

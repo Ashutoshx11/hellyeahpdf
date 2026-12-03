@@ -18,7 +18,7 @@ import {
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage, PrivacyNote } from "@/components/workspace/page-layout"
+import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -274,12 +274,8 @@ export function ScanDocumentPage() {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <ScanLine className="size-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-5 text-base font-semibold tracking-tight">Finish your scan</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Choose how the pages should look in the final PDF.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<ScanLine aria-hidden="true" />} eyebrow="Output" title="Finish your scan" description="Choose how the pages should look in the final PDF." />
 
           <fieldset className="mt-6">
             <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Page color</legend>
@@ -314,7 +310,7 @@ export function ScanDocumentPage() {
             {isExporting ? "Creating PDF…" : "Download PDF"}
           </ActionButton>
           {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

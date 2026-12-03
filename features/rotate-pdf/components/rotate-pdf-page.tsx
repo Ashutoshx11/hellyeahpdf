@@ -14,7 +14,7 @@ import { useRotatePdf } from "../hooks/use-rotate-pdf"
 import type { PdfRotation } from "@/lib/document-runtime/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const angles: PdfRotation[] = [90, 180, 270]
 
@@ -97,11 +97,8 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          {!source && <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><PiArrowClockwise className="size-5" aria-hidden="true" /></span>}
-          <p className={`${source ? "" : "mt-5"} text-[10px] font-medium tracking-[0.1em] text-primary uppercase`}>Correct orientation</p>
-          <h2 className="mt-1 text-base font-semibold">{source ? `${state.angle}° clockwise` : "Output settings"}</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Every page turns clockwise by the chosen angle. Changing the file or angle clears the old result.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<PiArrowClockwise aria-hidden="true" />} eyebrow="Correct orientation" title={source ? `${state.angle}° clockwise` : "Output settings"} description="Every page turns clockwise by the chosen angle. Changing the file or angle clears the old result." />
 
           {busy && <div className="mt-5" role="status" aria-live="polite">
             <p className="flex items-center gap-2 text-xs text-foreground"><PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progressText}</p>
@@ -120,7 +117,7 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
           {state.output && <button type="button" aria-pressed={preview?.kind === "result"} onClick={() => selectPreview(state.output!.jobId)} className="mt-3 block text-xs font-medium text-foreground underline underline-offset-4">Preview rotated PDF</button>}
 
           <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground"><PiShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" /><p>PDF reading and rotation run in a local worker. The original file stays unchanged.</p></div>
-        </aside>
+        </InspectorPanel>
         </div>
         {source && <PdfPreview source={preview} paused={busy} controls={previewSources.length > 0 ? (
           <select aria-label="Preview document" value={preview?.key ?? ""} onChange={(event) => selectPreview(event.target.value)} className="h-8 max-w-[200px] min-w-0 rounded-lg border border-border bg-background px-2 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25">

@@ -10,7 +10,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Item = { id: string; file: File; status: "waiting" | "converting" | "done" | "failed"; output?: File; pages?: number; error?: string }
 
@@ -150,9 +150,8 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <h2 className="text-base font-semibold">Convert to PDF</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Uses LibreOffice running in this tab. The first conversion downloads the converter (about 77 MB) once; it stays in your browser’s cache after that.</p>
+        <InspectorPanel>
+          <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="LibreOffice in this tab" title="Convert to PDF" description="The first conversion downloads the converter (about 77 MB) once; it stays in your browser’s cache after that." />
           {engine && (
             <div className="mt-5" aria-live="polite">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>Downloading converter</span><span>{megabytes(engine.loaded)}{engine.total ? ` of ${megabytes(engine.total)}` : ""}</span></div>
@@ -174,7 +173,7 @@ export function OfficeToPdfPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Documents are converted on this device by LibreOffice (MPL-2.0). Nothing is uploaded. Layout can differ slightly from Microsoft Office, especially with fonts you don’t have installed.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

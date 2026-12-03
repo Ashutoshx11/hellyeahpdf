@@ -16,7 +16,7 @@ import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import { INK_COLOURS, SIGNATURE_FONTS, trimmedPng, typedSignature, uploadedSignature, type SignatureFont, type SignaturePicture } from "@/lib/document-runtime/sign/signature-image"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { ToolPage } from "@/components/workspace/page-layout"
 
 type Signature = SignaturePicture & { id: string }
@@ -208,6 +208,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop the PDF to sign here"}</span>
               <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
         </section>

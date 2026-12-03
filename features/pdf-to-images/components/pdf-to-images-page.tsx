@@ -13,7 +13,7 @@ import { parsePageSelection } from "@/lib/document-runtime/page-ranges"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Format = "png" | "jpeg"
 type Output = { blob: Blob; fileName: string; count: number; width: number; height: number; capped: boolean }
@@ -150,10 +150,9 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ImageDown className="size-5" aria-hidden="true" /></span>
-          <h2 className="mt-5 text-base font-semibold">Output settings</h2>
-          <div className="mt-4 space-y-4">
+        <InspectorPanel>
+          <InspectorHeader icon={<ImageDown aria-hidden="true" />} eyebrow="One image per page" title="Output settings" />
+          <div className="mt-6 space-y-4 border-t border-border pt-5">
             {segmented("Format", format, [["png", "PNG"], ["jpeg", "JPG"]], (value) => setFormat(value as Format))}
             {segmented("Resolution", String(dpi), [["72", "72 DPI"], ["150", "150 DPI"], ["300", "300 DPI"]], (value) => setDpi(Number(value)))}
             <label className="block">
@@ -191,7 +190,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Pages are drawn by pdf.js in this tab. Nothing is uploaded.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

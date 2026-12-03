@@ -11,7 +11,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Status = "waiting" | "working" | "unlocked" | "not-locked" | "skipped" | "failed"
 type Item = { id: string; file: File; status: Status; output?: File; pageCount?: number; error?: string }
@@ -152,9 +152,8 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><LockKeyholeOpen className="size-5" aria-hidden="true" /></span>
-          <h2 className="mt-5 text-base font-semibold">How it works</h2>
+        <InspectorPanel>
+          <InspectorHeader icon={<LockKeyholeOpen aria-hidden="true" />} eyebrow="Remove the password" title="How it works" />
           <ul className="mt-3 space-y-2 text-xs leading-5 text-muted-foreground">
             <li>PDFs that only block printing or editing open without a password.</li>
             <li>For password-protected PDFs, you’ll be asked for the password. It’s used once and never saved.</li>
@@ -168,7 +167,7 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
             Only unlock files you have the right to open. Processing happens in this tab with the open-source qpdf engine.
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )

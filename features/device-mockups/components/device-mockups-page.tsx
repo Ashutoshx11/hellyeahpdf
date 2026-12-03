@@ -20,7 +20,7 @@ import {
   type BackgroundKind, type ExportFormat, type MockupOptions,
 } from "../model/settings"
 import { FrameIcon } from "./frame-icon"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Shot = { id: string; file: File; address: string }
 type Decoded = { image: ImageBitmap; size: Size }
@@ -208,11 +208,8 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
           </div>
         </section>
 
-        <aside className="h-fit min-w-0 rounded-3xl border border-border bg-card/70 p-5 shadow-sm" aria-label="Mockup settings">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><MonitorSmartphone className="size-5" aria-hidden="true" /></span>
-            <h2 className="text-base font-semibold">Mockup</h2>
-          </div>
+        <InspectorPanel aria-label="Mockup settings">
+          <InspectorHeader icon={<MonitorSmartphone aria-hidden="true" />} eyebrow="Settings" title="Mockup" />
           <div className="mt-5 space-y-5">
             <fieldset>
               <legend className={labelClass}>Frame</legend>
@@ -299,7 +296,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
               </div>
             </div>
           </div>
-        </aside>
+        </InspectorPanel>
       </div>
     </ToolPage>
   )
