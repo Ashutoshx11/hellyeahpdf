@@ -52,7 +52,7 @@ export function NodePalette({ onAdd, disabled, focusCategory, autoFocus }: { onA
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <label className="mx-3 mt-3 flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 focus-within:border-foreground/40">
+      <label className="mx-3 mt-3 flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 focus-within:border-foreground/40 focus-within:ring-2 focus-within:ring-ring/30">
         <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input ref={searchRef} type="search" value={query}
           onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); (options().find((item) => item.dataset.nodeOption === tabStop) ?? options()[0])?.focus() } }} onChange={(event) => setQuery(event.target.value)} placeholder="Search nodes" aria-label="Search nodes" autoFocus={autoFocus}

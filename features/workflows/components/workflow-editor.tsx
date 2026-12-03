@@ -626,7 +626,7 @@ function Editor() {
         <input
           aria-label="Workflow name" value={graph.name} maxLength={120} disabled={running}
           onChange={(event) => setGraph({ ...graphRef.current, name: event.target.value })}
-          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30"
+          className="h-8 min-w-0 flex-1 basis-40 rounded-lg border border-transparent bg-transparent px-2 text-[13px] font-semibold text-foreground outline-none hover:border-border focus:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         <span className="hidden text-[11px] text-muted-foreground tabular-nums @5xl:inline" role="status">
           {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}

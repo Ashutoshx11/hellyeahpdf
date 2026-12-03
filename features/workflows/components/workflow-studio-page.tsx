@@ -139,7 +139,7 @@ export function WorkflowStudioPage() {
                       <form className="flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); rename(item, renaming.name) }}>
                         <input autoFocus aria-label={`New name for ${item.name}`} value={renaming.name} maxLength={120} onChange={(event) => setRenaming({ id: item.id, name: event.target.value })}
                           onKeyDown={(event) => { if (event.key === "Escape") setRenaming(null) }}
-                          className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background/60 px-2 text-sm font-semibold outline-none focus:border-foreground/40" />
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background/60 px-2 text-sm font-semibold outline-none focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30" />
                         <button type="submit" aria-label="Save name" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><Check className="size-4" aria-hidden="true" /></button>
                         <button type="button" aria-label="Cancel renaming" onClick={() => setRenaming(null)} className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
                       </form>
