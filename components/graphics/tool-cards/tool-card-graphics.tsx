@@ -35,7 +35,7 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon, st
     case "PDF to Word":
       return <PdfToWordGraphic className={className} />
     case "Images to PDF":
-    case "Export PDF Images":
+    case "Extract Embedded Images":
       return <ImagesToPdfGraphic className={className} />
     case "Scan Document":
       return <ScanDocumentGraphic className={className} />

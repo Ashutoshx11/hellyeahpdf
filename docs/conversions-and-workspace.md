@@ -12,7 +12,7 @@ LibreOffice's threaded build needs `SharedArrayBuffer`, so the page needs cross-
 
 BentoPDF uses PyMuPDF (AGPL), so this is our own approach: pdf.js reads each page's text with positions ([pdfjs-renderer.ts](../lib/document-runtime/engines/pdfjs-renderer.ts) `pageText`), [text-layout.ts](../features/pdf-to-word/model/text-layout.ts) rebuilds lines, paragraphs, list items and headings, and the `docx` library (MIT) writes the file with a page break per PDF page. It gives editable text, not an exact layout: tables, columns and pictures aren't reproduced, and scanned PDFs (no text layer) are refused with an explanation.
 
-## Export PDF Images (`/tools/extract-images`)
+## Extract Embedded Images (`/tools/extract-images`)
 
 The `pdf.extract-images` worker job (our own; BentoPDF's uses PyMuPDF) saves JPEG and JPEG 2000 images byte-for-byte and writes 8-bit RGB, gray and palette images, with soft-mask transparency, as lossless PNGs through a small canvas-free [PNG encoder](../lib/document-runtime/engines/png-encoder.ts). Images used on several pages are saved once; tiny icons can be left out; formats that can't be saved exactly (CMYK, 1-bit masks) are counted, not converted.
 

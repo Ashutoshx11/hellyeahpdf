@@ -180,7 +180,7 @@ const professionalTools: HomeTool[] = [
   // Convert → Other
   { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
   { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/pdf-to-word", icon: PiFileText },
-  { name: "Export PDF Images", description: "Save embedded images without losing quality.", category: "Convert → Other", href: "/tools/extract-images", icon: PiImage },
+  { name: "Extract Embedded Images", description: "Pull out the images inside a PDF, at original quality.", category: "Convert → Other", href: "/tools/extract-images", icon: PiImage },
   { name: "PDF to Text", description: "Save the text as a plain .txt file.", category: "Convert → Other", href: "/tools/pdf-to-text", icon: PiFileTxt },
 
   // Security & Privacy
