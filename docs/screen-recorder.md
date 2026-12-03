@@ -37,4 +37,4 @@ All times in the project are **source time** (seconds into the screen recording)
 | Preview player | `lib/player.ts` |
 | Worker: remux, waveform, activity, export | `worker/screen.worker.ts`, `lib/jobs.ts` |
 
-Tests: `tests/features/screen-recorder/model.test.ts` (model) and `tests/browser/screen-recorder.spec.ts` (recording with Chromium's fake devices, crash recovery, an imported file edited and exported to MP4 and checked frame by frame, project files and reload).
+Tests: `tests/features/screen-recorder/model.test.ts` (model) and `tests/browser/screen-recorder.spec.ts` (recording with Chromium’s fake devices, crash recovery, an imported file edited and exported to MP4 and checked frame by frame, a GIF export read back block by block for its size, frame count, delays and looping, Suggest zooms on a synthetic video where one corner changes, notes sticking to a zoom, project files and reload).
