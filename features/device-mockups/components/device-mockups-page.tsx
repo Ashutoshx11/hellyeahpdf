@@ -389,7 +389,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
         if (file) { setBackgroundFile(file); set({ background: "image" }) }
         event.target.value = ""
       }} />
-      <EditorFrame className="@max-4xl/dm:h-auto @max-4xl/dm:[&>div]:flex-none" topBar={topBar} left={left} right={right}>
+      <EditorFrame className="@max-4xl/dm:h-auto @max-4xl/dm:[&>div]:flex-none" topBar={topBar} left={left} right={right} layoutId="device-mockups" leftLabel="Device" rightLabel="Mockup settings">
         <CanvasArea label="Mockup canvas" className="h-[var(--dm-stacked-height)] shrink-0 basis-auto @4xl:h-auto @4xl:shrink @4xl:basis-0"
           pill={notice ? <Notice notice={notice} onDismiss={message ? () => setMessage(null) : undefined} /> : undefined}
           footer={(

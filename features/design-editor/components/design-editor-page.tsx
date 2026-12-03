@@ -370,6 +370,7 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
 
       <EditorFrame
         topBar={topBar}
+        layoutId="design-editor" leftLabel="Design settings" rightLabel="3D and motion"
         left={
           <LeftPanel editor={editor} doc={doc} tab={leftTab} onTab={setLeftTab}
             onAddShot={() => choose({ kind: "shots" })} onReplaceShot={(shotId) => choose({ kind: "replace", shotId })} onBackgroundImage={() => choose({ kind: "background" })}

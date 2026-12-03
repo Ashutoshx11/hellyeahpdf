@@ -5,6 +5,7 @@ import { Check, Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, Lo
 
 import { MenuButton, MenuItem } from "@/components/media-tools/menu"
 import { BarDivider, barButton, CanvasArea, CanvasPill, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
+import { toggleEditorFullscreen } from "@/components/studio-editor/layout"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
@@ -293,6 +294,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
       if (action === "undo") { event.preventDefault(); undo(); return }
       if (action === "redo") { event.preventDefault(); redo(); return }
       if (action === "openShortcuts") { event.preventDefault(); player?.pause(); setShowShortcuts(true); return }
+      if (action === "fullScreen") { event.preventDefault(); toggleEditorFullscreen(); return }
       if (!player) return
       const current = latest.current.doc
       switch (action) {
@@ -449,7 +451,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
   let frame: React.ReactNode
   if (busy) {
     frame = (
-      <EditorFrame topBar={topBar} className={FRAME_CLASS}>
+      <EditorFrame topBar={topBar} className={FRAME_CLASS} layoutId="screen-recorder" fullscreenKey={false} fullscreenShortcut={formatBinding(shortcuts.fullScreen)}>
         <CanvasArea label="Working" className="min-h-[420px]">
           <div className="flex flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite" data-testid="busy">
             <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -461,7 +463,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
     )
   } else if (showRecorder) {
     frame = (
-      <EditorFrame topBar={topBar} className={FRAME_CLASS}>
+      <EditorFrame topBar={topBar} className={FRAME_CLASS} layoutId="screen-recorder" fullscreenKey={false} fullscreenShortcut={formatBinding(shortcuts.fullScreen)}>
         <CanvasArea label="Record" className="min-h-[560px]">
           <RecordBackdrop doc={doc} />
           <RecordView editor={editor} onImport={(file) => void importRecording(file)} onOpenProject={(file) => void openProject(file)} onCancel={hasTake ? () => setRecording(false) : undefined}
@@ -471,7 +473,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
     )
   } else {
     frame = (
-      <EditorFrame topBar={topBar} testId="workspace" className={FRAME_CLASS}
+      <EditorFrame topBar={topBar} testId="workspace" className={FRAME_CLASS} layoutId="screen-recorder" fullscreenKey={false} fullscreenShortcut={formatBinding(shortcuts.fullScreen)} leftLabel="Look" rightLabel="Properties"
         left={<LookPanel editor={editor} doc={doc} onNotice={onNotice} />}
         right={<Inspector editor={editor} doc={doc} onNotice={onNotice} zoomActions={actions} />}
         below={stacked ? undefined : timeline}>

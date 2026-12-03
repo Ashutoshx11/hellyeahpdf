@@ -398,3 +398,67 @@ for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   })
 }
+
+// Full screen covers the app's rail and corner buttons; the Panels menu hides and swaps the side panels, their inner
+// edges resize them, and the choice is remembered after a reload.
+test("full screen, and the side panels hide, swap sides and resize", async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page)
+  await importFile(page, await screenVideo(page, 2))
+  const workspace = page.getByTestId("workspace")
+  const look = page.getByRole("complementary", { name: "Look" })
+  const properties = page.getByRole("complementary", { name: "Properties" })
+  const stage = page.getByTestId("stage")
+
+  // F, or the button, toggles full screen: the editor then fills the window, over the rail.
+  await page.getByTestId("stage").click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press("f")
+  await expect(workspace).toHaveAttribute("data-fullscreen", "true")
+  const viewport = page.viewportSize()!
+  const box = (await workspace.boundingBox())!
+  expect([box.x, box.y, Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, viewport.width, viewport.height])
+  await expect(page.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeHidden()
+  await page.getByRole("button", { name: "Exit full screen" }).click()
+  await expect(workspace).not.toHaveAttribute("data-fullscreen", "true")
+  await expect(page.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeVisible()
+
+  // Hide the Properties panel: the preview grows into its place.
+  const wide = (await stage.boundingBox())!.width
+  await page.getByTestId("panels-menu").click()
+  await page.getByRole("menuitemcheckbox", { name: "Properties" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(properties).toBeHidden()
+  expect((await stage.boundingBox())!.width).toBeGreaterThan(wide + 100)
+
+  // Show it again and swap sides: Look is now on the right of the preview, Properties on the left.
+  await page.getByTestId("panels-menu").click()
+  await page.getByRole("menuitemcheckbox", { name: "Properties" }).click()
+  await page.getByRole("menuitemcheckbox", { name: "Swap sides" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(properties).toBeVisible()
+  const swapped = { look: (await look.boundingBox())!, stage: (await stage.boundingBox())!, properties: (await properties.boundingBox())! }
+  expect(swapped.properties.x + swapped.properties.width).toBeLessThanOrEqual(swapped.stage.x + 1)
+  expect(swapped.look.x).toBeGreaterThanOrEqual(swapped.stage.x + swapped.stage.width - 1)
+
+  // The Look panel's inner edge (now its left one) resizes it from the keyboard.
+  const handle = page.getByRole("separator", { name: "Resize Look" })
+  const before = swapped.look.width
+  await handle.focus()
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowLeft")
+  await expect.poll(async () => Math.round((await look.boundingBox())!.width)).toBe(Math.round(before) + 32)
+
+  // A reload keeps the layout; Reset layout puts it back.
+  await page.reload()
+  await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
+  const kept = { look: (await look.boundingBox())!, stage: (await stage.boundingBox())! }
+  expect(kept.look.x).toBeGreaterThan(kept.stage.x)
+  expect(Math.round(kept.look.width)).toBe(Math.round(before) + 32)
+  await page.getByTestId("panels-menu").click()
+  await page.getByRole("menuitem", { name: "Reset layout" }).click()
+  const reset = { look: (await look.boundingBox())!, stage: (await stage.boundingBox())! }
+  expect(reset.look.x + reset.look.width).toBeLessThanOrEqual(reset.stage.x + 1)
+})
