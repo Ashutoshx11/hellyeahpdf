@@ -114,6 +114,48 @@ const previewPixel = (page: Page, fx: number, fy: number) => page.getByTestId("p
   return [data[0], data[1], data[2]]
 }, [fx, fy] as const)
 
+test("a new wallpaper looks the same in the preview and the exported MP4", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await importFile(page, await screenVideo(page, 2))
+  await expect(page.getByTestId("document-summary")).toContainText("1280 × 720")
+  // New projects start on Horizon; pick Tide from the thumbnails.
+  const wallpapers = page.getByRole("radiogroup", { name: "Wallpaper", exact: true })
+  await expect(wallpapers.getByRole("radio", { name: "Horizon" })).toHaveAttribute("aria-checked", "true")
+  await expect(wallpapers.getByRole("radio")).toHaveCount(12)
+  await wallpapers.getByRole("radio", { name: "Tide" }).click()
+  await expect(wallpapers.getByRole("radio", { name: "Tide" })).toHaveAttribute("aria-checked", "true")
+  await page.getByRole("button", { name: "Older" }).click()
+  await expect(page.getByRole("radiogroup", { name: "Older wallpapers" }).getByRole("radio")).toHaveCount(12)
+
+  // What the corners should be: the picture itself, cropped to fill a 1280×720 frame.
+  const corners = [[0.03, 0.04], [0.97, 0.04], [0.03, 0.96], [0.97, 0.96]] as const
+  const expected = await page.evaluate(async (points) => {
+    const bitmap = await createImageBitmap(await (await fetch("/wallpapers/tide.webp")).blob())
+    const canvas = new OffscreenCanvas(1280, 720)
+    const context = canvas.getContext("2d")!
+    const scale = Math.max(1280 / bitmap.width, 720 / bitmap.height)
+    const [w, h] = [1280 / scale, 720 / scale]
+    context.drawImage(bitmap, (bitmap.width - w) / 2, (bitmap.height - h) / 2, w, h, 0, 0, 1280, 720)
+    return points.map(([fx, fy]) => [...context.getImageData(Math.round(fx * 1280), Math.round(fy * 720), 1, 1).data.slice(0, 3)])
+  }, corners)
+  // The preview draws the picture once it has loaded.
+  await expect.poll(async () => {
+    const seen = await Promise.all(corners.map(([fx, fy]) => previewPixel(page, fx, fy)))
+    return seen.every((pixel, index) => near(pixel, expected[index], 6))
+  }, { timeout: 15_000 }).toBe(true)
+  const preview = await Promise.all(corners.map(([fx, fy]) => previewPixel(page, fx, fy)))
+
+  await page.getByTestId("export").click()
+  const dialog = page.getByRole("dialog", { name: "Export video" })
+  await dialog.getByRole("button", { name: "720p" }).click()
+  await dialog.getByRole("button", { name: "Export MP4" }).click()
+  await expect(dialog.getByTestId("export-result")).toBeVisible({ timeout: 100_000 })
+  const file = await downloadFrom(page, () => dialog.getByRole("button", { name: /^Download/ }).click())
+  const exported = await pixelsAt(page, file.bytes, 1, corners.map(([fx, fy]) => [Math.round(fx * 1280), Math.round(fy * 720)] as [number, number]))
+  exported.forEach((pixel, index) => expect(near(pixel, preview[index], 14), `corner ${index}: export ${pixel} vs preview ${preview[index]}`).toBe(true))
+})
+
 test("an arrow sticks to the screen during a zoom unless told not to", async ({ page }) => {
   test.setTimeout(90_000)
   await open(page)
