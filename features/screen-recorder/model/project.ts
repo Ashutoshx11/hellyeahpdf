@@ -10,7 +10,7 @@
 
 import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
 import type { Look } from "./look.ts"
-import type { CaptionLook, CaptionTranslation } from "./captions-style.ts"
+import type { CaptionLook, CaptionTranslation } from "./captions-types.ts"
 
 export const DOCUMENT_VERSION = 1
 export const PROJECT_FORMAT = "hellyeah-screen-recorder"

@@ -14,7 +14,9 @@
  */
 
 import type { ScreenProject, SpeedRegion } from "./project.ts"
-import type { Segment } from "./timeline.ts"
+
+/** A part of the finished video, as model/timeline.ts's `Segment` (named here so the two files don't import each other). */
+type Segment = { sourceStart: number; sourceEnd: number; speed: number; programStart: number; programEnd: number; toSpeed?: number }
 
 /** Longest ramp a speed region can have, seconds. */
 export const MAX_SPEED_RAMP = 2

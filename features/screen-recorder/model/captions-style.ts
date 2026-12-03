@@ -9,47 +9,12 @@
  */
 
 import { CAPTION_FONT_FAMILY, CAPTION_FONT_SIZE, type CaptionCue, type CaptionStyle } from "../../../lib/media/model/captions.ts"
+import type { CaptionFont, CaptionLook } from "./captions-types.ts"
 import { clamp, isHexColor, type ScreenProject, type Word } from "./project.ts"
 import { segments, sourceToProgram } from "./timeline.ts"
 import { wordIsCut } from "./transcript.ts"
 
-export type CaptionFont = "sans" | "serif" | "mono" | "heavy"
-export type CaptionBackdrop = "box" | "outline" | "none"
-export type CaptionPosition = "bottom" | "top" | "custom"
-
-export type CaptionLook = {
-  position: CaptionPosition
-  /** With a custom position: the middle of the caption block, fractions of the frame. */
-  x: number
-  y: number
-  font: CaptionFont
-  bold: boolean
-  /** Text height as a share of the frame's height. */
-  fontSize: number
-  color: string
-  backdrop: CaptionBackdrop
-  boxColor: string
-  /** 0–1. */
-  boxOpacity: number
-  /** At most this many lines on screen; a longer phrase is shown a page at a time. */
-  maxLines: number
-  /** Word by word: the word being said is drawn in `highlightColor` (word times are estimates). */
-  highlight: boolean
-  highlightColor: string
-}
-
-/**
- * A translation of the transcript, shown instead of it when `show` is on. One cue per Whisper phrase (or as Whisper
- * timed its translation), in source seconds; the text is editable.
- */
-export type CaptionTranslation = {
-  /** Language code of the text, such as "de". */
-  language: string
-  /** What made it, for the panel: "Whisper Tiny" or "Opus-MT en→de". */
-  model: string
-  cues: CaptionCue[]
-  show: boolean
-}
+export type { CaptionBackdrop, CaptionFont, CaptionLook, CaptionPosition, CaptionTranslation } from "./captions-types.ts"
 
 export const CAPTION_FONTS: { id: CaptionFont; name: string; family: string; weight: [number, number] }[] = [
   { id: "sans", name: "Sans", family: CAPTION_FONT_FAMILY, weight: [500, 700] },
