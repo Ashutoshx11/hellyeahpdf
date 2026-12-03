@@ -65,7 +65,7 @@ function CollapsibleSidebarItems({ id, expanded, children }: React.PropsWithChil
   )
 }
 
-function ToolLink({ tool, pathname, tabbable, onNavigate }: { tool: Tool; pathname: string; tabbable: boolean; onNavigate: () => void }) {
+function ToolLink({ tool, pathname, tabbable, onNavigate, flat = false }: { tool: Tool; pathname: string; tabbable: boolean; onNavigate: () => void; flat?: boolean }) {
   if (tool.status !== "available" || !tool.route) {
     return (
       <span className="flex min-h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2 py-1.5 text-[12.5px] leading-[18px] text-muted-foreground" aria-label={`${tool.name} (planned)`} title="Planned — not built yet">
@@ -76,8 +76,8 @@ function ToolLink({ tool, pathname, tabbable, onNavigate }: { tool: Tool; pathna
     )
   }
   return (
-    <Link href={tool.route} onClick={onNavigate} tabIndex={tabbable ? undefined : -1} data-active={pathname === tool.route} aria-current={pathname === tool.route ? "page" : undefined} className={childLinkClassName}>
-      <RegistryIcon name={tool.icon} className="size-3.5 shrink-0" />
+    <Link href={tool.route} onClick={onNavigate} tabIndex={tabbable ? undefined : -1} data-active={pathname === tool.route} aria-current={pathname === tool.route ? "page" : undefined} className={flat ? linkClassName : childLinkClassName}>
+      <RegistryIcon name={tool.icon} className={flat ? "size-4 shrink-0" : "size-3.5 shrink-0"} />
       <span className="line-clamp-2 min-w-0 flex-1 break-words">{tool.name}</span>
     </Link>
   )
@@ -160,6 +160,14 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                   <PiArrowRight className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
                 </Link>
                 <div className={headingClassName}>Tools</div>
+                {/* A studio with a single category (Product Studio's Capture & Mockups) lists its tools directly. */}
+                {groups.length === 1 ? (
+                  <ul className="flex w-full min-w-0 flex-col gap-0.5">
+                    {visibleGroups[0]?.tools.map((tool) => (
+                      <li key={tool.id}><ToolLink tool={tool} pathname={pathname} tabbable onNavigate={handleNavigate} flat /></li>
+                    ))}
+                  </ul>
+                ) : (
                 <ul className="flex w-full min-w-0 flex-col gap-1">
                   {visibleGroups.map((group) => (
                     <li key={group.category.id}>
@@ -191,6 +199,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                     </li>
                   ))}
                 </ul>
+                )}
                 {visibleGroups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">No matching tools.</p>}
                 {studio.id === "workflow" && (
                   <WorkflowSidebar query={normalizedQuery} pathname={pathname} onNavigate={handleNavigate} linkClassName={childLinkClassName} headingClassName={headingClassName} />

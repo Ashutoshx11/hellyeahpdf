@@ -18,7 +18,7 @@
 
 ## Studios
 
-**83 working tools** across six studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
+**85 working tools** across seven studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
 
 ### PDF Studio (52 tools)
 
@@ -59,6 +59,10 @@
 
 **Workflow Builder** is a node canvas built on React Flow. You chain PDF and image steps (53 nodes: merge, organize, edit, OCR, compress, repair, protect, image resize/compress/strip and more) from inputs to a download, starting blank or from a template. Workflows run on your device and produce files or a ZIP; they save, export and import as JSON.
 
+### Product Studio (2 tools)
+
+**Screen Recorder** records your screen, camera and voice, then polishes it into a demo with backgrounds, zooms, a webcam bubble and captions. **Device Mockups** puts screenshots in phone, tablet, laptop, monitor and browser frames.
+
 ### File Utilities
 
 **P2P File Share** sends any file from one browser to another. Up to eight receivers can join one share code.
@@ -67,7 +71,6 @@
 
 These studios have landing pages that list what's planned. They have no working tools yet.
 
-- **Product Studio:** launch videos, animated typography, screen recorder, device mockups, GIF demos
 - **Design Studio:** social post cards, carousels, thumbnails, banners, screenshot and code images, SVG editor, gradients, Open Graph images
 - **Motion Studio:** keyframe animator, logo and SVG animation, Lottie editor, animated backgrounds
 

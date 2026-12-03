@@ -40,7 +40,6 @@ async function runOn(path: MediaPath, file: File | null, job: MediaJob, info: Me
   }
   if (job.kind === "concat") throw new MediaJobError("Joining clips runs through runConcat.")
   if (job.kind === "audiogram") throw new MediaJobError("Audiograms run through renderAudiogram.")
-  if (job.kind === "motion") throw new MediaJobError("Motion graphics run through renderMotion.")
   if (!file || !info) throw new MediaJobError("No file was given.")
   switch (job.kind) {
     case "probe":
@@ -103,27 +102,6 @@ async function runConcat(job: Extract<MediaJob, { kind: "concat" }>, caps: Await
   }
 }
 
-/**
- * Launch Video and Animated Typography: drawn by the shared renderer and encoded with WebCodecs. Without an H.264
- * encoder (but with VP9 and WebAssembly), an MP4 is rendered as WebM and converted by ffmpeg.
- */
-async function runMotion(job: Extract<MediaJob, { kind: "motion" }>, caps: Awaited<ReturnType<typeof detectMediaCapabilities>>, report: (stage: MediaStage, value: number) => void): Promise<MediaResult> {
-  if (!caps.webcodecs) throw new MediaJobError("Exporting video needs WebCodecs, which this browser doesn’t have. Try a recent Chrome, Edge or Safari.")
-  const { renderMotion } = await import("./worker/motion-render.ts")
-  const viaFfmpeg = job.container === "mp4" && !caps.videoEncode.includes("avc")
-  if (!viaFfmpeg) {
-    const made = await renderMotion(job, (value) => report("processing", value))
-    return { kind: "motion", ...made, container: job.container, path: "webcodecs" }
-  }
-  if (!caps.videoEncode.includes("vp9") || !caps.webassembly) throw new MediaJobError("This browser can’t encode H.264 (MP4) video. Try WebM instead.")
-  const webm = await renderMotion({ ...job, container: "webm", alpha: false }, (value) => report("processing", value * 0.6))
-  const info = await webcodecs.probeWithMediabunny(webm.blob)
-  if (!info) throw new MediaJobError("The video couldn’t be converted to MP4. Try WebM instead.")
-  const blob = await ffmpeg.transcode(webm.blob, { kind: "transcode", container: "mp4", video: { codec: "avc", quality: 0.8 }, audio: info.audio ? { codec: "aac", bitrate: 160_000 } : null }, info,
-    (value) => report("processing", 0.6 + value * 0.4), (value) => report("loading-engine", value))
-  return { kind: "motion", ...webm, blob, container: "mp4", path: "ffmpeg" }
-}
-
 async function handle({ id, file, job }: MediaRequest) {
   const report = (stage: MediaStage, value: number) => scope.postMessage({ id, type: "progress", stage, value })
   report("reading", 0)
@@ -135,7 +113,6 @@ async function handle({ id, file, job }: MediaRequest) {
     const made = await renderAudiogram(job, (value) => report("processing", value))
     return { kind: "audiogram" as const, ...made, container: job.container, path: "webcodecs" as const } satisfies MediaResult
   }
-  if (job.kind === "motion") return runMotion(job, caps, report)
   const info = job.kind === "encode-audio" || !file ? null : await probe(file, (value) => report("loading-engine", value))
   if (job.kind === "probe") return runOn(info!.reader, file, job, info, report)
 
