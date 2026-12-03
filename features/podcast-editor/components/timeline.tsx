@@ -8,6 +8,8 @@ import { peakSpan } from "@/components/media-tools/waveform-peaks"
 import { formatTime } from "@/lib/media/model/formats"
 import { cn } from "@/lib/utils"
 
+import styles from "./podcast-editor.module.css"
+
 import {
   clipEnd, clipsOn, dbToGain, moveClip, onGrid, removeTrack, setTrack, snap, snapMove, snapTargets, trimClip,
   type Clip, type PodcastDocument, type Track, type TrackKind,
@@ -17,8 +19,8 @@ import type { MediaState, PodcastEditor } from "../hooks/use-podcast-editor"
 /** Peaks per second the worker keeps (one per 10 ms). */
 const PEAKS_PER_SECOND = 100
 // Row and ruler heights. A narrow timeline (phones, tablets) gets taller rows so every track control is a 40px target.
-const ROW = 72
-const RULER = 36
+const ROW = 64
+const RULER = 32
 const NARROW_ROW = 100
 const NARROW_RULER = 44
 /** Space before time zero (see the shared timeline parts). */
@@ -29,8 +31,12 @@ export const MIN_ZOOM = 0.5
 export const MAX_ZOOM = 400
 
 const KIND_ICON: Record<TrackKind, typeof Mic> = { voice: Mic, music: Music, sfx: Sparkles }
-/** Every podcast track is audio, so every clip takes the audio hue (as audio does in the Video Editor); lanes and icons tell tracks apart. */
-const KIND_TONE: Record<TrackKind, ClipTone> = { voice: "mint", music: "mint", sfx: "mint" }
+/**
+ * Each track takes its own calm hue from the timeline family, in order (Host sky, Guest violet, Music amber, …), so
+ * tracks are easy to tell apart. Clip text is the timeline's dark ink, which reads on every hue in both themes.
+ */
+const TRACK_TONES: ClipTone[] = ["sky", "violet", "amber", "mint", "coral"]
+export const trackTone = (doc: PodcastDocument, trackId: string): ClipTone => TRACK_TONES[Math.max(0, doc.tracks.findIndex((track) => track.id === trackId)) % TRACK_TONES.length]
 
 type Drag = {
   mode: "move" | "start" | "end"
@@ -60,7 +66,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   const drag = React.useRef<Drag | null>(null)
   const [guide, setGuide] = React.useState<number | null>(null)
   const narrow = view.width < 560
-  const header = narrow ? 152 : 168
+  const header = narrow ? 152 : 176
   const row = narrow ? NARROW_ROW : ROW
   const ruler = narrow ? NARROW_RULER : RULER
   const laneView = Math.max(1, view.width - header - GUTTER)
@@ -215,8 +221,9 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
       <div className="relative pb-1" style={{ width: header + GUTTER + laneWidth, minHeight: "100%" }}>
         {/* Ruler */}
         <div className="sticky top-0 z-30 flex bg-card" style={{ height: ruler }}>
-          <div className="sticky left-0 z-40 flex shrink-0 items-center border-r border-b border-border/70 bg-card px-3 text-[11px] font-medium text-foreground/80 tabular-nums" style={{ width: header }}>
-            {formatTime(editor.playhead, { tenths: true })}
+          <div className="sticky left-0 z-40 flex shrink-0 items-center justify-between gap-2 border-r border-b border-border/70 bg-card px-3 text-[11px] text-muted-foreground" style={{ width: header }}>
+            <span>Tracks</span>
+            <span className="tabular-nums">{doc.tracks.length} of 16</span>
           </div>
           <span className="shrink-0 border-b border-border/70" style={{ width: GUTTER }} aria-hidden="true" />
           {/* Also the playhead's slider: the editor's arrow-key shortcuts move it (Shift for 5 s), Home and End jump. */}
@@ -255,7 +262,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
         <div className="relative">
         {doc.tracks.map((track) => (
           <div key={track.id} className="flex" style={{ height: row }}>
-            <TrackHeader editor={editor} track={track} width={header} compact={narrow} onAddAudio={() => onAddAudio(track.id)} canRemove={doc.tracks.length > 1} />
+            <TrackHeader editor={editor} track={track} tone={trackTone(doc, track.id)} width={header} compact={narrow} onAddAudio={() => onAddAudio(track.id)} canRemove={doc.tracks.length > 1} />
             <Lane
               active={editor.selectedTrack === track.id}
               dimmed={track.muted}
@@ -283,7 +290,7 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
                   key={clip.id}
                   clip={clip}
                   doc={doc}
-                  kind={track.kind}
+                  tone={trackTone(doc, track.id)}
                   pps={pps}
                   state={editor.media[clip.assetId]}
                   selected={editor.selectedClip === clip.id}
@@ -294,8 +301,8 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
                 />
               ))}
               {!clipsOn(doc, track.id).length && (
-                <button type="button" onClick={() => onAddAudio(track.id)} className="sticky left-2 z-[1] my-[9px] ml-2 flex h-[calc(100%-18px)] w-fit items-center gap-2 rounded-[9px] border border-dashed border-foreground/15 px-3.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                  <Plus className="size-3.5" aria-hidden="true" /> Add or drop audio
+                <button type="button" onClick={() => onAddAudio(track.id)} className="sticky left-0 z-[1] my-1.5 flex h-[calc(100%-12px)] w-fit max-w-full items-center gap-2 rounded-[9px] px-3 text-[12px] text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                  <Plus className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">Drop audio here, or choose a file</span>
                 </button>
               )}
             </Lane>
@@ -305,13 +312,13 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
           <Playhead x={header + GUTTER + editor.playhead * pps} time={editor.playhead} head={false} className="z-[25]" />
         </div>
 
-        <div className="sticky left-0 flex flex-wrap items-center gap-1.5 px-3 py-2.5" style={{ width: Math.min(view.width, header + GUTTER + laneWidth) }}>
-          <span className="mr-0.5 text-[11px] text-muted-foreground">Add track</span>
+        <div className="sticky left-0 flex flex-wrap items-center gap-1 px-2 py-2" style={{ width: Math.min(view.width, header + GUTTER + laneWidth) }}>
+          <span className="px-1 text-[11px] text-muted-foreground">Add track</span>
           {(["voice", "music", "sfx"] as const).map((kind) => {
             const Icon = KIND_ICON[kind]
             return (
-              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1.5 rounded-lg bg-[var(--timeline-lane)] px-2.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-[var(--timeline-lane-active)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-11 px-3" : "h-7")}>
-                <Icon className="size-3" aria-hidden="true" /> {{ voice: "Voice", music: "Music", sfx: "Effects" }[kind]}
+              <button key={kind} type="button" onClick={() => onAddTrack(kind)} disabled={doc.tracks.length >= 16} className={cn("flex items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", narrow ? "h-11 px-3" : "h-8")}>
+                <Icon className="size-3.5" aria-hidden="true" /> {{ voice: "Voice", music: "Music", sfx: "Effects" }[kind]}
               </button>
             )
           })}
@@ -322,38 +329,40 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   )
 })
 
-function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: { editor: PodcastEditor; track: Track; width: number; compact: boolean; onAddAudio: () => void; canRemove: boolean }) {
+function TrackHeader({ editor, track, tone, width, compact, onAddAudio, canRemove }: { editor: PodcastEditor; track: Track; tone: ClipTone; width: number; compact: boolean; onAddAudio: () => void; canRemove: boolean }) {
   const Icon = KIND_ICON[track.kind]
-  const small = cn("flex shrink-0 items-center justify-center rounded-md text-[10px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")
-  const toggle = (on: string | false) => cn(small, on || "bg-[var(--timeline-lane)] text-muted-foreground hover:bg-[var(--timeline-lane-active)] hover:text-foreground")
+  const small = cn("flex shrink-0 items-center justify-center rounded-md text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")
+  const toggle = (on: boolean) => cn(small, on ? "bg-foreground text-background" : "bg-foreground/[0.05] text-muted-foreground hover:bg-foreground/[0.09] hover:text-foreground")
   return (
     <div
-      className={cn("sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-border/70 bg-card px-2.5 transition-colors", editor.selectedTrack === track.id && "bg-accent/60")}
-      style={{ width }}
+      className={cn("sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1 border-r border-border/70 bg-card pr-2 pl-2.5 transition-colors", editor.selectedTrack === track.id && "bg-accent/60")}
+      style={{ width, "--track": `var(--timeline-${tone})` } as React.CSSProperties}
       onPointerDown={() => editor.selectTrack(track.id)}
       data-testid="track-header"
+      data-tone={tone}
     >
       <div className="flex min-w-0 items-center gap-1.5">
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {/* The track's hue, the same as its clips'. */}
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--track)] text-[var(--timeline-ink)]" aria-hidden="true"><Icon className="size-3" /></span>
         <input
           aria-label={`Track name: ${track.name}`}
           defaultValue={track.name}
           key={track.name}
           onBlur={(event) => { if (event.target.value.trim() && event.target.value !== track.name) editor.commit((doc) => setTrack(doc, track.id, { name: event.target.value.trim() })) }}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-          className={cn("min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium outline-none focus:bg-background focus:ring-1 focus:ring-ring", compact && "h-11 px-1")}
+          className={cn("h-6 min-w-0 flex-1 truncate rounded bg-transparent px-1 text-[12px] font-medium outline-none focus:bg-background focus:ring-1 focus:ring-ring", compact && "h-11")}
         />
         {canRemove && (
-          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-5")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
+          <button type="button" className={cn("flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", compact ? "size-11" : "size-6")} aria-label={`Remove ${track.name} track`} title="Remove track and its clips"
             onClick={() => editor.commit((doc) => removeTrack(doc, track.id))}>
             <Trash2 className="size-3" aria-hidden="true" />
           </button>
         )}
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} title="Mute" className={toggle(track.muted && "bg-[var(--timeline-amber)] text-[var(--timeline-ink)]")}
+        <button type="button" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} title="Mute" className={toggle(track.muted)}
           onClick={() => editor.commit((doc) => setTrack(doc, track.id, { muted: !track.muted }))}>M</button>
-        <button type="button" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo" className={toggle(track.solo && "bg-[var(--timeline-mint)] text-[var(--timeline-ink)]")}
+        <button type="button" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo" className={toggle(track.solo)}
           onClick={() => editor.commit((doc) => setTrack(doc, track.id, { solo: !track.solo }))}>S</button>
         <button type="button" aria-label={`Add audio to ${track.name}`} title="Add audio" className={toggle(false)} onClick={onAddAudio}>
           <Plus className="size-3" aria-hidden="true" />
@@ -363,7 +372,8 @@ function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: {
             type="range" min={-30} max={12} step={0.5} value={track.volume}
             aria-label={`${track.name} volume`} aria-valuetext={`${track.volume} dB`} title={`Volume ${track.volume} dB`}
             onChange={(event) => editor.commit((doc) => setTrack(doc, track.id, { volume: Number(event.target.value) }), `volume-${track.id}`)}
-            className="ml-1 h-1 min-w-0 flex-1 accent-foreground"
+            className={cn(styles.slider, "ml-1.5 h-6 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent")}
+            style={{ "--fill": `${((track.volume + 30) / 42) * 100}%` } as React.CSSProperties}
           />
         )}
       </div>
@@ -371,10 +381,10 @@ function TrackHeader({ editor, track, width, compact, onAddAudio, canRemove }: {
   )
 }
 
-function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPointerMove, onPointerUp, onFocus }: {
+function ClipBox({ clip, doc, tone, pps, state, selected, onPointerDown, onPointerMove, onPointerUp, onFocus }: {
   clip: Clip
   doc: PodcastDocument
-  kind: TrackKind
+  tone: ClipTone
   pps: number
   state: MediaState | undefined
   selected: boolean
@@ -389,7 +399,7 @@ function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPoint
     <TimelineClip
       role="button"
       tabIndex={0}
-      tone={KIND_TONE[kind]}
+      tone={tone}
       left={clip.start * pps}
       width={width}
       selected={selected}
@@ -406,7 +416,7 @@ function ClipBox({ clip, doc, kind, pps, state, selected, onPointerDown, onPoint
       onFocus={onFocus}
     >
       <ClipLabel className={cn("pt-1.5", clip.gain !== 0 && width > 90 && "pr-14")}>{name}</ClipLabel>
-      {clip.gain !== 0 && width > 90 && <span className="pointer-events-none absolute top-1.5 right-2.5 z-10 text-[10px] leading-4 font-medium tabular-nums opacity-70">{clip.gain > 0 ? "+" : ""}{clip.gain} dB</span>}
+      {clip.gain !== 0 && width > 90 && <span className="pointer-events-none absolute top-1.5 right-2.5 z-10 text-[11px] leading-4 font-medium tabular-nums opacity-75">{clip.gain > 0 ? "+" : ""}{clip.gain} dB</span>}
       <FadeLines clip={clip} pps={pps} />
       {state?.status === "loading" && (
         <span className="absolute inset-0 z-10 flex items-center justify-center gap-1.5 bg-background/60 text-[10px] text-muted-foreground" data-testid="clip-loading">
