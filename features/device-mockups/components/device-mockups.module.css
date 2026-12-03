@@ -1,77 +1,14 @@
 /*
- * Device Mockups' own styles, in the Screen Recorder's language (after OpenScreen's editor): a soft stage behind the
- * preview, and the slider.
- *
- * Spacing is a 4 px scale: 4 / 8 / 12 / 16 (Tailwind 1 / 2 / 3 / 4). Text: 13 px section titles, 12 px controls and
- * body, 11 px labels and values; nothing smaller. Controls are 32 px tall side by side (@4xl), 44 px stacked.
+ * Device Mockups' own styles on top of the studio editor kit: the preview's lift off the canvas card, and the
+ * checkerboard behind a see-through mockup. Everything else (panels, tiles, sliders) comes from the kit.
  */
 
-.root {
-  --dm-accent: oklch(0.6 0.13 166);
-}
-
-:global(.dark) .root {
-  --dm-accent: oklch(0.72 0.12 166);
-}
-
-/* ------------------------------------------------------------------- stage */
-
-.stage {
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
-    color-mix(in oklab, var(--muted) 35%, var(--background));
-}
-
 .canvas {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px -12px rgb(0 0 0 / 0.35);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 16px 40px -16px rgb(0 0 0 / 0.4);
 }
 
 /* A see-through mockup sits on a quiet checkerboard. */
 .checker {
-  background: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
-}
-
-/* ------------------------------------------------------------------ slider */
-
-.slider::-webkit-slider-runnable-track {
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--dm-accent) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
-}
-.slider::-moz-range-track {
-  height: 5px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-.slider::-moz-range-progress {
-  height: 5px;
-  border-radius: 999px;
-  background: var(--dm-accent);
-}
-.slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -4.5px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
-  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
-}
-.slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
-}
-.slider:active::-webkit-slider-thumb {
-  transform: scale(1.12);
-}
-.slider:focus-visible {
-  outline: none;
-}
-.slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--dm-accent) 45%, transparent);
+  background-image: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
 }
