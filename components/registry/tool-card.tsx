@@ -8,7 +8,7 @@ import { PiArrowUpRight } from "react-icons/pi"
 import { registryIcons } from "@/components/registry/registry-icon"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/graphics/tool-cards/tool-card-graphics"
-import type { IconName } from "@/lib/registry"
+import type { IconName, StudioId } from "@/lib/registry"
 import { cn } from "@/lib/utils"
 
 type ToolCardProps = {
@@ -22,6 +22,8 @@ type ToolCardProps = {
   planned?: boolean
   /** Extra controls laid over the card's bottom-right corner, such as Remove on the Starred page. */
   action?: React.ReactNode
+  /** Picks the art for cards whose name isn't a registry tool, such as workflow templates. */
+  studio?: StudioId
 }
 
 export function PlannedTag() {
@@ -32,7 +34,7 @@ export function PlannedTag() {
  * The one card every tool list uses (Home, studios, category pages, Starred): icon, name and description,
  * with the tool's illustration faded into the top-right corner.
  */
-export function ToolCard({ name, description, icon, href, planned = false, action }: ToolCardProps) {
+export function ToolCard({ name, description, icon, href, planned = false, action, studio }: ToolCardProps) {
   const Icon = typeof icon === "string" ? registryIcons[icon] : icon
   const clickable = Boolean(href)
   return (
@@ -51,7 +53,7 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
           aria-hidden="true"
           className="pointer-events-none absolute -top-3 -right-3 z-0 h-[120px] w-[145px] opacity-40 saturate-75 transition-all duration-300 ease-out select-none group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-hover:opacity-62 sm:-top-2 sm:-right-2 sm:h-[135px] sm:w-[165px] dark:opacity-18 dark:group-hover:opacity-35 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
         >
-          <ToolCardGraphic toolName={name} icon={Icon} className="h-full w-full text-neutral-950 dark:text-white" />
+          <ToolCardGraphic toolName={name} icon={Icon} studio={studio} className="h-full w-full text-neutral-950 dark:text-white" />
         </div>
 
         <div className="relative z-10 flex w-full items-start justify-between">
