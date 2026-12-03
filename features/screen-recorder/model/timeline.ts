@@ -6,6 +6,7 @@
 
 import { applyRamps, rampProgramAt, rampSourceAt } from "./ramps.ts"
 import { clamp, makeId, MAX_SPEED, MIN_REGION, MIN_SPEED, type Range, type ScreenProject, type SpeedRegion } from "./project.ts"
+import { clipBounds, clipCuts } from "./takes.ts"
 
 /** `toSpeed`: a speed ramp (model/ramps.ts), where the rate eases in a straight line from `speed` to `toSpeed`. */
 export type Segment = { sourceStart: number; sourceEnd: number; speed: number; programStart: number; programEnd: number; toSpeed?: number }
@@ -24,12 +25,12 @@ export function mergeRanges<T extends { start: number; end: number }>(ranges: T[
   return merged
 }
 
-/** The parts of the recording that play: the trim minus the cuts. */
-export function keptRanges(doc: Pick<ScreenProject, "trim" | "cuts">): { start: number; end: number }[] {
+/** The parts of the recording that play: the trim minus the cuts (and the trimmed ends of takes, model/takes.ts). */
+export function keptRanges(doc: Pick<ScreenProject, "trim" | "cuts" | "clips">): { start: number; end: number }[] {
   const { start, end } = doc.trim
   const kept: { start: number; end: number }[] = []
   let at = start
-  for (const cut of mergeRanges(doc.cuts)) {
+  for (const cut of mergeRanges([...doc.cuts, ...clipCuts(doc)])) {
     if (cut.end <= at) continue
     if (cut.start >= end) break
     if (cut.start > at) kept.push({ start: at, end: Math.min(cut.start, end) })
@@ -44,11 +45,12 @@ export function speedAt(doc: Pick<ScreenProject, "speeds">, time: number) {
   return doc.speeds.find((region) => time >= region.start - EPSILON && time < region.end - EPSILON)?.speed ?? 1
 }
 
-/** Every part of the finished video, in order: kept ranges split where the speed changes. */
-export function segments(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds">): Segment[] {
+/** Every part of the finished video, in order: kept ranges split where the speed changes and where one clip ends and the next begins. */
+export function segments(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds" | "clips">): Segment[] {
   const result: Segment[] = []
   let program = 0
-  const bounds = doc.speeds.flatMap((region) => [region.start, region.end])
+  const joins = clipBounds(doc)
+  const bounds = [...doc.speeds.flatMap((region) => [region.start, region.end]), ...joins]
   for (const range of keptRanges(doc)) {
     const cuts = [range.start, ...bounds.filter((time) => time > range.start + EPSILON && time < range.end - EPSILON).sort((a, b) => a - b), range.end]
     for (let index = 0; index < cuts.length - 1; index++) {
@@ -61,7 +63,7 @@ export function segments(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds">): 
       program += length
     }
   }
-  return applyRamps(result, doc)
+  return applyRamps(result, doc, joins)
 }
 
 export const programDuration = (segs: Segment[]) => segs.at(-1)?.programEnd ?? 0
@@ -97,9 +99,9 @@ export function segmentFrom(segs: Segment[], time: number): Segment | null {
 }
 
 /** Whether a source time is left out of the finished video (cut or trimmed away). */
-export function isCut(doc: Pick<ScreenProject, "trim" | "cuts">, time: number) {
+export function isCut(doc: Pick<ScreenProject, "trim" | "cuts" | "clips">, time: number) {
   if (time < doc.trim.start - EPSILON || time > doc.trim.end + EPSILON) return true
-  return doc.cuts.some((cut) => time > cut.start + EPSILON && time < cut.end - EPSILON)
+  return [...doc.cuts, ...clipCuts(doc)].some((cut) => time > cut.start + EPSILON && time < cut.end - EPSILON)
 }
 
 /* ---------------------------------------------------------------- editing */

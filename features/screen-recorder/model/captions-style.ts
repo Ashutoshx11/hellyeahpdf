@@ -88,7 +88,7 @@ export function estimateWords(cue: CaptionCue): TimedWord[] {
 export const showsTranslation = (doc: Pick<ScreenProject, "transcript">) => Boolean(doc.transcript?.translation?.show && doc.transcript.translation.cues.length)
 
 /** The groups of words the burned-in captions show, in order. */
-export function captionGroups(doc: Pick<ScreenProject, "trim" | "cuts" | "transcript">): CaptionGroup[] {
+export function captionGroups(doc: Pick<ScreenProject, "trim" | "cuts" | "clips" | "transcript">): CaptionGroup[] {
   const transcript = doc.transcript
   if (!transcript) return []
   if (showsTranslation(doc)) {
@@ -112,7 +112,7 @@ export function captionGroups(doc: Pick<ScreenProject, "trim" | "cuts" | "transc
 }
 
 /** A translated cue all of whose time is cut out of the video. */
-function fullyCut(doc: Pick<ScreenProject, "trim" | "cuts">, cue: CaptionCue) {
+function fullyCut(doc: Pick<ScreenProject, "trim" | "cuts" | "clips">, cue: CaptionCue) {
   const steps = 8
   for (let index = 0; index <= steps; index++) if (!wordIsCut(doc, { start: cue.start + ((cue.end - cue.start) * index) / steps, end: cue.start + ((cue.end - cue.start) * index) / steps, text: "", phrase: 0 })) return false
   return true
@@ -122,7 +122,7 @@ function fullyCut(doc: Pick<ScreenProject, "trim" | "cuts">, cue: CaptionCue) {
  * Subtitle cues for SRT or VTT, timed on the finished video (cuts and speed applied): the captions shown, at most
  * `maxWords` words a cue for the transcript, one cue per translated phrase.
  */
-export function subtitleCues(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds" | "transcript">, maxWords = 8): CaptionCue[] {
+export function subtitleCues(doc: Pick<ScreenProject, "trim" | "cuts" | "speeds" | "clips" | "transcript">, maxWords = 8): CaptionCue[] {
   const segs = segments(doc)
   const cues: CaptionCue[] = []
   for (const group of captionGroups(doc)) {

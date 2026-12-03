@@ -60,14 +60,16 @@ const regionAt = (speeds: SpeedRegion[], time: number) => speeds.find((region) =
 /**
  * Turns the constant-speed segments into ramped ones: at every join inside one kept part (not across a cut) where
  * the speed changes and a ramp is asked for, a ramp segment replaces the last part of one and the first part of the
- * next. Program times are worked out again from the start.
+ * next. Program times are worked out again from the start. `breaks`: source times no ramp crosses (where one take
+ * ends and the next begins, model/takes.ts), so every segment stays inside one take.
  */
-export function applyRamps(segs: Segment[], doc: Pick<ScreenProject, "speeds">): Segment[] {
+export function applyRamps(segs: Segment[], doc: Pick<ScreenProject, "speeds">, breaks: number[] = []): Segment[] {
   if (!hasRamps(doc.speeds) || segs.length < 2) return segs
   // How much ramp each join gets (0 = a jump), by join index (between segs[i] and segs[i + 1]).
   const joins = segs.slice(0, -1).map((segment, index) => {
     const next = segs[index + 1]
     if (Math.abs(segment.sourceEnd - next.sourceStart) > EPSILON || flat(segment.speed, next.speed)) return 0
+    if (breaks.some((time) => Math.abs(time - segment.sourceEnd) <= EPSILON)) return 0
     const before = regionAt(doc.speeds, (segment.sourceStart + segment.sourceEnd) / 2)
     const after = regionAt(doc.speeds, (next.sourceStart + next.sourceEnd) / 2)
     const wanted = Math.max(before?.ramp ?? 0, after?.ramp ?? 0)

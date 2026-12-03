@@ -4,12 +4,15 @@ import { openZipProject, packZipProject, ZipProjectError } from "@/lib/projects/
 
 import { parseProject, ProjectError, serializeProject } from "../model/parse"
 import type { ScreenProject } from "../model/project"
+import { clipSourceList } from "../model/takes"
 
 const mediaPath = (id: string) => `media/${id}`
 
+/** Every file the project uses (each take's recordings, the music and the images), once each. */
 function files(doc: ScreenProject) {
-  const sources = [doc.sources.screen, doc.sources.camera, doc.sources.mic].filter((source) => source !== null)
-  return [...sources.map((source) => ({ id: source.id, name: source.name, type: source.type, size: source.size })), ...Object.values(doc.images)]
+  const sources = [doc.sources.screen, doc.sources.camera, doc.sources.mic, ...clipSourceList(doc)].filter((source) => source !== null)
+  const list = [...sources.map((source) => ({ id: source.id, name: source.name, type: source.type, size: source.size })), ...(doc.music ? [doc.music.file] : []), ...Object.values(doc.images)]
+  return list.filter((item, index) => list.findIndex((other) => other.id === item.id) === index)
 }
 
 export async function packProject(doc: ScreenProject, blobs: Map<string, Blob>): Promise<Blob> {

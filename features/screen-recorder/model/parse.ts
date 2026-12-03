@@ -1,8 +1,10 @@
 /**
  * Reading a project back from autosave or a `.hyscreen` file. Every field is checked; a damaged project is refused
  * with the reason, never opened half-way. Format (docs/screen-recorder.md): a ZIP with
- *   project.json   { "format": "hellyeah-screen-recorder", "version": 1, "project": ScreenProject }
- *   media/<id>     each recording and image, typed by its entry in project.sources / project.images
+ *   project.json   { "format": "hellyeah-screen-recorder", "version": 2, "project": ScreenProject }
+ *   media/<id>     each recording, image and music file, typed by its entry in project.sources, project.clips,
+ *                  project.images or project.music
+ * Version 1 files (one take, no music or split screen) open as they are.
  */
 
 import {
@@ -12,6 +14,10 @@ import {
 import { parseLook } from "./look.ts"
 import { MAX_SPEED_RAMP } from "./ramps.ts"
 import { cleanCaptionLook, type CaptionLook, type CaptionTranslation } from "./captions-style.ts"
+import { DEFAULT_DUCKING, MAX_DUCK, MAX_FADE as MAX_MUSIC_FADE, type Music } from "./music.ts"
+import type { LayoutRegion } from "./split.ts"
+import { MAX_FADE, MAX_TITLE, MIN_TITLE, totalSpan, type Clip, type Transition } from "./takes.ts"
+import type { TitleCard } from "./titles.ts"
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -30,6 +36,8 @@ const MEDIA_TYPE: Record<SourceKind | "image", RegExp> = {
   mic: /^(audio|video)\/(mp4|webm|ogg|mpeg|wav|x-wav|aac)(;.*)?$/,
   image: /^image\/(png|jpeg|webp|gif|avif|svg\+xml)$/,
 }
+const MUSIC_TYPE = /^(audio|video)\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|wave|ogg|webm|flac|x-flac)(;.*)?$/
+const VERSIONS = [1, DOCUMENT_VERSION]
 
 function number(value: unknown, min: number, max: number, what: string) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) throw new ProjectError(`${what} is missing or out of range.`)
@@ -70,7 +78,7 @@ export function parseProject(json: string): ScreenProject {
   let value: unknown
   try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t a Screen Recorder project: project.json isn’t valid JSON.") }
   if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t a Screen Recorder project.")
-  if (value.version !== DOCUMENT_VERSION) throw new ProjectError(`This project was saved by another version of the Screen Recorder (format ${String(value.version)}).`)
+  if (!VERSIONS.includes(value.version as number)) throw new ProjectError(`This project was saved by another version of the Screen Recorder (format ${String(value.version)}).`)
   return parseDocument(value.project)
 }
 
@@ -81,7 +89,9 @@ export function parseDocument(value: unknown): ScreenProject {
   const sources = { screen: source("screen"), camera: source("camera"), mic: source("mic") }
   const images: Record<string, ImageAsset> = {}
   for (const [key, raw] of Object.entries(value.images)) images[key] = parseImage(key, raw, ids)
-  const length = sources.screen?.duration ?? 0
+  // Takes after the first bring their own files; the first take's are `sources` again.
+  const clips = value.clips === undefined ? undefined : parseClips(value.clips, sources, ids)
+  const length = clips?.length ? totalSpan(clips) : sources.screen?.duration ?? 0
   if (!isObject(value.trim)) throw new ProjectError("The trim is missing.")
   const trim = { start: number(value.trim.start, 0, length, "The trim start"), end: number(value.trim.end, 0, length + 0.01, "The trim end") }
   if (trim.end < trim.start) throw new ProjectError("The trim ends before it starts.")
@@ -113,12 +123,90 @@ export function parseDocument(value: unknown): ScreenProject {
   })
   const annotations = list(value.annotations, "The annotation list").map((raw, index) => parseAnnotation(raw, `Annotation ${index + 1}`, range, images))
   const cameraHidden = list(value.cameraHidden, "The camera list").map((raw, index) => range(raw, `Hidden camera ${index + 1}`))
+  const cameraLayouts: LayoutRegion[] = value.cameraLayouts === undefined ? [] : list(value.cameraLayouts, "The layout list").map((raw, index) => ({ ...range(raw, `Split screen ${index + 1}`), layout: oneOf((raw as Json).layout, ["side", "stack"] as const, `Split screen ${index + 1}’s layout`) }))
   return {
     version: DOCUMENT_VERSION,
     name: string(value.name, 120, "The project name") || "Screen recording",
     sources, images, trim, cuts, speeds, zooms, annotations, cameraHidden,
     style: parseStyle(value.style, images),
-    transcript: value.transcript === null ? null : parseTranscript(value.transcript),
+    transcript: value.transcript === null || value.transcript === undefined ? null : parseTranscript(value.transcript),
+    // Fields added in version 2 are only there when the project has them, so version 1 projects read back unchanged.
+    ...(clips?.length ? { clips } : {}),
+    ...(value.music === undefined ? {} : { music: value.music === null ? null : parseMusic(value.music, ids) }),
+    ...(value.cameraLayouts === undefined ? {} : { cameraLayouts }),
+    ...(typeof value.libraryId === "string" && ID.test(value.libraryId) ? { libraryId: value.libraryId } : {}),
+  }
+}
+
+function parseTransition(raw: unknown, what: string): Transition {
+  if (!isObject(raw)) throw new ProjectError(`${what}’s transition is damaged.`)
+  const kind = oneOf(raw.kind, ["cut", "fade"] as const, `${what}’s transition`)
+  return { kind, duration: kind === "cut" ? 0 : number(raw.duration, 0.1, MAX_FADE, `${what}’s crossfade`) }
+}
+
+function parseTitle(raw: unknown, what: string): TitleCard {
+  if (!isObject(raw) || !isObject(raw.background)) throw new ProjectError(`${what} is damaged.`)
+  const background = raw.background.kind === "solid" ? { kind: "solid" as const, color: color(raw.background.color, `${what}’s background`) } : raw.background.kind === "look" ? { kind: "look" as const } : null
+  if (!background) throw new ProjectError(`${what}’s background is damaged.`)
+  return {
+    role: oneOf(raw.role, ["intro", "section", "outro"] as const, `${what}’s kind`),
+    title: string(raw.title, 200, `${what}’s title`),
+    subtitle: string(raw.subtitle, 300, `${what}’s subtitle`),
+    background,
+    color: color(raw.color, `${what}’s text colour`),
+    align: oneOf(raw.align, ["center", "left"] as const, `${what}’s alignment`),
+    animation: oneOf(raw.animation, ["fade", "rise", "zoom", "type", "wipe"] as const, `${what}’s animation`),
+  }
+}
+
+function parseClips(raw: unknown, first: ScreenProject["sources"], ids: Set<string>): Clip[] {
+  const clips = list(raw, "The clip list", 500).map((item, index): Clip => {
+    const what = `Clip ${index + 1}`
+    if (!isObject(item)) throw new ProjectError(`${what} is damaged.`)
+    const clipId = id(item.id, what, ids)
+    const transition = parseTransition(item.transition, what)
+    if (item.kind === "title") return { id: clipId, kind: "title", duration: number(item.duration, MIN_TITLE, MAX_TITLE, `${what}’s length`), card: parseTitle(item.card, what), transition }
+    if (item.kind !== "take" || !isObject(item.sources)) throw new ProjectError(`${what} is of an unknown kind.`)
+    const raws = item.sources
+    // The first take's files are already read (as `sources`); every other take's are new.
+    const source = (kind: SourceKind) => {
+      const value = raws[kind]
+      if (value === null || value === undefined) return null
+      const known = isObject(value) && [first.screen, first.camera, first.mic].find((entry) => entry?.id === value.id && entry?.kind === kind)
+      return known || parseSource(value, kind, ids)
+    }
+    const screen = source("screen")
+    if (!screen) throw new ProjectError(`${what} has no screen recording.`)
+    const start = number(item.in, 0, screen.duration, `${what}’s trim`)
+    return {
+      id: clipId, kind: "take", name: string(item.name, 260, `${what}’s name`), transition,
+      sources: { screen, camera: source("camera"), mic: source("mic") },
+      in: start, out: number(item.out, start, screen.duration + 0.01, `${what}’s trim`),
+    }
+  })
+  if (clips.length && !clips.some((clip) => clip.kind === "take" && clip.sources.screen.id === first.screen?.id)) throw new ProjectError("The project’s first take is missing from its clips.")
+  return clips
+}
+
+function parseMusic(raw: unknown, ids: Set<string>): Music {
+  if (!isObject(raw) || !isObject(raw.file) || !isObject(raw.duck)) throw new ProjectError("The music is damaged.")
+  const file = raw.file
+  const name = string(file.name, 260, "The music’s name")
+  const type = string(file.type, 100, `The type of “${name}”`)
+  if (!MUSIC_TYPE.test(type)) throw new ProjectError(`“${name}” isn’t a sound file the Screen Recorder takes.`)
+  const duck = raw.duck
+  return {
+    file: { id: id(file.id, `“${name}”`, ids), name, type, size: number(file.size, 0, 4 * 1024 ** 3, `The size of “${name}”`), duration: number(file.duration, 0.05, LONG, `The length of “${name}”`) },
+    volume: number(raw.volume, 0, 2, "The music’s volume"),
+    fadeIn: number(raw.fadeIn, 0, MAX_MUSIC_FADE, "The music’s fade in"),
+    fadeOut: number(raw.fadeOut, 0, MAX_MUSIC_FADE, "The music’s fade out"),
+    loop: boolean(raw.loop, "Whether the music loops"),
+    duck: {
+      on: boolean(duck.on, "Whether the music ducks"),
+      amount: number(duck.amount ?? DEFAULT_DUCKING.amount, 0, MAX_DUCK, "How much the music ducks"),
+      attack: number(duck.attack ?? DEFAULT_DUCKING.attack, 0.02, 3, "The ducking’s attack"),
+      release: number(duck.release ?? DEFAULT_DUCKING.release, 0.02, 5, "The ducking’s release"),
+    },
   }
 }
 

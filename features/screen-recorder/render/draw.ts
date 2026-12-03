@@ -14,12 +14,13 @@ import { tiltAt, zoomWeight } from "../model/camera3d.ts"
 import { at1080, cameraRect, coverCrop, frameRect, gradientLine, SHADOWS, wallpaper } from "../model/layout.ts"
 import { framed, lookOf, sourceRect } from "../model/look.ts"
 import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
+import { splitAt, splitRects, lerpRect } from "../model/split.ts"
 import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
 import { drawCaptions } from "./captions.ts"
 import { captionCues } from "../model/transcript.ts"
 import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
 import { keyedCamera } from "./chroma.ts"
-import { drawFramedScreen, framedScreenRect, type FrameCache } from "./frame.ts"
+import { drawFramedScreen, framedScreenRect, paddedRoom, type FrameCache } from "./frame.ts"
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -71,9 +72,10 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
   // The frame and 3D camera (render/frame.ts); flat while a zoom's target is picked, so the box matches.
   const look = lookOf(doc.style)
   const weight = wide ? 0 : zoomWeight(scene.zooms, program)
-  const shape: ScreenShape | null = framed(look) ? { tilt: wide ? FLAT : tiltAt(look, program, camera, weight), weight, cache: {} } : null
+  const split = splitFrame(scene, pictures, program, width, height)
+  const shape: ScreenShape | null = framed(look) ? { tilt: wide ? FLAT : tiltAt(look, program, camera, weight), weight, cache: {}, room: split?.room } : null
   drawBackground(context, doc, pictures, width, height)
-  drawScreen(context, doc, pictures.screen, camera, width, height, shape)
+  drawScreen(context, doc, pictures.screen, camera, width, height, shape, split?.screen)
   if (blur.length) {
     const layer = scratch?.()
     const layerContext = layer?.getContext("2d") as Context2D | null | undefined
@@ -82,7 +84,7 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
         layerContext.setTransform(1, 0, 0, 1, 0, 0)
         layerContext.globalAlpha = 1
         drawBackground(layerContext, doc, pictures, width, height)
-        drawScreen(layerContext, doc, pictures.screen, sample, width, height, shape)
+        drawScreen(layerContext, doc, pictures.screen, sample, width, height, shape, split?.screen)
         context.setTransform(1, 0, 0, 1, 0, 0)
         context.globalAlpha = 1 / (index + 2)
         context.drawImage(layer, 0, 0, width, height)
@@ -90,8 +92,8 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
       context.globalAlpha = 1
     }
   }
-  drawCamera(context, scene, pictures.camera, program, width, height)
-  const pin = noteTransform(doc, camera, width, height)
+  drawCamera(context, scene, pictures.camera, program, width, height, split)
+  const pin = noteTransform(doc, camera, width, height, split?.screen)
   for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height, annotation.stick ? pin : null)
   if (doc.style.captions.burn) drawCaptions(context, doc, time, width, height)
   context.setTransform(1, 0, 0, 1, 0, 0)
@@ -107,7 +109,7 @@ function motionSamples(scene: Scene, program: number, camera: Camera, fps: numbe
   return Array.from({ length: BLUR_SAMPLES - 1 }, (_, index) => cameraAt(scene.zooms, program - (shutter * (index + 1)) / (BLUR_SAMPLES - 1)))
 }
 
-function drawBackground(context: Context2D, doc: ScreenProject, pictures: Pictures, width: number, height: number) {
+export function drawBackground(context: Context2D, doc: ScreenProject, pictures: Pictures, width: number, height: number) {
   const background = doc.style.background
   context.setTransform(1, 0, 0, 1, 0, 0)
   if (background.kind === "solid") {
@@ -147,12 +149,11 @@ export function screenRect(doc: ScreenProject, width: number, height: number): R
   return frameRect(doc.style, width, height, crop.width, crop.height)
 }
 
-/** The screen's frame and 3D angle at this moment, and what can be reused between motion-blur samples. */
-type ScreenShape = { tilt: Tilt; weight: number; cache: FrameCache }
+/** The screen's frame and 3D angle at this moment, what can be reused between motion-blur samples, and the room it fits in during a split screen. */
+type ScreenShape = { tilt: Tilt; weight: number; cache: FrameCache; room?: Rect }
 
-function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | null, camera: Camera, width: number, height: number, shape: ScreenShape | null) {
-  if (shape) return drawFramedScreen(context, doc, picture, camera, shape.tilt, shape.weight, width, height, shape.cache)
-  const frame = screenRect(doc, width, height)
+function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | null, camera: Camera, width: number, height: number, shape: ScreenShape | null, frame = screenRect(doc, width, height)) {
+  if (shape) return drawFramedScreen(context, doc, picture, camera, shape.tilt, shape.weight, width, height, shape.cache, shape.room)
   const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
   const radius = at1080(doc.style.radius, width, height)
   const shadow = SHADOWS[doc.style.shadow]
@@ -186,9 +187,9 @@ export type NoteTransform = { scale: number; tx: number; ty: number }
 const STILL: NoteTransform = { scale: 1, tx: 0, ty: 0 }
 
 /** How notes that stick to the screen move under `camera`: the recording's own transform, in frame fractions. */
-export function noteTransform(doc: ScreenProject, camera: Camera, width: number, height: number): NoteTransform {
+export function noteTransform(doc: ScreenProject, camera: Camera, width: number, height: number, frame = screenRect(doc, width, height)): NoteTransform {
   if (camera.scale <= 1.0001) return STILL
-  const { scale, tx, ty } = cameraTransform(camera, screenRect(doc, width, height), width, height)
+  const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
   return { scale, tx: tx / width, ty: ty / height }
 }
 
@@ -218,13 +219,15 @@ export function cameraOpacity(scene: Scene, program: number) {
   return opacity
 }
 
-function drawCamera(context: Context2D, scene: Scene, picture: Picture | null, program: number, width: number, height: number) {
+function drawCamera(context: Context2D, scene: Scene, picture: Picture | null, program: number, width: number, height: number, split: Split | null) {
   const opacity = cameraOpacity(scene, program)
   if (!picture || opacity <= 0) return
   const style = scene.doc.style.camera
-  const box = cameraRect(style, width, height, picture.width, picture.height)
-  const radius = style.shape === "circle" ? box.width / 2 : (Math.min(box.width, box.height) * style.roundness) / 100
-  const border = at1080(style.border, width, height)
+  const bubble = cameraRect(style, width, height, picture.width, picture.height)
+  const box = split ? split.camera : bubble
+  const round = style.shape === "circle" ? Math.min(bubble.width, bubble.height) / 2 : (Math.min(bubble.width, bubble.height) * style.roundness) / 100
+  const radius = split ? round + (at1080(scene.doc.style.radius, width, height) - round) * split.mix : round
+  const border = at1080(style.border, width, height) * (1 - (split?.mix ?? 0))
   const chroma = lookOf(scene.doc.style).chroma
   if (chroma.enabled) {
     // Green screen: the person is cut out, with a soft shadow that follows them; no backing, border or bubble edge.
@@ -357,4 +360,26 @@ function drawAnnotation(context: Context2D, scene: Scene, annotation: Annotation
     }
   }
   context.restore()
+}
+
+/**
+ * The screen's and camera's boxes while a split-screen stretch plays (model/split.ts), moving between the bubble
+ * layout and the split. `screen`: the recording's box (zooms and notes aim at it). `room`: with a frame or 3D camera
+ * (render/frame.ts), the space the whole frame is fitted into, moving from the padded frame to the split's half.
+ */
+type Split = { screen: Rect; room?: Rect; camera: Rect; mix: number }
+
+function splitFrame(scene: Scene, pictures: Pictures, program: number, width: number, height: number): Split | null {
+  const at = pictures.camera && cameraOpacity(scene, program) > 0 ? splitAt(scene.doc, scene.segs, program) : null
+  if (!at || !pictures.camera) return null
+  const doc = scene.doc
+  const crop = sourceRect(lookOf(doc.style).crop, doc.style.inset, doc.sources.screen?.width || 1920, doc.sources.screen?.height || 1080)
+  const rects = splitRects(at.layout, doc.style.padding, width, height, crop.width, crop.height)
+  const bubble = cameraRect(doc.style.camera, width, height, pictures.camera.width, pictures.camera.height)
+  const camera = lerpRect(bubble, rects.camera, at.mix)
+  if (framed(lookOf(doc.style))) {
+    const room = lerpRect(paddedRoom(doc, width, height), rects.screen, at.mix)
+    return { screen: framedScreenRect(doc, width, height, room), room, camera, mix: at.mix }
+  }
+  return { screen: lerpRect(screenRect(doc, width, height), rects.screen, at.mix), camera, mix: at.mix }
 }

@@ -10,6 +10,8 @@
   --sr-cut: #ef4444;
   --sr-camera: #a855f7;
   --sr-note: #eab308;
+  --sr-title: #ec4899;
+  --sr-music: #14b8a6;
   --sr-playhead: #6c55ff;
   --sr-ink: #0b1220;
   --sr-glow: 14%;
@@ -250,4 +252,69 @@
       overflow-y: auto;
     }
   }
+}
+
+/* ------------------------------------------------------- takes, titles, music */
+
+.title { --c: var(--sr-title); }
+.split {
+  --c: var(--sr-camera);
+  background: color-mix(in oklab, var(--sr-camera) 55%, var(--sr-ink));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sr-camera) 70%, white);
+}
+.take {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c, var(--sr-clip)) 72%, white), var(--c, var(--sr-clip)));
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--c, var(--sr-clip)) var(--sr-glow), transparent);
+  color: var(--sr-ink);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.take[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c, var(--sr-clip));
+  z-index: 3;
+}
+.take:focus-visible {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--ring);
+}
+.take:hover .handle::after,
+.take[aria-pressed="true"] .handle::after {
+  opacity: 0.45;
+}
+.take[data-dragging="true"] {
+  opacity: 0.8;
+  z-index: 4;
+  cursor: grabbing;
+}
+.fade {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 7px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 22%, transparent), transparent);
+}
+.insert {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--sr-playhead);
+  z-index: 5;
+  pointer-events: none;
 }

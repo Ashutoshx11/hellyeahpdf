@@ -1,15 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { Gauge, ImagePlus, Maximize2, Minus, MoveUpRight, Pause, Play, Plus, Scissors, SkipBack, Sparkles, Type, VideoOff, ZoomIn } from "lucide-react"
+import { Columns2, Gauge, ImagePlus, Maximize2, Minus, MoveUpRight, Pause, Play, Plus, Scissors, SkipBack, Sparkles, Type, VideoOff, ZoomIn } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 import { addCut, mergeRanges, placeRange, programDuration, segments, sourceToProgram, type Segment } from "../model/timeline"
-import type { Range, ScreenProject } from "../model/project"
+import type { Range, ScreenProject, Source } from "../model/project"
+import { SPLIT_LABEL } from "../model/split"
+import { clipCuts, clipsOf, hasClips, isTake, placeClips, placedSources } from "../model/takes"
 import type { Lane, ScreenEditor } from "../hooks/use-screen-editor"
 import type { ScreenPlayer } from "../lib/player"
 import type { Peaks } from "../worker/protocol"
+import { ClipLane, MusicLane } from "./full-video"
 import { clock, toolButton } from "./ui"
 import { useShortcuts } from "../hooks/use-shortcuts"
 import { actionFor, ariaShortcut, formatBinding, type ShortcutAction } from "../lib/shortcuts"
@@ -25,6 +28,7 @@ export type TimelineActions = {
   addArrow: () => void
   addImage: () => void
   hideCamera: () => void
+  splitCamera: () => void
 }
 
 const noop = () => () => undefined
@@ -69,6 +73,9 @@ function laneList(doc: ScreenProject, lane: Lane): LaneList {
     case "cut": return { list: doc.cuts, set: (value, list) => ({ ...value, cuts: list }), solid: false }
     case "camera": return { list: doc.cameraHidden, set: (value, list) => ({ ...value, cameraHidden: list }), solid: true }
     case "annotation": return { list: doc.annotations, set: (value, list) => ({ ...value, annotations: list as ScreenProject["annotations"] }), solid: false }
+    case "layout": return { list: doc.cameraLayouts ?? [], set: (value, list) => ({ ...value, cameraLayouts: list as NonNullable<ScreenProject["cameraLayouts"]> }), solid: true }
+    // Clips have their own lane (ClipLane).
+    case "clip": return { list: [], set: (value) => value, solid: false }
   }
 }
 
@@ -112,7 +119,8 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   const fitted = React.useRef<string | null>(null)
   const time = usePlayhead(player)
   const playing = usePlaying(player)
-  const duration = doc.sources.screen?.duration ?? 0
+  const multi = hasClips(doc)
+  const duration = multi ? doc.trim.end : doc.sources.screen?.duration ?? 0
   const program = programDuration(segmentsOf(doc))
   const { commit, preview, select, selection } = editor
 
@@ -122,7 +130,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     if (!element) return
     const observer = new ResizeObserver(() => {
       setView({ left: element.scrollLeft, width: element.clientWidth })
-      const key = `${doc.sources.screen?.id}`
+      const key = multi ? "clips" : `${doc.sources.screen?.id}`
       if (fitted.current !== key && duration > 0 && element.clientWidth > 0) {
         fitted.current = key
         setZoom(clampZoom((element.clientWidth - 24) / duration))
@@ -130,7 +138,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [doc.sources.screen?.id, duration])
+  }, [doc.sources.screen?.id, duration, multi])
 
   // Follow the playhead while playing.
   React.useEffect(() => {
@@ -190,7 +198,8 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   /** Edges to snap to: the playhead, the trim, and every other item's ends. */
   const snapTargets = (base: ScreenProject, skip: string) => {
     const edges = [0, duration, base.trim.start, base.trim.end, player?.time ?? 0]
-    for (const lane of ["zoom", "speed", "cut", "camera", "annotation"] as Lane[]) for (const item of laneList(base, lane).list) if (item.id !== skip) edges.push(item.start, item.end)
+    for (const placed of placeClips(clipsOf(base))) edges.push(placed.start, placed.end)
+    for (const lane of ["zoom", "speed", "cut", "camera", "layout", "annotation"] as Lane[]) for (const item of laneList(base, lane).list) if (item.id !== skip) edges.push(item.start, item.end)
     return edges
   }
   const snap = (value: number, targets: number[]) => {
@@ -280,9 +289,10 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   const width = Math.max(view.width, duration * zoom + 48)
   const { major, list: tickList } = ticks(view.left / zoom, (view.left + view.width) / zoom, zoom)
   const notes = rows(doc.annotations)
-  const hasCamera = Boolean(doc.sources.camera)
-  const audioSources = [doc.sources.screen?.hasAudio ? doc.sources.screen : null, doc.sources.mic].filter((source) => source !== null)
-  const hasAudio = audioSources.length > 0
+  const takes = placeClips(clipsOf(doc)).filter(isTake)
+  const cameras = takes.flatMap((item) => placedSources(item).filter((source) => source.kind === "camera"))
+  const hasCamera = cameras.length > 0
+  const hasAudio = audioSourcesOf(doc).length > 0
   const selected = (lane: Lane, id: string) => selection?.lane === lane && selection.id === id
 
   const pill = (lane: Lane, item: Range, className: string, label: React.ReactNode, title: string, extra?: React.CSSProperties) => (
@@ -317,6 +327,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     ...(hasCamera ? [{ id: "camera", label: "Camera", height: 1 }] : []),
     { id: "note", label: "Notes", height: notes.count },
     ...(hasAudio ? [{ id: "audio", label: "Audio", height: 1.25 }] : []),
+    ...(doc.music ? [{ id: "music", label: "Music", height: 1.25 }] : []),
   ]
 
   const empty = (text: string) => <span className="pointer-events-none absolute inset-y-0 flex items-center text-[11px] text-muted-foreground" style={{ left: view.left + 12 }}>{text}</span>
@@ -335,6 +346,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
           <button type="button" className={toolButton} onClick={actions.addArrow} title={`Arrow at the playhead (${keyOf("addArrow")})`} aria-keyshortcuts={ariaOf("addArrow")}><MoveUpRight className="size-3.5" aria-hidden="true" /> Arrow</button>
           <button type="button" className={toolButton} onClick={actions.addImage} title="Image at the playhead"><ImagePlus className="size-3.5" aria-hidden="true" /> Image</button>
           {hasCamera && <button type="button" className={toolButton} onClick={actions.hideCamera} title="Hide the camera from the playhead"><VideoOff className="size-3.5" aria-hidden="true" /> Hide camera</button>}
+          {hasCamera && <button type="button" className={toolButton} onClick={actions.splitCamera} title="Screen and camera side by side from the playhead (stacked in 9:16)"><Columns2 className="size-3.5" aria-hidden="true" /> Split screen</button>}
         </div>
         <div className="mx-auto flex items-center gap-1">
           <button type="button" className={toolButton} aria-label="Back to the start" title={`Back to the start (${keyOf("goStart")})`} onClick={() => { player?.pause(); player?.seek(doc.trim.start) }}><SkipBack className="size-3.5" aria-hidden="true" /></button>
@@ -390,13 +402,13 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
             <div className="relative" onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
               {/* Clip: the whole recording as a groove, the kept part as the card, cuts hatched on top. */}
               <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
-                <div className={styles.groove} style={{ left: 0, width: duration * zoom }} />
+                {multi ? <ClipLane editor={editor} doc={doc} zoom={zoom} player={player} timeAt={timeAt} /> : <><div className={styles.groove} style={{ left: 0, width: duration * zoom }} />
                 <div className={styles.clip} style={{ left: doc.trim.start * zoom, width: Math.max(2, (doc.trim.end - doc.trim.start) * zoom) }} data-testid="clip" data-start={doc.trim.start.toFixed(3)} data-end={doc.trim.end.toFixed(3)}
                   onPointerDown={(event) => { select(null); scrub(event) }} onPointerMove={(event) => { if (event.buttons & 1 && !drag.current) scrub(event) }}>
                   <span className="pointer-events-none absolute inset-y-0 left-3 flex max-w-full items-center truncate pr-6 text-[11px] font-semibold" style={{ left: Math.max(12, view.left - doc.trim.start * zoom + 12) }}>{doc.sources.screen?.name}</span>
                   <span className={styles.handle} style={{ left: 0 }} role="slider" aria-label="Trim start" aria-valuenow={doc.trim.start} tabIndex={-1} onPointerDown={(event) => begin(event, "trim", null, "trim", "start", doc.trim.start)} onPointerMove={move} onPointerUp={end} data-testid="trim-start" />
                   <span className={styles.handle} style={{ right: 0 }} role="slider" aria-label="Trim end" aria-valuenow={doc.trim.end} tabIndex={-1} onPointerDown={(event) => begin(event, "trim", null, "trim", "end", doc.trim.start)} onPointerMove={move} onPointerUp={end} data-testid="trim-end" />
-                </div>
+                </div></>}
                 {doc.cuts.map((cut) => pill("cut", cut, styles.cut, "Cut", "Cut"))}
               </div>
 
@@ -410,8 +422,9 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
 
               {hasCamera && (
                 <div className="relative" style={{ height: "var(--lane)" }} onPointerDown={(event) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }}>
-                  <div className={cn(styles.clip, "pointer-events-none opacity-90")} style={{ left: Math.max(0, doc.sources.camera!.offset) * zoom, width: Math.min(duration, doc.sources.camera!.duration) * zoom, background: "linear-gradient(180deg, color-mix(in oklab, var(--sr-camera) 72%, white), var(--sr-camera))", opacity: doc.style.camera.visible ? 0.9 : 0.3 }} />
+                  {cameras.map((camera: Source) => <div key={camera.id} className={cn(styles.clip, "pointer-events-none opacity-90")} style={{ left: Math.max(0, camera.offset) * zoom, width: Math.min(duration - Math.max(0, camera.offset), camera.duration) * zoom, background: "linear-gradient(180deg, color-mix(in oklab, var(--sr-camera) 72%, white), var(--sr-camera))", opacity: doc.style.camera.visible ? 0.9 : 0.3 }} />)}
                   {doc.cameraHidden.map((item) => pill("camera", item, styles.hidden, "Hidden", "Camera hidden"))}
+                  {(doc.cameraLayouts ?? []).map((item) => pill("layout", item, styles.split, SPLIT_LABEL[item.layout], `Split screen, ${SPLIT_LABEL[item.layout].toLowerCase()}`))}
                 </div>
               )}
 
@@ -420,6 +433,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
               </div>
 
               {hasAudio && <AudioLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}
+              {doc.music && <MusicLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}
             </div>
 
             <Playhead x={time * zoom} time={time} />
@@ -447,9 +461,14 @@ function mergeCuts(cuts: Range[]) {
 }
 
 /** The recording's sound and the microphone together, drawn for the visible part only; cut parts are dimmed. */
+/** Every take's sound and microphone, with offsets on the project's time axis. */
+function audioSourcesOf(doc: ScreenProject): Source[] {
+  return placeClips(clipsOf(doc)).filter(isTake).flatMap((item) => placedSources(item).filter((source) => source.kind === "mic" || (source.kind === "screen" && source.hasAudio)))
+}
+
 function AudioLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peaks: Record<string, Peaks>; zoom: number; view: { left: number; width: number } }) {
   const canvas = React.useRef<HTMLCanvasElement>(null)
-  const sources = [doc.sources.screen?.hasAudio ? doc.sources.screen : null, doc.sources.mic].filter((source) => source !== null)
+  const sources = React.useMemo(() => audioSourcesOf(doc), [doc])
   React.useEffect(() => {
     const element = canvas.current
     if (!element) return
@@ -462,7 +481,7 @@ function AudioLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peaks: Reco
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
     context.clearRect(0, 0, view.width, height)
     const style = getComputedStyle(element)
-    const kept = mergeRanges(doc.cuts)
+    const kept = mergeRanges([...doc.cuts, ...clipCuts(doc)])
     const mid = height / 2
     for (let x = 0; x < view.width; x++) {
       const from = (view.left + x) / zoom
@@ -472,6 +491,7 @@ function AudioLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peaks: Reco
         const data = peaks[source.id]
         if (!data) continue
         const first = Math.max(0, Math.floor((from - source.offset) * data.perSecond))
+        if (to <= source.offset || from >= source.offset + source.duration) continue
         const last = Math.min(data.min.length, Math.max(first + 1, Math.ceil((to - source.offset) * data.perSecond)))
         for (let index = first; index < last; index++) level = Math.max(level, -data.min[index], data.max[index])
       }
@@ -482,7 +502,7 @@ function AudioLane({ doc, peaks, zoom, view }: { doc: ScreenProject; peaks: Reco
       const h = Math.max(1, Math.min(1, level * 1.6) * (height - 6))
       context.fillRect(x, mid - h / 2, 1, h)
     }
-  }, [doc.cuts, doc.trim, peaks, sources, view, zoom])
+  }, [doc, peaks, sources, view, zoom])
   return (
     <div className="relative" style={{ height: "calc(var(--lane) * 1.25)" }}>
       <canvas ref={canvas} className="pointer-events-none absolute top-0 h-full text-foreground" style={{ left: view.left, width: view.width }} data-testid="waveform" data-ready={sources.every((source) => peaks[source.id]) ? "true" : "false"} aria-label="Sound waveform" role="img" />

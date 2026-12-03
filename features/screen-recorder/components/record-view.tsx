@@ -31,13 +31,15 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
  * the take being made ready to edit. Also opens an existing recording or project, and offers to recover a take a
  * crash or reload interrupted.
  */
-export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice }: {
+export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice, append = false }: {
   editor: ScreenEditor
   onImport: (file: File) => void
   onOpenProject: (file: File) => void
   /** Back to the editor (only when there's a take to go back to). */
   onCancel?: () => void
   onNotice: (text: string, error?: boolean) => void
+  /** Add the recording after the project's takes instead of starting over with it. */
+  append?: boolean
 }) {
   const [options, setOptions] = useToolMemory<Options>("screen-recorder:capture", DEFAULTS)
   const [phase, setPhase] = React.useState<Phase>({ kind: "setup" })
@@ -84,7 +86,8 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
   async function finish(take: Take) {
     setPhase({ kind: "processing", value: 0, label: "Preparing the recording" })
     try {
-      await editor.adoptTake(take, (value) => setPhase({ kind: "processing", value, label: "Preparing the recording" }))
+      await editor.adoptTake(take, (value) => setPhase({ kind: "processing", value, label: "Preparing the recording" }), append)
+      onCancel?.()
       if (session.current?.storageError) onNotice("Recorded. This browser’s storage was full, so the take wasn’t kept while recording; it’s safe now.", true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The recording couldn’t be prepared.")
@@ -247,7 +250,7 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
         <div className="rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-16px_rgba(0,0,0,0.2)] sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold tracking-tight">{cameraOnly ? "Record yourself" : "Record your screen"}</h2>
+              <h2 className="text-base font-semibold tracking-tight">{append ? "Record another take" : cameraOnly ? "Record yourself" : "Record your screen"}</h2>
               <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{cameraOnly ? "Just the camera and microphone, for a talking-head clip. You get the same editor: looks, zooms, captions and cuts. Nothing is uploaded." : "A screen, window or tab. The microphone and camera are recorded as separate tracks, so you can edit them later. Nothing is uploaded."}</p>
             </div>
             {onCancel && <button type="button" onClick={onCancel} aria-label="Back to the editor" title="Back to the editor" className="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8"><X className="size-4" aria-hidden="true" /></button>}

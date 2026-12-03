@@ -5,7 +5,9 @@ import * as React from "react"
 import { canRedo, canUndo, createHistory, push, redo, undo, type History } from "@/lib/editing/history"
 import { keepsFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
+import { makeMusic } from "../model/music"
 import { assetIds, createProject, makeId, pruneImages, withTake, type ImageAsset, type ScreenProject, type Source, type SourceKind } from "../model/project"
+import { clipsOf, clipSourceList, insertClips, makeTake, updateClip } from "../model/takes"
 import { prepareMedia, readPeaks } from "../lib/jobs"
 import { MediaStore } from "../lib/media-store"
 import type { Take } from "../lib/recorder"
@@ -14,12 +16,14 @@ import { discardTake } from "../lib/takes"
 import type { Peaks } from "../worker/protocol"
 
 export type SaveState = "idle" | "saving" | "saved" | "failed" | "off"
-export type Lane = "zoom" | "cut" | "speed" | "annotation" | "camera"
+export type Lane = "zoom" | "cut" | "speed" | "annotation" | "camera" | "clip" | "layout"
 export type Selection = { lane: Lane; id: string } | null
 
 const AUTOSAVE_DELAY = 600
 const VIDEO_TYPE = /^video\/(mp4|webm|quicktime|x-matroska)/
 const IMAGE_TYPE = /^image\/(png|jpeg|webp|gif|avif)$/
+const AUDIO_TYPE = /^(audio|video)\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|wave|ogg|webm|flac|x-flac)$/
+const AUDIO_EXTENSIONS: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", flac: "audio/flac" }
 
 /** Words a file's type for the project ("video/webm;codecs=vp9" → "video/webm"). */
 const baseType = (type: string, fallback: string) => type.split(";")[0].trim().toLowerCase() || fallback
@@ -67,8 +71,10 @@ export function useScreenEditor() {
     if (!keepFiles) void autosave.clear().catch(() => undefined)
   }, [keepFiles])
 
-  // Waveforms for the recording's sound and the microphone, read in a worker once per file.
-  const audioSources = present ? [present.sources.screen, present.sources.mic].filter((source): source is Source => Boolean(source?.hasAudio)) : []
+  // Waveforms for every take's sound and microphone and for the music, read in a worker once per file.
+  const audioSources: { id: string }[] = present
+    ? [...[present.sources.screen, present.sources.mic, ...clipSourceList(present)].filter((source): source is Source => source !== null && source.hasAudio && source.kind !== "camera"), ...(present.music ? [present.music.file] : [])]
+    : []
   const audioKey = audioSources.map((source) => source.id).join(",")
   React.useEffect(() => {
     const controller = new AbortController()
@@ -103,8 +109,8 @@ export function useScreenEditor() {
     setHistory(createHistory(next))
   }, [media])
 
-  /** Turns a recorded take into the project's sources (each WebM made seekable in a worker), replacing the old take. */
-  const adoptTake = React.useCallback(async (take: Take, onProgress?: (value: number) => void) => {
+  /** Turns a recorded take into the project's sources (each WebM made seekable in a worker), replacing the old take or, with `append`, added after the others. */
+  const adoptTake = React.useCallback(async (take: Take, onProgress?: (value: number) => void, append = false) => {
     const kinds = (["screen", "camera", "mic"] as SourceKind[]).filter((kind) => take.blobs[kind]?.size)
     if (!kinds.includes("screen")) throw new Error("Nothing was recorded from the screen.")
     const sources: ScreenProject["sources"] = { screen: null, camera: null, mic: null }
@@ -125,13 +131,16 @@ export function useScreenEditor() {
       done++
     }
     const current = history?.present ?? createProject()
-    start(withTake(current, sources), blobs)
+    if (append && clipsOf(current).length && sources.screen) {
+      for (const [id, blob] of blobs) media.put(id, blob)
+      commit(insertClips(current, [makeTake({ screen: sources.screen, camera: sources.camera, mic: sources.mic }, `Take ${clipsOf(current).filter((clip) => clip.kind === "take").length + 1}`)]))
+    } else start(withTake(current, sources), blobs)
     void discardTake(take.id).catch(() => undefined)
     return sources
-  }, [history, start])
+  }, [history, start, commit, media])
 
-  /** Opens an existing screen recording (a file) as the take. */
-  const importRecording = React.useCallback(async (file: File, onProgress?: (value: number) => void) => {
+  /** Opens an existing screen recording (a file) as the take, or with `append` adds it after the other takes. */
+  const importRecording = React.useCallback(async (file: File, onProgress?: (value: number) => void, append = false) => {
     const type = baseType(file.type, /\.webm$/i.test(file.name) ? "video/webm" : /\.mov$/i.test(file.name) ? "video/quicktime" : /\.mkv$/i.test(file.name) ? "video/x-matroska" : "video/mp4")
     if (!VIDEO_TYPE.test(type)) throw new Error(`“${file.name}” isn’t a video. Drop an MP4, WebM or MOV screen recording.`)
     const prepared = await prepareMedia(file, true, { onProgress })
@@ -139,8 +148,24 @@ export function useScreenEditor() {
     const id = makeId()
     const source: Source = { id, kind: "screen", name: file.name, type, size: prepared.blob.size, duration: prepared.duration, width: prepared.width, height: prepared.height, hasAudio: prepared.hasAudio, offset: 0 }
     const current = history?.present ?? createProject()
-    start(withTake(current, { screen: source, camera: null, mic: null }, file.name.replace(/\.[^.]+$/, "")), new Map([[id, new Blob([prepared.blob], { type })]]))
-  }, [history, start])
+    const name = file.name.replace(/\.[^.]+$/, "")
+    if (append && clipsOf(current).length) {
+      media.put(id, new Blob([prepared.blob], { type }))
+      commit(insertClips(current, [makeTake({ screen: source, camera: null, mic: null }, name)]))
+    } else start(withTake(current, { screen: source, camera: null, mic: null }, name), new Map([[id, new Blob([prepared.blob], { type })]]))
+  }, [history, start, commit, media])
+
+  /** Reads a sound file as the background music (replacing any music there was). */
+  const addMusic = React.useCallback(async (file: File) => {
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? ""
+    const type = baseType(file.type, AUDIO_EXTENSIONS[extension] ?? "")
+    if (!AUDIO_TYPE.test(type)) throw new Error(`“${file.name}” isn’t a sound file. Choose an MP3, M4A, WAV, OGG, FLAC or WebM file.`)
+    const prepared = await prepareMedia(file, false)
+    if (!prepared.hasAudio) throw new Error(`“${file.name}” has no sound in it.`)
+    const id = makeId()
+    media.put(id, new Blob([file], { type }))
+    commit((value) => ({ ...value, music: { ...(value.music ?? makeMusic({ id, name: file.name, type, size: file.size, duration: prepared.duration })), file: { id, name: file.name, type, size: file.size, duration: prepared.duration } } }))
+  }, [commit, media])
 
   /** Adds a camera video to the current take (an imported webcam recording), starting with the screen. */
   const importCamera = React.useCallback(async (file: File) => {
@@ -150,7 +175,13 @@ export function useScreenEditor() {
     if (!prepared.hasVideo) throw new Error(`“${file.name}” has no picture in it.`)
     const id = makeId()
     media.put(id, new Blob([prepared.blob], { type }))
-    commit((value) => ({ ...value, sources: { ...value.sources, camera: { id, kind: "camera", name: file.name, type, size: prepared.blob.size, duration: prepared.duration, width: prepared.width, height: prepared.height, hasAudio: false, offset: 0 } } }))
+    const camera: Source = { id, kind: "camera", name: file.name, type, size: prepared.blob.size, duration: prepared.duration, width: prepared.width, height: prepared.height, hasAudio: false, offset: 0 }
+    commit((value) => {
+      // With several takes, the camera belongs to the first take (whose files are the project's sources).
+      const first = value.clips?.find((clip) => clip.kind === "take")
+      if (first) return updateClip(value, first.id, (clip) => (clip.kind === "take" ? { ...clip, sources: { ...clip.sources, camera } } : clip))
+      return { ...value, sources: { ...value.sources, camera } }
+    })
   }, [commit, media])
 
   /** Reads an image into the project's files (not yet used by anything until a commit refers to it). */
@@ -185,13 +216,14 @@ export function useScreenEditor() {
     importRecording,
     importCamera,
     addImage,
+    addMusic,
     keepFiles,
     saveState: (!keepFiles ? "off" : !present ? "idle" : lastSave?.doc !== present ? "saving" : lastSave.ok ? "saved" : "failed") as SaveState,
   }
 }
 
 function exists(doc: ScreenProject, selection: NonNullable<Selection>) {
-  const list = { zoom: doc.zooms, cut: doc.cuts, speed: doc.speeds, annotation: doc.annotations, camera: doc.cameraHidden }[selection.lane]
+  const list: { id: string }[] = { zoom: doc.zooms, cut: doc.cuts, speed: doc.speeds, annotation: doc.annotations, camera: doc.cameraHidden, clip: clipsOf(doc), layout: doc.cameraLayouts ?? [] }[selection.lane]
   return list.some((item) => item.id === selection.id)
 }
 
