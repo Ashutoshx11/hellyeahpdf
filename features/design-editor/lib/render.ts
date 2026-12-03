@@ -304,7 +304,7 @@ function drawHero(ctx: Ctx, doc: DesignDocument, resources: Resources, options: 
       sctx.beginPath()
       const inset = 0.75 / resolution
       roundRect(sctx, { x: inset, y: inset, width: geometry.size.width - inset * 2, height: geometry.size.height - inset * 2 }, geometry.body.radius)
-      sctx.strokeStyle = `rgba(255,255,255,${((doc.look.edge / 100) * 0.7).toFixed(3)})`
+      sctx.strokeStyle = `rgba(${doc.look.edgeTone === "dark" ? "18,18,22" : "255,255,255"},${((doc.look.edge / 100) * (doc.look.edgeTone === "dark" ? 0.85 : 0.7)).toFixed(3)})`
       sctx.lineWidth = Math.max(1, (doc.look.edge / 100) * 6 * px) / resolution
       sctx.stroke()
     }

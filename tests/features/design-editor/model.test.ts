@@ -260,3 +260,13 @@ test("the sidebar's template list matches the templates", async () => {
   assert.equal(parseCurrentDesign("{"), null)
   assert.deepEqual(parseCurrentDesign(JSON.stringify({ name: "A", width: 10, height: 20 })), { name: "A", width: 10, height: 20, at: "" })
 })
+
+test("a card's edge can be light or dark, and an old or odd project reads as light", () => {
+  const dark = { ...createDesign(), look: { ...createDesign().look, edge: 60, edgeTone: "dark" } }
+  assert.equal(parseDocument(JSON.parse(JSON.stringify(dark))).look.edgeTone, "dark")
+  const before: Partial<typeof dark.look> = { ...dark.look }
+  delete before.edgeTone
+  assert.equal(parseDocument({ ...dark, look: before }).look.edgeTone, "light")
+  assert.equal(parseDocument({ ...dark, look: { ...dark.look, edgeTone: "purple" } }).look.edgeTone, "light")
+  assert.equal(createDesign().look.edgeTone, "light")
+})

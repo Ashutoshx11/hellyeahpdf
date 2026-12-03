@@ -110,6 +110,7 @@ function parseLook(value: unknown): HeroLook {
     offsetX: num(v.offsetX, -100, 100, 0),
     offsetY: num(v.offsetY, -100, 100, 0),
     edge: num(v.edge, 0, 100, 0),
+    edgeTone: pick(v.edgeTone, ["light", "dark"] as const, DEFAULT_LOOK.edgeTone),
   }
 }
 

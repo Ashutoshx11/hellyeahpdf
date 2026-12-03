@@ -9,14 +9,11 @@ import { cn } from "@/lib/utils"
 import styles from "./design-editor.module.css"
 
 /**
- * The Design Editor's building blocks, after the Video Editor's (features can't share components, so these are kept
- * in step by hand), in the Screen Recorder's language: settings are free rows under 13 px section titles
- * on a 4 px spacing scale, 11 px labels, 12 px controls that are 32 px tall side by side and 44 px tall while the editor
- * is stacked (phones and tablets; `@4xl` is the editor's own width). Settings few people change fold under More.
+ * The Design Editor's own building blocks, next to the shared studio kit (components/studio-editor/kit.tsx, which draws
+ * the frame, tabs, folding sections, tiles and sliders): fields, choices, swatches, dialogs, a popover and the 2D pad.
+ * 11 px labels and 12 px controls on a 4 px spacing scale, 32 px tall side by side and 44 px tall while the editor is
+ * stacked (phones and tablets; `@4xl` is the editor's own width). Settings few people change fold under More.
  */
-
-/** Toolbar and small buttons: 44 px touch targets while stacked, compact once the panels sit side by side. */
-export const toolButton = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30 aria-pressed:text-foreground @4xl:h-8 @4xl:min-w-8"
 
 /** A quiet filled button for actions inside the panels. */
 export const softButton = "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-foreground/[0.05] px-3 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 @4xl:h-8"
@@ -29,24 +26,8 @@ export const field = "h-11 w-full min-w-0 rounded-lg border border-transparent b
 
 export const labelText = "text-[11px] text-muted-foreground"
 
-export const divider = <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-
 export function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-}
-
-/** A group of settings under a 13 px title. The heading names it for screen readers' heading navigation; the section
- * isn't labelled itself, so "Text" or "Speed" find the field, not the group. */
-export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <section className="min-w-0 space-y-3 border-t border-border/70 px-4 py-4 first:border-t-0">
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <h3 className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
 }
 
 /** Which More disclosures are open, kept while the inspector switches selections. */
@@ -344,5 +325,152 @@ export function Swatches({ label, value, colors, onChange, none }: { label: stri
         </label>
       </div>
     </fieldset>
+  )
+}
+
+/**
+ * A panel that opens under its trigger (the canvas-size picker). On document.body with fixed coordinates, clamped to
+ * the screen, so a narrow phone or the top bar's overflow never clips it. Closes on Escape, a click outside or a choice.
+ */
+export function Popover({ label, trigger, triggerClassName, triggerLabel, testId, width = 340, children }: {
+  /** The panel's accessible name. */
+  label: string
+  trigger: React.ReactNode
+  triggerClassName: string
+  /** The trigger's accessible name. */
+  triggerLabel: string
+  testId?: string
+  width?: number
+  children: (close: () => void) => React.ReactNode
+}) {
+  const [open, setOpen] = React.useState(false)
+  const [place, setPlace] = React.useState<{ left: number; top: number; maxHeight: number } | null>(null)
+  const button = React.useRef<HTMLButtonElement>(null)
+  const panel = React.useRef<HTMLDivElement>(null)
+  const panelId = React.useId()
+  const close = React.useCallback(() => setOpen(false), [])
+  React.useLayoutEffect(() => {
+    if (!open) return
+    const measure = () => {
+      const rect = button.current?.getBoundingClientRect()
+      if (!rect) return
+      const shown = Math.min(width, window.innerWidth - 24)
+      const left = Math.max(12, Math.min(window.innerWidth - shown - 12, rect.left + rect.width / 2 - shown / 2))
+      setPlace({ left, top: rect.bottom + 6, maxHeight: window.innerHeight - rect.bottom - 18 })
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
+  }, [open, width])
+  React.useEffect(() => {
+    if (!open) return
+    panel.current?.querySelector<HTMLElement>("button, select, input")?.focus({ preventScroll: true })
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!panel.current?.contains(target) && !button.current?.contains(target)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.stopPropagation(); setOpen(false); button.current?.focus() }
+    }
+    window.addEventListener("pointerdown", onDown)
+    window.addEventListener("keydown", onKey, true)
+    return () => { window.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey, true) }
+  }, [open])
+  return (
+    <>
+      <button ref={button} type="button" className={triggerClassName} aria-label={triggerLabel} title={triggerLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)} data-testid={testId}>
+        {trigger}
+      </button>
+      {open && place && createPortal(
+        <div ref={panel} id={panelId} role="dialog" aria-label={label}
+          className="fixed z-[105] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl outline-none"
+          style={{ left: place.left, top: place.top, width: Math.min(width, window.innerWidth - 24), maxHeight: Math.max(200, place.maxHeight) }}>
+          {children(close)}
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
+/**
+ * A 2D pad: drag the knob, or use the arrow keys (Shift for bigger steps, Home to centre), to set two values at once,
+ * such as the screenshot's place or its tilt. One slider for assistive tech, with both values in aria-valuetext.
+ */
+export function PositionPad({ label, x, y, min, max, step = 1, onChange, onCommit, valueText, backdrop, disabled, testId }: {
+  label: string
+  x: number
+  y: number
+  min: number
+  max: number
+  step?: number
+  /** While dragging or for each key press; `key` merges a drag into one undo step. */
+  onChange: (x: number, y: number) => void
+  onCommit?: () => void
+  valueText: string
+  backdrop?: string
+  disabled?: boolean
+  testId?: string
+}) {
+  const pad = React.useRef<HTMLDivElement>(null)
+  const dragging = React.useRef(false)
+  const span = max - min
+  const toPercent = (value: number) => Math.min(100, Math.max(0, ((value - min) / span) * 100))
+  const round = (value: number) => Math.round(Math.min(max, Math.max(min, value)) / step) * step
+  const fromPointer = (event: React.PointerEvent) => {
+    const rect = pad.current!.getBoundingClientRect()
+    const px = (event.clientX - rect.left) / rect.width
+    const py = (event.clientY - rect.top) / rect.height
+    onChange(round(min + px * span), round(min + py * span))
+  }
+  return (
+    <div
+      ref={pad}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={x}
+      aria-valuetext={valueText}
+      aria-orientation="horizontal"
+      aria-disabled={disabled || undefined}
+      tabIndex={disabled ? -1 : 0}
+      data-testid={testId}
+      onPointerDown={(event) => {
+        if (disabled || event.button !== 0) return
+        dragging.current = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+        event.currentTarget.focus({ preventScroll: true })
+        fromPointer(event)
+      }}
+      onPointerMove={(event) => { if (dragging.current) fromPointer(event) }}
+      onPointerUp={() => { if (dragging.current) { dragging.current = false; onCommit?.() } }}
+      onPointerCancel={() => { dragging.current = false }}
+      onKeyDown={(event) => {
+        if (disabled) return
+        const by = (event.shiftKey ? 10 : 1) * step
+        const moves: Record<string, [number, number]> = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }
+        if (event.key === "Home") { event.preventDefault(); event.stopPropagation(); onChange(round((min + max) / 2), round((min + max) / 2)); return }
+        const move = moves[event.key]
+        if (!move) return
+        event.preventDefault()
+        // Keep the arrows away from the editor's own shortcuts (nudging a layer).
+        event.stopPropagation()
+        onChange(round(x + move[0]), round(y + move[1]))
+      }}
+      onKeyUp={(event) => { if (event.key.startsWith("Arrow") || event.key === "Home") onCommit?.() }}
+      className={cn("relative aspect-[4/3] w-full touch-none overflow-hidden rounded-xl border border-border bg-foreground/[0.04] outline-none select-none focus-visible:ring-2 focus-visible:ring-ring",
+        disabled ? "opacity-50" : "cursor-crosshair")}
+      style={backdrop ? { background: backdrop } : undefined}
+    >
+      <span className="absolute inset-0 bg-background/55 dark:bg-black/45" aria-hidden="true" />
+      <span className="absolute inset-[10%] rounded-lg border border-foreground/15 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--foreground)_10%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--foreground)_10%,transparent)_1px,transparent_1px)] bg-[size:25%_25%]" aria-hidden="true" />
+      <span className="absolute inset-y-0 left-1/2 w-px bg-foreground/25" aria-hidden="true" />
+      <span className="absolute inset-x-0 top-1/2 h-px bg-foreground/25" aria-hidden="true" />
+      <span className="pointer-events-none absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-white/35 shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm transition-[left,top] duration-75" aria-hidden="true"
+        style={{ left: `${toPercent(x)}%`, top: `${toPercent(y)}%` }}>
+        <span className="absolute inset-[7px] rounded-full bg-white" />
+      </span>
+    </div>
   )
 }

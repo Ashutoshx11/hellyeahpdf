@@ -12,6 +12,7 @@ const SIZES = [
   { name: "1680×1050 at 150% zoom", width: 1120, height: 700 },
 ]
 const PAGES = ["/dashboard", "/pdf", "/image", "/video", "/audio", "/product", "/files", "/workflow", "/design", "/motion"]
+const FOLDED = new Set(["/design"])
 const MIN_VISIBLE = 10
 
 /** Labels in the sidebar that show fewer characters than they have, with how many are visible. */
@@ -61,6 +62,11 @@ for (const size of SIZES) {
 
     for (const path of PAGES) {
       await page.goto(path)
+      // Full editors open with the sidebar folded; Ctrl+B brings it back at the width it had.
+      if (FOLDED.has(path)) {
+        await expect(page.getByRole("separator", { name: "Resize sidebar" }), path).toHaveCount(0)
+        await page.keyboard.press("Control+b")
+      }
       await expect(page.getByRole("separator", { name: "Resize sidebar" }), path).toHaveAttribute("aria-valuenow", String(min))
       const aside = page.getByRole("complementary").first()
       // Each category in turn, since only one is open at a time.
