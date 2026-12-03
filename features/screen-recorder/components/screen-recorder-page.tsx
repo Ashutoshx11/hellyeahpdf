@@ -8,7 +8,7 @@ import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
-import { clamp, createProject, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
+import { clamp, createProject, defaultStick, fileStem, makeId, PROJECT_EXTENSION, type Annotation, type ScreenProject } from "../model/project"
 import { addCut, freeSlot, programDuration, segments, setSpeed } from "../model/timeline"
 import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
@@ -109,8 +109,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         commit((value) => ({ ...value, speeds: setSpeed(value.speeds, slot.start, slot.end, 2, id) }))
         select({ lane: "speed", id })
       },
-      addText: () => addAnnotation((range) => ({ ...range, kind: "text", text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
-      addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 0.008 })),
+      addText: () => addAnnotation((range) => ({ ...range, kind: "text", stick: defaultStick("text"), text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
+      addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", stick: defaultStick("arrow"), x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 0.008 })),
       addImage: () => imageInput.current?.click(),
       hideCamera: () => {
         const slot = place(latest.current.doc.cameraHidden, 3)
@@ -163,7 +163,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
       const current = latest.current.doc
       const start = clamp(player?.getTime() ?? current.trim.start, current.trim.start, current.trim.end)
       const id = makeId()
-      commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, annotations: [...value.annotations, { id, kind: "image", assetId: asset.id, start, end: Math.min(current.trim.end, start + 3), x: 0.8, y: 0.2, width: 0.2 }] }))
+      commit((value) => ({ ...value, images: { ...value.images, [asset.id]: asset }, annotations: [...value.annotations, { id, kind: "image", stick: defaultStick("image"), assetId: asset.id, start, end: Math.min(current.trim.end, start + 3), x: 0.8, y: 0.2, width: 0.2 }] }))
       select({ lane: "annotation", id })
     } catch (caught) {
       setNotice({ text: caught instanceof Error ? caught.message : "Couldn’t add the image.", error: true })

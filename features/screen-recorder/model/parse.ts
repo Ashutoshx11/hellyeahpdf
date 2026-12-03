@@ -6,7 +6,7 @@
  */
 
 import {
-  ASPECTS, CAMERA_POSITIONS, DOCUMENT_VERSION, isHexColor, MAX_RAMP, MAX_SPEED, MAX_ZOOM, MIN_SPEED, MIN_ZOOM, PROJECT_FORMAT, RESOLUTIONS,
+  ASPECTS, CAMERA_POSITIONS, defaultStick, DOCUMENT_VERSION, isHexColor, MAX_RAMP, MAX_SPEED, MAX_ZOOM, MIN_SPEED, MIN_ZOOM, PROJECT_FORMAT, RESOLUTIONS,
   type Annotation, type Background, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
 } from "./project.ts"
 
@@ -142,20 +142,22 @@ function parseAnnotation(raw: unknown, what: string, range: (raw: unknown, what:
   const base = range(raw, what)
   const x = number(raw.x, -1, 2, `${what}’s position`)
   const y = number(raw.y, -1, 2, `${what}’s position`)
+  // Projects saved before notes could stick to the screen get each kind's default.
+  const stick = (kind: Annotation["kind"]) => (raw.stick === undefined ? defaultStick(kind) : boolean(raw.stick, `Whether ${what.toLowerCase()} sticks to the screen`))
   if (raw.kind === "text") {
     return {
-      ...base, kind: "text", x, y,
+      ...base, kind: "text", x, y, stick: stick("text"),
       text: string(raw.text, 500, `${what}’s text`), size: number(raw.size, 0.01, 0.4, `${what}’s size`), color: color(raw.color, `${what}’s colour`),
       bold: boolean(raw.bold, `${what}’s weight`), box: boolean(raw.box, `${what}’s backdrop`),
       animation: oneOf(raw.animation, ["none", "fade", "pop", "slide", "type"] as const, `${what}’s animation`),
     }
   }
   if (raw.kind === "arrow") {
-    return { ...base, kind: "arrow", x, y, x2: number(raw.x2, -1, 2, `${what}’s end`), y2: number(raw.y2, -1, 2, `${what}’s end`), color: color(raw.color, `${what}’s colour`), width: number(raw.width, 1, 40, `${what}’s width`) }
+    return { ...base, kind: "arrow", x, y, stick: stick("arrow"), x2: number(raw.x2, -1, 2, `${what}’s end`), y2: number(raw.y2, -1, 2, `${what}’s end`), color: color(raw.color, `${what}’s colour`), width: number(raw.width, 1, 40, `${what}’s width`) }
   }
   if (raw.kind === "image") {
     if (typeof raw.assetId !== "string" || !images[raw.assetId]) throw new ProjectError(`${what} uses an image that isn’t in the project.`)
-    return { ...base, kind: "image", assetId: raw.assetId, x, y, width: number(raw.width, 0.02, 1, `${what}’s width`) }
+    return { ...base, kind: "image", assetId: raw.assetId, x, y, stick: stick("image"), width: number(raw.width, 0.02, 1, `${what}’s width`) }
   }
   throw new ProjectError(`${what} is of an unknown kind.`)
 }
