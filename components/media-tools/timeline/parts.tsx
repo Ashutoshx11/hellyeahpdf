@@ -130,7 +130,7 @@ export const Lane = React.forwardRef<HTMLDivElement, LaneProps>(function Lane({ 
 
 /* ------------------------------------------------------------ clips */
 
-export type ClipTone = "sky" | "violet" | "amber" | "mint"
+export type ClipTone = "sky" | "violet" | "amber" | "mint" | "coral"
 
 type ClipProps = React.HTMLAttributes<HTMLDivElement> & {
   left: number
