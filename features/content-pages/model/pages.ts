@@ -1,4 +1,4 @@
-// Copy for the About, Blog, Sponsor and Donate pages. Replace each PLACEHOLDER with your own words;
+// Copy for the Blog, Sponsor and Donate pages (About has its own layout in content-page.tsx). Replace each PLACEHOLDER with your own words;
 // until then the page shows a clearly marked "coming soon" box in its place.
 export const PLACEHOLDER = null
 type Text = string | typeof PLACEHOLDER
@@ -6,20 +6,7 @@ type Link = { label: string; href: string | typeof PLACEHOLDER }
 type Section = { heading: string; body: Text; links?: Link[] }
 export type ContentPage = { intro: Text; sections: Section[] }
 
-export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donate", ContentPage> = {
-  "/about": {
-    intro: PLACEHOLDER,
-    sections: [
-      { heading: "Why we built it", body: PLACEHOLDER },
-      { heading: "Who we are", body: PLACEHOLDER },
-      { heading: "Contact", body: PLACEHOLDER, links: [{ label: "Email", href: PLACEHOLDER }, { label: "GitHub", href: "https://github.com/Ashutoshx7/hellyeahpdf" }] },
-      {
-        heading: "Licence and source code",
-        body: "HellYeah is free software under the GNU Affero General Public License v3.0. You can read, run, change and share its source code.",
-        links: [{ label: "Source code", href: "https://github.com/Ashutoshx7/hellyeahpdf" }, { label: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }],
-      },
-    ],
-  },
+export const CONTENT: Record<"/technical-blog" | "/sponsor" | "/donate", ContentPage> = {
   "/technical-blog": {
     intro: PLACEHOLDER,
     // Each post: { heading: title, body: summary, links: [{ label: "Read", href: url }] }
@@ -39,6 +26,10 @@ export const CONTENT: Record<"/about" | "/technical-blog" | "/sponsor" | "/donat
     ],
   },
 }
+
+/** The repository and licence, as shown on About. The licence matches LICENSE at the repo root. */
+export const SOURCE = { href: "https://github.com/Ashutoshx7/hellyeahpdf", label: "github.com/Ashutoshx7/hellyeahpdf" }
+export const LICENCE = { name: "GNU Affero General Public License v3.0", short: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }
 
 /** Third-party engines bundled with the app, with their licences (shown on About for attribution). */
 export const CREDITS: Array<{ name: string; use: string; license: string; href: string }> = [

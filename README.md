@@ -28,7 +28,7 @@
 | Page Management | Merge, Compress, Split, Alternate & Mix, Pages Per Sheet, Make a Booklet, Add Blank Pages, Split Pages in Half, Remove Blank Pages, Flip / Mirror, Organize Pages, Rotate, Crop & Resize, PDF to ZIP, Delete Pages, Extract Pages, Reverse Pages, Collate Two-Sided Scan, Combine into One Page, Fix Page Size, Rotate by Any Angle, Overlay PDFs, Posterize PDF, Repair PDF |
 | Edit & Annotate | Edit PDF (annotate, highlight, comment, sign, fill forms and redact, using PDFium), Add Watermark, Page Numbers, Header & Footer, Bates Numbering, Sign PDF, Compare PDFs, Grayscale, Invert Colours, Flatten, Background Colour, Page Labels, Remove Annotations |
 | Create & Convert to PDF | Text to PDF, Office to PDF (LibreOffice WebAssembly), Images to PDF |
-| Convert to Other Formats | Export PDF Images, PDF to Text, PDF to Word, PDF to Images |
+| Convert to Other Formats | Extract Embedded Images, PDF to Text, PDF to Word, PDF to Images |
 | Security & Privacy | Protect PDF (AES-256, qpdf), Edit Metadata, Unlock PDF |
 | Business | GST Invoice, POS Billing, GST Filing Prep |
 

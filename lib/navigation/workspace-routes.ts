@@ -21,7 +21,7 @@ const top: WorkspaceRoute[] = [
 
 const bottom: WorkspaceRoute[] = [
   { path: "/technical-blog", title: "Technical Blog", section: "Resources", description: "Product notes, engineering stories, and practical guides.", kind: "app" },
-  { path: "/about", title: `About ${BRAND.name}`, section: "Resources", description: "Meet the ideas and people behind an open, private creative workspace.", kind: "app" },
+  { path: "/about", title: `About ${BRAND.name}`, section: "Resources", description: "What HellYeah is, how it keeps your files on your device, and where its source code lives.", kind: "app" },
   { path: "/sponsor", title: "Sponsor a slot", section: "Support", description: `Reach people who create and convert every day inside ${BRAND.name}.`, kind: "app" },
   { path: "/donate", title: "Donate", section: "Support", description: "Support the continued development of fast, private, open-source tools.", kind: "app" },
 ]

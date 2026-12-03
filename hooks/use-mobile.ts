@@ -25,3 +25,18 @@ export function useIsMobile() {
   )
 }
 
+
+/** Width from which the workspace rail and sidebar dock beside the page; keep in sync with `dock:` in globals.css. */
+export const SHELL_DOCK_BREAKPOINT = 1100
+const SHELL_DRAWER_QUERY = `(max-width: ${SHELL_DOCK_BREAKPOINT - 0.02}px)`
+
+function subscribeToShellBreakpoint(callback: () => void) {
+  const query = window.matchMedia(SHELL_DRAWER_QUERY)
+  query.addEventListener("change", callback)
+  return () => query.removeEventListener("change", callback)
+}
+
+/** True when the workspace navigation should be a drawer rather than docked: below 1100 CSS px. */
+export function useIsShellDrawer() {
+  return React.useSyncExternalStore(subscribeToShellBreakpoint, () => window.matchMedia(SHELL_DRAWER_QUERY).matches, getServerMobileSnapshot)
+}

@@ -5,10 +5,11 @@ import { expect, test, type Page } from "@playwright/test"
 // On a laptop, with the sidebar dragged to its narrowest and the browser zoomed in, every sidebar label must still
 // read: long names wrap to two lines rather than cutting down to a stub like "Launch Vi…".
 
+// The sidebar docks from 1100 CSS px; narrower it is a drawer (tested below).
 const SIZES = [
   { name: "1280×800", width: 1280, height: 800 },
-  // 150% browser zoom on a 1280-wide window: the page sees 853×533 CSS pixels.
-  { name: "1280×800 at 150% zoom", width: 853, height: 533 },
+  // 150% browser zoom on a 1680-wide window: the page sees 1120×700 CSS pixels, just above the dock breakpoint.
+  { name: "1680×1050 at 150% zoom", width: 1120, height: 700 },
 ]
 const PAGES = ["/dashboard", "/pdf", "/image", "/video", "/audio", "/product", "/files", "/workflow", "/design", "/motion"]
 const MIN_VISIBLE = 10
@@ -77,3 +78,31 @@ for (const size of SIZES) {
     }
   })
 }
+
+// 150% browser zoom on a 1280-wide window: the page sees 853×533 CSS pixels. The sidebar is a drawer there, so the
+// page keeps its full width, and the drawer's labels still read in full.
+test("at 1280×800 and 150% zoom the sidebar is a drawer and the page keeps its width", async ({ page }) => {
+  await page.setViewportSize({ width: 853, height: 533 })
+  await page.goto("/pdf")
+  const open = page.getByRole("button", { name: "Open navigation" })
+  await expect(open).toBeVisible()
+  await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0)
+  const main = await page.locator("main").boundingBox()
+  expect(main!.x).toBe(0)
+  expect(main!.width).toBeGreaterThanOrEqual(853 - 1)
+
+  await open.click()
+  const aside = page.getByRole("complementary").first()
+  await expect(aside).toBeInViewport()
+  const groups = aside.locator("button[aria-expanded]")
+  const count = await groups.count()
+  for (let i = 0; i < Math.max(1, count); i++) {
+    if (count) {
+      const group = groups.nth(i)
+      if ((await group.getAttribute("aria-expanded")) !== "true") await group.click()
+      await expect(group).toHaveAttribute("aria-expanded", "true")
+      await page.waitForTimeout(300)
+    }
+    expect(await cutLabels(page), `category ${i + 1}`).toEqual([])
+  }
+})

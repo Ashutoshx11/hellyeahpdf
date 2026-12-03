@@ -83,13 +83,16 @@ export function RecentFilesPage({ route }: { route: WorkspaceRoute }) {
   return (
     <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
       <Header route={route} />
-      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3 text-xs">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={enabled} onChange={(event) => setHistoryEnabled(event.target.checked)} className="size-4" />
-          Remember the names of files I download
-        </label>
-        <span className="flex-1 text-[11px] text-muted-foreground">Only names, tools and times are kept, in this browser. The files themselves are never stored.</span>
-        {history.length > 0 && <ActionButton tone="secondary" size="sm" onClick={clearHistory}><PiTrash className="size-3.5" aria-hidden="true" /> Clear history</ActionButton>}
+      {/* The helper text sits under its checkbox, so on a phone it reads as a paragraph, not a narrow column. */}
+      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <label className="flex min-h-8 items-center gap-2 text-[12px] font-medium text-foreground">
+            <input type="checkbox" checked={enabled} onChange={(event) => setHistoryEnabled(event.target.checked)} aria-describedby="history-note" className="size-4 shrink-0" />
+            Remember the names of files I download
+          </label>
+          <p id="history-note" className="pl-6 text-[11px] leading-4 text-muted-foreground">Only names, tools and times are kept, in this browser. The files themselves are never stored.</p>
+        </div>
+        {history.length > 0 && <ActionButton tone="secondary" size="sm" className="self-start sm:self-center" onClick={clearHistory}><PiTrash className="size-3.5" aria-hidden="true" /> Clear history</ActionButton>}
       </div>
       {history.length ? (
         <ol className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card/50" aria-label="Recently downloaded files">
