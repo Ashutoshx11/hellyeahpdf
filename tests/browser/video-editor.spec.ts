@@ -486,3 +486,92 @@ test("WebM export with a clip at 2× and a dip to black, after dragging a clip i
   expectColor(await at(blueStart), [0, 0, 0], 25, "export at the cut")
   expectColor(await at(blueStart + 2), BLUE, 35, "export blue")
 })
+
+/* ------------------------------------------------------------ phones, tablets and the keyboard */
+
+/** The page's widest point, and any on-screen button or field under 40 px on a side. */
+async function layoutProblems(page: Page) {
+  return page.evaluate(() => {
+    const small = [...document.querySelectorAll<HTMLElement>("main button, main select, main input:not([type=file]):not([type=checkbox]):not([type=range])")]
+      .filter((element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && (box.width < 40 || box.height < 40) })
+      .map((element) => `${element.getAttribute("aria-label") ?? element.textContent?.trim()} ${Math.round(element.getBoundingClientRect().width)}×${Math.round(element.getBoundingClientRect().height)}`)
+    return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, small }
+  })
+}
+
+for (const [width, height, theme] of [[390, 844, "light"], [768, 1024, "dark"]] as const) {
+  test(`fits a ${width} px screen (${theme}): no sideways scroll, 40 px controls, the timeline scrolls inside itself and Export fits`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme)
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await importMedia(page, [{ name: "clip.mp4", buffer: await makeVideo(page, solid("#ff0000", 3, 440)), mimeType: "video/mp4" }])
+    await page.getByRole("button", { name: "Add clip.mp4 to the timeline" }).click()
+    await expect(clips(page)).toHaveCount(1)
+
+    expect(await layoutProblems(page)).toEqual({ overflow: 0, small: [] })
+    const scroller = page.getByTestId("timeline-scroller")
+    expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+    // Every track's controls are on screen next to its lane.
+    for (const name of ["Mute Video 1", "Hide Video 1", "Lock Video 1", "Mute Audio 1"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 }).catch(async () => {
+      await page.getByRole("button", { name }).scrollIntoViewIfNeeded()
+      await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 })
+    })
+
+    await page.getByRole("button", { name: "Export", exact: true }).click()
+    expect(await layoutProblems(page)).toEqual({ overflow: 0, small: [] })
+    const box = (await page.getByRole("dialog", { name: "Export video" }).boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+  })
+}
+
+test("keyboard: the ruler is a playhead slider, the export dialog keeps and returns focus, focus rings show", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await importMedia(page, [{ name: "clip.mp4", buffer: await makeVideo(page, solid("#ff0000", 3, 440)), mimeType: "video/mp4" }])
+  await page.getByRole("button", { name: "Add clip.mp4 to the timeline" }).click()
+  await expect(clips(page)).toHaveCount(1)
+
+  const slider = page.getByRole("slider", { name: "Playhead" })
+  await slider.focus()
+  await page.keyboard.press("End")
+  await expect.poll(async () => Number(await slider.getAttribute("aria-valuenow"))).toBeGreaterThan(2.9)
+  await page.keyboard.press("Home")
+  await expect(slider).toHaveAttribute("aria-valuenow", "0")
+  await page.keyboard.press("Shift+ArrowRight")
+  await expect(slider).toHaveAttribute("aria-valuenow", "1")
+  await page.keyboard.press("ArrowLeft")
+  await expect(slider).toHaveAttribute("aria-valuenow", "0.97")
+  await expect(slider).toBeFocused()
+  expect(await slider.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none")
+
+  // Shortcuts stay out of the way while typing: S and the arrows edit the project name, not the timeline.
+  await page.keyboard.press("Escape")
+  const name = page.getByRole("textbox", { name: "Project name" })
+  await name.fill("Trip")
+  await name.press("s")
+  await name.press("ArrowLeft")
+  await expect(clips(page)).toHaveCount(1)
+  await expect(slider).toHaveAttribute("aria-valuenow", "0.97")
+  await expect(name).toHaveValue("Trips")
+
+  // Tab reaches the toolbar; Export opens a dialog that keeps Tab inside and gives focus back when it closes.
+  const exportButton = page.getByRole("button", { name: "Export", exact: true })
+  await exportButton.focus()
+  await page.keyboard.press("Enter")
+  const dialog = page.getByRole("dialog", { name: "Export video" })
+  await expect(dialog).toBeFocused()
+  for (let index = 0; index < 12; index++) {
+    await page.keyboard.press("Tab")
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  }
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(exportButton).toBeFocused()
+
+  // Icon-only buttons all have names.
+  expect(await page.locator("main button").evaluateAll((buttons) => buttons.filter((button) => !(button.getAttribute("aria-label") || button.textContent?.trim())).length)).toBe(0)
+})
