@@ -107,7 +107,7 @@ async function exportImage(page: Page, format: "PNG" | "JPG" | "WebP", scale: "1
   const dialog = page.getByRole("dialog", { name: "Export image" })
   await dialog.getByRole("button", { name: `Export as ${format}` }).click()
   await dialog.getByRole("button", { name: scale === "1×" ? "Actual size" : "Double size" }).click()
-  const result = await download(page, () => dialog.getByRole("button", { name: /^Download / }).click())
+  const result = await download(page, () => dialog.getByRole("button", { name: `Download ${format}`, exact: true }).click())
   await expect(dialog.getByRole("status")).toContainText("Exported")
   await dialog.getByRole("button", { name: "Close export" }).click()
   return result

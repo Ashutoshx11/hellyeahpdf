@@ -72,7 +72,7 @@ export function ExportPanel({ doc, blobs, onClose }: { doc: EditorDocument; blob
       {!size.fits && <p className="text-[10px] leading-4 text-destructive">That’s larger than browsers can draw. Choose 1×.</p>}
       <ActionButton size="md" className="w-full" onClick={() => void run()} disabled={status.busy || !size.fits}>
         {status.busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
-        {status.busy ? "Exporting…" : `Download ${name.split(".").pop()!.toUpperCase()}`}
+        {status.busy ? "Exporting…" : `Download ${FORMATS.find((format) => format.value === options.format)?.label ?? name.split(".").pop()!.toUpperCase()}`}
       </ActionButton>
       {status.message && <p role={status.error ? "alert" : "status"} className={status.error ? "text-[11px] text-destructive" : "text-[11px] text-muted-foreground"}>{status.message}</p>}
     </div>
