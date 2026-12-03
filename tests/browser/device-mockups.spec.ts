@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import JSZip from "jszip"
 import { expect, test, type Download, type Page } from "./support/test"
 
 // Device Mockups: screenshots are drawn in the page with a canvas, framed for real, and the exported files are
@@ -81,6 +82,13 @@ async function inspect(page: Page, bytes: Buffer, type: string) {
   }, { base64: bytes.toString("base64"), type })
 }
 
+/** Opens the Export button's options (format, scale, batch export). */
+async function exportOptions(page: Page) {
+  const button = page.getByRole("button", { name: "Export options" })
+  if (await button.getAttribute("aria-expanded") !== "true") await button.click()
+  return page.getByRole("dialog", { name: "Export options" })
+}
+
 async function save(page: Page, click: () => Promise<void>) {
   const [download] = await Promise.all([page.waitForEvent("download"), click()]) as [Download, void]
   return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) }
@@ -97,17 +105,21 @@ test("two screenshots in laptop frames on a gradient export as a 2x PNG with a r
   ])
   await expect(page.locator("[data-shot]")).toHaveCount(2)
 
-  await page.getByRole("button", { name: "Laptop" }).click()
-  await expect(page.getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true")
-  await page.getByRole("button", { name: "Gradient", exact: true }).click()
-  await page.getByRole("button", { name: "Lagoon" }).click()
-  await page.getByRole("button", { name: "Turn left" }).click()
-  await page.getByRole("button", { name: "PNG", exact: true }).click()
-  await page.getByRole("button", { name: "2x", exact: true }).click()
+  // The left panel's mode switch picks the device family; its models are preset tiles.
+  await page.getByRole("radio", { name: "Desktop", exact: true }).click()
+  await page.getByRole("radio", { name: "Laptop", exact: true }).click()
+  await expect(page.getByRole("radio", { name: "Laptop", exact: true })).toHaveAttribute("aria-checked", "true")
+  await page.getByRole("radio", { name: "Gradient", exact: true }).click()
+  await page.getByRole("radio", { name: "Lagoon" }).click()
+  await page.getByRole("tab", { name: "Layout" }).click()
+  await page.getByRole("radio", { name: "Turn left" }).click()
+  const options = await exportOptions(page)
+  await options.getByRole("button", { name: "PNG", exact: true }).click()
+  await options.getByRole("button", { name: "2x", exact: true }).click()
   await expect(page.getByTestId("mockup-size")).toHaveText("3200 × 1800 px")
   await expect(page.getByTestId("mockup-preview")).toBeVisible()
 
-  const file = await save(page, () => page.getByRole("button", { name: "Download PNG" }).click())
+  const file = await save(page, () => page.getByRole("button", { name: "Export PNG", exact: true }).click())
   expect(file.name).toBe("mockup-3200x1800.png")
   // PNG header: the signature, then IHDR's width and height.
   expect(file.bytes.subarray(1, 4).toString()).toBe("PNG")
@@ -117,9 +129,20 @@ test("two screenshots in laptop frames on a gradient export as a 2x PNG with a r
   expect(picture.colours).toBeGreaterThan(150)
   expect(picture.spread).toBeGreaterThan(20)
 
+  // Batch export: each screenshot in its own mockup, with the same settings, in one ZIP.
+  const batch = await save(page, async () => (await exportOptions(page)).getByRole("button", { name: "Export each separately (ZIP)" }).click())
+  expect(batch.name).toBe("mockups-3200x1800.zip")
+  const zip = await JSZip.loadAsync(batch.bytes)
+  expect(Object.keys(zip.files).sort()).toEqual(["dashboard-mockup.png", "reports-mockup.png"])
+  for (const name of Object.keys(zip.files)) {
+    const bytes = Buffer.from(await zip.files[name].async("uint8array"))
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([3200, 1800])
+    expect((await inspect(page, bytes, "image/png")).colours).toBeGreaterThan(100)
+  }
+
   // Settings are remembered after a reload, like the other tools.
   await page.reload()
-  await expect(page.getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("radio", { name: "Laptop", exact: true })).toHaveAttribute("aria-checked", "true")
   await expect(page.getByTestId("mockup-size")).toHaveText("3200 × 1800 px")
   await expect(page.locator("[data-shot]")).toHaveCount(2)
 })
@@ -136,14 +159,15 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
   }, shot.toString("base64"))
   await expect(page.locator("[data-shot]")).toHaveCount(1)
 
-  await page.getByRole("button", { name: "Browser (dark)" }).click()
+  await page.getByRole("radio", { name: "Dark", exact: true }).click()
   await page.getByLabel("Address bar text for pasted.png").fill("https://app.example.dev/insights")
   await expect(page.getByLabel("Address bar text for pasted.png")).toHaveValue("app.example.dev/insights")
   // "None" (see-through) is the first colour.
-  await page.getByRole("button", { name: "Colour", exact: true }).click()
-  await page.getByRole("button", { name: "None", exact: true }).click()
-  await page.getByRole("button", { name: "1x", exact: true }).click()
-  await page.getByRole("button", { name: "4:3", exact: true }).click()
+  await page.getByRole("radio", { name: "Colour", exact: true }).click()
+  await page.getByRole("radio", { name: "None", exact: true }).click()
+  await page.getByRole("button", { name: /^Canvas size/ }).click()
+  await page.getByRole("radio", { name: "4:3", exact: true }).click()
+  await (await exportOptions(page)).getByRole("button", { name: "1x", exact: true }).click()
   await expect(page.getByTestId("mockup-size")).toHaveText("1600 × 1200 px")
 
   await page.getByRole("button", { name: "Copy to clipboard" }).click()
@@ -156,8 +180,8 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
   })
   expect(copied).toEqual({ width: 1600, height: 1200 })
 
-  await page.getByRole("button", { name: "WebP", exact: true }).click()
-  const file = await save(page, () => page.getByRole("button", { name: "Download WebP" }).click())
+  await (await exportOptions(page)).getByRole("button", { name: "WebP", exact: true }).click()
+  const file = await save(page, () => page.getByRole("button", { name: "Export WebP", exact: true }).click())
   expect(file.name).toBe("mockup-1600x1200.webp")
   const picture = await inspect(page, file.bytes, "image/webp")
   expect(picture).toMatchObject({ width: 1600, height: 1200, cornerAlpha: 0, middleAlpha: 255 })
@@ -166,11 +190,12 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
 
 test("a chosen screenshot starts on a wallpaper, and the export matches the preview", async ({ page }) => {
   await page.goto("/tools/device-mockups")
-  await expect(page.getByRole("button", { name: "Wallpaper", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("radio", { name: "Wallpaper", exact: true })).toHaveAttribute("aria-checked", "true")
   const shot = await appScreenshot(page, 1440, 900, "#6d5dfc")
   await page.locator('input[aria-label="Choose screenshots"]').setInputFiles({ name: "app.png", mimeType: "image/png", buffer: shot })
   await expect(page.locator("[data-shot]")).toHaveCount(1)
-  await page.getByRole("button", { name: "1x", exact: true }).click()
+  await (await exportOptions(page)).getByRole("button", { name: "1x", exact: true }).click()
+  await page.keyboard.press("Escape")
   await expect(page.getByTestId("mockup-size")).toHaveText("1600 × 900 px")
 
   /** A 64 × 36 copy of a picture, as RGB values. */
@@ -186,7 +211,7 @@ test("a chosen screenshot starts on a wallpaper, and the export matches the prev
   let shown = await preview()
   await expect.poll(async () => { const next = await preview(); const same = next.every((value, index) => Math.abs(value - shown[index]) < 2); shown = next; return same }, { intervals: [300] }).toBe(true)
 
-  const file = await save(page, () => page.getByRole("button", { name: "Download PNG" }).click())
+  const file = await save(page, () => page.getByRole("button", { name: "Export PNG", exact: true }).click())
   expect(file.name).toBe("mockup-1600x900.png")
   const exported = await page.evaluate(small(`new Blob([Uint8Array.from(atob("${file.bytes.toString("base64")}"), (c) => c.charCodeAt(0))], { type: "image/png" })`)) as number[]
   const difference = exported.reduce((sum, value, index) => sum + Math.abs(value - shown[index]), 0) / exported.length
