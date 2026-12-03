@@ -36,7 +36,9 @@ export const RulerTicks = React.memo(function RulerTicks({ zoom, from, to }: { z
       style={{ left: timeToPx(tick.time, zoom), top: PLAYHEAD_HEAD }}
     >
       {tick.major && (
-        <span className="absolute top-2.5 left-0 -translate-x-1/2 text-[11px] leading-3 whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>
+        // Labels sit centred under their tick, except 0:00: centred, the playhead parked at the start would strike it
+        // through and the gutter would clip its first digit, so it starts just right of the line instead.
+        <span className={cn("absolute top-2.5 text-[11px] leading-3 whitespace-nowrap text-muted-foreground tabular-nums", tick.time === 0 ? "left-1.5" : "left-0 -translate-x-1/2")} data-ruler-label={tick.time}>{rulerLabel(tick.time, major)}</span>
       )}
     </span>
   ))
