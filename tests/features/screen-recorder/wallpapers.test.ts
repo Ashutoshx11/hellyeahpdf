@@ -102,6 +102,7 @@ test("wallpapers: the recorder's frame draws the wallpaper's picture from Pictur
 
 test("device mockups: a remembered wallpaper is kept when it exists and replaced when it doesn't", () => {
   assert.equal(DEFAULTS.wallpaper, DEFAULT_WALLPAPER)
+  assert.equal(DEFAULTS.background, "wallpaper", "a new mockup starts on a wallpaper")
   assert.equal(sanitizeOptions({ background: "wallpaper", wallpaper: "tide" }).wallpaper, "tide")
   assert.equal(sanitizeOptions({ background: "wallpaper", wallpaper: "dusk" }).wallpaper, "dusk")
   assert.equal(sanitizeOptions({ background: "wallpaper", wallpaper: "nope" }).wallpaper, DEFAULT_WALLPAPER)
