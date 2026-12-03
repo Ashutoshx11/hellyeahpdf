@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Code2, ImagePlus, Type } from "lucide-react"
+import { Code2, Plus, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -190,6 +190,7 @@ export const Stage = React.forwardRef<StageHandle, {
   const editingLayer = editing ? doc.layers.find((layer): layer is TextLayer => layer.id === editing && layer.type === "text") : undefined
   const empty = isEmptyDesign(doc) && doc.hero === "shots"
   const at = (value: number) => value * fit
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
   return (
     <div
@@ -247,21 +248,26 @@ export const Stage = React.forwardRef<StageHandle, {
           {guides.y !== null && <span className={styles.guide} style={{ top: at(guides.y) - 0.5, left: 0, right: 0, height: 1 }} />}
         </div>
         {editingLayer && <TextEditor key={editingLayer.id} layer={editingLayer} fit={fit} editor={editor} onDone={() => setEditing(null)} />}
-        {empty && !dropping && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3" data-testid="empty-state">
-            <div className="pointer-events-auto flex max-w-[min(360px,100%)] flex-col items-center gap-2.5 rounded-2xl border border-border bg-popover/95 p-4 text-center text-popover-foreground shadow-xl backdrop-blur-md">
-              <ImagePlus className="size-5 text-muted-foreground" aria-hidden="true" />
-              <p className="text-[13px] font-semibold">Drop a screenshot here</p>
-              <p className="hidden text-[11px] text-muted-foreground @lg:block">or paste one (Ctrl V). It stays on this device.</p>
-              <button type="button" onClick={onChoose} className="flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12px] font-semibold text-background outline-none hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover @4xl:h-8">Choose image</button>
-              <div className="flex flex-wrap items-center justify-center gap-1">
-                <button type="button" onClick={onStartText} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8"><Type className="size-3.5" aria-hidden="true" /> Text only</button>
-                <button type="button" onClick={onStartCode} className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8"><Code2 className="size-3.5" aria-hidden="true" /> Code image</button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+      {empty && !dropping && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3" data-testid="empty-state">
+          <div className="pointer-events-auto flex w-full max-w-[min(380px,100%)] flex-col items-center gap-2 rounded-2xl border border-border bg-popover/85 p-3 text-center text-popover-foreground shadow-2xl backdrop-blur-md @4xl:gap-3 @4xl:p-5">
+            <button type="button" onClick={onChoose} className="group flex w-full flex-col items-center gap-1.5 rounded-xl px-3 py-2 outline-none transition-colors hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring @4xl:gap-2.5 @4xl:py-3" data-testid="browse">
+              <Plus className="size-7 text-foreground/80 transition-transform group-hover:scale-110 @4xl:size-10" strokeWidth={1.25} aria-hidden="true" />
+              <span className="text-[13px] font-medium">Drag & drop, click to browse, or paste</span>
+            </button>
+            <p className="hidden items-center gap-1.5 text-[11px] text-muted-foreground @lg:flex">
+              <kbd className="rounded-md border border-border bg-foreground/[0.05] px-1.5 py-0.5 font-sans text-[11px] text-foreground">{mac ? "⌘ V" : "Ctrl V"}</kbd> to paste · it stays on this device
+            </p>
+            <div className="hidden w-full items-center gap-3 px-6 text-[11px] text-muted-foreground @lg:flex" aria-hidden="true"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+            <button type="button" onClick={onStartText} className="flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[12px] font-semibold text-background outline-none hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover @4xl:h-9"><Type className="size-3.5" aria-hidden="true" /> Start with text</button>
+            <p className="text-[11px] text-muted-foreground">
+              No image needed. Or make a{" "}
+              <button type="button" onClick={onStartCode} className="-my-3 inline-flex h-11 items-center gap-1 rounded px-0.5 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-auto"><Code2 className="size-3" aria-hidden="true" />Code image</button>
+            </p>
+          </div>
+        </div>
+      )}
       {dropping && (
         <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--de-accent)] bg-background/40 text-[13px] font-medium text-foreground backdrop-blur-[1px]">Drop to add</div>
       )}

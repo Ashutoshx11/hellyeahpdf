@@ -100,14 +100,33 @@ test("clicking Design Studio opens the editor, not a page of cards", async ({ pa
   await rail.getByRole("link", { name: "Design Studio", exact: true }).click()
   await expect(page).toHaveURL(/\/design$/)
   await expect(page.getByTestId("design-editor")).toBeVisible()
-  await expect(page.getByTestId("empty-state")).toContainText("Drop a screenshot here")
+  await expect(page.getByTestId("empty-state")).toContainText("Drag & drop, click to browse, or paste")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design Studio")
-  // The sidebar lists templates, which open in the editor.
+  // The editor opens with the studio sidebar folded, and the top bar's actions stay clear of the corner buttons.
+  await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0)
+  const exportBox = (await page.getByTestId("open-export").boundingBox())!
+  for (const name of [/Switch to (light|dark) mode/, "Workspace settings"]) {
+    const corner = (await page.getByRole("button", { name }).boundingBox())!
+    expect(exportBox.x + exportBox.width, `Export clears ${name}`).toBeLessThan(corner.x)
+  }
+  // Ctrl+B brings the sidebar back; it lists templates, which open in the editor.
+  await page.keyboard.press("Control+b")
+  await expect(page.getByRole("separator", { name: "Resize sidebar" })).toBeVisible()
   const sidebar = page.getByRole("complementary", { name: "Design Studio tools" })
   await expect(sidebar.getByRole("link", { name: "Design Editor" })).toBeVisible()
   await sidebar.getByTestId("design-sidebar-templates").getByRole("link", { name: "Open Graph card" }).click()
   await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 1200 × 630")
   await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers · 2")
+
+  // The top bar's template library shows all twelve, and the pill over the canvas makes an App Store screen.
+  await page.getByTestId("open-templates").click()
+  const library = page.getByTestId("templates-dialog")
+  await expect(library.locator("[data-template]")).toHaveCount(12)
+  await library.locator('[data-template="clean"]').click()
+  await expect(library).toHaveCount(0)
+  await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 1600 × 900")
+  await page.getByRole("button", { name: /Create App Store screenshots/ }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 1320 × 2868")
 })
 
 test("a screenshot on a wallpaper, in a frame, with text and an arrow exports a PNG that matches the preview", async ({ page }) => {
@@ -117,17 +136,17 @@ test("a screenshot on a wallpaper, in a frame, with text and an arrow exports a 
   await expect(page.getByTestId("shot-row")).toHaveCount(1)
   await expect(page.getByTestId("empty-state")).toHaveCount(0)
 
-  // Backdrop: a wallpaper.
-  await page.getByRole("tab", { name: "Backdrop" }).click()
-  await page.getByRole("button", { name: "Wallpaper", exact: true }).click()
+  // BG: a wallpaper.
+  await page.getByRole("tab", { name: "BG" }).click()
   await page.locator('[data-wallpaper="tide"]').click()
   await expect(page.locator('[data-wallpaper="tide"]')).toHaveAttribute("aria-checked", "true")
 
-  // Content: a dark browser window.
-  await page.getByRole("tab", { name: "Content" }).click()
-  await page.getByRole("button", { name: "Browser", exact: true }).click()
-  await page.getByRole("button", { name: "Dark", exact: true }).click()
-  await expect(page.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true")
+  // Design: a dark browser window.
+  await page.getByRole("tab", { name: "Design" }).click()
+  await page.getByRole("radio", { name: "Browser", exact: true }).click()
+  await expect(page.getByRole("radio", { name: "Browser", exact: true })).toHaveAttribute("aria-checked", "true")
+  await page.getByRole("radiogroup", { name: "Window" }).getByRole("radio", { name: "Dark", exact: true }).click()
+  await expect(page.getByRole("radiogroup", { name: "Window" }).getByRole("radio", { name: "Dark", exact: true })).toHaveAttribute("aria-checked", "true")
 
   // Text, typed in place, and an arrow.
   await page.getByRole("button", { name: "Text", exact: true }).click()
@@ -184,15 +203,17 @@ test("a screenshot on a wallpaper, in a frame, with text and an arrow exports a 
 test("a text-only design and a code image both export", async ({ page }) => {
   test.setTimeout(90_000)
   await openEditor(page)
-  await page.getByTestId("empty-state").getByRole("button", { name: "Text only" }).click()
+  await page.getByTestId("empty-state").getByRole("button", { name: "Start with text" }).click()
   const editor = page.getByTestId("text-editor")
   await expect(editor).toBeFocused()
   await editor.fill("Launch day")
   await editor.press("Control+Enter")
   await expect(page.getByTestId("empty-state")).toHaveCount(0)
   await page.keyboard.press("Escape")
-  await page.getByRole("tab", { name: "Content" }).click()
+  await page.getByRole("tab", { name: "Design" }).click()
   await expect(page.getByRole("button", { name: "Text only", exact: true })).toHaveAttribute("aria-pressed", "true")
+  // A text-only design has no frame, so none of the frame modes is chosen.
+  await expect(page.getByRole("radiogroup", { name: "Frame" }).getByRole("radio", { checked: true })).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
   await page.getByTestId("open-export").click()
   const dialog = page.getByTestId("export-dialog")
@@ -207,7 +228,7 @@ test("a text-only design and a code image both export", async ({ page }) => {
   await dialog.getByRole("button", { name: "Close export" }).click()
 
   // A code image: highlighted on this device, more than one colour in the code.
-  await page.getByRole("tab", { name: "Content" }).click()
+  await page.getByRole("tab", { name: "Design" }).click()
   await page.getByRole("button", { name: "Code", exact: true }).click()
   await page.getByTestId("code-input").fill("const answer = 42\nfunction greet(name: string) {\n  return `Hi ${name}`\n}")
   await page.waitForTimeout(1500)
@@ -237,8 +258,9 @@ test("a motion preset exports as an animated GIF and a WebM video", async ({ pag
   await openEditor(page)
   await page.getByTestId("picture-input").setInputFiles({ name: "app.png", mimeType: "image/png", buffer: await appScreenshot(page, 800, 500) })
   await expect(page.getByTestId("shot-row")).toHaveCount(1)
-  await page.getByRole("tab", { name: "Canvas" }).click()
-  await page.getByRole("button", { name: "Chrome promo tile" }).click()
+  await page.getByTestId("canvas-size-button").click()
+  await page.getByRole("dialog", { name: "Canvas size" }).getByRole("button", { name: "Chrome promo tile" }).click()
+  await expect(page.getByRole("dialog", { name: "Canvas size" })).toHaveCount(0)
   await page.getByRole("tab", { name: "Motion" }).click()
   await page.getByRole("button", { name: "Slide up", exact: true }).click()
   await expect(page.getByTestId("play-motion")).toHaveAttribute("aria-pressed", "true")
@@ -292,8 +314,8 @@ test("undo and redo work, and the design comes back after a reload", async ({ pa
   await expect(page.getByTestId("layers").getByRole("button", { name: "Highlight", exact: true })).toBeVisible()
 
   // Change the canvas, then reload: everything, screenshot included, is back.
-  await page.getByRole("tab", { name: "Canvas" }).click()
-  await page.getByRole("button", { name: "Open Graph image" }).click()
+  await page.getByTestId("canvas-size-button").click()
+  await page.getByRole("dialog", { name: "Canvas size" }).getByRole("button", { name: "Open Graph image" }).click()
   await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 1200 × 630")
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
   await page.reload()
@@ -302,6 +324,55 @@ test("undo and redo work, and the design comes back after a reload", async ({ pa
   await page.getByRole("tab", { name: /Layers/ }).click()
   await expect(page.getByTestId("layers").getByRole("button", { name: "Highlight", exact: true })).toBeVisible()
   await expect(page.getByTestId("empty-state")).toHaveCount(0)
+})
+
+test("the 3D pad places and tilts the screenshot from the keyboard, and style and layout tiles change the design", async ({ page }) => {
+  await openEditor(page)
+  await page.getByTestId("picture-input").setInputFiles({ name: "app.png", mimeType: "image/png", buffer: await appScreenshot(page, 1200, 800) })
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+  const pixels = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="design-canvas"]')!
+    const small = new OffscreenCanvas(32, 18)
+    small.getContext("2d")!.drawImage(canvas, 0, 0, 32, 18)
+    return [...small.getContext("2d")!.getImageData(0, 0, 32, 18).data]
+  })
+  const changed = (a: number[], b: number[]) => a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0) / a.length
+
+  // Place: arrow keys move the knob (Shift: bigger steps), Home centres it.
+  const place = page.getByRole("slider", { name: "Place" })
+  await place.focus()
+  const before = await pixels()
+  await page.keyboard.press("Shift+ArrowRight")
+  await page.keyboard.press("Shift+ArrowDown")
+  await expect(place).toHaveAttribute("aria-valuetext", "5% across, 5% down")
+  await page.waitForTimeout(200)
+  expect(changed(before, await pixels()), "the screenshot moved").toBeGreaterThan(1)
+  await page.keyboard.press("Home")
+  await expect(place).toHaveAttribute("aria-valuetext", "0% across, 0% down")
+
+  // Tilt: the same pad turns and leans it, and the Flat preset lets go.
+  await page.getByRole("radiogroup", { name: "The pad sets" }).getByRole("radio", { name: "Tilt" }).click()
+  const tilt = page.getByRole("slider", { name: "Tilt" })
+  await tilt.focus()
+  await page.keyboard.press("Shift+ArrowLeft")
+  await page.keyboard.press("Shift+ArrowUp")
+  await expect(tilt).toHaveAttribute("aria-valuetext", "Turned 10°, leaning 10°")
+  await expect(page.getByRole("radiogroup", { name: "3D presets" }).getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "false")
+  await page.getByRole("radiogroup", { name: "3D presets" }).getByRole("radio", { name: "Flat" }).click()
+  await expect(tilt).toHaveAttribute("aria-valuetext", "Turned 0°, leaning 0°")
+
+  // Image mode: a style tile; then a layout preset. Fan needs a second screenshot.
+  await page.getByRole("radiogroup", { name: "Frame" }).getByRole("radio", { name: "Image" }).click()
+  const flat = await pixels()
+  await page.getByTestId("style-border-dark").click()
+  await expect(page.getByTestId("style-border-dark")).toHaveAttribute("aria-checked", "true")
+  await page.getByTestId("layout-rise").click()
+  await expect(page.getByTestId("layout-rise")).toHaveAttribute("aria-checked", "true")
+  await page.waitForTimeout(200)
+  expect(changed(flat, await pixels()), "the style and layout changed the canvas").toBeGreaterThan(1)
+  await expect(page.getByTestId("layout-fan")).toBeDisabled()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(page.getByTestId("layout-centre")).toHaveAttribute("aria-checked", "true")
 })
 
 test("the editor fits a 390 px phone with nothing clipped and no sideways scroll", async ({ page }) => {
@@ -319,11 +390,11 @@ test("the editor fits a 390 px phone with nothing clipped and no sideways scroll
   })
   expect(overflow).toEqual({ page: 0, editor: 0, outside: [] })
   // The tabs never wrap, and stacked controls are as tall as the toolbar's touch targets (2.75 rem).
-  const tab = (await page.getByRole("tab", { name: "Backdrop" }).boundingBox())!
+  const tab = (await page.getByRole("tab", { name: "BG" }).boundingBox())!
   const tool = (await page.getByRole("button", { name: "Text", exact: true }).boundingBox())!
   expect(tab.height).toBe(tool.height)
   expect(tool.height).toBeGreaterThanOrEqual(40)
-  // One row for the title and project buttons, one for the tools.
+  // One row for the title and project buttons, one for size, undo and copy.
   const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!
   const exportButton = (await page.getByTestId("open-export").boundingBox())!
   expect(Math.abs(exportButton.y + exportButton.height / 2 - (title.y + title.height / 2))).toBeLessThan(12)

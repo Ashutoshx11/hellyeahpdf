@@ -12,9 +12,7 @@ import type { DesignEditor } from "../hooks/use-design-editor"
 import { CODE_FAMILY } from "../lib/fonts"
 import { fallbackColours } from "../lib/highlight"
 import { makeCanvas, plainCode, renderDesign, type Picture, type Resources } from "../lib/render"
-import { Hint, Tabs, iconButton } from "./ui"
-
-export type SideTab = "templates" | "layers"
+import { Hint, iconButton } from "./ui"
 
 const LAYER_ICON: Record<LayerType, React.ComponentType<{ className?: string }>> = { text: Type, image: ImageIcon, shape: Square, highlight: Highlighter, redact: ScanLine, arrow: ArrowUpRight }
 
@@ -93,25 +91,17 @@ function TemplateCard({ doc, template, resources, onApply }: { doc: DesignDocume
   )
 }
 
-/** The left-hand panel: templates (live previews with your screenshots) and the layers, top first. */
-export function SidePanel({ editor, doc, tab, onTab, onTemplate }: { editor: DesignEditor; doc: DesignDocument; tab: SideTab; onTab: (tab: SideTab) => void; onTemplate: (template: Template) => void }) {
+/** The template library: live previews with your screenshots, four across on a wide screen. */
+export function TemplateGrid({ editor, doc, onTemplate }: { editor: DesignEditor; doc: DesignDocument; onTemplate: (template: Template) => void }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Tabs label="Templates and layers" idBase="design-side" value={tab} tabs={[{ value: "templates", label: "Templates" }, { value: "layers", label: `Layers${doc.layers.length ? ` · ${doc.layers.length}` : ""}` }]} onChange={onTab} />
-      <div id="design-side-panel" role="tabpanel" aria-labelledby={`design-side-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto">
-        {tab === "templates" ? (
-          <ul className="grid grid-cols-2 gap-1 p-2 @4xl:grid-cols-1 @6xl:grid-cols-2" data-testid="templates">
-            {TEMPLATES.map((template) => <TemplateCard key={template.id} doc={doc} template={template} resources={editor.resources} onApply={() => onTemplate(template)} />)}
-          </ul>
-        ) : (
-          <LayersList editor={editor} doc={doc} />
-        )}
-      </div>
-    </div>
+    <ul className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4" data-testid="templates">
+      {TEMPLATES.map((template) => <TemplateCard key={template.id} doc={doc} template={template} resources={editor.resources} onApply={() => onTemplate(template)} />)}
+    </ul>
   )
 }
 
-function LayersList({ editor, doc }: { editor: DesignEditor; doc: DesignDocument }) {
+/** The layers, top first, then the hero and the background. */
+export function LayersList({ editor, doc, onHero, onBackground }: { editor: DesignEditor; doc: DesignDocument; onHero?: () => void; onBackground?: () => void }) {
   const { selection, select, commit } = editor
   const row = "flex h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-left text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8"
   const heroLabel = doc.hero === "code" ? "Code card" : doc.hero === "shots" ? (doc.shots.length > 1 ? `${doc.shots.length} screenshots` : "Screenshot") : null
@@ -139,20 +129,20 @@ function LayersList({ editor, doc }: { editor: DesignEditor; doc: DesignDocument
         })}
         {heroLabel && (
           <li className={cn("rounded-lg", selection === "hero" ? "bg-foreground/[0.08]" : "hover:bg-foreground/[0.04]")}>
-            <button type="button" className={cn(row, "w-full")} aria-pressed={selection === "hero"} onClick={() => select("hero")}>
+            <button type="button" className={cn(row, "w-full")} aria-pressed={selection === "hero"} onClick={() => { select("hero"); onHero?.() }}>
               {doc.hero === "code" ? <Code2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate">{heroLabel}</span>
             </button>
           </li>
         )}
         <li>
-          <button type="button" className={cn(row, "w-full text-muted-foreground hover:bg-foreground/[0.04]")} onClick={() => select(null)}>
+          <button type="button" className={cn(row, "w-full text-muted-foreground hover:bg-foreground/[0.04]")} onClick={() => { select(null); onBackground?.() }}>
             <Paintbrush className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">Background</span>
           </button>
         </li>
       </ul>
-      {!doc.layers.length && <div className="mt-2 px-2"><Hint>Text, images, arrows, shapes, highlights and blurs you add appear here, top first.</Hint></div>}
+      {!doc.layers.length && <div className="mt-2 px-2"><Hint>Text, images, arrows, shapes, highlights and blurs you add with the toolbar under the canvas appear here, top first.</Hint></div>}
     </div>
   )
 }

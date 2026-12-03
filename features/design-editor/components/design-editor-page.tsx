@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpRight, Download, Ellipsis, FilePlus2, FolderOpen, Highlighter, ImagePlus, Keyboard, LoaderCircle, Redo2, Save, ScanLine, Square, Type, Undo2, X } from "lucide-react"
+import { ArrowUpRight, Check, ClipboardCopy, Download, Ellipsis, FilePlus2, FolderOpen, Highlighter, ImagePlus, Keyboard, LoaderCircle, Palette, RectangleHorizontal, Redo2, Save, ScanLine, Smartphone, Sparkles, Square, Type, Undo2, X } from "lucide-react"
 
 import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu"
-import { ActionButton } from "@/components/ui/action-button"
+import { BarDivider, CanvasArea, CanvasPill, EditorFrame, EditorTopBar, barButton } from "@/components/studio-editor/kit"
 import { DESIGN_INTENT_EVENT, readDesignIntent } from "@/lib/design/catalog"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -16,16 +16,19 @@ import {
 } from "../model/document"
 import { clipLength } from "../model/motion"
 import { PROJECT_EXTENSION, fileStem } from "../model/project"
-import { sizeLabel } from "../model/presets"
+import { presetById, sizeLabel } from "../model/presets"
 import { applyTemplate, templateById, type Template } from "../model/templates"
 import { readPicture, useDesignEditor, type SaveState } from "../hooks/use-design-editor"
+import { copyStill } from "../lib/export"
 import { backgroundIsDark } from "../lib/render"
 import { packProject, unpackProject } from "../lib/storage"
 import { ExportDialog } from "./export-dialog"
-import { Inspector, type InspectorTab } from "./inspector"
-import { SidePanel, type SideTab } from "./side-panel"
+import { CanvasSizeForm } from "./inspector"
+import { LeftPanel, type LeftTab } from "./left-panel"
+import { RightPanel, type RightTab } from "./right-panel"
+import { TemplateGrid } from "./side-panel"
 import { Stage, type StageHandle } from "./stage"
-import { Dialog, divider, isTyping, toolButton } from "./ui"
+import { Dialog, Popover, isTyping, softButton } from "./ui"
 import styles from "./design-editor.module.css"
 
 /** Background removal for a screenshot, supplied by the app when this build has an allowed on-device model. */
@@ -36,7 +39,7 @@ type Picking = { kind: "shots" } | { kind: "replace"; shotId: string } | { kind:
 const SAVE_TEXT: Record<SaveState, string> = { idle: "", saving: "Saving…", saved: "Saved on this device", failed: "Couldn’t save on this device", off: "Not kept after reload" }
 
 function SaveStatus({ state }: { state: SaveState }) {
-  return <span className={cn("hidden truncate text-[11px] whitespace-nowrap @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{SAVE_TEXT[state]}</span>
+  return <span className={cn("mr-1 hidden truncate text-[11px] whitespace-nowrap @6xl:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{SAVE_TEXT[state]}</span>
 }
 
 const SHORTCUTS: [string, string][] = [
@@ -54,11 +57,11 @@ function headline(current: DesignDocument) {
   return others ? { ...text, size: Math.round(text.size * 0.5), weight: 500, tracking: 0, y: text.y + Math.round(text.size * 1.6) } : text
 }
 
-/** A toolbar button that adds something; its label shows when there's room. */
+/** A button on the canvas toolbar that adds something; its label shows when there's room. */
 function AddButton({ icon, label, title, shortcut, onClick }: { icon: React.ReactNode; label: string; title: string; shortcut: string; onClick: () => void }) {
   return (
-    <button type="button" className={cn(toolButton, "[&_svg]:size-3.5")} onClick={onClick} aria-label={label} title={title} aria-keyshortcuts={shortcut}>
-      <span aria-hidden="true">{icon}</span><span className="hidden @lg:inline @4xl:hidden @7xl:inline" aria-hidden="true">{label}</span>
+    <button type="button" className={cn(barButton("ghost"), "px-2.5 [&_svg]:size-4 @4xl:[&_svg]:size-3.5")} onClick={onClick} aria-label={label} title={title} aria-keyshortcuts={shortcut}>
+      <span aria-hidden="true">{icon}</span><span className="hidden @7xl:inline" aria-hidden="true">{label}</span>
     </button>
   )
 }
@@ -70,8 +73,10 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
   const pictureInput = React.useRef<HTMLInputElement>(null)
   const projectInput = React.useRef<HTMLInputElement>(null)
   const picking = React.useRef<Picking>({ kind: "shots" })
-  const [inspectorTab, setInspectorTab] = React.useState<InspectorTab>("content")
-  const [sideTab, setSideTab] = React.useState<SideTab>("templates")
+  const [leftTab, setLeftTab] = React.useState<LeftTab>("design")
+  const [rightTab, setRightTab] = React.useState<RightTab>("3d")
+  const [templates, setTemplates] = React.useState(false)
+  const [copied, setCopied] = React.useState(false)
   const [notice, setNotice] = React.useState<{ text: string; error?: boolean } | null>(null)
   const [exporting, setExporting] = React.useState(false)
   const [shortcuts, setShortcuts] = React.useState(false)
@@ -134,7 +139,7 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
             return addLayer({ ...current, assets: { ...current.assets, [picture.id]: picture.info } }, layer)
           })
         }
-        if (mode.kind === "shots") setInspectorTab("content")
+        if (mode.kind === "shots") setLeftTab("design")
       } catch (error) {
         setNotice({ text: error instanceof Error ? error.message : String(error), error: true })
       }
@@ -167,7 +172,8 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
   const applyTemplateById = React.useCallback((template: Template) => {
     commit((current) => applyTemplate(current, template))
     select(template.hero === "none" ? null : "hero")
-    setInspectorTab("content")
+    setLeftTab("design")
+    setTemplates(false)
   }, [commit, select])
 
   React.useEffect(() => {
@@ -261,15 +267,98 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
     return () => window.removeEventListener("keydown", onKeyDown)
   })
 
+  // Selecting a layer (on the canvas or with a toolbar button) opens its settings under Layers.
+  const [seenSelection, setSeenSelection] = React.useState(selection)
+  if (selection !== seenSelection) {
+    setSeenSelection(selection)
+    if (selection && selection !== "hero") setLeftTab("layers")
+  }
+
   const shownNotice = notice ?? (editor.restoreError ? { text: editor.restoreError, error: true } : null)
 
   if (!doc) return <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Opening the editor…</div>
 
   const chooseLayerImage = () => choose({ kind: "layer" })
+  const preset = presetById(doc.preset)
+  const sizeName = preset ? (preset.short ?? preset.label) : "Custom size"
+
+  async function copy() {
+    if (!doc) return
+    try {
+      await copyStill(doc, editor.resources, 1)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : String(error), error: true })
+    }
+  }
+
+  const iconOnly = "[&_svg]:size-4 @4xl:[&_svg]:size-3.5"
+  const topBar = (
+    <EditorTopBar icon={Palette} title={route.title}
+      subtitle={<span title={`${doc.name} · ${sizeLabel(doc)}`} data-testid="document-summary">{doc.name} · {sizeLabel(doc)}</span>}
+      start={
+        <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={() => setTemplates(true)} aria-haspopup="dialog" aria-label="Templates" data-testid="open-templates">
+          <Sparkles aria-hidden="true" /> <span className="hidden @md:inline">Templates</span>
+        </button>
+      }
+      center={
+        <>
+          <Popover label="Canvas size" triggerLabel={`Canvas size: ${sizeName}, ${sizeLabel(doc)}`} triggerClassName={cn(barButton("ghost"), iconOnly, "max-w-[180px]")} testId="canvas-size-button"
+            trigger={<><RectangleHorizontal aria-hidden="true" /><span className="truncate">{sizeName}</span></>}>
+            {(close) => <CanvasSizeForm doc={doc} commit={commit} onPicked={close} />}
+          </Popover>
+          <BarDivider />
+          <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={editor.undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 aria-hidden="true" /></button>
+          <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={editor.redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 aria-hidden="true" /></button>
+          <BarDivider />
+          <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={() => void copy()} aria-label="Copy" title="Copy a PNG to the clipboard" data-testid="copy-design">
+            {copied ? <Check aria-hidden="true" /> : <ClipboardCopy aria-hidden="true" />}<span className="hidden @6xl:inline">{copied ? "Copied" : "Copy"}</span>
+          </button>
+        </>
+      }
+      end={
+        <>
+          <SaveStatus state={editor.saveState} />
+          <span className="hidden items-center gap-0.5 @4xl:flex" role="toolbar" aria-label="Project">
+            <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={() => projectInput.current?.click()} disabled={busy} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen aria-hidden="true" /></button>
+            <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={() => void saveProject()} disabled={busy} title={`Save as a project file (${PROJECT_EXTENSION}) with its pictures (Ctrl S)`} aria-label="Save project"><Save aria-hidden="true" /></button>
+            <button type="button" className={cn(barButton("ghost"), iconOnly)} onClick={() => setShortcuts(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-haspopup="dialog"><Keyboard aria-hidden="true" /></button>
+          </span>
+          <MenuButton className="@4xl:hidden" buttonClassName={cn(barButton("ghost"), iconOnly)} label="More" menuLabel="Project" align="end" icon={<Ellipsis aria-hidden="true" />} testId="more-menu">
+            {(close) => (
+              <>
+                <MenuItem icon={<FilePlus2 />} label="New design" onSelect={() => { close(); newDesign() }} />
+                <MenuItem icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} disabled={busy} onSelect={() => { close(); projectInput.current?.click() }} />
+                <MenuItem icon={<Save />} label="Save as a project file" hint={PROJECT_EXTENSION} disabled={busy} onSelect={() => { close(); void saveProject() }} />
+                <MenuDivider />
+                <MenuItem icon={<Keyboard />} label="Keyboard shortcuts" hint="?" onSelect={() => { close(); setShortcuts(true) }} />
+              </>
+            )}
+          </MenuButton>
+          <button type="button" className={cn(barButton("primary"), iconOnly, "ml-1")} onClick={() => { setTime(null); setExporting(true) }} aria-haspopup="dialog" data-testid="open-export"><Download aria-hidden="true" /> Export</button>
+        </>
+      }
+    />
+  )
+
+  const toolbar = (
+    <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card/80 p-1 shadow-sm backdrop-blur" role="toolbar" aria-label="Add to the design">
+      <AddButton icon={<Type />} label="Text" title="Add text (T)" shortcut="T" onClick={addText} />
+      <AddButton icon={<ImagePlus />} label="Image" title="Add an image layer (I)" shortcut="I" onClick={chooseLayerImage} />
+      <AddButton icon={<ArrowUpRight />} label="Arrow" title="Add an arrow (A)" shortcut="A" onClick={addArrow} />
+      <AddButton icon={<Square />} label="Shape" title="Add a rectangle (R)" shortcut="R" onClick={addRect} />
+      <AddButton icon={<Highlighter />} label="Highlight" title="Add a highlight (H)" shortcut="H" onClick={addHighlight} />
+      <AddButton icon={<ScanLine />} label="Blur" title="Blur or pixelate a part (B)" shortcut="B" onClick={addBlur} />
+    </div>
+  )
+
+  const appStore = templateById("app-store")
 
   return (
     <div
-      className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto @4xl:overflow-hidden")}
+      className={cn(styles.root, "h-full min-h-0")}
+      style={{ "--de-ratio": doc.width / doc.height } as React.CSSProperties}
       onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
       onDrop={(event) => { const files = [...event.dataTransfer.files]; if (!files.length) return; event.preventDefault(); void addFiles(files) }}
       data-testid="design-editor"
@@ -279,65 +368,19 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
       <input ref={projectInput} type="file" accept={`${PROJECT_EXTENSION},application/zip`} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open"
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void openProject(file) }} />
 
-      {/* One header row side by side; stacked, the tools go on a second row and New, Open and Keyboard shortcuts into
-          the More menu. The app's floating buttons sit over the top right corner, so the first row keeps clear of them. */}
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1.5 @4xl:flex-nowrap">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2 @4xl:max-w-fit">
-          <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
-          <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={`${doc.name} · ${sizeLabel(doc)}`} data-testid="document-summary">{doc.name} · {sizeLabel(doc)}</span>
-        </div>
-        <span className="order-2 h-0 basis-full @4xl:hidden" aria-hidden="true" />
-        <div className="order-3 -ml-2 flex min-w-0 items-center gap-0.5 @4xl:order-none @4xl:ml-0" role="toolbar" aria-label="Add to the design">
-          <AddButton icon={<Type />} label="Text" title="Add text (T)" shortcut="T" onClick={addText} />
-          <AddButton icon={<ImagePlus />} label="Image" title="Add an image layer (I)" shortcut="I" onClick={chooseLayerImage} />
-          <AddButton icon={<ArrowUpRight />} label="Arrow" title="Add an arrow (A)" shortcut="A" onClick={addArrow} />
-          <AddButton icon={<Square />} label="Shape" title="Add a rectangle (R)" shortcut="R" onClick={addRect} />
-          <AddButton icon={<Highlighter />} label="Highlight" title="Add a highlight (H)" shortcut="H" onClick={addHighlight} />
-          <AddButton icon={<ScanLine />} label="Blur" title="Blur or pixelate a part (B)" shortcut="B" onClick={addBlur} />
-          {divider}
-          <button type="button" className={toolButton} onClick={editor.undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
-          <button type="button" className={toolButton} onClick={editor.redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
-        </div>
-        <span className="order-1 ml-auto hidden shrink-0 items-center gap-1 @4xl:order-none @4xl:flex">
-          <SaveStatus state={editor.saveState} />
-        </span>
-        {/* Stacked, the project's buttons share the first row with the title (clear of the app's floating buttons),
-            so the tools get the whole second row. */}
-        <span className="order-1 -mr-2 ml-auto flex shrink-0 items-center gap-0.5 md:mr-[180px] @4xl:order-none @4xl:ml-0" role="toolbar" aria-label="Project">
-          <span className="hidden items-center gap-0.5 @4xl:flex">
-            <button type="button" className={toolButton} onClick={() => setShortcuts(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-haspopup="dialog"><Keyboard className="size-3.5" aria-hidden="true" /></button>
-            {divider}
-            <button type="button" className={toolButton} onClick={newDesign} title="New design (start over)" aria-label="New design"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
-            <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={busy} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
-          </span>
-          <MenuButton className="@4xl:hidden" buttonClassName={toolButton} label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />} testId="more-menu">
-            {(close) => (
-              <>
-                <MenuItem icon={<FilePlus2 />} label="New design" onSelect={() => { close(); newDesign() }} />
-                <MenuItem icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} disabled={busy} onSelect={() => { close(); projectInput.current?.click() }} />
-                <MenuDivider />
-                <MenuItem icon={<Keyboard />} label="Keyboard shortcuts" hint="?" onSelect={() => { close(); setShortcuts(true) }} />
-              </>
-            )}
-          </MenuButton>
-          <button type="button" className={toolButton} onClick={() => void saveProject()} disabled={busy} title={`Save as a project file (${PROJECT_EXTENSION}) with its pictures (Ctrl S)`} aria-label="Save project"><Save className="size-3.5" aria-hidden="true" /></button>
-          <ActionButton size="sm" className="ml-1.5" contentClassName="h-11 @4xl:h-8" onClick={() => { setTime(null); setExporting(true) }} aria-haspopup="dialog" data-testid="open-export"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
-        </span>
-      </header>
-
-      {shownNotice && (
-        <div className={cn("flex shrink-0 items-center gap-2 border-b px-4 py-2 text-[12px]", shownNotice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={shownNotice.error ? "alert" : "status"} data-testid="editor-notice">
-          <span className="min-w-0 flex-1">{shownNotice.text}</span>
-          <button type="button" aria-label="Dismiss" className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:-my-1 @4xl:size-6" onClick={() => { setNotice(null); editor.dismissRestoreError() }}><X className="size-3" aria-hidden="true" /></button>
-        </div>
-      )}
-
-      <div className="grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[200px_minmax(0,1fr)_272px] @6xl:grid-cols-[232px_minmax(0,1fr)_296px] @7xl:grid-cols-[264px_minmax(0,1fr)_312px]">
-        <aside className="order-3 max-h-[440px] min-h-0 overflow-hidden border-t border-border @4xl:order-none @4xl:max-h-none @4xl:border-t-0 @4xl:border-r" aria-label="Templates and layers">
-          <SidePanel editor={editor} doc={doc} tab={sideTab} onTab={setSideTab} onTemplate={applyTemplateById} />
-        </aside>
-        {/* Stacked, the stage is as tall as the design needs at this width (up to 62% of the screen). */}
-        <div style={{ "--de-ratio": doc.width / doc.height } as React.CSSProperties} className="order-1 flex h-[min(62svh,calc((100cqw_-_16px)/var(--de-ratio)_+_48px))] min-h-[240px] min-w-0 flex-col @4xl:order-none @4xl:h-auto @4xl:min-h-0">
+      <EditorFrame
+        topBar={topBar}
+        left={
+          <LeftPanel editor={editor} doc={doc} tab={leftTab} onTab={setLeftTab}
+            onAddShot={() => choose({ kind: "shots" })} onReplaceShot={(shotId) => choose({ kind: "replace", shotId })} onBackgroundImage={() => choose({ kind: "background" })}
+            onCutout={Cutout ? (shot) => setCutout(shot) : undefined} />
+        }
+        right={<RightPanel editor={editor} doc={doc} tab={rightTab} onTab={setRightTab} playing={playing} onPlay={play} />}
+      >
+        {/* Stacked, the canvas is as tall as the design needs at this width (up to 72% of the screen). */}
+        <CanvasArea label="Canvas" cardClassName="items-stretch" className="h-[min(72svh,calc((100cqw_-_26px)/var(--de-ratio)_+_184px))] flex-none @4xl:h-auto @4xl:flex-1"
+          pill={appStore && <CanvasPill icon={Smartphone} badge="NEW" onClick={() => applyTemplateById(appStore)}>Create App Store screenshots</CanvasPill>}
+          footer={toolbar}>
           <Stage ref={stage} editor={editor} doc={doc} time={playing ? time : null} onFiles={(files) => void addFiles(files)} onChoose={() => choose({ kind: "shots" })}
             onStartText={() => {
               const next: DesignDocument = { ...doc, hero: "none", background: doc.background.kind === "wallpaper" ? { kind: "gradient", id: "ink" } : doc.background }
@@ -346,15 +389,25 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
               select(text.id)
               window.setTimeout(() => stage.current?.editText(text.id), 50)
             }}
-            onStartCode={() => { commit((current) => ({ ...current, hero: "code", background: { kind: "gradient", id: "night" }, look: { ...current.look, padding: 12, radius: 2.4 } })); select("hero"); setInspectorTab("content") }} />
-        </div>
-        <aside className="order-2 flex min-h-0 flex-col border-t border-border bg-card/40 @4xl:order-none @4xl:overflow-hidden @4xl:border-t-0 @4xl:border-l" aria-label="Properties">
-          <Inspector editor={editor} doc={doc} tab={inspectorTab} onTab={setInspectorTab} playing={playing} onPlay={play}
-            onAddShot={() => choose({ kind: "shots" })} onReplaceShot={(shotId) => choose({ kind: "replace", shotId })} onBackgroundImage={() => choose({ kind: "background" })}
-            onCutout={Cutout ? (shot) => setCutout(shot) : undefined} />
-        </aside>
-      </div>
+            onStartCode={() => { commit((current) => ({ ...current, hero: "code", background: { kind: "gradient", id: "night" }, look: { ...current.look, padding: 12, radius: 2.4 } })); select("hero"); setLeftTab("design") }} />
+          {shownNotice && (
+            <div className={cn("absolute inset-x-3 top-3 z-10 mx-auto flex max-w-lg items-center gap-2 rounded-xl border px-3 py-2 text-[12px] shadow-lg backdrop-blur-md", shownNotice.error ? "border-destructive/30 bg-background/90 text-destructive" : "border-border bg-popover/90 text-popover-foreground")} role={shownNotice.error ? "alert" : "status"} data-testid="editor-notice">
+              <span className="min-w-0 flex-1">{shownNotice.text}</span>
+              <button type="button" aria-label="Dismiss" className="-my-2 -mr-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:-my-1 @4xl:size-7" onClick={() => { setNotice(null); editor.dismissRestoreError() }}><X className="size-3" aria-hidden="true" /></button>
+            </div>
+          )}
+        </CanvasArea>
+      </EditorFrame>
 
+      {templates && (
+        <Dialog title="Templates" icon={<Sparkles />} closeLabel="Close templates" width="max-w-4xl" onClose={() => setTemplates(false)} testId="templates-dialog">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] text-muted-foreground">Each template keeps your screenshots and sets the size, background, layout and text. Undo brings your design back.</p>
+            <button type="button" className={softButton} onClick={() => { setTemplates(false); newDesign() }}><FilePlus2 className="size-3.5" aria-hidden="true" /> Start blank</button>
+          </div>
+          <TemplateGrid editor={editor} doc={doc} onTemplate={applyTemplateById} />
+        </Dialog>
+      )}
       {exporting && <ExportDialog doc={doc} resources={editor.resources} onClose={() => setExporting(false)} onNotice={(text) => setNotice({ text })} />}
       {shortcuts && (
         <Dialog title="Keyboard shortcuts" icon={<Keyboard />} closeLabel="Close keyboard shortcuts" onClose={() => setShortcuts(false)}>
