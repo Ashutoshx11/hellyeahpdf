@@ -133,7 +133,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
               <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); changed() }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
             </div>
           ) : null}
-          {source && <div className="mt-4"><PdfPreview source={{ key: source.id, blob: source.file, title: source.file.name, expectedPageCount: source.pageCount }} paused={busy === "rendering"} /></div>}
+          {source && <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: source.id, blob: source.file, title: source.file.name, expectedPageCount: source.pageCount }} paused={busy === "rendering"} /></div>}
           {source ? null : (
             <button
               type="button"

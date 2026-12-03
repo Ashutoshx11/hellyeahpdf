@@ -11,11 +11,11 @@ import { PdfPageCanvas } from "./pdf-page-canvas"
 
 const control = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[11px] font-medium text-foreground shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground/25 disabled:pointer-events-none disabled:opacity-35 dark:shadow-none"
 
-export function PdfPreview({ source, paused = false, controls }: { source: PreviewSource | null; paused?: boolean; controls?: ReactNode }) {
+export function PdfPreview({ source, paused = false, controls, description }: { source: PreviewSource | null; paused?: boolean; controls?: ReactNode; /** Replaces the file name and page count under the title, for a preview shown right under its file. */ description?: string }) {
   const [attempt, setAttempt] = useState(0)
   return <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card/65 shadow-sm" aria-label="PDF preview">
     <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
-      <div className="min-w-0 flex-1"><h2 className="text-[13px]/[18px] font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={source?.title}>{source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after processing."}</p></div>
+      <div className="min-w-0 flex-1"><h2 className="text-[13px]/[18px] font-semibold">PDF preview</h2><p className="mt-1 truncate text-[11px] text-muted-foreground" title={description ? undefined : source?.title}>{description ?? (source ? `${source.title} · ${source.expectedPageCount} ${source.expectedPageCount === 1 ? "page" : "pages"}` : "Inspect your pages before and after processing.")}</p></div>
       {controls}
     </header>
     {!source || paused ? <div className="flex h-[610px] flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
@@ -81,7 +81,7 @@ function DocumentView({ source, onRetry }: { source: PreviewSource; onRetry: () 
       <form className="flex items-center gap-1.5 text-[11px] text-muted-foreground" onSubmit={(event) => { event.preventDefault(); goToPage(Number(pageInput)) }}>
         <label className="sr-only" htmlFor={pageInputId}>Preview page number</label>
         <input id={pageInputId} aria-label="Preview page number" inputMode="numeric" className="h-8 w-12 rounded-lg border border-border bg-background px-1.5 text-center text-[12px]/[16px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25" value={pageInput} disabled={!document} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={() => goToPage(Number(pageInput))} />
-        <span aria-label={`${count} pages`}>/ {count}</span>
+        <span><span aria-hidden="true">/ </span><span className="sr-only">of </span>{count}</span>
       </form>
       <button type="button" className={control} aria-label="Next PDF page" disabled={!document || pageNumber >= count} onClick={() => goToPage(pageNumber + 1)}><PiCaretRight aria-hidden="true" /></button>
       <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />

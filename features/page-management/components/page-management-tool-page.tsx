@@ -315,7 +315,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                 ))}
               </ol>
               {files.length === 1 && !acceptsMultiple && (
-                <div className="mt-4"><PdfPreview source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
+                <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
               )}
               {files.length < config.minimumFiles && (
                 <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-[12px]/[16px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">

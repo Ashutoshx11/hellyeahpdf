@@ -44,7 +44,7 @@ test("an out-of-range split shows an actionable error and recovers", async ({ pa
   await page.goto("/tools/split-pdf")
   await page.locator('main input[type="file"]').setInputFiles(await fixture("report", 2))
   await page.getByRole("button", { name: "Ranges", exact: true }).click()
-  const range = page.getByRole("textbox").first()
+  const range = page.getByLabel("Page ranges")
   await range.fill("1-9")
   await page.getByRole("button", { name: "Split & download" }).click()
   await expect(page.getByText("Page selection must stay between 1 and 2.")).toBeVisible()
