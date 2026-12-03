@@ -25,12 +25,15 @@ export function WhisperSettings({ speech }: { speech: Transcription }) {
         <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{model.summary}</p>
         <ModelStatus speech={speech} />
       </div>
-      <Segmented label="Run on" value={device} disabled={busy}
-        options={[
-          { value: "webgpu", label: "Graphics card", disabled: gpu === false, title: gpu === false ? "This browser has no WebGPU" : "Faster on most computers; a larger download" },
-          { value: "wasm", label: "Processor", title: "Works everywhere; the smaller download" },
-        ]}
-        onChange={(value) => setSettings({ device: value })} />
+      <div>
+        <Segmented label="Run on" value={device} disabled={busy}
+          options={[
+            { value: "webgpu", label: "Graphics card", disabled: gpu === false, title: gpu === false ? "This browser has no WebGPU" : "Faster on most computers; a larger download" },
+            { value: "wasm", label: "Processor", title: "Works everywhere; the smaller download" },
+          ]}
+          onChange={(value) => setSettings({ device: value })} />
+        {gpu === false && <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">Graphics card needs WebGPU, which this browser doesn’t have.</p>}
+      </div>
       <SelectField label="Spoken language" value={settings.language} disabled={busy} options={LANGUAGE_OPTIONS} onChange={(language) => setSettings({ language })} />
       <Toggle label="Translate to English" description="Writes an English translation instead of the words as spoken." checked={settings.task === "translate"} disabled={busy}
         onChange={(on) => setSettings({ task: on ? "translate" : "transcribe" })} />
