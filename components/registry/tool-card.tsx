@@ -70,7 +70,7 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
             {name}
             {!clickable && <span className="sr-only"> (planned)</span>}
           </span>
-          {description && <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{description}</p>}
+          {description && <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-muted-foreground" title={description}>{description}</p>}
         </div>
       </SoftPillButton>
       {action && <div className="absolute right-4 bottom-4 z-20">{action}</div>}

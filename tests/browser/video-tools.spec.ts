@@ -183,6 +183,16 @@ test("compress: smaller files at the chosen resolution, without audio when asked
   await add(page, [source])
   await expect(row(page, "talk.mp4")).toHaveAttribute("data-video-status", "ready")
 
+  // The hint describes the preset that is chosen.
+  const settings = page.getByRole("complementary", { name: "Compression settings" })
+  await expect(settings).toContainText("Balanced looks close to the original")
+  await page.getByRole("button", { name: "Smaller", exact: true }).click()
+  await expect(settings).toContainText("Smaller gives the smallest file")
+  await expect(settings).not.toContainText("Balanced looks close")
+  await page.getByRole("button", { name: "High quality", exact: true }).click()
+  await expect(settings).toContainText("High quality keeps fine detail")
+  await page.getByRole("button", { name: "Balanced", exact: true }).click()
+
   await page.getByRole("button", { name: "480p" }).click()
   await page.getByRole("switch", { name: /Remove audio/ }).click()
   await page.getByRole("button", { name: "Compress 1 video" }).click()

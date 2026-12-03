@@ -19,6 +19,12 @@ function detail(item: VideoItem) {
   return <>{formatBytes(item.file.size)} → <span className="font-medium text-foreground">{formatBytes(item.output.size)}</span> ({sizeChange(item.file.size, item.output.size)})</>
 }
 
+const PRESET_HINT: Record<CompressPreset, string> = {
+  smaller: "Smaller gives the smallest file; fine detail and fast motion get softer.",
+  balanced: "Balanced looks close to the original at a fraction of the size.",
+  high: "High quality keeps fine detail; the file stays bigger than with Balanced.",
+}
+
 export function CompressVideoPage({ route }: { route: WorkspaceRoute }) {
   const batch = useVideoBatch("compress")
   const [options, setOptionsState] = useToolMemory<CompressOptions>("video-compress:options", COMPRESS_DEFAULTS)
@@ -51,7 +57,7 @@ export function CompressVideoPage({ route }: { route: WorkspaceRoute }) {
           <Toggle label="Remove audio" description="Drop the soundtrack for a smaller, silent video." checked={options.removeAudio} onChange={(removeAudio) => setOptions({ removeAudio })} />
           <Note>{options.mode === "size"
             ? "The bitrate is worked out from the length so the file lands just under the target. Very small targets look blocky."
-            : "Balanced looks close to the original at a fraction of the size. Videos are saved as MP4 (WebM stays WebM)."}</Note>
+            : `${PRESET_HINT[options.preset]} Videos are saved as MP4 (WebM stays WebM).`}</Note>
           {engine && <EngineNote {...engine} />}
           <BatchActions
             batch={batch}

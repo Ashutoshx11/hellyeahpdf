@@ -81,3 +81,17 @@ test("an unknown URL gets a themed 404 with a way home", async ({ page }) => {
   expect(html).toContain("This page doesn’t exist")
   expect(html).toContain('href="/dashboard"')
 })
+
+test("studio cards show their whole description, or have it on hover", async ({ page }) => {
+  for (const path of ["/video", "/audio"]) {
+    await page.goto(path)
+    const descriptions = page.getByRole("main").locator("a p")
+    expect(await descriptions.count()).toBeGreaterThan(3)
+    const cut = await descriptions.evaluateAll((elements) => elements.flatMap((element) => {
+      const text = element.textContent ?? ""
+      if (element.getAttribute("title") !== text) return [`no title: ${text}`]
+      return element.scrollHeight > element.clientHeight + 1 ? [`cut off: ${text}`] : []
+    }))
+    expect(cut, path).toEqual([])
+  }
+})

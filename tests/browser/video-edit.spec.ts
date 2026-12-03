@@ -326,11 +326,15 @@ test("a file that isn't a video gets a clear message, without downloading ffmpeg
   await add(page, [{ name: "notes.mp4", buffer: Buffer.from("these are not the frames you are looking for ".repeat(40)), mimeType: "video/mp4" }])
   await expect(row(page, "notes.mp4")).toHaveAttribute("data-video-status", "failed")
   await expect(row(page, "notes.mp4")).toContainText("isn’t a video or audio file")
+  // Only the row's message: the player doesn't also offer to process it.
+  await expect(page.getByText("can still process it")).toHaveCount(0)
+  await expect(page.getByLabel("Preview of notes.mp4")).toHaveCount(0)
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/ffmpeg/")))).toBe(false)
 
   await open(page, "/tools/merge-videos")
   await add(page, [{ name: "list.webm", buffer: Buffer.from("not a video at all ".repeat(50)), mimeType: "video/webm" }])
   await expect(row(page, "list.webm")).toContainText("isn’t a video or audio file")
+  await expect(page.getByText("can still process it")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Add two or more videos" })).toBeDisabled()
 })
 

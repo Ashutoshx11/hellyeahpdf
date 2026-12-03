@@ -230,6 +230,15 @@ test("collage: four photos fill a 2 × 2 grid, spacing shows the background, and
   expect(near(swapped.pixels[1], COLOURS[0][1])).toBe(true)
 })
 
+test("collage: a file that can't be opened is left out and named, not shown as a grey cell", async ({ page }) => {
+  await open(page, "/tools/collage", "Choose photos")
+  const good = file("good.png", await makeImage(page, { width: 400, height: 300, background: "#e61e28" }))
+  const broken = file("broken.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3, 4, 5, 6, 7, 8]), "image/jpeg")
+  await page.locator('input[aria-label="Choose photos"]').setInputFiles([good, broken])
+  await expect(page.locator("[data-photo]")).toHaveCount(1)
+  await expect(page.locator("main").getByRole("alert")).toContainText("“broken.jpg” couldn’t be opened as an image")
+})
+
 test("collage: photos are dragged into cells and swapped, zoomed with the keyboard, and empty cells block export", async ({ page }) => {
   // Tall enough that the photo tray and the cells are on screen together: a native drag can't scroll the page.
   await page.setViewportSize({ width: 1440, height: 1500 })

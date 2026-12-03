@@ -18,7 +18,7 @@ import { useVideoBatch, type VideoBatch } from "../hooks/use-video-batch"
 import { MERGE_DEFAULTS, MERGE_FPS, MERGE_SIZES, mergeJob, mergeName, mergeSize, type MergeOptions, type MergeSize } from "../model/edit-jobs"
 import { formatPath } from "../model/jobs"
 import { ResultVideo } from "./edit-stage"
-import { describeVideo, DropZone, EngineNote, PathTag, ProgressBar, SettingsPanel, VideoPlayer, VideoToolLayout } from "./video-tool-ui"
+import { describeVideo, DropZone, EngineNote, PathTag, ProgressBar, SettingsPanel, unreadable, VideoPlayer, VideoToolLayout } from "./video-tool-ui"
 
 type MergeResult = { file: File; path: MediaPath; width: number; height: number; duration: number; fps: number; hasAudio: boolean }
 
@@ -210,7 +210,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
           <div className="space-y-4 p-3 sm:p-5">
             {result && !working ? (
               <ResultVideo file={result.file} caption={<span data-testid="merge-result">{result.width}×{result.height} · {formatTime(result.duration, { tenths: true })} · {result.fps} fps{result.hasAudio ? "" : " · no sound"} <PathTag path={result.path} /></span>} />
-            ) : batch.selected ? (
+            ) : batch.selected && !unreadable(batch.selected) ? (
               <VideoPlayer key={batch.selected.id} file={batch.selected.file} label={`Preview of ${batch.selected.file.name}`} />
             ) : null}
             <ClipList batch={batch} disabled={working} onChange={changed} />
