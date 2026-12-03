@@ -222,9 +222,9 @@ export function DashboardContent() {
       <div className="dashboard-hero-background pointer-events-none absolute z-0 hidden lg:block" aria-hidden="true">
         <StudioScenicBackground />
       </div>
-      <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-[72px] lg:px-7">
+      <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-16 lg:px-7">
         <section aria-labelledby="dashboard-heading">
-          <h1 id="dashboard-heading" className="max-w-[820px] text-[48px] leading-[0.95] font-semibold tracking-[-0.062em] sm:text-[64px] lg:text-[72px]">
+          <h1 id="dashboard-heading" className="max-w-[820px] text-[clamp(40px,5vw,72px)] leading-[0.95] font-semibold tracking-[-0.062em]">
             Started with PDFs.
             <br />
             <span className="dashboard-title-accent">Now it makes everything.</span>

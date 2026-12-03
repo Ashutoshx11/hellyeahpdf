@@ -113,7 +113,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
       <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{route.title}</h1>
+          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
         </div>
         <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">

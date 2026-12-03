@@ -12,7 +12,7 @@ export function PageHeader({ eyebrow, title, description, children }: { eyebrow:
     <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{eyebrow}</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.055em] text-foreground sm:text-5xl">{title}</h1>
+        <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{title}</h1>
         <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
       {children}
