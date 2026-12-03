@@ -14,8 +14,8 @@ import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { ProgressBar } from "./ui"
 import styles from "./screen-recorder.module.css"
 
-type Options = { mic: boolean; camera: boolean; systemAudio: boolean; countdown: boolean }
-const DEFAULTS: Options = { mic: true, camera: false, systemAudio: true, countdown: true }
+type Options = { mic: boolean; camera: boolean; systemAudio: boolean; countdown: boolean; cameraOnly: boolean }
+const DEFAULTS: Options = { mic: true, camera: false, systemAudio: true, countdown: true, cameraOnly: false }
 
 type Phase =
   | { kind: "setup" }
@@ -78,7 +78,8 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
   }, [phase.kind])
 
   const set = (patch: Partial<Options>) => setOptions((current) => ({ ...current, ...patch }))
-  const supported = ability.screen && ability.recorder
+  const cameraOnly = options.cameraOnly === true
+  const supported = ability.recorder && (cameraOnly ? ability.devices : ability.screen)
 
   async function finish(take: Take) {
     setPhase({ kind: "processing", value: 0, label: "Preparing the recording" })
@@ -100,7 +101,7 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
     setPhase({ kind: "asking" })
     let made: Streams
     try {
-      made = await acquire({ systemAudio: options.systemAudio, mic: options.mic, camera: options.camera })
+      made = await acquire({ systemAudio: options.systemAudio, mic: options.mic, camera: options.camera, cameraOnly })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Screen sharing couldn’t start.")
       setPhase({ kind: "setup" })
@@ -170,11 +171,11 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
       <div className={cn(styles.root, styles.stage, "relative flex h-full min-h-[420px] flex-col items-center justify-center overflow-hidden p-4")} data-testid="recording">
         {streams && (
           <div className="relative w-full max-w-4xl">
-            <video ref={screenVideo} autoPlay muted playsInline className="aspect-video w-full rounded-xl bg-black object-contain shadow-2xl" data-testid="live-screen" />
+            <video ref={screenVideo} autoPlay muted playsInline className={cn("aspect-video w-full rounded-xl bg-black object-contain shadow-2xl", cameraOnly && "-scale-x-100")} data-testid="live-screen" />
             {streams.camera && <video ref={cameraVideo} autoPlay muted playsInline className="absolute right-4 bottom-4 aspect-square w-[18%] -scale-x-100 rounded-full border-4 border-white object-cover shadow-xl" />}
           </div>
         )}
-        {phase.kind === "asking" && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Choose what to share in the browser’s window…</p>}
+        {phase.kind === "asking" && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> {cameraOnly ? "Allow the camera in the browser’s prompt…" : "Choose what to share in the browser’s window…"}</p>}
         {phase.kind === "countdown" && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px]" role="status" aria-live="assertive">
             <span className="text-[120px] leading-none font-semibold text-white tabular-nums drop-shadow-lg" data-testid="countdown">{phase.left}</span>
@@ -246,22 +247,31 @@ export function RecordView({ editor, onImport, onOpenProject, onCancel, onNotice
         <div className="rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-16px_rgba(0,0,0,0.2)] sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold tracking-tight">Record your screen</h2>
-              <p className="mt-1 text-[12px] leading-5 text-muted-foreground">A screen, window or tab. The microphone and camera are recorded as separate tracks, so you can edit them later. Nothing is uploaded.</p>
+              <h2 className="text-base font-semibold tracking-tight">{cameraOnly ? "Record yourself" : "Record your screen"}</h2>
+              <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{cameraOnly ? "Just the camera and microphone, for a talking-head clip. You get the same editor: looks, zooms, captions and cuts. Nothing is uploaded." : "A screen, window or tab. The microphone and camera are recorded as separate tracks, so you can edit them later. Nothing is uploaded."}</p>
             </div>
             {onCancel && <button type="button" onClick={onCancel} aria-label="Back to the editor" title="Back to the editor" className="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:size-8"><X className="size-4" aria-hidden="true" /></button>}
           </div>
 
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-foreground/[0.05] p-1" role="radiogroup" aria-label="What to record">
+            {([[false, "Screen", MonitorUp], [true, "Camera only", Camera]] as const).map(([value, label, Icon]) => (
+              <button key={label} type="button" role="radio" aria-checked={cameraOnly === value} onClick={() => set({ cameraOnly: value })} data-testid={value ? "mode-camera" : "mode-screen"}
+                className={cn("flex h-10 items-center justify-center gap-2 rounded-lg text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", cameraOnly === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="size-3.5" aria-hidden="true" /> {label}
+              </button>
+            ))}
+          </div>
+
           {!supported ? (
             <p className="mt-5 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2.5 text-[12px] leading-5 text-muted-foreground" data-testid="unsupported">
-              {!ability.screen ? "This browser can’t record the screen. Phones and tablets don’t allow it; on a computer, use a current Chrome, Edge, Firefox or Safari." : "This browser can’t record video (MediaRecorder is missing)."} You can still edit a recording you already have.
+              {cameraOnly && !ability.devices ? "This browser can’t use the camera." : !ability.screen && !cameraOnly ? "This browser can’t record the screen. Phones and tablets don’t allow it; on a computer, use a current Chrome, Edge, Firefox or Safari. “Camera only” works here." : "This browser can’t record video (MediaRecorder is missing)."} You can still edit a recording you already have.
             </p>
           ) : (
             <>
               <div className="mt-5 grid gap-2">
                 {option("mic", "Microphone", "Your voice, as its own track", Mic, !ability.devices)}
-                {option("camera", "Camera", "A webcam bubble you can move and restyle", Camera, !ability.devices)}
-                {option("systemAudio", "Tab and system audio", "Sound from a shared tab (or the whole screen on Windows)", Volume2)}
+                {!cameraOnly && option("camera", "Camera", "A webcam bubble you can move and restyle", Camera, !ability.devices)}
+                {!cameraOnly && option("systemAudio", "Tab and system audio", "Sound from a shared tab (or the whole screen on Windows)", Volume2)}
                 {option("countdown", "Countdown", "Three seconds before recording starts", Timer)}
               </div>
               <button type="button" onClick={() => void start()} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-[13px] font-semibold text-background shadow-sm outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="start-recording">

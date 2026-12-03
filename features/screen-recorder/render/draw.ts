@@ -9,11 +9,16 @@
  */
 
 import { paintCaption, CAPTION_FONT_FAMILY, type CaptionCue } from "../../../lib/media/model/captions.ts"
-import { at1080, cameraRect, coverCrop, frameRect, gradientLine, insetSource, SHADOWS, wallpaper } from "../model/layout.ts"
+import { FLAT, type Tilt } from "../../../lib/graphics/perspective.ts"
+import { tiltAt, zoomWeight } from "../model/camera3d.ts"
+import { at1080, cameraRect, coverCrop, frameRect, gradientLine, SHADOWS, wallpaper } from "../model/layout.ts"
+import { framed, lookOf, sourceRect } from "../model/look.ts"
 import type { Annotation, ScreenProject, TextAnnotation } from "../model/project.ts"
 import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
 import { captionCues } from "../model/transcript.ts"
 import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
+import { keyedCamera } from "./chroma.ts"
+import { drawFramedScreen, framedScreenRect, type FrameCache } from "./frame.ts"
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -62,8 +67,12 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
 
   const camera = wide ? WIDE : cameraAt(scene.zooms, program)
   const blur = doc.style.motionBlur && !wide ? motionSamples(scene, program, camera, fps) : []
+  // The frame and 3D camera (render/frame.ts); flat while a zoom's target is picked, so the box matches.
+  const look = lookOf(doc.style)
+  const weight = wide ? 0 : zoomWeight(scene.zooms, program)
+  const shape: ScreenShape | null = framed(look) ? { tilt: wide ? FLAT : tiltAt(look, program, camera, weight), weight, cache: {} } : null
   drawBackground(context, doc, pictures, width, height)
-  drawScreen(context, doc, pictures.screen, camera, width, height)
+  drawScreen(context, doc, pictures.screen, camera, width, height, shape)
   if (blur.length) {
     const layer = scratch?.()
     const layerContext = layer?.getContext("2d") as Context2D | null | undefined
@@ -72,7 +81,7 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
         layerContext.setTransform(1, 0, 0, 1, 0, 0)
         layerContext.globalAlpha = 1
         drawBackground(layerContext, doc, pictures, width, height)
-        drawScreen(layerContext, doc, pictures.screen, sample, width, height)
+        drawScreen(layerContext, doc, pictures.screen, sample, width, height, shape)
         context.setTransform(1, 0, 0, 1, 0, 0)
         context.globalAlpha = 1 / (index + 2)
         context.drawImage(layer, 0, 0, width, height)
@@ -134,12 +143,17 @@ function drawBackground(context: Context2D, doc: ScreenProject, pictures: Pictur
 
 /** The recording's box in the frame (before any zoom). */
 export function screenRect(doc: ScreenProject, width: number, height: number): Rect {
+  if (framed(lookOf(doc.style))) return framedScreenRect(doc, width, height)
   const screen = doc.sources.screen
-  const crop = insetSource(doc.style, screen?.width || 1920, screen?.height || 1080)
+  const crop = sourceRect(lookOf(doc.style).crop, doc.style.inset, screen?.width || 1920, screen?.height || 1080)
   return frameRect(doc.style, width, height, crop.width, crop.height)
 }
 
-function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | null, camera: Camera, width: number, height: number) {
+/** The screen's frame and 3D angle at this moment, and what can be reused between motion-blur samples. */
+type ScreenShape = { tilt: Tilt; weight: number; cache: FrameCache }
+
+function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | null, camera: Camera, width: number, height: number, shape: ScreenShape | null) {
+  if (shape) return drawFramedScreen(context, doc, picture, camera, shape.tilt, shape.weight, width, height, shape.cache)
   const frame = screenRect(doc, width, height)
   const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
   const radius = at1080(doc.style.radius, width, height)
@@ -160,7 +174,7 @@ function drawScreen(context: Context2D, doc: ScreenProject, picture: Picture | n
   roundRect(context, frame.x, frame.y, frame.width, frame.height, radius)
   context.clip()
   if (picture) {
-    const crop = insetSource(doc.style, picture.width, picture.height)
+    const crop = sourceRect(lookOf(doc.style).crop, doc.style.inset, picture.width, picture.height)
     picture.draw(context, crop.x, crop.y, crop.width, crop.height, frame.x, frame.y, frame.width, frame.height)
   } else {
     context.fillStyle = "#111318"
@@ -213,6 +227,22 @@ function drawCamera(context: Context2D, scene: Scene, picture: Picture | null, p
   const box = cameraRect(style, width, height, picture.width, picture.height)
   const radius = style.shape === "circle" ? box.width / 2 : (Math.min(box.width, box.height) * style.roundness) / 100
   const border = at1080(style.border, width, height)
+  const chroma = lookOf(scene.doc.style).chroma
+  if (chroma.enabled) {
+    // Green screen: the person is cut out, with a soft shadow that follows them; no backing, border or bubble edge.
+    const crop = coverCrop(picture.width, picture.height, box.width, box.height)
+    const keyed = keyedCamera(picture, crop, box.width, box.height, style.mirror, chroma)
+    if (!keyed) return
+    context.save()
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    context.globalAlpha = opacity
+    context.shadowColor = "rgba(0, 0, 0, 0.35)"
+    context.shadowBlur = at1080(24, width, height)
+    context.shadowOffsetY = at1080(6, width, height)
+    context.drawImage(keyed.canvas, 0, 0, keyed.width, keyed.height, box.x, box.y, box.width, box.height)
+    context.restore()
+    return
+  }
   context.save()
   context.setTransform(1, 0, 0, 1, 0, 0)
   context.globalAlpha = opacity

@@ -11,6 +11,7 @@ import { setSpeed } from "../model/timeline"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { CaptionsPanel } from "./captions-panel"
+import { ChromaSection, LooksGallery, LookSections } from "./look-panel"
 import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
 
 type Tab = "style" | "camera" | "captions"
@@ -65,6 +66,7 @@ function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scre
   const setBackground = (next: Background) => set({ background: next })
   return (
     <>
+      <LooksGallery editor={editor} doc={doc} />
       <Section title="Background">
         <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" tabIndex={-1} aria-label="Choose a background image" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseImage(file) }} />
         <Choice<Background["kind"]> label="Kind" hideLabel value={kind} onChange={(value) => {
@@ -106,6 +108,8 @@ function StylePanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scre
         <SliderRow label="Inset" value={style.inset} min={0} max={15} step={0.5} format={(value) => `${value}%`} onChange={(inset) => live({ inset })} onCommit={(inset) => set({ inset })} />
         <Choice<Shadow> label="Shadow" value={style.shadow} onChange={(shadow) => set({ shadow })} options={[{ value: "none", label: "None" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]} />
       </Section>
+
+      <LookSections editor={editor} doc={doc} />
 
       <Section title="Output">
         <Choice<Aspect> label="Aspect ratio" value={style.aspect} onChange={(aspect) => set({ aspect })} options={(["16:9", "9:16", "1:1", "4:3"] as Aspect[]).map((value) => ({ value, label: value }))} />
@@ -170,6 +174,7 @@ function CameraPanel({ editor, doc, onNotice }: { editor: ScreenEditor; doc: Scr
         <SliderRow label="Border" value={camera.border} min={0} max={16} format={(value) => `${value}px`} onChange={(border) => liveCam({ border })} onCommit={(border) => setCam({ border })} />
         {camera.border > 0 && <ColorRow label="Border colour" value={camera.borderColor} onChange={(borderColor) => setCam({ borderColor })} swatches={["#ffffff", "#0b0d12", "#10b981", "#3b82f6", "#f43f5e", "#f59e0b"]} />}
       </Section>
+      <ChromaSection editor={editor} doc={doc} />
       <Section title="Timing">
         <p className="text-[11px] leading-5 text-muted-foreground">Hide the camera for parts of the video with “Hide camera” on the timeline. It fades out and back in.</p>
         {doc.cameraHidden.length > 0 && <p className="text-[11px] text-muted-foreground tabular-nums">{doc.cameraHidden.length} hidden part{doc.cameraHidden.length === 1 ? "" : "s"}</p>}

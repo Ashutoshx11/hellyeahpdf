@@ -175,6 +175,23 @@ export class ScreenPlayer {
     return { screen: picture("screen"), camera: this.doc.style.camera.visible ? picture("camera") : null, images: this.images }
   }
 
+  /**
+   * Draws another version of the project (a Look's thumbnail) at the current time onto `canvas`, with the frames
+   * the preview has now. No motion blur.
+   */
+  paintVersion(doc: ScreenProject, canvas: HTMLCanvasElement) {
+    const context = canvas.getContext("2d", { alpha: false })
+    if (!context) return
+    drawComposition(context, makeScene(doc), this.pictures(), { width: canvas.width, height: canvas.height, time: this.time, fps: 30 })
+  }
+
+  private drawListeners = new Set<() => void>()
+  /** Called after each preview frame is drawn (for thumbnails that follow it). */
+  onDraw = (listener: () => void) => {
+    this.drawListeners.add(listener)
+    return () => { this.drawListeners.delete(listener) }
+  }
+
   /** Draws the frame at the current time (the elements must already be there). */
   draw() {
     const { width, height } = this.canvas
@@ -184,6 +201,7 @@ export class ScreenPlayer {
     })
     this.canvas.dataset.time = this.time.toFixed(3)
     this.canvas.dataset.ready = String(Boolean(this.screen()?.readyState && this.screen()!.readyState >= 2))
+    this.drawListeners.forEach((listener) => listener())
   }
 
   /** A paused redraw: seek everything to the current time, then draw. Coalesced while a seek is in flight. */

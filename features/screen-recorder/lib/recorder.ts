@@ -8,7 +8,8 @@
 import { makeId, type SourceKind } from "../model/project.ts"
 import { appendChunk, beginTake, discardTake, type TakeMeta } from "./takes.ts"
 
-export type CaptureOptions = { systemAudio: boolean; mic: boolean; camera: boolean }
+/** `cameraOnly`: record just the webcam (and the microphone), for talking-head clips; it takes the screen's place. */
+export type CaptureOptions = { systemAudio: boolean; mic: boolean; camera: boolean; cameraOnly?: boolean }
 
 export type Support = { screen: boolean; recorder: boolean; devices: boolean }
 
@@ -46,6 +47,7 @@ export type Streams = { screen: MediaStream; mic: MediaStream | null; camera: Me
 
 /** Asks for the screen first (the picker), then the microphone and camera. Throws a worded Error for the screen. */
 export async function acquire(options: CaptureOptions): Promise<Streams> {
+  if (options.cameraOnly) return acquireCamera(options)
   let screen: MediaStream
   try {
     screen = await navigator.mediaDevices.getDisplayMedia({
@@ -68,6 +70,22 @@ export async function acquire(options: CaptureOptions): Promise<Streams> {
     try { camera = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } }) } catch (error) { warnings.push(describeCaptureError(error, "camera")) }
   }
   return { screen, mic, camera, warnings }
+}
+
+/** Camera-only takes: the webcam is recorded where the screen would be, so the whole editor works on it. */
+async function acquireCamera(options: CaptureOptions): Promise<Streams> {
+  let camera: MediaStream
+  try {
+    camera = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } })
+  } catch (error) {
+    throw new Error(describeCaptureError(error, "camera"))
+  }
+  const warnings: string[] = []
+  let mic: MediaStream | null = null
+  if (options.mic) {
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) } catch (error) { warnings.push(describeCaptureError(error, "mic")) }
+  }
+  return { screen: camera, mic, camera: null, warnings }
 }
 
 export function stopStreams(streams: Streams | null) {

@@ -10,6 +10,8 @@ import { cameraAt, cameraTransform, programZooms, type Rect } from "../model/zoo
 import { annotationFont, noteTransform, pinPoint, screenRect, unpinPoint, type NoteTransform } from "../render/draw"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { ScreenPlayer } from "../lib/player"
+import { CropOverlay, uncropped } from "./crop-overlay"
+import { useCropping } from "./look-store"
 import { usePlayhead, usePlaying } from "./timeline"
 import styles from "./screen-recorder.module.css"
 
@@ -51,7 +53,10 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
     return () => { made.dispose(); onPlayer(null) }
   }, [editor.media, onPlayer])
 
-  React.useEffect(() => { player?.setDoc(doc) }, [player, doc, editor.mediaVersion])
+  // While cropping, the preview shows the whole recording, flat, under the crop handles.
+  const cropping = useCropping() && Boolean(doc.sources.screen)
+  const shown = React.useMemo(() => (cropping ? uncropped(doc) : doc), [cropping, doc])
+  React.useEffect(() => { player?.setDoc(shown) }, [player, shown, editor.mediaVersion])
 
   // The canvas fits the stage at the project's aspect ratio.
   const pad = size.width < 640 ? 12 : 28
@@ -71,9 +76,9 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
   const selection = editor.selection
   const zoom = selection?.lane === "zoom" ? doc.zooms.find((item) => item.id === selection.id) ?? null : null
   const annotation = selection?.lane === "annotation" ? doc.annotations.find((item) => item.id === selection.id) ?? null : null
-  const picking = Boolean(zoom) && !playing
+  const picking = Boolean(zoom) && !playing && !cropping
 
-  React.useEffect(() => { player?.setWide(picking) }, [player, picking])
+  React.useEffect(() => { player?.setWide(picking || cropping) }, [player, picking, cropping])
 
   const frame = { left, top, width: cssW, height: cssH }
   const timing = React.useMemo(() => { const segs = segments(doc); return { segs, zooms: programZooms(doc, segs) } }, [doc])
@@ -90,7 +95,8 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
         onClick={() => player?.toggle()}
       />
       {picking && zoom && cssW > 0 && <ZoomPicker editor={editor} doc={doc} zoom={zoom} frame={frame} />}
-      {annotation && !playing && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} pin={pin} />}
+      {cropping && !playing && cssW > 0 && <CropOverlay editor={editor} doc={doc} frame={frame} />}
+      {annotation && !playing && !cropping && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} pin={pin} />}
     </div>
   )
 }
