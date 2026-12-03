@@ -154,53 +154,54 @@ export type TemplateDefinition = {
   edges: Array<{ source: string; target: string; targetHandle?: string }>
 }
 
+// Laid out in rows of two, so a template fits the canvas at a readable size beside the node list and settings.
 export const TEMPLATES: TemplateDefinition[] = [
   {
     id: "merge-compress", name: "Merge → compress → download", description: "Joins your PDFs into one and makes it smaller.",
     nodes: [
-      { id: "pdfs", kind: "input-pdf", x: 0, y: 60 }, { id: "merge", kind: "merge", x: 300, y: 60 },
-      { id: "compress", kind: "compress", x: 600, y: 60 }, { id: "save", kind: "output", x: 900, y: 60, options: { fileName: "merged" } },
+      { id: "pdfs", kind: "input-pdf", x: 0, y: 0 }, { id: "merge", kind: "merge", x: 300, y: 0 },
+      { id: "compress", kind: "compress", x: 0, y: 170 }, { id: "save", kind: "output", x: 300, y: 170, options: { fileName: "merged" } },
     ],
     edges: [{ source: "pdfs", target: "merge" }, { source: "merge", target: "compress" }, { source: "compress", target: "save" }],
   },
   {
     id: "scan-cleanup", name: "Scan cleanup", description: "Removes blank pages, makes the text searchable with OCR, then compresses.",
     nodes: [
-      { id: "scans", kind: "input-pdf", x: 0, y: 60 }, { id: "blanks", kind: "remove-blank-pages", x: 300, y: 60, options: { sensitivity: "scans" } },
-      { id: "ocr", kind: "ocr", x: 600, y: 60 }, { id: "compress", kind: "compress", x: 900, y: 60 },
-      { id: "save", kind: "output", x: 1200, y: 60, options: { fileName: "clean-scan" } },
+      { id: "scans", kind: "input-pdf", x: 0, y: 0 }, { id: "blanks", kind: "remove-blank-pages", x: 300, y: 0, options: { sensitivity: "scans" } },
+      { id: "ocr", kind: "ocr", x: 0, y: 170 }, { id: "compress", kind: "compress", x: 300, y: 170 },
+      { id: "save", kind: "output", x: 0, y: 340, options: { fileName: "clean-scan" } },
     ],
     edges: [{ source: "scans", target: "blanks" }, { source: "blanks", target: "ocr" }, { source: "ocr", target: "compress" }, { source: "compress", target: "save" }],
   },
   {
     id: "number-watermark", name: "Number & watermark", description: "Adds page numbers and a DRAFT watermark to each PDF.",
     nodes: [
-      { id: "pdfs", kind: "input-pdf", x: 0, y: 60 }, { id: "numbers", kind: "page-numbers", x: 300, y: 60 },
-      { id: "mark", kind: "watermark", x: 600, y: 60, options: { text: "DRAFT" } }, { id: "save", kind: "output", x: 900, y: 60, options: { fileName: "numbered" } },
+      { id: "pdfs", kind: "input-pdf", x: 0, y: 0 }, { id: "numbers", kind: "page-numbers", x: 300, y: 0 },
+      { id: "mark", kind: "watermark", x: 0, y: 170, options: { text: "DRAFT" } }, { id: "save", kind: "output", x: 300, y: 170, options: { fileName: "numbered" } },
     ],
     edges: [{ source: "pdfs", target: "numbers" }, { source: "numbers", target: "mark" }, { source: "mark", target: "save" }],
   },
   {
     id: "photos-to-pdf", name: "Photos → resize → PDF", description: "Scales photos down, then puts them into one PDF.",
     nodes: [
-      { id: "photos", kind: "input-images", x: 0, y: 60 }, { id: "resize", kind: "image-resize", x: 300, y: 60 },
-      { id: "pdf", kind: "images-to-pdf", x: 600, y: 60 }, { id: "save", kind: "output", x: 900, y: 60, options: { fileName: "photos" } },
+      { id: "photos", kind: "input-images", x: 0, y: 0 }, { id: "resize", kind: "image-resize", x: 300, y: 0 },
+      { id: "pdf", kind: "images-to-pdf", x: 0, y: 170 }, { id: "save", kind: "output", x: 300, y: 170, options: { fileName: "photos" } },
     ],
     edges: [{ source: "photos", target: "resize" }, { source: "resize", target: "pdf" }, { source: "pdf", target: "save" }],
   },
   {
     id: "protect-batch", name: "Protect a batch", description: "Locks every PDF with the same password, in one ZIP.",
     nodes: [
-      { id: "pdfs", kind: "input-pdf", x: 0, y: 60 }, { id: "clean", kind: "remove-metadata", x: 300, y: 60 },
-      { id: "lock", kind: "protect", x: 600, y: 60 }, { id: "save", kind: "output-zip", x: 900, y: 60, options: { fileName: "protected" } },
+      { id: "pdfs", kind: "input-pdf", x: 0, y: 0 }, { id: "clean", kind: "remove-metadata", x: 300, y: 0 },
+      { id: "lock", kind: "protect", x: 0, y: 170 }, { id: "save", kind: "output-zip", x: 300, y: 170, options: { fileName: "protected" } },
     ],
     edges: [{ source: "pdfs", target: "clean" }, { source: "clean", target: "lock" }, { source: "lock", target: "save" }],
   },
   {
     id: "share-photos", name: "Clean photos for sharing", description: "Strips location and camera details, then compresses each photo.",
     nodes: [
-      { id: "photos", kind: "input-images", x: 0, y: 60 }, { id: "strip", kind: "image-strip", x: 300, y: 60 },
-      { id: "compress", kind: "image-compress", x: 600, y: 60 }, { id: "save", kind: "output-zip", x: 900, y: 60, options: { fileName: "photos" } },
+      { id: "photos", kind: "input-images", x: 0, y: 0 }, { id: "strip", kind: "image-strip", x: 300, y: 0 },
+      { id: "compress", kind: "image-compress", x: 0, y: 170 }, { id: "save", kind: "output-zip", x: 300, y: 170, options: { fileName: "photos" } },
     ],
     edges: [{ source: "photos", target: "strip" }, { source: "strip", target: "compress" }, { source: "compress", target: "save" }],
   },

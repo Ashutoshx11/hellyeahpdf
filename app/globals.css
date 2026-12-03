@@ -455,6 +455,11 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
 }
 
+.workflow-flow .react-flow__attribution {
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
 .workflow-flow .react-flow__node {
   cursor: default;
 }

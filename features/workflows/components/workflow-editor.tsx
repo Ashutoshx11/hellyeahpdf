@@ -653,7 +653,7 @@ function Editor() {
             )}
             <Background gap={20} size={1.2} />
             <Controls showInteractive={false} position="bottom-left" />
-            <MiniMap pannable zoomable position="bottom-right" className="!hidden @3xl:!block" nodeBorderRadius={10}
+            <MiniMap pannable zoomable position="bottom-right" className="!hidden @3xl:!block" style={{ width: 150, height: 96 }} nodeBorderRadius={10}
               nodeColor={(node) => `var(--wf-${NODE_CATALOG[(node as CardNode).data.node.kind].category})`} />
           </ReactFlow>
         </div>
