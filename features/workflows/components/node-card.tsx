@@ -40,7 +40,7 @@ export function fileSummary(kind: WorkflowNode["kind"], files: File[]) {
   return files.length ? `${files.length} ${word}${files.length === 1 ? "" : "s"}` : "No files yet"
 }
 
-const handleClass = "!size-3 !rounded-full !border-2 !border-card"
+const handleClass = "!size-2.5 !rounded-full !border-2 !border-card !shadow-[0_0_0_1px_var(--border)]"
 
 /** A node on the canvas: header with icon, name and status dot, typed sockets, and its main settings inline. */
 export const NodeCard = React.memo(function NodeCard({ data, selected }: NodeProps<CardNode>) {
@@ -60,8 +60,8 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
       data-node-kind={node.kind}
       data-node-status={status ?? "idle"}
       data-problem={message ? "true" : undefined}
-      className={`relative w-[236px] rounded-2xl border bg-card text-left shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_rgb(0_0_0/0.06)] transition-[border-color,box-shadow] ${
-        selected ? "border-foreground/60 ring-2 ring-foreground/10" : failure ? "border-[var(--wf-fail)]" : data.problem ? "border-[var(--wf-warn)]/70" : "border-border"
+      className={`relative w-[236px] rounded-xl border bg-card text-left shadow-[0_1px_2px_rgb(0_0_0/0.05),0_6px_18px_rgb(0_0_0/0.05)] transition-[border-color,box-shadow] dark:shadow-[0_1px_2px_rgb(0_0_0/0.3),0_6px_18px_rgb(0_0_0/0.25)] ${
+        selected ? "border-foreground/70 shadow-[0_0_0_1px_var(--foreground),0_8px_24px_rgb(0_0_0/0.10)]" : failure ? "border-[var(--wf-fail)]" : data.problem ? "border-[var(--wf-warn)]/70" : "border-border"
       } ${data.warning && !selected ? "opacity-70" : ""}`}
     >
       {inputs.map((socket, index) => (
@@ -77,8 +77,10 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
       ))}
 
       <div className="flex items-center gap-2.5 px-3 pt-2.5 pb-2" data-node-header="">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ color: accent, background: `color-mix(in srgb, ${accent} 14%, transparent)` }}>
-          <RegistryIcon name={entry.icon} className="size-4" />
+        {/* A neutral tile with the step's icon; the category shows as a small dot in its corner. */}
+        <span className="relative flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.04] text-foreground/80">
+          <RegistryIcon name={entry.icon} className="size-3.5" />
+          <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full border-2 border-card" style={{ background: accent }} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold leading-4 text-foreground">{entry.name}</span>
@@ -107,7 +109,7 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
                 type="button"
                 disabled={data.disabled}
                 onClick={(event) => { event.stopPropagation(); data.onPickFiles(node.id) }}
-                className="nodrag flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40"
+                className="nodrag flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border bg-foreground/[0.03] px-2.5 text-[11px] font-medium outline-none transition-colors hover:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
                 <FilePlus2 className="size-3" aria-hidden="true" /> Choose
               </button>

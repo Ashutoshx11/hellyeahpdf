@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { ChevronDown } from "lucide-react"
 
 import { getOption, type Field, type NodeOptions } from "../model/nodes"
 
-const control = "w-full min-w-0 rounded-lg border border-border bg-background/50 text-foreground outline-none focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
-const sizes = { compact: "h-7 px-2 text-[11px]", full: "h-9 px-3 text-xs" } as const
+const control = "w-full min-w-0 rounded-lg border border-border bg-foreground/[0.03] text-foreground outline-none transition-colors hover:border-foreground/20 focus:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
+const sizes = { compact: "h-7 px-2 text-[11px]", full: "h-9 px-3 text-[12px]" } as const
 
 /**
  * One setting. `compact` is the size on a node card (the same control as the inspector, smaller), and stops
@@ -36,10 +37,14 @@ export function FieldControl({ field, options, onChange, disabled, size = "full"
   } else if (field.input === "select") {
     const index = field.options!.findIndex(([choice]) => choice === value)
     input = (
-      <select id={id} value={index < 0 ? "" : String(index)} disabled={disabled} onChange={(event) => onChange(field.key, field.options![Number(event.target.value)][0])} className={className} {...stop}>
-        {index < 0 && <option value="" disabled>Choose…</option>}
-        {field.options!.map(([choice, text], position) => <option key={String(choice)} value={String(position)}>{text}</option>)}
-      </select>
+      // The browser's own list, drawn like the other fields with a quiet chevron.
+      <span className="relative block min-w-0">
+        <select id={id} value={index < 0 ? "" : String(index)} disabled={disabled} onChange={(event) => onChange(field.key, field.options![Number(event.target.value)][0])} className={`${className} cursor-pointer appearance-none ${compact ? "pr-6" : "pr-8"}`} {...stop}>
+          {index < 0 && <option value="" disabled>Choose…</option>}
+          {field.options!.map(([choice, text], position) => <option key={String(choice)} value={String(position)}>{text}</option>)}
+        </select>
+        <ChevronDown className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground ${compact ? "right-1.5 size-3" : "right-2.5 size-3.5"}`} aria-hidden="true" />
+      </span>
     )
   } else if (field.input === "number") {
     input = (

@@ -467,8 +467,9 @@ test("by keyboard: Tab reaches the toolbar, the node list and the settings; Ente
 
   await page.getByLabel("Workflow name").focus()
   const order: Array<string | null | undefined> = []
-  for (let step = 0; step < 7; step++) { await page.keyboard.press("Tab"); order.push(await focusedLabel()) }
-  expect(order).toEqual(["New", "Save", "Export", "Import", "Details", "Run", "Search nodes"])
+  for (let step = 0; step < 9; step++) { await page.keyboard.press("Tab"); order.push(await focusedLabel()) }
+  // Undo and Redo are skipped while there is nothing to take back.
+  expect(order).toEqual(["All workflows", "Full screen", "New", "Import", "Export", "Save", "Details", "Run", "Search nodes"])
 
   // The node list: Down enters it, Enter adds the focused node.
   await page.keyboard.press("ArrowDown")

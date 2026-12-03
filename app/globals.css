@@ -550,8 +550,8 @@
 
 .workflow-flow .react-flow {
   --xy-background-color: transparent;
-  --xy-background-pattern-dots-color-default: color-mix(in srgb, var(--foreground) 16%, transparent);
-  --xy-edge-stroke-default: color-mix(in srgb, var(--foreground) 34%, transparent);
+  --xy-background-pattern-dots-color-default: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --xy-edge-stroke-default: color-mix(in srgb, var(--foreground) 28%, transparent);
   --xy-edge-stroke-selected-default: var(--foreground);
   --xy-edge-stroke-width-default: 1.75;
   --xy-connectionline-stroke-default: var(--foreground);
@@ -570,8 +570,19 @@
 .workflow-flow .react-flow__controls {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
+  border-radius: 0.625rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.06);
+}
+
+.workflow-flow .react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  border-bottom-color: var(--border);
+}
+
+.workflow-flow .react-flow__controls-button svg {
+  max-width: 11px;
+  max-height: 11px;
 }
 
 /* React Flow's credit stays (MIT, and we're open source), small and quiet in the corner. */
