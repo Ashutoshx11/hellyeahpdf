@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react"
 import Link from "next/link"
-import { PiArrowUpRight, PiClockCounterClockwise, PiStar, PiTrash } from "react-icons/pi"
+import { PiArrowUpRight, PiClockCounterClockwise, PiFile, PiStar, PiTrash } from "react-icons/pi"
 
+import { RegistryIcon } from "@/components/registry/registry-icon"
 import { ToolCard } from "@/components/registry/tool-card"
 import { toolGridClassName } from "@/components/workspace/page-layout"
 import { toolForRoute } from "@/lib/registry"
@@ -64,7 +65,17 @@ export function StarredPage({ route }: { route: WorkspaceRoute }) {
   )
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
+/** The icon of the tool a file came from, so a clip from Compress Video shows a video tool, not a document. */
+function EntryIcon({ path }: { path: string }) {
+  const tool = toolForRoute(path)
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background/60 text-muted-foreground">
+      {tool ? <RegistryIcon name={tool.icon} className="size-4" /> : <PiFile className="size-4" aria-hidden="true" />}
+    </span>
+  )
+}
+
+const timeFormat =new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 export function RecentFilesPage({ route }: { route: WorkspaceRoute }) {
   const history = parseHistory(useSyncExternalStore(subscribeToLibrary, historySnapshot, () => "[]"))
@@ -84,6 +95,7 @@ export function RecentFilesPage({ route }: { route: WorkspaceRoute }) {
         <ol className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card/50" aria-label="Recently downloaded files">
           {history.map((entry) => (
             <li key={`${entry.path}-${entry.fileName}-${entry.at}`} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <EntryIcon path={entry.path} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{entry.fileName}</span>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{entry.title} · <time dateTime={entry.at}>{timeFormat.format(new Date(entry.at))}</time></span>
