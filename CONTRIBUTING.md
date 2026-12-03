@@ -1,12 +1,12 @@
-# Contributing to Hell Yeah PDF
+# Contributing to HellYeah
 
-Start with the [README](README.md#get-started) to run the app and the [project structure guide](docs/project-structure.md) to find the right feature. The [documentation index](docs/README.md) separates implementation guides from longer-term plans.
+Start with the [README](README.md#local-development) to run the app and the [project structure guide](docs/project-structure.md) to find the right feature. The [documentation index](docs/README.md) separates implementation guides from longer-term plans.
 
 ## Before you change code
 
 - Read [AGENTS.md](AGENTS.md). For Next.js changes, read the relevant guides in the installed `node_modules/next/dist/docs/` rather than assuming older examples apply.
 - Inspect the worktree and preserve unrelated existing changes.
-- Check the [capability inventory](README.md#what-works-today). A dashboard entry does not necessarily have a working implementation.
+- Check the [studio and tool list](README.md#studios) and [`lib/registry/`](lib/registry): tools marked `planned` are not built yet.
 - Choose a focused task and describe its observable outcome.
 
 ## Put code where it belongs
