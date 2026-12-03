@@ -281,6 +281,20 @@
   }
 }
 
+/* Dark mode: the rail sits darkest, the sidebar one step lighter, each with a hairline edge, so the
+   three columns read as separate surfaces instead of one black slab. */
+@media (min-width: 768px) {
+  .dark .workspace-rail {
+    background-color: hsl(0 0% 3.5%);
+    border-right: 1px solid hsl(0 0% 11%);
+  }
+  .dark aside.workspace-sidebar {
+    --sidebar-accent: hsl(0 0% 14%);
+    background-color: hsl(0 0% 7%);
+    border-right: 1px solid hsl(0 0% 12%);
+  }
+}
+
 .workspace-main-surface {
   border-color: transparent;
 }
@@ -323,23 +337,88 @@
 }
 
 
-/* ── Scene container ───────────────────────────────────────────────── */
-.pdf-scenic-scene {
+/* ── Studio scenic hero (replaces .pdf-scenic-*) ───────────────────── */
+.studio-scenic-scene {
   position: relative;
   width: 100%;
   height: 100%;
-  background-image: url("/pdf-mountain-hero.webp");
-  background-position: center top;
-  background-repeat: no-repeat;
-  background-size: cover;
-  filter: invert(1) hue-rotate(180deg) saturate(0.28) contrast(0.72) brightness(1.08);
 }
 
-/* Keep the landscape restrained behind dark-mode content. */
-.dark .pdf-scenic-scene {
-  filter: grayscale(0.84) saturate(0.18) contrast(0.8) brightness(0.62);
+.studio-scenic-svg {
+  --ss-ink: currentColor;
+  --ss-paper: var(--background, hsl(0 0% 94%));
+  --ss-accent: var(--tool-accent, hsl(354 70% 56%));
+  --ss-far: color-mix(in srgb, var(--ss-ink) 13%, var(--ss-paper));
+  --ss-mid: color-mix(in srgb, var(--ss-ink) 24%, var(--ss-paper));
+  --ss-near: color-mix(in srgb, var(--ss-ink) 40%, var(--ss-paper));
+  --ss-lake: color-mix(in srgb, var(--ss-ink) 6%, var(--ss-paper));
+  --ss-haze: color-mix(in srgb, var(--ss-ink) 5%, transparent);
+  --ss-mist: var(--ss-paper);
+  --ss-mist-alpha: 0.7;
+  --ss-surface: color-mix(in srgb, var(--ss-ink) 4%, var(--ss-paper));
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
+/* Dark: the far range catches the dusk light and the shores fall into silhouette. */
+.dark .studio-scenic-svg {
+  --ss-far: color-mix(in srgb, var(--ss-ink) 15%, var(--ss-paper));
+  --ss-mid: color-mix(in srgb, var(--ss-ink) 9%, var(--ss-paper));
+  --ss-near: color-mix(in srgb, var(--ss-ink) 3%, var(--ss-paper));
+  --ss-lake: color-mix(in srgb, var(--ss-ink) 5%, var(--ss-paper));
+  --ss-haze: color-mix(in srgb, var(--ss-ink) 10%, transparent);
+  --ss-mist: var(--ss-ink);
+  --ss-mist-alpha: 0.05;
+  --ss-surface: color-mix(in srgb, var(--ss-ink) 7%, var(--ss-paper));
+}
+
+.studio-scenic-stop-clear { stop-color: var(--ss-haze); stop-opacity: 0; }
+.studio-scenic-stop-haze { stop-color: var(--ss-haze); }
+.studio-scenic-stop-mist { stop-color: var(--ss-mist); }
+.studio-scenic-mist { opacity: var(--ss-mist-alpha); }
+.studio-scenic-stop-sun { stop-color: color-mix(in srgb, var(--ss-accent) 34%, transparent); }
+
+.studio-scenic-far { fill: var(--ss-far); }
+.studio-scenic-mid { fill: var(--ss-mid); }
+.studio-scenic-near { fill: var(--ss-near); }
+.studio-scenic-lake { fill: var(--ss-lake); }
+.studio-scenic-sun { fill: color-mix(in srgb, var(--ss-accent) 42%, var(--ss-paper)); }
+.studio-scenic-ridge { stroke: color-mix(in srgb, var(--ss-ink) 26%, transparent); stroke-width: 1; stroke-linejoin: round; }
+
+.studio-scenic-obj { fill: var(--ss-surface); stroke: color-mix(in srgb, var(--ss-ink) 55%, transparent); stroke-width: 1.5; }
+.studio-scenic-fold { stroke: color-mix(in srgb, var(--ss-ink) 40%, transparent); stroke-width: 1.2; }
+.studio-scenic-ink { fill: color-mix(in srgb, var(--ss-ink) 28%, transparent); }
+.studio-scenic-ink-strong { fill: color-mix(in srgb, var(--ss-ink) 45%, transparent); }
+.studio-scenic-accent { fill: var(--ss-accent); }
+.studio-scenic-node { fill: var(--ss-surface); stroke: color-mix(in srgb, var(--ss-ink) 50%, transparent); stroke-width: 1.2; }
+.studio-scenic-link { stroke: color-mix(in srgb, var(--ss-ink) 38%, transparent); stroke-width: 1.2; stroke-dasharray: 2 5; stroke-linecap: round; }
+
+.studio-scenic-float { animation: studio-scenic-float 12s ease-in-out infinite; }
+.studio-scenic-drift { animation: studio-scenic-drift 26s ease-in-out infinite; }
+.studio-scenic-breathe { animation: studio-scenic-breathe 14s ease-in-out infinite; }
+
+@keyframes studio-scenic-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes studio-scenic-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-4px, 3px); }
+}
+
+@keyframes studio-scenic-breathe {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-scenic-float,
+  .studio-scenic-drift,
+  .studio-scenic-breathe { animation: none; }
+}
 
 .expressive-mode .dashboard-title-accent {
   color: var(--primary);

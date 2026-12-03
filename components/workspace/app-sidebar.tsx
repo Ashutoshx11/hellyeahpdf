@@ -125,7 +125,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
       aria-hidden={!isOpen}
       aria-label={studio ? `${studio.name} tools` : "Workspace"}
       style={sidebarWidth && !isMobile ? { width: sidebarWidth } : undefined}
-      className={`workspace-sidebar flex h-full min-w-0 flex-col ${sidebarWidth && !isMobile ? "" : "w-[16rem]"} ${isOpen ? "" : "pointer-events-none"}`}
+      className={`workspace-sidebar flex h-full min-w-0 flex-col ${sidebarWidth && !isMobile ? "" : "w-[16rem]"} transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${isOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0"}`}
       inert={!isOpen || undefined}
     >
       <div className="flex min-h-0 flex-1 flex-col p-2">
