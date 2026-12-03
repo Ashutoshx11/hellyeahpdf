@@ -9,7 +9,7 @@ import {
   type Connection as FlowConnection, type Edge, type EdgeChange, type FinalConnectionState, type NodeChange,
 } from "@xyflow/react"
 import {
-  ArrowLeft, FileDown, FileUp, LayoutList, PanelRight, Play, Plus, Redo2, Save, Square, Undo2, X,
+  ArrowLeft, FileDown, FilePlus2, FileUp, PanelRight, Play, Plus, Redo2, Save, Square, Undo2, X,
 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
@@ -26,6 +26,7 @@ import {
   blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, outputType, starterGraph,
   type WorkflowEdge, type WorkflowGraph, type WorkflowNode,
 } from "../model/graph"
+import { fitZoom, NODE_WIDTH, planGrid, viewOf, type Viewport } from "../model/layout"
 import { nodeName, withOption } from "../model/nodes"
 import { packOutput, runWorkflow, type NodeUpdate, type WorkflowOutput } from "../model/run"
 import { exportJson, forStorage, importJson, loadSaved, parseGraph, templateGraph, upsertSaved } from "../model/storage"
@@ -38,16 +39,10 @@ type StatusMap = Record<string, RunState>
 type Snapshot = Pick<WorkflowGraph, "nodes" | "edges">
 type Message = { tone: "info" | "error"; text: string }
 
-const NODE_WIDTH = 236
-const FIT = { padding: 0.12, maxZoom: 1 } as const
-// An editor narrower than this (a phone, or a tablet beside the sidebar; @2xl, where the node list becomes a sheet)
-// rarely fits a whole workflow at a size you can read.
-const NARROW_EDITOR = 672
-// A narrow editor shows the whole workflow down to MIN_FIT_ZOOM; one that needs less opens at READABLE_ZOOM
-// (node names about 10px) instead.
-const MIN_FIT_ZOOM = 0.7
-const READABLE_ZOOM = 0.8
-const EDGE_GAP = 20
+// Node names are 13px; the canvas never opens smaller than this, so they are at least 11px on screen.
+const READABLE_ZOOM = 11 / 13
+// A node's height before the canvas has measured it.
+const NODE_HEIGHT = 100
 const HISTORY_LIMIT = 100
 
 // The open workflow stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
@@ -118,6 +113,11 @@ function Editor() {
   const nodesToggle = React.useRef<HTMLButtonElement>(null)
   const detailsToggle = React.useRef<HTMLButtonElement>(null)
 
+  // A fresh workflow (the starter, a template, a new one) is laid out to suit the canvas until it is edited.
+  const autoLayout = React.useRef(!fromMemory)
+  // Until the user pans or zooms, the view follows the canvas size (a window resize, the sidebar toggled).
+  const userMoved = React.useRef(false)
+
   const enginesLoad = React.useRef<Promise<BrowserExecutors> | null>(null)
   // The PDF and image engines (pdf.js, its worker, pdf-lib) load on first use, not with the canvas.
   const engines = () => (enginesLoad.current ??= import("../lib/executors").then(({ browserExecutors }) => (executors.current = browserExecutors())))
@@ -145,6 +145,7 @@ function Editor() {
       log.past = [...log.past, { nodes: current.nodes, edges: current.edges }].slice(-HISTORY_LIMIT)
     }
     log.future = []
+    autoLayout.current = false
     log.tag = tag
     log.at = now
     setGraph(next)
@@ -171,35 +172,86 @@ function Editor() {
   }
 
   /**
-   * Shows the workflow: all of it when it fits at a readable size, which is always the case on a wide screen.
-   * In a narrow editor a larger one opens at a readable zoom from its first nodes (or around `focus`), to pan from.
+   * The settings float over the canvas (a card on the right, a sheet on a phone): the view that moves the node
+   * they are for out from under them, as long as that doesn't push it off the other side. Else `view` itself.
+   */
+  const reveal = React.useCallback((id: string, view: Viewport): Viewport => {
+    const node = flow.getInternalNode(id)
+    const panel = panelRef.current?.getBoundingClientRect()
+    const area = canvasRef.current?.getBoundingClientRect()
+    if (!node || !panel?.width || !area) return view
+    const { x, y } = node.internals.positionAbsolute
+    const left = view.x + x * view.zoom
+    const top = view.y + y * view.zoom
+    const right = left + (node.measured.width ?? NODE_WIDTH) * view.zoom
+    const bottom = top + (node.measured.height ?? NODE_HEIGHT) * view.zoom
+    const cover = { left: panel.left - area.left, top: panel.top - area.top, right: panel.right - area.left, bottom: panel.bottom - area.top }
+    if (right <= cover.left || left >= cover.right || bottom <= cover.top || top >= cover.bottom) return view
+    if (panel.width >= area.width - 1) {
+      const shift = bottom - cover.top + 16
+      return top - shift < 8 ? view : { ...view, y: view.y - shift }
+    }
+    const shift = right - cover.left + 16
+    return left - shift < 8 ? view : { ...view, x: view.x - shift }
+  }, [flow])
+
+  /**
+   * Shows the workflow: all of it when it fits with node names at 11px or more (beside the settings card when
+   * there's room). A fresh one is first laid out in the grid that fits best (a row, rows of two, a column). One
+   * that can't fit opens readable at its start, or around `focus`, to pan from.
    */
   const frame = React.useCallback((focus?: string) => {
     const canvas = canvasRef.current
-    const ids = graphRef.current.nodes.map((node) => node.id)
-    if (!canvas || !ids.length || (editorRef.current?.clientWidth ?? 0) >= NARROW_EDITOR) return void flow.fitView(FIT)
-    const { clientWidth: width, clientHeight: height } = canvas
-    const box = flow.getNodesBounds(ids)
-    const fits = Math.min(width / (box.width * (1 + 2 * FIT.padding)), height / (box.height * (1 + 2 * FIT.padding)))
-    if (fits >= MIN_FIT_ZOOM) return void flow.fitView(FIT)
-    const zoom = READABLE_ZOOM
-    const node = focus ? flow.getInternalNode(focus) : undefined
-    if (node) {
-      const { x, y } = node.internals.positionAbsolute
-      return void flow.setCenter(x + (node.measured.width ?? NODE_WIDTH) / 2, y + (node.measured.height ?? 0) / 2, { zoom })
+    const current = graphRef.current
+    if (!canvas || !current.nodes.length || !canvas.clientWidth || !canvas.clientHeight) return
+    const full = { width: canvas.clientWidth, height: canvas.clientHeight }
+    if (autoLayout.current) {
+      const heights = Object.fromEntries(current.nodes.map((node) => [node.id, flow.getInternalNode(node.id)?.measured.height ?? NODE_HEIGHT]))
+      const plan = planGrid(current, heights, full, READABLE_ZOOM)!
+      if (current.nodes.some((node) => node.position.x !== plan.positions[node.id].x || node.position.y !== plan.positions[node.id].y)) {
+        setGraph({ ...current, nodes: current.nodes.map((node) => ({ ...node, position: plan.positions[node.id] })) })
+      }
+      return void flow.setViewport(viewOf(plan.box, full, plan.fits ? plan.zoom : READABLE_ZOOM))
     }
-    const tall = box.height * zoom + 2 * EDGE_GAP > height
-    void flow.setViewport({ zoom, x: EDGE_GAP - box.x * zoom, y: tall ? EDGE_GAP - box.y * zoom : (height - box.height * zoom) / 2 - box.y * zoom })
-  }, [flow])
+    // The settings card, when open beside the graph rather than as a sheet, takes the right of the canvas.
+    const card = panelRef.current?.getBoundingClientRect()
+    const area = canvas.getBoundingClientRect()
+    const beside = { ...full, width: full.width - (card?.width && card.width < area.width - 1 ? area.right - card.left : 0) }
+    const box = flow.getNodesBounds(current.nodes.map((node) => node.id))
+    const show = (view: Viewport) => void flow.setViewport(focus ? reveal(focus, view) : view)
+    for (const size of [beside, full]) {
+      const zoom = fitZoom(box, size)
+      if (zoom >= READABLE_ZOOM) return show(viewOf(box, size, zoom))
+    }
+    const node = focus ? flow.getInternalNode(focus) : undefined
+    if (!node) return show(viewOf(box, beside, READABLE_ZOOM))
+    const { x, y } = node.internals.positionAbsolute
+    const centre = { x: x + (node.measured.width ?? NODE_WIDTH) / 2, y: y + (node.measured.height ?? NODE_HEIGHT) / 2 }
+    show({ zoom: READABLE_ZOOM, x: beside.width / 2 - centre.x * READABLE_ZOOM, y: beside.height / 2 - centre.y * READABLE_ZOOM })
+  }, [flow, setGraph, reveal])
 
-  // The first view, once the nodes have their sizes (a draft or a link may replace the starter before then).
+  // The view is set once the nodes have their sizes: on opening, and after a workflow is replaced or restored.
   const nodesReady = useNodesInitialized()
-  const framed = React.useRef(false)
+  const pendingFrame = React.useRef(true)
+  const ready = React.useRef(false)
   React.useLayoutEffect(() => {
-    if (!nodesReady || framed.current) return
-    framed.current = true
+    ready.current = nodesReady
+    if (!nodesReady || !pendingFrame.current) return
+    pendingFrame.current = false
     frame()
-  }, [nodesReady, frame])
+  }, [nodesReady, graph, frame])
+
+  React.useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let pending = 0
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(pending)
+      pending = window.requestAnimationFrame(() => { if (ready.current && !userMoved.current) frame() })
+    })
+    observer.observe(canvas)
+    return () => { observer.disconnect(); window.cancelAnimationFrame(pending) }
+  }, [frame])
 
   /** Replaces the whole workflow (open, template, import, new): history and files start over. */
   const replaceGraph = React.useCallback((next: WorkflowGraph, note?: string) => {
@@ -213,8 +265,10 @@ function Editor() {
     setSelectedEdges(new Set())
     setShowProblems(false)
     setMessage(note ? { tone: "info", text: note } : null)
-    window.setTimeout(() => frame(), 60)
-  }, [frame, setGraph, setFiles, clearRun, syncSteps])
+    autoLayout.current = true
+    userMoved.current = false
+    pendingFrame.current = true
+  }, [setGraph, setFiles, clearRun, syncSteps])
 
   /* ---------------------------------------------- autosave and links in */
 
@@ -225,7 +279,8 @@ function Editor() {
         const draft = parseGraph(JSON.parse(readStore(WORKFLOW_KEYS.draft) ?? "null"))
         if (!draft.ok) return
         setGraph(draft.graph)
-        window.setTimeout(() => frame(), 60)
+        autoLayout.current = false
+        pendingFrame.current = true
       } catch { /* no draft */ }
     }
 
@@ -263,7 +318,7 @@ function Editor() {
       window.removeEventListener("hashchange", followLink)
       window.removeEventListener(BUILDER_INTENT_EVENT, followLink)
     }
-  }, [frame, replaceGraph, setGraph])
+  }, [replaceGraph, setGraph])
 
   // Declared after the effect above so a reload reads the draft before this writes the starter over it.
   React.useEffect(() => {
@@ -486,6 +541,17 @@ function Editor() {
     if (back?.checkVisibility()) back.focus()
   }
 
+  const revealId = selected.size === 1 ? [...selected][0] : undefined
+  React.useEffect(() => {
+    if (!revealId) return
+    const id = window.requestAnimationFrame(() => {
+      const view = flow.getViewport()
+      const next = reveal(revealId, view)
+      if (next !== view) void flow.setViewport(next, { duration: 160 })
+    })
+    return () => window.cancelAnimationFrame(id)
+  }, [revealId, panelOpen, flow, reveal])
+
   /* ----------------------------------------------------------- keyboard */
 
   React.useEffect(() => {
@@ -636,14 +702,14 @@ function Editor() {
           {running ? `Running ${done} of ${total}…` : `${graph.nodes.length} node${graph.nodes.length === 1 ? "" : "s"} · ${graph.edges.length} connection${graph.edges.length === 1 ? "" : "s"}`}
         </span>
         <div className="order-last flex w-full flex-wrap items-center gap-1.5 @3xl:order-none @3xl:w-auto">
-          <ToolButton ref={nodesToggle} icon={LayoutList} label="Nodes" collapse="narrow" onClick={() => toggleSheet("nodes")} className="@2xl:hidden" expanded={paletteOpen} controls="workflow-nodes" />
+          <ToolButton ref={nodesToggle} icon={Plus} label="Add node" collapse="narrow" onClick={() => toggleSheet("nodes")} className="@[77rem]:hidden" expanded={paletteOpen} controls="workflow-nodes" />
           <ToolButton icon={Undo2} label="Undo" iconOnly onClick={() => travel("undo")} disabled={running || !canUndo} />
           <ToolButton icon={Redo2} label="Redo" iconOnly onClick={() => travel("redo")} disabled={running || !canRedo} />
-          <ToolButton icon={Plus} label="New" collapse="wide" onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
+          <ToolButton icon={FilePlus2} label="New" collapse="wide" onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} />
           <ToolButton icon={Save} label="Save" collapse="wide" onClick={save} disabled={running} />
           <ToolButton icon={FileDown} label="Export" collapse="wide" onClick={exportGraph} disabled={running} />
           <ToolButton icon={FileUp} label="Import" collapse="wide" onClick={() => importInput.current?.click()} disabled={running} />
-          <ToolButton ref={detailsToggle} icon={PanelRight} label="Details" iconOnly onClick={() => toggleSheet("details")} className="@5xl:hidden" expanded={panelOpen} controls="workflow-details" />
+          <ToolButton ref={detailsToggle} icon={PanelRight} label="Details" iconOnly onClick={() => toggleSheet("details")} expanded={panelOpen} controls="workflow-details" />
         </div>
         {running
           ? <ActionButton size="sm" onClick={cancel} aria-label="Cancel" className="@3xl:order-last"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
@@ -663,10 +729,14 @@ function Editor() {
           aria-label="Nodes"
           tabIndex={-1}
           onKeyDown={(event) => { if (event.key === "Escape" && paletteOpen) { event.stopPropagation(); closeSheets() } }}
-          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 outline-none bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl @2xl:static @2xl:z-auto @2xl:flex @2xl:max-h-none @2xl:min-h-0 @2xl:w-60 @2xl:shrink-0 @2xl:rounded-none @2xl:border-t-0 @2xl:border-r @2xl:bg-transparent @2xl:shadow-none @5xl:w-64`}
+          // A sheet on a phone, a card over the canvas's left edge when the canvas would be under about 900px
+          // beside it, and a column on wide screens.
+          className={`${paletteOpen ? "flex" : "hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] min-h-[55%] flex-col rounded-t-3xl border-t border-border bg-popover shadow-2xl outline-none
+            @2xl:inset-x-auto @2xl:top-3 @2xl:bottom-3 @2xl:left-3 @2xl:max-h-none @2xl:min-h-0 @2xl:w-64 @2xl:rounded-2xl @2xl:border
+            @[77rem]:static @[77rem]:z-auto @[77rem]:flex @[77rem]:shrink-0 @[77rem]:rounded-none @[77rem]:border-0 @[77rem]:border-r @[77rem]:bg-transparent @[77rem]:shadow-none`}
         >
-          <div className="flex items-center justify-between px-4 pt-3 @2xl:hidden">
-            <p className="text-sm font-semibold">Add a node</p>
+          <div className="flex items-center justify-between pt-3 pr-2 pl-4 @[77rem]:hidden">
+            <p className="text-[13px] font-semibold">Add a node</p>
             <button type="button" onClick={closeSheets} aria-label="Close nodes" className="flex size-8 items-center justify-center rounded-full hover:bg-accent"><X className="size-4" aria-hidden="true" /></button>
           </div>
           <NodePalette onAdd={(kind) => addNode(kind)} disabled={running} focusCategory={focusCategory} />
@@ -699,7 +769,8 @@ function Editor() {
             onDelete={({ nodes: removedNodes, edges: removedEdges }) => removeElements(removedNodes.map((node) => node.id), removedEdges.map((edge) => edge.id))}
             onNodeDragStart={() => commit((current) => ({ ...current }), null, true)}
             onNodeClick={() => setPanelOpen(true)}
-            onPaneClick={() => { setSelected(new Set()); setSelectedEdges(new Set()); setPanelOpen(false) }}
+            onPaneClick={() => { setSelected(new Set()); setSelectedEdges(new Set()); setPanelOpen(false); setPaletteOpen(false) }}
+            onMove={(event) => { if (event) userMoved.current = true }}
             nodesDraggable={!running}
             nodesConnectable={!running}
             elementsSelectable
@@ -715,7 +786,7 @@ function Editor() {
           >
             {message && (
               <Panel position="top-center" className="!mx-3 !mt-3 max-w-[min(560px,calc(100%-24px))]">
-                <p className={`flex items-start gap-2 rounded-2xl border bg-popover/95 px-3.5 py-2 text-[11.5px] leading-4 shadow-lg backdrop-blur ${message.tone === "error" ? "border-[var(--wf-fail)]/40 text-[var(--wf-fail)]" : "border-border text-foreground"}`} role={message.tone === "error" ? "alert" : "status"}>
+                <p className={`flex items-start gap-2 rounded-2xl border bg-popover/95 px-3 py-2 text-xs leading-4 shadow-lg backdrop-blur ${message.tone === "error" ? "border-[var(--wf-fail)]/40 text-[var(--wf-fail)]" : "border-border text-foreground"}`} role={message.tone === "error" ? "alert" : "status"}>
                   <span className="min-w-0 flex-1">{message.text}</span>
                   <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)} className="shrink-0 opacity-60 hover:opacity-100"><X className="size-3.5" aria-hidden="true" /></button>
                 </p>
@@ -724,11 +795,13 @@ function Editor() {
             <ConnectionHint hint={hint} graph={graph} />
             {graph.nodes.length === 0 && (
               <Panel position="top-center" className="!mt-24 pointer-events-none">
-                <p className="max-w-64 text-center text-xs leading-5 text-muted-foreground">Empty canvas. Add an input from the node list to begin.</p>
+                <p className="max-w-64 text-center text-xs leading-5 text-muted-foreground">Empty canvas. Add an input node to begin.</p>
               </Panel>
             )}
             <Background gap={20} size={1.2} />
-            <Controls showInteractive={false} position="bottom-left" />
+            <Controls showInteractive={false} position="bottom-left"
+              onZoomIn={() => { userMoved.current = true }} onZoomOut={() => { userMoved.current = true }}
+              onFitView={() => { userMoved.current = false; frame() }} />
             <MiniMap pannable zoomable position="bottom-right" className="!hidden @3xl:!block" style={{ width: 150, height: 96 }} nodeBorderRadius={10}
               nodeColor={(node) => `var(--wf-${NODE_CATALOG[(node as CardNode).data.node.kind].category})`} />
           </ReactFlow>
@@ -740,9 +813,9 @@ function Editor() {
           aria-label="Node settings"
           tabIndex={-1}
           onKeyDown={(event) => { if (event.key === "Escape" && panelOpen) { event.stopPropagation(); closeSheets() } }}
-          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl outline-none border-t border-border bg-popover p-4 shadow-2xl
-            @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-3 @3xl:max-h-none @3xl:w-80 @3xl:rounded-2xl @3xl:border
-            @5xl:static @5xl:block @5xl:w-80 @5xl:shrink-0 @5xl:rounded-none @5xl:border-0 @5xl:border-l @5xl:bg-transparent @5xl:shadow-none`}
+          // Only while a node is selected or Details is open: a sheet on a phone, a card over the canvas otherwise.
+          className={`${panelOpen ? "block" : "hidden"} ${focused || panelOpen ? "@3xl:block" : "@3xl:hidden"} absolute inset-x-0 bottom-0 z-30 max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-popover p-4 shadow-2xl outline-none
+            @3xl:inset-x-auto @3xl:top-3 @3xl:right-3 @3xl:bottom-auto @3xl:max-h-[calc(100%-24px)] @3xl:w-80 @3xl:rounded-2xl @3xl:border`}
         >
           {focused ? (
             <NodeInspector
@@ -807,7 +880,7 @@ function ConnectionHint({ hint, graph }: { hint: string | null; graph: WorkflowG
   if (!text) return null
   return (
     <Panel position="bottom-center" className="!mb-4 max-w-[min(480px,calc(100%-24px))]">
-      <p role="alert" className="rounded-full border border-[var(--wf-fail)]/40 bg-popover/95 px-3.5 py-1.5 text-center text-[11.5px] leading-4 text-foreground shadow-lg backdrop-blur" data-testid="connection-hint">
+      <p role="alert" className="rounded-full border border-[var(--wf-fail)]/40 bg-popover/95 px-3 py-1.5 text-center text-xs leading-4 text-foreground shadow-lg backdrop-blur" data-testid="connection-hint">
         {text}
       </p>
     </Panel>

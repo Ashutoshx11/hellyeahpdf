@@ -59,7 +59,13 @@ async function select(target: Locator) {
   await target.locator("[data-node-header]").click()
 }
 
+/** Opens the node list when it is a card over the canvas (an editor under 77rem, about 1155px) rather than a column. */
+async function openNodes(page: Page) {
+  if (!(await page.getByRole("searchbox", { name: "Search nodes" }).isVisible())) await page.getByRole("button", { name: "Add node", exact: true }).click()
+}
+
 async function add(page: Page, name: string) {
+  await openNodes(page)
   await page.getByRole("button", { name: `Add ${name}`, exact: true }).click()
 }
 
@@ -129,7 +135,8 @@ test("Workflow Studio owns the builder: the rail highlights it on both pages and
   await expect(rail.getByRole("link", { name: "Workflow Studio", exact: true })).toHaveAttribute("data-active", "true")
   await expect(sidebar.getByRole("link", { name: "New workflow" })).toBeVisible()
   await expect(sidebar.getByRole("link", { name: "Scan cleanup" })).toBeVisible()
-  await expect(sidebar.getByRole("link", { name: /Image\s*\d+/ })).toBeVisible()
+  // The nodes are listed once, in the builder; the sidebar keeps workflows and templates.
+  await expect(sidebar.getByText("Nodes", { exact: true })).toHaveCount(0)
   await expect(page.getByRole("main").getByRole("link", { name: /Merge → compress → download/ })).toBeVisible()
 
   // A template in the sidebar opens in the builder.
@@ -137,16 +144,18 @@ test("Workflow Studio owns the builder: the rail highlights it on both pages and
   await expect(page).toHaveURL(/\/tools\/workflow-builder$/)
   await expect(page.getByLabel("Workflow name")).toHaveValue("Scan cleanup")
   await expect(node(page, "ocr")).toHaveCount(1)
-  // And a node category, while already in the builder, scrolls the node list to it.
-  await sidebar.getByRole("link", { name: /Secure PDF/ }).click()
+  // A link to a node category, while already in the builder, opens the node list at it.
+  await page.goto("/tools/workflow-builder#nodes=secure")
   await expect(page.getByRole("complementary", { name: "Nodes" }).getByRole("button", { name: "Add Protect", exact: true })).toBeInViewport()
 })
 
 test("a graph is built from the node list; a connection of the wrong type is refused with the reason", async ({ page }) => {
   await blankCanvas(page)
+  await openNodes(page)
   await page.getByRole("searchbox", { name: "Search nodes" }).fill("image")
   await expect(page.getByRole("button", { name: "Add Merge PDFs", exact: true })).toHaveCount(0)
   await add(page, "Image input")
+  await openNodes(page)
   await page.getByRole("searchbox", { name: "Search nodes" }).fill("")
   await page.keyboard.press("Escape")
   await add(page, "Merge PDFs")
@@ -449,6 +458,8 @@ test("Delete and Backspace edit text fields without removing nodes; Ctrl+K and C
 })
 
 test("by keyboard: Tab reaches the toolbar, the node list and the settings; Enter adds the focused node", async ({ page }) => {
+  // Wide enough for the node list to be a column beside the canvas.
+  await page.setViewportSize({ width: 1728, height: 1000 })
   await blankCanvas(page)
   const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))
   // Every button on the page says what it does, icon-only ones included.
@@ -456,8 +467,8 @@ test("by keyboard: Tab reaches the toolbar, the node list and the settings; Ente
 
   await page.getByLabel("Workflow name").focus()
   const order: Array<string | null | undefined> = []
-  for (let step = 0; step < 6; step++) { await page.keyboard.press("Tab"); order.push(await focusedLabel()) }
-  expect(order).toEqual(["New", "Save", "Export", "Import", "Run", "Search nodes"])
+  for (let step = 0; step < 7; step++) { await page.keyboard.press("Tab"); order.push(await focusedLabel()) }
+  expect(order).toEqual(["New", "Save", "Export", "Import", "Details", "Run", "Search nodes"])
 
   // The node list: Down enters it, Enter adds the focused node.
   await page.keyboard.press("ArrowDown")

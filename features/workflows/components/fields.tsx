@@ -18,7 +18,7 @@ export function FieldControl({ field, options, onChange, disabled, size = "full"
   const value = getOption(options, field.key)
   const compact = size === "compact"
   const label = (
-    <label htmlFor={id} className={compact ? "min-w-0 shrink-0 truncate text-[10px] text-muted-foreground" : "block text-[11px] font-medium text-muted-foreground"}>
+    <label htmlFor={id} className={compact ? "min-w-0 shrink-0 truncate text-[11px] text-muted-foreground" : "block text-[11px] font-medium text-muted-foreground"}>
       {field.label}
     </label>
   )
@@ -45,7 +45,7 @@ export function FieldControl({ field, options, onChange, disabled, size = "full"
     input = (
       <span className="flex min-w-0 items-center gap-1.5">
         <NumberInput id={id} value={Number(value)} min={field.min} max={field.max} step={field.step} disabled={disabled} className={className} onChange={(next) => onChange(field.key, next)} stop={stop} />
-        {field.suffix && <span className="shrink-0 text-[10px] text-muted-foreground">{field.suffix}</span>}
+        {field.suffix && <span className="shrink-0 text-[11px] text-muted-foreground">{field.suffix}</span>}
       </span>
     )
   } else if (field.input === "color") {
@@ -63,7 +63,7 @@ export function FieldControl({ field, options, onChange, disabled, size = "full"
     <div className="space-y-1.5">
       {label}
       {input}
-      {field.hint && <p className="text-[10px] leading-4 text-muted-foreground">{field.hint}</p>}
+      {field.hint && <p className="text-[11px] leading-4 text-muted-foreground">{field.hint}</p>}
     </div>
   )
 }

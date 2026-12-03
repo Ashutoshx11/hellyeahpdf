@@ -71,7 +71,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Close nodes" }).tap()
     await expect(sheet(page, "Nodes")).toBeHidden()
 
-    const nodesButton = page.getByRole("button", { name: "Nodes", exact: true })
+    const nodesButton = page.getByRole("button", { name: "Add node", exact: true })
     await nodesButton.tap()
     await expect(nodesButton).toHaveAttribute("aria-expanded", "true")
     await page.getByRole("button", { name: "Add PDF input", exact: true }).tap()
@@ -125,8 +125,8 @@ test.describe("on a phone", () => {
   })
 
   test("the canvas pans with a finger and zooms with a pinch", async ({ page }) => {
-    await page.goto("/tools/workflow-builder#template=scan-cleanup")
-    await page.getByRole("button", { name: "Dismiss message" }).tap()
+    // The opening workflow, a column of four with room above it.
+    await page.goto("/tools/workflow-builder")
     await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(READABLE_ZOOM)
     const before = { zoom: await zoom(page), ...(await pan(page)) }
     const client = await page.context().newCDPSession(page)

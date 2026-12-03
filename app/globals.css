@@ -570,9 +570,14 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
 }
 
+/* React Flow's credit stays (MIT, and we're open source), small and quiet in the corner. */
 .workflow-flow .react-flow__attribution {
+  margin: 0;
+  padding: 0 6px 2px;
   background: transparent;
   color: var(--muted-foreground);
+  font-size: 9px;
+  line-height: 12px;
 }
 
 .workflow-flow .react-flow__attribution a {
