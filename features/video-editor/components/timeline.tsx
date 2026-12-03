@@ -17,8 +17,9 @@ import type { PreviewPlayer } from "../lib/preview-player"
 /** The drag type for media dragged from the bin. */
 export const MEDIA_DRAG = "application/x-hellyeah-media"
 
-const LANE = 48
-const RULER = 28
+// Lane and ruler heights are CSS variables set on the timeline: taller below the editor's @4xl width, where every
+// control is a 40px touch target, and compact once the panels sit side by side.
+const SIZES = "[--lane:64px] [--ruler:40px] @4xl:[--lane:48px] @4xl:[--ruler:28px]"
 
 const noop = () => () => undefined
 const zero = () => 0
@@ -111,35 +112,51 @@ function Playhead({ player, zoom, follow }: { player: PreviewPlayer | null; zoom
   )
 }
 
-function Ruler({ zoom, from, to, onScrub }: { zoom: number; from: number; to: number; onScrub: (event: React.PointerEvent<HTMLDivElement>) => void }) {
-  const { major, ticks } = rulerTicks(from, to, zoom)
+/**
+ * The ruler is also the playhead's slider: click or drag it, or focus it and use the arrow keys (a frame, or a second
+ * with Shift), Home and End, which the editor's shortcuts handle.
+ */
+function Ruler({ player, duration, zoom, from, to, onScrub }: { player: PreviewPlayer | null; duration: number; zoom: number; from: number; to: number; onScrub: (event: React.PointerEvent<HTMLDivElement>) => void }) {
+  const time = usePlayhead(player)
   return (
     <div
-      className="sticky top-0 z-10 h-7 cursor-text border-b border-border bg-card touch-none select-none"
-      style={{ height: RULER }}
+      className="sticky top-0 z-10 cursor-text border-b border-border bg-card outline-none touch-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      style={{ height: "var(--ruler)" }}
       onPointerDown={onScrub}
       onPointerMove={(event) => { if (event.buttons & 1) onScrub(event) }}
-      aria-label="Time ruler: click or drag to move the playhead"
+      role="slider"
+      tabIndex={0}
+      aria-label="Playhead"
+      aria-description="Click or drag the ruler, or use the arrow keys, to move the playhead"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(duration, time)}
+      aria-valuenow={Number(time.toFixed(2))}
+      aria-valuetext={`${time.toFixed(2)} seconds`}
       data-testid="time-ruler"
     >
-      {ticks.map((tick) => (
-        <span key={tick.time} className={cn("absolute bottom-0 w-px bg-border", tick.major ? "h-3 bg-muted-foreground/50" : "h-1.5")} style={{ left: timeToPx(tick.time, zoom) }}>
-          {tick.major && <span className="absolute -top-3.5 left-1 text-[9px] whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
-        </span>
-      ))}
+      <RulerTicks zoom={zoom} from={from} to={to} />
     </div>
   )
 }
 
+const RulerTicks = React.memo(function RulerTicks({ zoom, from, to }: { zoom: number; from: number; to: number }) {
+  const { major, ticks } = rulerTicks(from, to, zoom)
+  return ticks.map((tick) => (
+    <span key={tick.time} className={cn("absolute bottom-0 w-px bg-border", tick.major ? "h-3 bg-muted-foreground/50" : "h-1.5")} style={{ left: timeToPx(tick.time, zoom) }}>
+      {tick.major && <span className="absolute -top-3.5 left-1 text-[9px] whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
+    </span>
+  ))
+})
+
 function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; canRemove: boolean; onChange: (change: Partial<Track>) => void; onRemove: () => void }) {
-  const button = "flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
+  const button = "flex size-10 shrink-0 items-center @4xl:size-5 justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
   return (
-    <div className="flex flex-col justify-center border-b border-border px-1.5" style={{ height: LANE }} data-track-header={track.name}>
+    <div className="flex flex-col justify-center border-b border-border px-1.5" style={{ height: "var(--lane)" }} data-track-header={track.name}>
       <span className="flex min-w-0 items-center gap-1 px-0.5" title={track.name}>
         {track.kind === "video" ? <Film className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Music className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
         <span className="min-w-0 truncate text-[10px] font-medium">{track.name}</span>
       </span>
-      <span className="flex items-center gap-0.5">
+      <span className="flex items-center @4xl:gap-0.5">
       <button type="button" className={button} aria-pressed={track.muted} aria-label={`${track.muted ? "Unmute" : "Mute"} ${track.name}`} title={track.muted ? "Unmute" : "Mute"} onClick={() => onChange({ muted: !track.muted })}>
         {track.muted ? <VolumeX className="size-3" aria-hidden="true" /> : <Volume2 className="size-3" aria-hidden="true" />}
       </button>
@@ -225,8 +242,10 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
 
   const timeAt = (clientX: number) => pxToTime(clientX - (content.current?.getBoundingClientRect().left ?? 0), zoom)
   const trackAt = (clientY: number) => {
-    const top = (content.current?.getBoundingClientRect().top ?? 0) + RULER
-    const index = Math.floor((clientY - top) / LANE)
+    const lanes = [...(content.current?.querySelectorAll<HTMLElement>("[data-track-id]") ?? [])]
+    if (!lanes.length) return doc.tracks[0]
+    const top = lanes[0].getBoundingClientRect().top
+    const index = Math.floor((clientY - top) / lanes[0].offsetHeight)
     return doc.tracks[Math.max(0, Math.min(doc.tracks.length - 1, index))]
   }
 
@@ -310,11 +329,11 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const visibleFrom = pxToTime(view.left, zoom)
   const visibleTo = pxToTime(view.left + view.width, zoom)
   const kinds = { video: doc.tracks.filter((track) => track.kind === "video").length, audio: doc.tracks.filter((track) => track.kind === "audio").length }
-  const tool = "flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  const tool = "flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2 @4xl:h-7 @4xl:min-w-0 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
   const selectedLocked = selectedId ? findClip(doc, selectedId)?.track.locked : true
 
   return (
-    <section className="flex min-w-0 flex-col border-t border-border bg-card/30" aria-label="Timeline">
+    <section className={cn("flex min-w-0 flex-col border-t border-border bg-card/30", SIZES)} aria-label="Timeline">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-2 py-1" role="toolbar" aria-label="Timeline tools">
         <button type="button" className={tool} onClick={actions.split} title="Split at the playhead (S)" aria-keyshortcuts="S"><Scissors className="size-3.5" aria-hidden="true" /> Split</button>
         <button type="button" className={tool} onClick={() => actions.remove(false)} disabled={!selectedId || selectedLocked} title="Delete the clip (Delete)" aria-keyshortcuts="Delete"><Trash2 className="size-3.5" aria-hidden="true" /> Delete</button>
@@ -332,8 +351,8 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         </div>
       </div>
       <div className="flex min-w-0">
-        <div className="w-[120px] shrink-0 @3xl:w-[150px] border-r border-border bg-card/60">
-          <div className="border-b border-border" style={{ height: RULER }} />
+        <div className="w-[176px] shrink-0 border-r border-border bg-card/60 @4xl:w-[150px]">
+          <div className="border-b border-border" style={{ height: "var(--ruler)" }} />
           {doc.tracks.map((track) => (
             <TrackHeader
               key={track.id}
@@ -349,12 +368,12 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         </div>
         <div ref={scroller} className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller" data-zoom={zoom}>
           <div ref={content} className="relative" style={{ width: contentWidth }}>
-            <Ruler zoom={zoom} from={visibleFrom} to={visibleTo} onScrub={scrub} />
+            <Ruler player={player} duration={duration} zoom={zoom} from={visibleFrom} to={visibleTo} onScrub={scrub} />
             {doc.tracks.map((track) => (
               <div
                 key={track.id}
                 className={cn("relative border-b border-border", track.kind === "audio" ? "bg-emerald-500/[0.03]" : "bg-background/40", track.locked && "bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--color-border)_6px,var(--color-border)_7px)]", track.hidden && "opacity-50")}
-                style={{ height: LANE }}
+                style={{ height: "var(--lane)" }}
                 data-track-id={track.id}
                 data-track-name={track.name}
                 onPointerDown={(event) => {
