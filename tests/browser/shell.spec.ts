@@ -7,10 +7,10 @@ test("the studio rail marks the current studio and the sidebar follows it", asyn
   await expect(page.getByRole("complementary", { name: "PDF Studio tools" })).toBeVisible()
 
   // A planned studio is reachable, says so, and lists nothing as working.
-  await rail.getByRole("link", { name: "Design Studio (planned)" }).click()
-  await expect(page).toHaveURL(/\/design$/)
-  await expect(rail.getByRole("link", { name: "Design Studio (planned)" })).toHaveAttribute("data-active", "true")
-  await expect(page.getByRole("complementary", { name: "Design Studio tools" }).getByText("Planned").first()).toBeVisible()
+  await rail.getByRole("link", { name: "Motion Studio (planned)" }).click()
+  await expect(page).toHaveURL(/\/motion$/)
+  await expect(rail.getByRole("link", { name: "Motion Studio (planned)" })).toHaveAttribute("data-active", "true")
+  await expect(page.getByRole("complementary", { name: "Motion Studio tools" }).getByText("Planned").first()).toBeVisible()
 
   // Home shows every studio in the sidebar.
   await rail.getByRole("link", { name: "Home", exact: true }).click()

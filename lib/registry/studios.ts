@@ -11,8 +11,8 @@ export const studios: Studio[] = [
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },
   { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "available", tagline: "Screen recordings, demos and mockups.",
     description: "Make product demos: record your screen and polish it with backgrounds, zooms, a webcam bubble and captions, and put screenshots in device mockups." },
-  { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "planned", tagline: "Social graphics, thumbnails and beautiful screenshots.",
-    description: "Quick, good-looking graphics: screenshot and code images, social posts, thumbnails, banners and Open Graph images." },
+  { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "available", tagline: "Beautiful screenshots, social graphics and code images.",
+    description: "One editor for good-looking graphics: drop in a screenshot and frame it, or start from text or code. Backgrounds, devices, 3D tilt, text, arrows and blur, templates for every social and store size, and PNG, video or GIF exports." },
   { id: "motion", name: "Motion Studio", route: "/motion", icon: "PiSparkle", status: "planned", tagline: "Keyframe animation, animated type and logos.",
     description: "Animate text, logos and SVGs with keyframes, and reuse motion templates." },
   { id: "files", name: "File Utilities", route: "/files", icon: "PiFolders", status: "available", tagline: "Send, package and inspect any file.",
@@ -47,9 +47,7 @@ export const categories: Category[] = [
 
   { id: "product-capture", studio: "product", name: "Capture & Mockups", description: "Screen recordings with zooms, webcam and captions, and device frames.", icon: "PiVideoCamera" },
 
-  { id: "design-social", studio: "design", name: "Social Graphics", description: "Posts, carousels, thumbnails and banners.", icon: "PiShareFat" },
-  { id: "design-screenshots", studio: "design", name: "Screenshots & Code", description: "Beautified screenshots and code images.", icon: "PiCode" },
-  { id: "design-vector", studio: "design", name: "Vector & Colour", description: "SVG editing, gradients and Open Graph images.", icon: "PiBezierCurve" },
+  { id: "design-create", studio: "design", name: "Design", description: "Screenshots, social and store graphics, thumbnails and code images.", icon: "PiPaintBrush" },
 
   { id: "motion-animate", studio: "motion", name: "Animate", description: "Keyframes, animated text, logos and SVGs.", icon: "PiSparkle" },
   { id: "motion-templates", studio: "motion", name: "Templates & Lottie", description: "Lottie editing, backgrounds and reusable motion.", icon: "PiPath" },
