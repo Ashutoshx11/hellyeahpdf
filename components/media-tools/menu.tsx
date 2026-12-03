@@ -38,6 +38,8 @@ export function MenuButton({ label, icon, text, menuLabel, disabled, align = "st
   const move = (event: React.KeyboardEvent) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
     event.preventDefault()
+    // Keep ↑/↓ inside the menu, away from the editor's own keyboard shortcuts.
+    event.stopPropagation()
     const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
     items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus()
