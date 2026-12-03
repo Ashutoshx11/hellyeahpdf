@@ -5,7 +5,7 @@
 
 # HellYeah
 
-**A free, open-source creative workspace that runs entirely in your browser: PDF, Image, Video, Audio, Workflow and File studios.**
+**A free, open-source creative workspace that runs entirely in your browser: PDF, Image, Video, Audio, Product, Design, Workflow and File studios.**
 
 **Live:** [hellyeahpdf.vercel.app](https://hellyeahpdf.vercel.app) · **License:** [AGPL-3.0](LICENSE)
 
@@ -18,7 +18,7 @@
 
 ## Studios
 
-**85 working tools** across seven studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
+**86 working tools** across eight studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
 
 ### PDF Studio (52 tools)
 
@@ -63,15 +63,18 @@
 
 **Screen Recorder** records your screen, camera and voice, then polishes it into a demo with backgrounds, zooms, a webcam bubble and captions. **Device Mockups** puts screenshots in phone, tablet, laptop, monitor and browser frames.
 
+### Design Studio (1 editor)
+
+**Design Editor** opens straight from the studio. Drop or paste a screenshot (up to three for a row, fan or stack), or start from text or code. Wallpaper, gradient, colour or image backgrounds with grain and patterns; padding, corners and shadow; browser windows and laptop, monitor, tablet and phone frames; 3D tilt. Layers for text (Inter, Geist, Instrument Serif, JetBrains Mono, Caveat; bundled, OFL), images, arrows, shapes, highlights and blur or pixelate. Twelve templates and every social and store size (X, Open Graph, LinkedIn, Instagram, YouTube, Chrome Web Store, App Store, Google Play, Product Hunt). Code cards are highlighted on the device with Shiki. Exports PNG, JPEG or WebP at 1–3×, a ZIP of several sizes, a copy to the clipboard, and motion presets as MP4, WebM or GIF; saves `.hydesign` projects. Based in part on [Screenshot Studio](https://github.com/opennookorg/screenshot-studio) (Apache-2.0; see [NOTICE.md](NOTICE.md)).
+
 ### File Utilities
 
 **P2P File Share** sends any file from one browser to another. Up to eight receivers can join one share code.
 
 ### Planned
 
-These studios have landing pages that list what's planned. They have no working tools yet.
+This studio has a landing page that lists what's planned. It has no working tools yet.
 
-- **Design Studio:** social post cards, carousels, thumbnails, banners, screenshot and code images, SVG editor, gradients, Open Graph images
 - **Motion Studio:** keyframe animator, logo and SVG animation, Lottie editor, animated backgrounds
 
 ## How it works

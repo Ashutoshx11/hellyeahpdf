@@ -50,4 +50,7 @@ export const CREDITS: Array<{ name: string; use: string; license: string; href: 
   { name: "JSZip", use: "ZIP downloads", license: "MIT or GPL-3.0 (used under MIT)", href: "https://github.com/Stuk/jszip" },
   { name: "Trystero", use: "P2P File Share: direct, encrypted browser-to-browser connections", license: "MIT", href: "https://github.com/dmotz/trystero" },
   { name: "QR Code Generator (qrcode-generator)", use: "P2P File Share QR codes", license: "MIT", href: "https://github.com/kazuhikoarase/qrcode-generator" },
+  { name: "Screenshot Studio", use: "Design Editor: its canvas sizes and motion presets, adapted; its editor as the model for one place to beautify screenshots", license: "Apache-2.0", href: "https://github.com/opennookorg/screenshot-studio" },
+  { name: "Shiki", use: "Design Editor code images: syntax highlighting and its bundled VS Code themes", license: "MIT", href: "https://github.com/shikijs/shiki" },
+  { name: "Inter, Geist, JetBrains Mono and Instrument Serif", use: "Design Editor text and code fonts, served from this site", license: "SIL Open Font License 1.1", href: "https://fontsource.org" },
 ]
