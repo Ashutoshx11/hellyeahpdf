@@ -29,6 +29,15 @@ async function open(page: Page) {
   await expect(page.getByTestId("record-setup")).toBeVisible()
 }
 
+/** The left panel's tabs: Fill (wallpapers, gradients, colours), Frame (Looks, window, style, 3D, crop) and Webcam. */
+const lookTab = (page: Page, name: "Fill" | "Frame" | "Webcam") => page.getByRole("tab", { name, exact: true }).click()
+
+/** A solid #111827 background (the "Ink" colour tile). */
+async function inkBackground(page: Page) {
+  await lookTab(page, "Fill")
+  await page.getByRole("radiogroup", { name: "Colour", exact: true }).getByRole("radio", { name: "Ink" }).click()
+}
+
 /** 1280×720, four flat colours: red top left, green top right, blue bottom left, white bottom right. */
 const quadrants = (page: Page, seconds = 2) => makeVideo(page, { container: "mp4", video: "avc", width: 1280, height: 720, seconds, fps: 30, pattern: "quadrants" })
 
@@ -56,9 +65,10 @@ const BLUE = [0, 0, 255]
 const WHITE = [255, 255, 255]
 const GREEN = [0, 255, 0]
 
+/** A colour background (#111827), so what isn't the recording is easy to tell apart; then the Frame tab. */
 async function solidBackground(page: Page) {
-  // Colour background (#111827), so what isn't the recording is easy to tell apart.
-  await page.getByRole("button", { name: "Colour", exact: true }).first().click()
+  await inkBackground(page)
+  await lookTab(page, "Frame")
 }
 const BG = [17, 24, 39]
 
@@ -66,13 +76,14 @@ test("a Look restyles the whole video in one click, undoes in one step, and the 
   test.setTimeout(180_000)
   await open(page)
   await importFile(page, await quadrants(page))
+  await lookTab(page, "Frame")
   // A new project already looks like Studio.
   await expect(page.getByTestId("look-studio")).toHaveAttribute("aria-checked", "true")
 
   await page.getByTestId("look-midnight").click()
   await expect(page.getByTestId("look-midnight")).toHaveAttribute("aria-checked", "true")
-  await expect(page.getByRole("button", { name: "Dark browser" })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.getByRole("button", { name: "Strong" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("radio", { name: "Dark browser" })).toHaveAttribute("aria-checked", "true")
+  await expect(page.getByRole("radiogroup", { name: "Shadow" }).getByRole("radio", { name: "Strong" })).toHaveAttribute("aria-checked", "true")
   await page.getByTestId("frame-address").fill("acme.dev")
 
   // The address edit and the Look are separate steps; one undo takes the address back, another the whole Look.
@@ -107,8 +118,8 @@ test("a laptop frame wraps the recording, and the 3D camera turns it in perspect
   await open(page)
   await importFile(page, await quadrants(page))
   await solidBackground(page)
-  await page.getByRole("button", { name: "Laptop" }).click()
-  await expect(page.getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("radio", { name: "Laptop" }).click()
+  await expect(page.getByRole("radio", { name: "Laptop" })).toHaveAttribute("aria-checked", "true")
 
   const flat = await exportMp4(page)
   // Laptop at 1280×720: 1225×672.5 units (lid 1056 wide, base 1225), 0.8993 px per unit, from x 89.2, y 57.6.
@@ -122,7 +133,7 @@ test("a laptop frame wraps the recording, and the 3D camera turns it in perspect
   expect(near(background, BG, 12)).toBe(true)
 
   // Screen turned left: the left side goes away from the eye, so it is shorter than the right side.
-  await page.getByRole("button", { name: "Left", exact: true }).click()
+  await page.getByRole("radiogroup", { name: "3D camera" }).getByRole("radio", { name: "Left", exact: true }).click()
   const tilted = await exportMp4(page)
   const column = async (x: number) => {
     const ys = Array.from({ length: 72 }, (_, index) => index * 10 + 5)
@@ -177,7 +188,7 @@ test("a green-screen key cuts the camera's background out, in the preview and th
   test.setTimeout(180_000)
   await open(page)
   await importFile(page, await quadrants(page))
-  await page.getByRole("tab", { name: "Camera" }).click()
+  await lookTab(page, "Webcam")
   await page.locator('input[aria-label="Choose a camera video"]').setInputFiles({ name: "camera.mp4", mimeType: "video/mp4", buffer: await makeVideo(page, { container: "mp4", video: "avc", width: 320, height: 320, seconds: 2, fps: 30, pattern: "solid", color: "#00ff00" }) })
   await expect(page.getByRole("switch", { name: "Remove the camera’s background colour" })).toBeVisible()
   // The bubble sits over the recording's white quadrant at (1160, 600) of a 1280×720 frame.
@@ -211,9 +222,9 @@ test("camera-only mode records the webcam and microphone into the same editor", 
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true", { timeout: 30_000 })
   // The webcam is the main picture (Chromium's fake camera gives the 1920×1080 asked for), with no separate bubble.
   await expect(page.getByTestId("document-summary")).toContainText("1920 × 1080")
-  await page.getByRole("tab", { name: "Camera" }).click()
+  await lookTab(page, "Webcam")
   await expect(page.getByText("This take has no camera.")).toBeVisible()
-  await page.getByRole("tab", { name: "Style" }).click()
+  await lookTab(page, "Frame")
   await page.getByTestId("look-orbit").click()
   await expect(page.getByTestId("look-orbit")).toHaveAttribute("aria-checked", "true")
 })
@@ -233,12 +244,13 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       await mkdir("/tmp/claude-1000/looks", { recursive: true })
       await page.screenshot({ path: `/tmp/claude-1000/looks/record-${width}-${scheme}.png` })
       await importFile(page, await makeVideo(page, { container: "mp4", video: "avc", width: 1280, height: 720, seconds: 2, fps: 30, pattern: "noise" }))
+      await lookTab(page, "Frame")
       await page.getByTestId("look-keynote").click()
       await expect(page.getByTestId("look-keynote")).toHaveAttribute("aria-checked", "true")
       await page.waitForTimeout(600)
       await page.screenshot({ path: `/tmp/claude-1000/looks/keynote-${width}-${scheme}.png` })
       await page.getByTestId("look-midnight").click()
-      await page.getByRole("button", { name: "Orbit", exact: true }).click()
+      await page.getByRole("radiogroup", { name: "3D camera" }).getByRole("radio", { name: "Orbit", exact: true }).click()
       await page.waitForTimeout(600)
       await page.screenshot({ path: `/tmp/claude-1000/looks/midnight-orbit-${width}-${scheme}.png` })
       if (width > 1000) {
