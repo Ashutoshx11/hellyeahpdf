@@ -51,6 +51,7 @@ import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, 
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
+import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
@@ -248,7 +249,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {passwordDialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="selected-files-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
@@ -294,7 +295,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
               </button>
             </div>
           ) : (
-            <div className="min-h-[430px] p-4 sm:p-5">
+            <div className="p-4 sm:p-5">
               <ol className="space-y-2">
                 {files.map((item, index) => (
                   <li key={`${item.file.name}-${item.file.lastModified}-${index}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
@@ -313,6 +314,9 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                   </li>
                 ))}
               </ol>
+              {files.length === 1 && !acceptsMultiple && (
+                <div className="mt-4"><PdfPreview source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
+              )}
               {files.length < config.minimumFiles && (
                 <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
                   <Plus className="size-4" aria-hidden="true" /> Add {config.minimumFiles - files.length} more PDF{config.minimumFiles - files.length === 1 ? "" : "s"}
@@ -371,7 +375,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
 }) {
   if (tool === "compress-pdf") return (
     <div className="space-y-4">
-      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
+      <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} columns={2} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
       {options.compression === "target" && (
         <label className="block">
           <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Target size (MB)</span>
@@ -651,11 +655,11 @@ function SettingNote({ children }: { children: React.ReactNode }) {
   return <p className="rounded-xl border border-border bg-background/30 px-3 py-3 text-[11px] leading-5 text-muted-foreground">{children}</p>
 }
 
-function SegmentedControl({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+function SegmentedControl({ label, value, options, onChange, columns }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; columns?: number }) {
   return (
     <fieldset>
       <legend className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium ${value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{option.label}</button>)}
       </div>
     </fieldset>

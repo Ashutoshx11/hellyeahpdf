@@ -10,7 +10,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const empty: PdfMetadata = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" }
@@ -127,6 +127,7 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
               <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
         </section>

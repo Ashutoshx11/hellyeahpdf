@@ -13,12 +13,13 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   value: T
   options: { value: T; label: string; disabled?: boolean; title?: string }[]
   onChange: (value: T) => void
-  columns?: number
+  /** A number of columns, or "fit" to give each option the room its label needs, so no label wraps. */
+  columns?: number | "fit"
 }) {
   return (
     <fieldset>
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -30,6 +31,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             className={cn(
               "min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
               value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+              columns === "fit" && "whitespace-nowrap",
             )}
           >
             {option.label}

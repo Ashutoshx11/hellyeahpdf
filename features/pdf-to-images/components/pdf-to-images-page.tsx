@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Check, Download, FileText, ImageDown, LoaderCircle, ShieldCheck, Square, Trash2, Upload } from "lucide-react"
 
+import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
 import { renderPdfPages } from "@/lib/document-runtime/convert/pdf-pages"
@@ -12,7 +13,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { parsePageSelection } from "@/lib/document-runtime/page-ranges"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Format = "png" | "jpeg"
@@ -117,7 +118,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="images-source-heading">
           <h2 id="images-source-heading" className="text-sm font-medium">Your PDF</h2>
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
@@ -131,7 +132,9 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
               <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); changed() }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
             </div>
-          ) : (
+          ) : null}
+          {source && <div className="mt-4"><PdfPreview source={{ key: source.id, blob: source.file, title: source.file.name, expectedPageCount: source.pageCount }} paused={busy === "rendering"} /></div>}
+          {source ? null : (
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -146,6 +149,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
               <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
         </section>

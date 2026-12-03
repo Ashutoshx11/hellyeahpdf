@@ -16,7 +16,7 @@ export function ImageToolLayout({ route, children, aside }: { route: WorkspaceRo
   return (
     // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
     <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Images never leave this device">
-      <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="mt-8 grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>

@@ -67,6 +67,7 @@ export function ResizeImagePage({ route }: { route: WorkspaceRoute }) {
             label="Resize by"
             value={options.mode}
             options={[{ value: "percent", label: "Percentage" }, { value: "exact", label: "Width × height" }, { value: "longest", label: "Longest side" }]}
+            columns="fit"
             onChange={(mode) => setOptions({ mode })}
           />
           {options.mode === "percent" && (

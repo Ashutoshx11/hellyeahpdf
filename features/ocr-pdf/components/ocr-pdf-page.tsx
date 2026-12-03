@@ -13,7 +13,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
-import { ActionButton } from "@/components/ui/action-button"
+import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { ToolPage } from "@/components/workspace/page-layout"
 
 type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; words: number; recognised: number; skipped: number; note: string | null }
@@ -140,6 +140,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
               </span>
               <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a scanned PDF here"}</span>
               <span className="mt-2 text-sm text-muted-foreground">or choose one from this device</span>
+              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
           <p className="mt-4 text-[11px] leading-5 text-muted-foreground">The pages stay exactly as they are. The recognised words are laid invisibly over them, so you can search, select and copy the text.</p>
