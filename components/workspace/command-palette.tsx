@@ -1,14 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { PiArrowElbowDownLeft, PiClockCounterClockwise, PiGithubLogo, PiHouse, PiMagnifyingGlass, PiMoon, PiSidebarSimple, PiStar, PiArrowsOutSimple, PiFilePdf } from "react-icons/pi"
 import type { IconType } from "react-icons"
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { getWorkspaceRoute } from "@/lib/navigation/workspace-routes"
-import { BRAND, getStudio, searchTools, studios, studioTools, toolForRoute, tools, type IconName } from "@/lib/registry"
+import { BRAND, getStudio, searchTools, studioForPath, studios, studioTools, toolForRoute, tools, type IconName } from "@/lib/registry"
 import { historySnapshot, parseHistory, parseStarred, starredSnapshot, subscribeToLibrary } from "@/lib/workspace/library"
 import { cn } from "@/lib/utils"
 
@@ -44,6 +44,8 @@ function matches(query: string, ...texts: string[]) {
  */
 export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFocus, onOpenFile }: CommandPaletteProps) {
   const router = useRouter()
+  // The studio you're in: its tools win ties in search, and PDF-only actions stay out of other studios' lists.
+  const here = studioForPath(usePathname() ?? "")
   const { resolvedTheme, setTheme } = useTheme()
   const [query, setQuery] = React.useState("")
   const [activeIndex, setActiveIndex] = React.useState(0)
@@ -97,17 +99,18 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
         ...starred.slice(0, 5).map((path) => toolItem("Starred", path)),
         ...recentPaths.map((path) => toolItem("Recent", path)),
         ...studioItems,
-        ...actions,
+        // Only the PDF editor takes a picked file, so inside Image, Video or Audio Studio that action is found by search, not listed.
+        ...actions.filter((item) => item.id !== "action:open" || here === null || here === "pdf"),
       ].filter((item): item is Item => Boolean(item))
     }
-    const toolResults = searchTools(q, tools.filter((tool) => tool.status === "available")).slice(0, 12).map((tool) => toolItem("Tools", tool.route!))
+    const toolResults = searchTools(q, tools.filter((tool) => tool.status === "available"), here).slice(0, 12).map((tool) => toolItem("Tools", tool.route!))
     return [
       ...toolResults,
       ...studioItems.filter((item) => matches(q, item.label, getStudio(item.id.slice(7) as never)?.tagline ?? "")),
       ...pages.filter((item) => matches(q, item.label, item.detail ?? "")),
       ...actions.filter((item) => matches(q, item.label)),
     ].filter((item): item is Item => Boolean(item))
-  }, [query, starred, history, resolvedTheme, router, setTheme, close, onToggleSidebar, onToggleFocus, onOpenFile])
+  }, [query, starred, history, resolvedTheme, router, setTheme, close, onToggleSidebar, onToggleFocus, onOpenFile, here])
 
   const active = Math.min(activeIndex, Math.max(0, items.length - 1))
 

@@ -128,9 +128,10 @@ const normalize = (text: string) => text.toLowerCase().normalize("NFKD").replace
 
 /**
  * Ranks working tools for a search: name matches beat keyword matches beat description matches, and every
- * word typed has to match somewhere ("pdf jpg" finds PDF to Images through its keywords).
+ * word typed has to match somewhere ("pdf jpg" finds PDF to Images through its keywords). On a tie, tools from
+ * `prefer` (the studio you're in) come first, so "image" in Image Studio lists image tools before Images to PDF.
  */
-export function searchTools(query: string, pool: Tool[] = tools.filter(isAvailable)) {
+export function searchTools(query: string, pool: Tool[] = tools.filter(isAvailable), prefer?: StudioId | null) {
   const words = normalize(query).split(" ").filter(Boolean)
   if (!words.length) return []
   const scored = pool.flatMap((tool) => {
@@ -148,7 +149,8 @@ export function searchTools(query: string, pool: Tool[] = tools.filter(isAvailab
     if (name.startsWith(words.join(" "))) score += 5
     return [{ tool, score }]
   })
-  return scored.sort((a, b) => b.score - a.score).map((entry) => entry.tool)
+  const preferred = (tool: Tool) => Number(Boolean(prefer) && tool.studio === prefer)
+  return scored.sort((a, b) => b.score - a.score || preferred(b.tool) - preferred(a.tool)).map((entry) => entry.tool)
 }
 
 export type { Category, Studio, Tool }
