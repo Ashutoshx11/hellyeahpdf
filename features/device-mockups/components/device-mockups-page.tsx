@@ -164,7 +164,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
       </header>
 
       <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl" aria-labelledby="mockup-heading" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (shots.length < MAX_SHOTS) add(event.dataTransfer.files) }}>
+        <section className="placeholder-panel h-fit min-w-0 overflow-hidden rounded-3xl @4xl:sticky @4xl:top-6" aria-labelledby="mockup-heading" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (shots.length < MAX_SHOTS) add(event.dataTransfer.files) }}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div className="min-w-0">
               <h2 id="mockup-heading" className="text-sm font-medium">Your mockup</h2>

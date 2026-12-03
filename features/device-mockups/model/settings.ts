@@ -70,7 +70,7 @@ export const TILT_PRESETS: { id: string; label: string; tilt: Tilt }[] = [
   { id: "left", label: "Turn left", tilt: { x: 6, y: 24, z: 0 } },
   { id: "right", label: "Turn right", tilt: { x: 6, y: -24, z: 0 } },
   { id: "back", label: "Lean back", tilt: { x: 26, y: 0, z: 0 } },
-  { id: "float", label: "Float", tilt: { x: 38, y: 0, z: -28 } },
+  { id: "float", label: "Float", tilt: { x: 34, y: 0, z: -24 } },
 ]
 
 export const TILT_LIMITS = { x: [-40, 60], y: [-45, 45], z: [-45, 45] } as const
