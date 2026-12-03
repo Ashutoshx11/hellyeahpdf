@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Diamond, MoveLeft, MoveRight, Trash2, ZoomIn, ZoomOut } from "lucide-react"
+import { ChevronRight, Diamond, LocateFixed, MoveLeft, MoveRight, Trash2, ZoomIn, ZoomOut } from "lucide-react"
 
 import { SPEED_PRESETS } from "@/lib/media/model/video-edit"
 import { cn } from "@/lib/utils"
@@ -74,7 +74,7 @@ function Range({ name, value, min, max, step, format, onChange, disabled }: { na
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="space-y-2 border-t border-border px-3 py-3 first:border-t-0">
+    <fieldset className="min-w-0 space-y-2 border-t border-border px-3 py-3 first:border-t-0">
       <legend className="sr-only">{title}</legend>
       <p className="text-[11px] font-semibold" aria-hidden="true">{title}</p>
       {children}
@@ -159,11 +159,84 @@ const KEN_BURNS: { preset: KenBurns; label: string; icon: typeof ZoomIn }[] = [
   { preset: "pan-right", label: "Pan right", icon: MoveRight },
 ]
 
+const iconButton = "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-40 @4xl:size-7"
+const formatPx = (value: number) => String(Math.round(value * 10) / 10)
+/** 0 s, 1.5 s, 2.95 s: as few decimals as the time needs (keys are kept to the hundredth). */
+const formatSeconds = (value: number) => `${Math.round(value * 100) / 100}s`
+
+/**
+ * One keyframe: a single line (time, scale and x, y) that opens to edit its four values and easing, with buttons to
+ * move the playhead to it and to remove it.
+ */
+function KeyRow({ clip, index, locked, open, current, onToggle, onMoved, onJump, onRemove, edit }: {
+  clip: MediaClip
+  index: number
+  locked: boolean
+  open: boolean
+  current: boolean
+  onToggle: () => void
+  /** Keys stay in time order, so a new time can move this one; it stays open where it lands. */
+  onMoved: (index: number) => void
+  onJump: () => void
+  onRemove: () => void
+  edit: (change: (doc: VideoProject) => VideoProject, key?: string) => void
+}) {
+  const key = clip.motion[index]
+  const name = `Key ${index + 1}`
+  const panel = React.useId()
+  return (
+    <li className={cn("border-b border-border/60 last:border-b-0", current && "bg-primary/[0.06]")} data-keyframe-row={index} data-open={open || undefined} data-current={current || undefined}>
+      <div className="flex items-center gap-0.5 pr-0.5">
+        <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-[11px] outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @4xl:min-h-7"
+          aria-expanded={open} aria-controls={panel} aria-label={`${name}: ${key.time.toFixed(2)} s, ${Math.round(key.scale * 100)}%, x ${formatPx(key.x)}, y ${formatPx(key.y)}`} onClick={onToggle}>
+          <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
+          <Diamond className={cn("size-3 shrink-0", current ? "fill-current text-primary" : "text-muted-foreground")} aria-hidden="true" />
+          <span className="shrink-0 font-medium">{index + 1}</span>
+          <span className="flex min-w-0 gap-2 overflow-hidden text-[11px] whitespace-nowrap text-muted-foreground tabular-nums" aria-hidden="true">
+            <span className="text-foreground/80">{formatSeconds(key.time)}</span>
+            <span>{Math.round(key.scale * 100)}%</span>
+            <span className="truncate">{Math.round(key.x)}, {Math.round(key.y)}</span>
+          </span>
+        </button>
+        <button type="button" className={iconButton} aria-label={`Jump to key ${index + 1}`} title="Move the playhead to this key" onClick={onJump}>
+          <LocateFixed className="size-3.5" aria-hidden="true" />
+        </button>
+        <button type="button" className={iconButton} disabled={locked} aria-label={`Remove key ${index + 1}`} title="Remove this key" onClick={onRemove}>
+          <Trash2 className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+      {open && (
+        <div id={panel} className="space-y-1.5 px-2 pt-0.5 pb-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            <NumberInput name={`${name} time`} suffix="s" value={key.time} min={0} max={clip.duration} step={0.1} disabled={locked} onChange={(value) => {
+              edit((doc) => updateMotionKey(doc, clip.id, index, { time: value }), `${index}-time`)
+              onMoved(clip.motion.filter((other, at) => at !== index && other.time < value).length)
+            }} />
+            <NumberInput name={`${name} scale`} suffix="%" value={key.scale} scale={100} min={0.05} max={10} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { scale: value }), `${index}-scale`)} />
+            <NumberInput name={`${name} X`} suffix="px" value={key.x} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { x: value }), `${index}-x`)} />
+            <NumberInput name={`${name} Y`} suffix="px" value={key.y} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { y: value }), `${index}-y`)} />
+          </div>
+          {index > 0 && (
+            <label className="flex flex-col gap-1">
+              <span className={label}>Easing into it</span>
+              <select className={field} value={key.easing} disabled={locked} aria-label={`${name} easing`} onChange={(event) => edit((doc) => updateMotionKey(doc, clip.id, index, { easing: event.target.value as Easing }))}>
+                {EASINGS.map((easing) => <option key={easing} value={easing}>{EASING_NAMES[easing]}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
 /** A clip's keyframed move: Ken Burns presets that write keyframes, and the keyframes themselves to edit. */
 function MotionSettings({ editor, clip, locked, player }: { editor: VideoEditor; clip: MediaClip; locked: boolean; player: PreviewPlayer | null }) {
   const edit = (change: (doc: VideoProject) => VideoProject, key?: string) => editor.commit(change, key ? `${clip.id}:motion-${key}` : undefined)
   const local = usePlayhead(player) - clip.start
   const atPlayhead = local >= 0 && local <= clip.duration
+  // One key open for editing at a time; the rest stay one line each.
+  const [open, setOpen] = React.useState<number | null>(null)
   const small = "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-[11px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 @4xl:h-8"
   return (
     <Group title="Motion">
@@ -175,35 +248,18 @@ function MotionSettings({ editor, clip, locked, player }: { editor: VideoEditor;
         ))}
       </div>
       {clip.motion.length > 0 && (
-        <ol className="space-y-2" aria-label="Keyframes">
+        <ol className="overflow-hidden rounded-lg border border-border/70 bg-background/30" aria-label="Keyframes">
           {clip.motion.map((key, index) => (
-            <li key={`${index}-${key.time}`} className="space-y-1.5 rounded-lg border border-border/70 bg-background/30 p-2" data-keyframe-row={index}>
-              <div className="flex items-center gap-1.5 text-[11px] font-medium">
-                <Diamond className="size-3 text-muted-foreground" aria-hidden="true" /> Key {index + 1}
-                <button type="button" className="ml-auto flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 @4xl:size-6" disabled={locked} aria-label={`Remove key ${index + 1}`} onClick={() => edit((doc) => removeMotionKey(doc, clip.id, index))}>
-                  <Trash2 className="size-3" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <NumberInput name={`Key ${index + 1} time`} suffix="s" value={key.time} min={0} max={clip.duration} step={0.1} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { time: value }), `${index}-time`)} />
-                <NumberInput name={`Key ${index + 1} scale`} suffix="%" value={key.scale} scale={100} min={0.05} max={10} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { scale: value }), `${index}-scale`)} />
-                <NumberInput name={`Key ${index + 1} X`} suffix="px" value={key.x} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { x: value }), `${index}-x`)} />
-                <NumberInput name={`Key ${index + 1} Y`} suffix="px" value={key.y} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { y: value }), `${index}-y`)} />
-              </div>
-              {index > 0 && (
-                <label className="flex flex-col gap-1">
-                  <span className={label}>Easing into it</span>
-                  <select className={field} value={key.easing} disabled={locked} aria-label={`Key ${index + 1} easing`} onChange={(event) => edit((doc) => updateMotionKey(doc, clip.id, index, { easing: event.target.value as Easing }))}>
-                    {EASINGS.map((easing) => <option key={easing} value={easing}>{EASING_NAMES[easing]}</option>)}
-                  </select>
-                </label>
-              )}
-            </li>
+            <KeyRow key={index} clip={clip} index={index} locked={locked} open={open === index} current={atPlayhead && Math.abs(local - key.time) < 0.02}
+              onToggle={() => setOpen(open === index ? null : index)} onMoved={setOpen}
+              onJump={() => { player?.pause(); player?.seek(clip.start + key.time) }}
+              onRemove={() => { setOpen(null); edit((doc) => removeMotionKey(doc, clip.id, index)) }}
+              edit={edit} />
           ))}
         </ol>
       )}
       <div className="grid grid-cols-2 gap-1.5">
-        <button type="button" className={small} disabled={locked || !atPlayhead} onClick={() => edit((doc) => addMotionKey(doc, clip.id, local))} title={atPlayhead ? "Add a keyframe at the playhead" : "Move the playhead over this clip to add a keyframe"}>
+        <button type="button" className={small} disabled={locked || !atPlayhead} onClick={() => { edit((doc) => addMotionKey(doc, clip.id, local)); setOpen(clip.motion.filter((key) => key.time < local - 1e-3).length) }} title={atPlayhead ? "Add a keyframe at the playhead" : "Move the playhead over this clip to add a keyframe"}>
           <Diamond className="size-3.5" aria-hidden="true" /> Key at playhead
         </button>
         <button type="button" className={small} disabled={locked || !clip.motion.length} onClick={() => edit((doc) => setMotion(doc, clip.id, []))}>Clear motion</button>

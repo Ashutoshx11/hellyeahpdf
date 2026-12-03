@@ -210,7 +210,34 @@ test("Ken Burns: a pan-left preset writes keyframes that move the picture across
   const keys = settings.getByRole("list", { name: "Keyframes" }).locator("li")
   await expect(keys).toHaveCount(2)
   await expect(page.locator("[data-clip-id] [data-keyframe]")).toHaveCount(2)
+  // Each key is one line (time, scale, x and y) until opened; one opens at a time.
+  await expect(settings.getByRole("list", { name: "Keyframes" }).getByRole("spinbutton")).toHaveCount(0)
+  const key1 = settings.getByRole("button", { name: /^Key 1: 0\.00 s, 120%/ })
+  await expect(key1).toHaveAttribute("aria-expanded", "false")
+  for (const row of await keys.all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(46)
+  await key1.click()
+  await expect(key1).toHaveAttribute("aria-expanded", "true")
   await expect(settings.getByRole("spinbutton", { name: "Key 1 scale" })).toHaveValue("120")
+  await page.screenshot({ path: "/tmp/claude-1000/gaps2/video-keyframes.png" })
+  await settings.getByRole("button", { name: /^Key 2:/ }).click()
+  await expect(settings.getByRole("spinbutton", { name: "Key 1 scale" })).toHaveCount(0)
+  await expect(settings.getByRole("spinbutton", { name: "Key 2 X" })).toBeVisible()
+
+  // Jump to a key moves the playhead to it; that key is marked as the current one.
+  await settings.getByRole("button", { name: "Jump to key 2" }).click()
+  await expect.poll(async () => Number(await page.getByTestId("playhead").getAttribute("data-time"))).toBeGreaterThan(2.5)
+  await expect(keys.nth(1)).toHaveAttribute("data-current", "true")
+  await settings.getByRole("button", { name: "Jump to key 1" }).click()
+  await expect.poll(async () => Number(await page.getByTestId("playhead").getAttribute("data-time"))).toBe(0)
+
+  // A key added at the playhead opens for editing; its delete button removes it.
+  await seek(page, 1.5)
+  await settings.getByRole("button", { name: "Key at playhead" }).click()
+  await expect(keys).toHaveCount(3)
+  await expect(settings.getByRole("button", { name: /^Key 2: 1\.50 s/ })).toHaveAttribute("aria-expanded", "true")
+  await settings.getByRole("button", { name: "Remove key 2" }).click()
+  await expect(keys).toHaveCount(2)
+  await settings.getByRole("button", { name: /^Key 2:/ }).click()
 
   // Pan left: the picture slides right, so a point left of the middle shows the right-hand (green) quadrant at the
   // start and the left-hand (red) one by the end.
