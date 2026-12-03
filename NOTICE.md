@@ -62,3 +62,12 @@ compatible with this project's AGPL-3.0.
 - The workflow engine's rules (only nodes that lead to a download run, in dependency order; a node given several PDFs
   applies to each; an encrypted PDF can only be downloaded) and the node set follow BentoPDF's workflow builder
   (AGPL-3.0, `src/js/workflow/`). The files that adapt it say so in a header comment.
+
+## Screen Recorder
+
+The Screen Recorder's zoom maths (the depth presets, the cubic-bezier and spring easings, log-space scale
+interpolation, chained zooms that pan instead of zooming out) and the idea behind its suggested zooms are ported
+from [OpenScreen](https://github.com/siddharthvaddem/openscreen) (MIT, © 2025 Siddharth Vaddem and 2025-2026
+OpenScreen contributors). Its editor's look (solid timeline lanes, the violet playhead) inspired this one.
+The files that adapt OpenScreen code say so in a header comment. None of OpenScreen's bundled ffmpeg or demuxer
+builds, wallpapers or other assets are used: the wallpapers here are CSS gradients made for this project.
