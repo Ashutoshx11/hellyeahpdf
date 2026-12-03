@@ -127,12 +127,16 @@ export function relayout(doc: ScreenProject, next: Clip[]): ScreenProject {
   const ranges = <T extends Range>(list: T[]) => list.flatMap((item) => { const moved = range(item); return moved ? [moved] : [] }).sort((a, b) => a.start - b.start)
   const total = totalSpan(next)
   const firstTake = next.find((clip): clip is TakeClip => clip.kind === "take")
+  const moved = <T extends { start: number; end: number }>(item: T): T[] => {
+    const at = map(item.start)
+    return at ? [{ ...item, start: at.time, end: at.time + (item.end - item.start) }] : []
+  }
+  const translation = doc.transcript?.translation
   const transcript = doc.transcript && {
     ...doc.transcript,
-    words: doc.transcript.words.flatMap((word) => {
-      const at = map(word.start)
-      return at ? [{ ...word, start: at.time, end: at.time + (word.end - word.start) }] : []
-    }),
+    words: doc.transcript.words.flatMap(moved),
+    // A translation's cues are in source time too (model/captions-style.ts), so they move with their take.
+    ...(translation ? { translation: { ...translation, cues: translation.cues.flatMap(moved) } } : {}),
   }
   return {
     ...doc,

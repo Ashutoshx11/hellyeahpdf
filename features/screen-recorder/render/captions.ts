@@ -94,7 +94,7 @@ export function layoutCaptionBlock(group: CaptionGroup, look: CaptionLook, time:
 const groupsOf = new WeakMap<object, CaptionGroup[]>()
 
 /** The group on screen at source time `time`, if any. */
-export function groupAt(doc: Pick<ScreenProject, "trim" | "cuts" | "transcript">, time: number): CaptionGroup | null {
+export function groupAt(doc: Pick<ScreenProject, "trim" | "cuts" | "clips" | "transcript">, time: number): CaptionGroup | null {
   let groups = groupsOf.get(doc)
   if (!groups) groupsOf.set(doc, (groups = captionGroups(doc)))
   let found: CaptionGroup | null = null

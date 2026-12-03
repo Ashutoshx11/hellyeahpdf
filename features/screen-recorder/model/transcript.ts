@@ -34,7 +34,7 @@ export function wordsFromPhrases(phrases: Phrase[], offset = 0): Word[] {
 const round = (value: number) => Math.round(value * 1000) / 1000
 
 /** A word counts as cut when its middle is left out of the video. */
-export const wordIsCut = (doc: Pick<ScreenProject, "trim" | "cuts">, word: Word) => isCut(doc, (word.start + word.end) / 2)
+export const wordIsCut = (doc: Pick<ScreenProject, "trim" | "cuts" | "clips">, word: Word) => isCut(doc, (word.start + word.end) / 2)
 
 /**
  * Deletes the words from `first` to `last` (indexes): a cut over them. When every one of them is already cut, they
@@ -52,7 +52,7 @@ export function toggleWords(doc: Pick<ScreenProject, "trim" | "cuts">, words: Wo
 }
 
 /** Caption cues (source seconds) from the words still in the video, a phrase at a time and at most `maxWords` per cue. */
-export function captionCues(doc: Pick<ScreenProject, "trim" | "cuts" | "transcript">, maxWords = 8): CaptionCue[] {
+export function captionCues(doc: Pick<ScreenProject, "trim" | "cuts" | "clips" | "transcript">, maxWords = 8): CaptionCue[] {
   const words = doc.transcript?.words ?? []
   const cues: CaptionCue[] = []
   let group: Word[] = []

@@ -207,3 +207,26 @@ test("a version 2 project with clips, music and split screen round-trips, and ve
   const v1 = JSON.stringify({ format: "hellyeah-screen-recorder", version: 1, project: oneTake() })
   assert.deepEqual(parseProject(v1).zooms, oneTake().zooms)
 })
+
+test("speed ramps work inside a take but never cross into the next one", () => {
+  // A (0–10, untrimmed) runs straight into B (10–16): a ramped 2× stretch at the end of A, right up to the join, and one inside B.
+  const two = insertClips(withTake(createProject(), { screen: file("a", 10), camera: null, mic: null }), [makeTake({ screen: file("b", 6), camera: null, mic: null }, "B")])
+  const doc = { ...two, speeds: [{ id: "end-of-a", start: 8, end: 10, speed: 2, ramp: 1 }, { id: "b", start: 12, end: 14, speed: 2, ramp: 1 }] }
+  const segs = segments(doc)
+  for (const segment of segs) assert.ok(segment.sourceEnd <= 10 + 1e-6 || segment.sourceStart >= 10 - 1e-6, `segment ${segment.sourceStart}–${segment.sourceEnd} crosses the join`)
+  const ramps = segs.filter((segment) => segment.toSpeed !== undefined)
+  // Into A's 2× stretch, then into and out of B's; none across the join at 10 (B starts at 1×, A ends at 2×).
+  assert.deepEqual(ramps.map((segment) => [segment.sourceStart, segment.sourceEnd]), [[7.5, 8.5], [11.5, 12.5], [13.5, 14.5]])
+  // The mapping stays monotonic and round-trips through the ramps.
+  for (const time of [10.2, 11.8, 12.6, 13.9, 15]) close(programToSource(segs, sourceToProgram(segs, time)), time, 1e-6, `at ${time}`)
+})
+
+test("a translation's cues move with their take when takes are reordered", () => {
+  const base = insertClips(oneTake(), [makeTake({ screen: file("b", 6), camera: null, mic: null }, "B")])
+  const doc: ScreenProject = {
+    ...base,
+    transcript: { ...base.transcript!, translation: { language: "de", model: "x", show: true, cues: [{ start: 2.5, end: 3, text: "hallo" }, { start: 11, end: 12, text: "zwei" }] } },
+  }
+  const moved = moveClip(doc, clipsOf(doc)[1].id, 0)
+  assert.deepEqual(moved.transcript?.translation?.cues.map((cue) => [cue.start, cue.end, cue.text]), [[8.5, 9, "hallo"], [1, 2, "zwei"]])
+})
