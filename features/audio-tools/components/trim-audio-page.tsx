@@ -183,13 +183,13 @@ function ClipsPanel({ clips, options }: { clips: AudioClips; options: MergeOptio
                   <button type="button" aria-pressed={isSelected} aria-label={`Edit ${clip.file.name}`} onClick={() => clips.select(clip.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-xs font-medium text-muted-foreground tabular-nums">{list.length > 1 ? index + 1 : <Music className="size-4" aria-hidden="true" />}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{clip.file.name}</span>
+                      <span className="block truncate text-sm font-medium" title={clip.file.name}>{clip.file.name}</span>
                       {clip.status === "reading" ? (
                         <span className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground"><LoaderCircle className="size-3 shrink-0 animate-spin" aria-hidden="true" /> Reading <ProgressBar value={clip.progress} label={`Reading ${clip.file.name}`} className="max-w-32" /></span>
                       ) : clip.status === "failed" ? (
                         <span className="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-destructive" role="status"><CircleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" /> {clip.error}</span>
                       ) : (
-                        <span className="mt-0.5 block truncate text-[11px] leading-4 text-muted-foreground">{span && `${formatTime(span.start, { tenths: true })}–${formatTime(span.end, { tenths: true })} · `}{describeAudio(clip.file, clip.probe)}</span>
+                        <span className="mt-0.5 block text-[11px] leading-4 break-words text-muted-foreground" data-testid="clip-details">{span && `${formatTime(span.start, { tenths: true })}–${formatTime(span.end, { tenths: true })} · `}{describeAudio(clip.file, clip.probe)}</span>
                       )}
                     </span>
                   </button>

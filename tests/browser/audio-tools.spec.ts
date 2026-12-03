@@ -296,6 +296,21 @@ test("merge: clips at different rates joined in the chosen order, with a crossfa
   expect(merged.duration).toBeLessThan(3.1)
 })
 
+test("on a phone the clip details wrap instead of being cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, "/tools/trim-audio")
+  await add(page, [
+    wavFile("a-recording-with-a-long-name.wav", [{ seconds: 2, amplitude: 0.2, hz: 300 }], { rate: 44_100, channels: 1 }),
+    wavFile("second.wav", [{ seconds: 1, amplitude: 0.2, hz: 300 }], { rate: 48_000, channels: 2 }),
+  ])
+  const details = clipRow(page, "a-recording-with-a-long-name.wav").getByTestId("clip-details")
+  await expect(details).toContainText("44.1 kHz")
+  const box = await details.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth, overflow: getComputedStyle(element).textOverflow }))
+  expect(box.overflow).not.toBe("ellipsis")
+  expect(box.scroll).toBeLessThanOrEqual(box.client)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test("trim export can be cancelled, which frees the engine and the audio worker", async ({ page }) => {
   test.setTimeout(120_000)
   await open(page, "/tools/trim-audio")
