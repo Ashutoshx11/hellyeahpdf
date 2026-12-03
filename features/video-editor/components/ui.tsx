@@ -34,13 +34,13 @@ export function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
-/** A group of settings under a 13 px title. */
+/** A group of settings under a 13 px title. The heading names it for screen readers' heading navigation; the section
+ * isn't labelled itself, so "Text" or "Speed" find the field, not the group. */
 export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  const id = React.useId()
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-3 border-t border-border/70 px-4 py-4 first:border-t-0">
+    <section className="min-w-0 space-y-3 border-t border-border/70 px-4 py-4 first:border-t-0">
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <h3 id={id} className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
+        <h3 className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
         {action}
       </div>
       {children}
