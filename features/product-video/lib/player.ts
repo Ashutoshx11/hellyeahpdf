@@ -19,6 +19,9 @@ export async function fittedMusic(library: MediaLibrary, music: Music | null, le
   return { sampleRate: song.sampleRate, channels: renderMusic(song.channels, song.sampleRate, length, music) }
 }
 
+/** Seconds into the project for the idle poster frame; by then the first scene's text has animated in. */
+const POSTER_TIME = 2.5
+
 export class MotionPlayer {
   private frame = 0
   private startedAt = 0
@@ -31,6 +34,9 @@ export class MotionPlayer {
   time = 0
   playing = false
   doc: Doc
+  /** Until the user plays or seeks, the idle preview shows a poster frame (the opening title fully in) instead of
+   * the empty first frame, the way a video player shows a poster. Playback still starts at 0:00. */
+  private touched = false
 
   constructor(private canvas: HTMLCanvasElement, private library: MediaLibrary, doc: Doc) {
     this.doc = doc
@@ -63,7 +69,8 @@ export class MotionPlayer {
     const size = { width: this.canvas.width, height: this.canvas.height }
     const source = this.library.source(this.redraw)
     this.library.beginFrame()
-    const t = Math.min(this.time, Math.max(0, this.duration - 1 / 60))
+    const time = !this.touched && !this.playing && this.time === 0 ? Math.min(POSTER_TIME, this.duration / 2) : this.time
+    const t = Math.min(time, Math.max(0, this.duration - 1 / 60))
     if (this.doc.kind === "launch") renderLaunchFrame(ctx, size, this.doc, source, t)
     else {
       ctx.clearRect(0, 0, size.width, size.height)
@@ -107,6 +114,7 @@ export class MotionPlayer {
 
   play() {
     if (this.playing) return
+    this.touched = true
     if (this.time >= this.duration - 0.05) this.time = 0
     this.playing = true
     this.library.playing = true
@@ -144,6 +152,7 @@ export class MotionPlayer {
   }
 
   seek(time: number) {
+    this.touched = true
     this.time = Math.min(Math.max(0, time), this.duration)
     if (this.playing) {
       this.startTime = this.time
