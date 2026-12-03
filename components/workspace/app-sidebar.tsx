@@ -176,7 +176,7 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
                         onClick={() => toggleGroup(group.category.id)}
                         aria-expanded={group.expanded}
                         aria-controls={`${group.category.id}-tools`}
-                        className={`${sectionHeaderClassName} ${group.expanded ? "bg-sidebar-accent/50 text-foreground" : ""}`}
+                        className={`${sectionHeaderClassName} ${group.expanded ? "text-foreground" : ""}`}
                       >
                         <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground group-hover/section:text-foreground">
                           <RegistryIcon name={group.category.icon} className="size-4" />
