@@ -1,0 +1,110 @@
+/*
+ * The Video Editor's look, after the Screen Recorder's: one hue per timeline lane kind from the app's --timeline-*
+ * tokens (and one local hue at the same lightness), and a calm slider.
+ */
+
+.root {
+  /* One hue per lane kind: zoom sky, video mint (images too), titles violet, sound teal. */
+  --ve-zoom: var(--timeline-sky);
+  --ve-video: var(--timeline-mint);
+  --ve-title: var(--timeline-violet);
+  --ve-audio: oklch(0.8 0.075 200);
+  --ve-accent: oklch(0.6 0.13 166);
+}
+
+:global(.dark) .root {
+  --ve-audio: oklch(0.74 0.07 200);
+  --ve-accent: oklch(0.72 0.12 166);
+}
+
+/* ------------------------------------------------------------------ slider */
+
+.slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ve-accent) var(--fill), color-mix(in oklab, var(--foreground) 14%, transparent) var(--fill));
+}
+.slider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.slider::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ve-accent);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slider:focus-visible {
+  outline: none;
+}
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ve-accent) 45%, transparent);
+}
+.slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ve-accent) 45%, transparent);
+}
+
+/* ------------------------------------------------------------------ stage */
+
+.stage {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
+    color-mix(in oklab, var(--muted) 35%, var(--background));
+}
+
+/* ------------------------------------------------------------------ timeline */
+
+/* A lane's hue: the dot by its name, a faint tint on its band, and its clips. */
+.zoomLane { --c: var(--ve-zoom); }
+.videoLane { --c: var(--ve-video); }
+.audioLane { --c: var(--ve-audio); }
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.band > span:first-child {
+  background: color-mix(in oklab, var(--c) 9%, var(--timeline-lane));
+}
+
+/* What an empty lane is for, with its shortcut. Stays at the left of the visible part of the lane. */
+.hint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -23,6 +23,7 @@ import { Inspector } from "./inspector"
 import { MediaBin } from "./media-bin"
 import { Preview } from "./preview"
 import { Timeline, type TimelineActions } from "./timeline"
+import styles from "./video-editor.module.css"
 
 const PROJECT_ACCEPT = `${PROJECT_EXTENSION},application/zip`
 
@@ -241,7 +242,7 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
 
   return (
     <div
-      className="@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden"
+      className={cn(styles.root, "@container flex h-full min-h-0 flex-col overflow-y-auto @4xl:overflow-hidden")}
       onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
       onDrop={(event) => {
         const files = [...event.dataTransfer.files]
