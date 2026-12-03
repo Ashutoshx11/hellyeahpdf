@@ -39,7 +39,7 @@ for (const theme of ["light", "dark"] as const) {
     await serveMediabunny(context)
     await context.addInitScript((value) => localStorage.setItem("theme", value), theme)
 
-    for (const path of ["/dashboard", "/pdf", "/video", "/tools/workflow-builder", "/product", "/tools/screen-recorder", "/tools/device-mockups"]) {
+    for (const path of ["/dashboard", "/pdf", "/video", "/tools/workflow-builder", "/product", "/tools/screen-recorder", "/tools/device-mockups", "/design"]) {
       await page.goto(path)
       await page.evaluate(() => document.fonts.ready)
       await expectReadable(page, path)
