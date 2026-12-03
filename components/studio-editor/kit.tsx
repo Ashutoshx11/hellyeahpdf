@@ -30,21 +30,24 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
   className?: string
   testId?: string
 }) {
+  // Stacked with both panels, a tablet shows them side by side under the canvas.
   const columns = left && right
-    ? "@4xl:grid-cols-[248px_minmax(0,1fr)_264px] @6xl:grid-cols-[272px_minmax(0,1fr)_288px] @7xl:grid-cols-[304px_minmax(0,1fr)_320px]"
+    ? "@2xl:grid-cols-2 @4xl:grid-cols-[248px_minmax(0,1fr)_264px] @6xl:grid-cols-[272px_minmax(0,1fr)_288px] @7xl:grid-cols-[304px_minmax(0,1fr)_320px]"
     : left
       ? "@4xl:grid-cols-[264px_minmax(0,1fr)] @6xl:grid-cols-[288px_minmax(0,1fr)] @7xl:grid-cols-[320px_minmax(0,1fr)]"
       : right
         ? "@4xl:grid-cols-[minmax(0,1fr)_280px] @6xl:grid-cols-[minmax(0,1fr)_304px] @7xl:grid-cols-[minmax(0,1fr)_320px]"
         : "@4xl:grid-cols-1"
   return (
-    <div className={cn("@container flex h-full min-h-0 flex-col bg-background", className)} data-testid={testId}>
-      <div className="flex min-h-0 flex-1 flex-col @4xl:overflow-hidden">
+    // Stacked, the frame scrolls as one page (canvas, then the panels at their full height); side by side, each
+    // panel scrolls on its own.
+    <div className={cn("@container flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto bg-background @4xl:overflow-hidden", className)} data-testid={testId}>
+      <div className="flex flex-col @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-hidden">
         {topBar}
         <div className={cn("grid min-h-0 grid-cols-1 @4xl:flex-1", columns)}>
           {left && <div className="order-2 min-h-0 border-t border-border @4xl:order-none @4xl:border-t-0 @4xl:border-r">{left}</div>}
-          <div className="order-1 flex min-h-0 min-w-0 flex-col @4xl:order-none">{children}</div>
-          {right && <div className="order-3 min-h-0 border-t border-border @4xl:order-none @4xl:border-t-0 @4xl:border-l">{right}</div>}
+          <div className={cn("order-1 flex min-h-0 min-w-0 flex-col @4xl:order-none", left && right && "@2xl:col-span-2 @4xl:col-span-1")}>{children}</div>
+          {right && <div className={cn("order-3 min-h-0 border-t border-border @4xl:order-none @4xl:border-t-0 @4xl:border-l", left && "@2xl:border-l")}>{right}</div>}
         </div>
         {below}
       </div>
@@ -53,7 +56,8 @@ export function EditorFrame({ topBar, left, right, children, below, className, t
 }
 
 /** The one-row top bar: title and start actions on the left, the main actions centred, then end actions. The shell's
- * corner buttons (theme, settings) float over the top-right, so the end group leaves room for them from `md` up. */
+ * corner buttons (theme, settings) float over the top-right once the sidebar docks (1100 px), so the end group leaves room
+ * for them from there; narrower, the shell pushes the page below them. */
 export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }: {
   icon?: IconType
   title: string
@@ -63,8 +67,9 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
   end?: React.ReactNode
 }) {
   return (
+    // Stacked: the title, start and end actions share the first row and the centre actions get a row of their own.
     <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2 @4xl:flex-nowrap @4xl:px-4">
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 @4xl:flex-none">
         {Icon && (
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.04] shadow-sm" aria-hidden="true">
             <Icon className="size-4" aria-hidden="true" />
@@ -74,10 +79,10 @@ export function EditorTopBar({ icon: Icon, title, subtitle, start, center, end }
           <h1 className="truncate text-[13px] leading-4 font-semibold tracking-tight">{title}</h1>
           {subtitle && <span className="truncate text-[11px] leading-4 text-muted-foreground">{subtitle}</span>}
         </div>
-        {start && <><span className="mx-1 hidden h-5 w-px shrink-0 bg-border @md:block" aria-hidden="true" /><div className="flex items-center gap-0.5">{start}</div></>}
+        {start && <><span className="mx-1 hidden h-5 w-px shrink-0 bg-border @md:block" aria-hidden="true" /><div className="flex shrink-0 items-center gap-0.5">{start}</div></>}
       </div>
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-1">{center}</div>
-      <div className="flex shrink-0 items-center gap-1 md:mr-[132px]">{end}</div>
+      <div className="order-last flex min-w-0 basis-full items-center justify-center gap-1 @4xl:order-none @4xl:flex-1 @4xl:basis-auto">{center}</div>
+      <div className="flex shrink-0 items-center gap-1 dock:mr-[132px]">{end}</div>
     </header>
   )
 }
@@ -131,6 +136,8 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, idBa
     document.getElementById(`${idBase}-tab-${next.value}`)?.focus()
   }
   const tabsMode = Boolean(panelId)
+  // With no tab selected (a mode switch showing none of its modes), the first one keeps the group reachable by Tab.
+  const focusable = tabs.some((tab) => tab.value === value) ? value : enabled[0]?.value
   return (
     <div role={tabsMode ? "tablist" : "radiogroup"} aria-label={label}
       className="grid gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1"
@@ -144,7 +151,7 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, idBa
             aria-selected={tabsMode ? selected : undefined}
             aria-checked={tabsMode ? undefined : selected}
             aria-controls={tabsMode ? panelId : undefined}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={tab.value === focusable ? 0 : -1}
             disabled={tab.disabled}
             onClick={() => onChange(tab.value)} onKeyDown={(event) => move(event, tab.value)}
             className={cn(
