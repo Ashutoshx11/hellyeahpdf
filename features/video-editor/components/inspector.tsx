@@ -1,16 +1,21 @@
 "use client"
 
 import * as React from "react"
+import { Diamond, MoveLeft, MoveRight, Trash2, ZoomIn, ZoomOut } from "lucide-react"
 
 import { SPEED_PRESETS } from "@/lib/media/model/video-edit"
 import { cn } from "@/lib/utils"
 
+import { EASINGS, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH } from "@/lib/media/model/motion"
+
 import {
-  adjacentBefore, FPS_CHOICES, MAX_FADE, maxTransition, SIZE_PRESETS, updateClip, updateProject,
-  type Clip, type ClipChange, type Track, type VideoProject,
+  addMotionKey, adjacentBefore, applyKenBurns, FPS_CHOICES, MAX_FADE, maxTransition, removeMotionKey, removeZoom, setMotion, SIZE_PRESETS, TRANSITION_KINDS,
+  updateClip, updateMotionKey, updateProject, updateZoom, zoomLimits,
+  type Clip, type ClipChange, type Easing, type KenBurns, type MediaClip, type Track, type VideoProject, type ZoomChange, type ZoomRegion,
 } from "../model/document"
 import type { VideoEditor } from "../hooks/use-video-editor"
-import { clipLabel } from "./timeline"
+import type { PreviewPlayer } from "../lib/preview-player"
+import { clipLabel, EASING_NAMES, TRANSITION_NAMES, usePlayhead, zoomLabel } from "./timeline"
 
 const field = "h-11 @4xl:h-8 w-full min-w-0 rounded-lg border border-border bg-background/50 px-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 const label = "text-[10px] font-medium tracking-[0.06em] text-muted-foreground uppercase"
@@ -77,11 +82,135 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-/** Settings of the selected clip, or of the project when nothing is selected. */
-export function Inspector({ editor, doc }: { editor: VideoEditor; doc: VideoProject }) {
+/** A row of choices as toggle buttons. */
+function Segmented<T extends string>({ name, value, options, onChange, disabled }: { name: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void; disabled?: boolean }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1">
+      <legend className={cn(label, "mb-1")}>{name}</legend>
+      <div className="grid grid-cols-4 gap-0.5 rounded-lg border border-border bg-background/50 p-0.5">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className="h-10 min-w-0 truncate rounded-md px-1 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm @4xl:h-7"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+const EASING_OPTIONS = EASINGS.map((easing) => ({ value: easing, label: EASING_NAMES[easing] }))
+
+/** Settings of the selected clip or zoom region, or of the project when nothing is selected. */
+export function Inspector({ editor, doc, player }: { editor: VideoEditor; doc: VideoProject; player: PreviewPlayer | null }) {
   const selected = editor.selected
+  if (editor.selectedZoom) return <ZoomSettings key={editor.selectedZoom.id} editor={editor} region={editor.selectedZoom} doc={doc} />
   if (!selected) return <ProjectSettings editor={editor} doc={doc} />
-  return <ClipSettings key={selected.clip.id} editor={editor} doc={doc} clip={selected.clip} track={selected.track} index={selected.index} />
+  return <ClipSettings key={selected.clip.id} editor={editor} doc={doc} clip={selected.clip} track={selected.track} index={selected.index} player={player} />
+}
+
+function ZoomSettings({ editor, doc, region }: { editor: VideoEditor; doc: VideoProject; region: ZoomRegion }) {
+  const set = (change: ZoomChange, key?: string) => editor.commit((current) => updateZoom(current, region.id, change), key ? `${region.id}:${key}` : undefined)
+  const limits = zoomLimits(doc, region.id)
+  const longest = limits ? limits.latestEnd - region.start : region.duration
+  return (
+    <div role="region" aria-label="Zoom settings" data-zoom-settings={region.id}>
+      <Group title="Zoom">
+        <p className="text-[11px] text-muted-foreground">{zoomLabel(region)} · {region.start.toFixed(2)}–{(region.start + region.duration).toFixed(2)} s</p>
+        <Range name="Depth" value={region.depth} min={MIN_ZOOM_DEPTH} max={MAX_ZOOM_DEPTH} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(value) => set({ depth: value }, "depth")} />
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput name="Start" suffix="s" value={region.start} min={0} max={48 * 3600} step={0.1} disabled onChange={() => undefined} />
+          <NumberInput name="Duration" suffix="s" value={region.duration} min={0.2} max={longest} step={0.1} onChange={(value) => set({ duration: value }, "duration")} />
+        </div>
+      </Group>
+      <Group title="Target">
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput name="Target X" suffix="%" value={region.focus.x} scale={100} min={0} max={1} onChange={(value) => set({ focus: { x: value } }, "focus-x")} />
+          <NumberInput name="Target Y" suffix="%" value={region.focus.y} scale={100} min={0} max={1} onChange={(value) => set({ focus: { y: value } }, "focus-y")} />
+        </div>
+        <p className="text-[10px] leading-4 text-muted-foreground">Click or drag on the preview to aim. Zooms that end within a second of the next one pan straight across to it.</p>
+      </Group>
+      <Group title="Motion">
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput name="Ease in" suffix="s" value={region.easeIn} min={0} max={Math.min(MAX_ZOOM_EASE, region.duration)} step={0.1} onChange={(value) => set({ easeIn: value }, "ease-in")} />
+          <NumberInput name="Ease out" suffix="s" value={region.easeOut} min={0} max={Math.min(MAX_ZOOM_EASE, region.duration)} step={0.1} onChange={(value) => set({ easeOut: value }, "ease-out")} />
+        </div>
+        <Segmented name="Easing" value={region.easing} options={EASING_OPTIONS} onChange={(value) => set({ easing: value })} />
+      </Group>
+      <Group title="Region">
+        <button type="button" className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border text-[11px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8" onClick={() => { editor.commit(removeZoom(doc, region.id)); editor.select(null) }}>
+          <Trash2 className="size-3.5" aria-hidden="true" /> Remove zoom
+        </button>
+      </Group>
+    </div>
+  )
+}
+
+const KEN_BURNS: { preset: KenBurns; label: string; icon: typeof ZoomIn }[] = [
+  { preset: "zoom-in", label: "Zoom in", icon: ZoomIn },
+  { preset: "zoom-out", label: "Zoom out", icon: ZoomOut },
+  { preset: "pan-left", label: "Pan left", icon: MoveLeft },
+  { preset: "pan-right", label: "Pan right", icon: MoveRight },
+]
+
+/** A clip's keyframed move: Ken Burns presets that write keyframes, and the keyframes themselves to edit. */
+function MotionSettings({ editor, clip, locked, player }: { editor: VideoEditor; clip: MediaClip; locked: boolean; player: PreviewPlayer | null }) {
+  const edit = (change: (doc: VideoProject) => VideoProject, key?: string) => editor.commit(change, key ? `${clip.id}:motion-${key}` : undefined)
+  const local = usePlayhead(player) - clip.start
+  const atPlayhead = local >= 0 && local <= clip.duration
+  const small = "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-[11px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 @4xl:h-8"
+  return (
+    <Group title="Motion">
+      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Ken Burns presets">
+        {KEN_BURNS.map(({ preset, label: name, icon: Icon }) => (
+          <button key={preset} type="button" className={small} disabled={locked} onClick={() => edit((doc) => applyKenBurns(doc, clip.id, preset))} title={`Slow ${name.toLowerCase()} over the whole clip (as keyframes)`}>
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" /> {name}
+          </button>
+        ))}
+      </div>
+      {clip.motion.length > 0 && (
+        <ol className="space-y-2" aria-label="Keyframes">
+          {clip.motion.map((key, index) => (
+            <li key={`${index}-${key.time}`} className="space-y-1.5 rounded-lg border border-border/70 bg-background/30 p-2" data-keyframe-row={index}>
+              <div className="flex items-center gap-1.5 text-[11px] font-medium">
+                <Diamond className="size-3 text-muted-foreground" aria-hidden="true" /> Key {index + 1}
+                <button type="button" className="ml-auto flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 @4xl:size-6" disabled={locked} aria-label={`Remove key ${index + 1}`} onClick={() => edit((doc) => removeMotionKey(doc, clip.id, index))}>
+                  <Trash2 className="size-3" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumberInput name={`Key ${index + 1} time`} suffix="s" value={key.time} min={0} max={clip.duration} step={0.1} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { time: value }), `${index}-time`)} />
+                <NumberInput name={`Key ${index + 1} scale`} suffix="%" value={key.scale} scale={100} min={0.05} max={10} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { scale: value }), `${index}-scale`)} />
+                <NumberInput name={`Key ${index + 1} X`} suffix="px" value={key.x} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { x: value }), `${index}-x`)} />
+                <NumberInput name={`Key ${index + 1} Y`} suffix="px" value={key.y} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { y: value }), `${index}-y`)} />
+              </div>
+              {index > 0 && (
+                <label className="flex flex-col gap-1">
+                  <span className={label}>Easing into it</span>
+                  <select className={field} value={key.easing} disabled={locked} aria-label={`Key ${index + 1} easing`} onChange={(event) => edit((doc) => updateMotionKey(doc, clip.id, index, { easing: event.target.value as Easing }))}>
+                    {EASINGS.map((easing) => <option key={easing} value={easing}>{EASING_NAMES[easing]}</option>)}
+                  </select>
+                </label>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="grid grid-cols-2 gap-1.5">
+        <button type="button" className={small} disabled={locked || !atPlayhead} onClick={() => edit((doc) => addMotionKey(doc, clip.id, local))} title={atPlayhead ? "Add a keyframe at the playhead" : "Move the playhead over this clip to add a keyframe"}>
+          <Diamond className="size-3.5" aria-hidden="true" /> Key at playhead
+        </button>
+        <button type="button" className={small} disabled={locked || !clip.motion.length} onClick={() => edit((doc) => setMotion(doc, clip.id, []))}>Clear motion</button>
+      </div>
+      <p className="text-[10px] leading-4 text-muted-foreground">Keyframes add to the position and multiply the scale. Times are from the clip’s start.</p>
+    </Group>
+  )
 }
 
 function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProject }) {
@@ -125,7 +254,7 @@ function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProje
   )
 }
 
-function ClipSettings({ editor, doc, clip, track, index }: { editor: VideoEditor; doc: VideoProject; clip: Clip; track: Track; index: number }) {
+function ClipSettings({ editor, doc, clip, track, index, player }: { editor: VideoEditor; doc: VideoProject; clip: Clip; track: Track; index: number; player: PreviewPlayer | null }) {
   const locked = track.locked
   const set = (change: ClipChange, key?: string) => editor.commit((current) => updateClip(current, clip.id, change), key ? `${clip.id}:${key}` : undefined)
   const before = adjacentBefore(track, index)
@@ -190,6 +319,8 @@ function ClipSettings({ editor, doc, clip, track, index }: { editor: VideoEditor
         </Group>
       )}
 
+      {(clip.kind === "video" || clip.kind === "image") && <MotionSettings editor={editor} clip={clip} locked={locked} player={player} />}
+
       {visual && clip.kind !== "text" && (
         <Group title="Crop">
           <div className="grid grid-cols-2 gap-2">
@@ -237,14 +368,13 @@ function ClipSettings({ editor, doc, clip, track, index }: { editor: VideoEditor
                 onChange={(event) => set({ transition: event.target.value === "none" ? null : { kind: event.target.value as "crossfade", duration: clip.transition?.duration ?? Math.min(1, maxTransition(before, clip)) } })}
               >
                 <option value="none">None (cut)</option>
-                <option value="crossfade">Crossfade</option>
-                <option value="dip">Dip to black</option>
+                {TRANSITION_KINDS.map((kind) => <option key={kind} value={kind}>{TRANSITION_NAMES[kind]}</option>)}
               </select>
             </label>
             {clip.transition && <NumberInput name="Transition length" suffix="s" value={clip.transition.duration} min={0.1} max={maxTransition(before, clip)} step={0.1} disabled={locked} onChange={(value) => set({ transition: { kind: clip.transition!.kind, duration: value } }, "transition")} />}
           </>
         ) : (
-          <p className="text-[10px] leading-4 text-muted-foreground">Put this clip right after another on the same track (snap it to the end) to add a crossfade or a dip to black.</p>
+          <p className="text-[10px] leading-4 text-muted-foreground">Put this clip right after another on the same track (snap it to the end) to add a crossfade, a dip to black or a zoom through.</p>
         )}
       </Group>
     </div>

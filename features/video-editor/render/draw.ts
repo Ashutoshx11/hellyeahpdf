@@ -29,7 +29,8 @@ export const textFont = (layer: Pick<TextLayer, "font" | "bold" | "size">, scale
 
 /**
  * Draws the plan. `scale` is canvas pixels per project pixel (the preview draws smaller; a half-size export draws at
- * 0.5). The canvas is cleared to the background first.
+ * 0.5). The canvas is cleared to the background first. Pictures are drawn through the plan's camera (zoom regions);
+ * titles and fills aren't.
  */
 export function drawFrame(context: Context2D, plan: FramePlan, sourceFor: SourceFor, scale: number) {
   context.setTransform(1, 0, 0, 1, 0, 0)
@@ -49,6 +50,8 @@ export function drawFrame(context: Context2D, plan: FramePlan, sourceFor: Source
     } else if (layer.type === "media") {
       const source = sourceFor(layer)
       if (!source) continue
+      const camera = plan.camera
+      context.setTransform(scale * camera.scale, 0, 0, scale * camera.scale, scale * camera.x, scale * camera.y)
       context.translate(layer.cx, layer.cy)
       if (layer.rotation) context.rotate((layer.rotation * Math.PI) / 180)
       const { x, y, width, height } = layer.source

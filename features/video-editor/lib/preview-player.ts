@@ -80,6 +80,15 @@ export class PreviewPlayer {
     if (!this.playing) this.requestRender(this.time)
   }
 
+  /** Whether the camera (zoom regions) shows; off while a region's target is placed on the whole frame. */
+  private camera = true
+
+  setCamera(on: boolean) {
+    if (on === this.camera) return
+    this.camera = on
+    if (!this.playing) this.requestRender(this.time)
+  }
+
   /** The canvas was resized: draw again. */
   refresh() {
     if (!this.playing) this.requestRender(this.time)
@@ -221,7 +230,7 @@ export class PreviewPlayer {
   }
 
   private async renderPaused(time: number) {
-    const plan = planFrame(this.doc, time)
+    const plan = planFrame(this.doc, time, { camera: this.camera })
     const waits: Promise<void>[] = []
     const visible = new Set<string>()
     for (const layer of plan.layers) {
@@ -338,7 +347,7 @@ export class PreviewPlayer {
   }
 
   private syncAndDraw(time: number) {
-    const plan = planFrame(this.doc, time)
+    const plan = planFrame(this.doc, time, { camera: this.camera })
     const gains = new Map<string, number>()
     for (const voice of voicesAt(this.doc, time)) gains.set(voice.clipId, (gains.get(voice.clipId) ?? 0) + voice.gain)
     const wanted = new Map<string, number>()

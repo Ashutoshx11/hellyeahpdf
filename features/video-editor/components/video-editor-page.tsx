@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Redo2, Save, Type, Undo2, X } from "lucide-react"
+import { Download, FilePlus2, FolderOpen, LoaderCircle, LockKeyhole, Redo2, Save, Type, Undo2, X, ZoomIn } from "lucide-react"
 
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -9,8 +9,9 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
 import {
-  addClip, createMediaClip, createProject, createTextClip, duplicateClip, findClip, projectDuration, removeAsset, removeClip, rippleDelete, splitAt, trackFor,
-  type Asset, type VideoProject,
+  addClip, addZoom, createMediaClip, createProject, createTextClip, duplicateClip, findClip, findZoom, projectDuration, removeAsset, removeClip, removeZoom,
+  rippleDelete, splitAt, trackFor, updateZoom, zoomEnd,
+  type Asset, type FocusPoint, type VideoProject,
 } from "../model/document"
 import { PROJECT_EXTENSION, fileStem } from "../model/project"
 import { stepFrames } from "../model/timeline-scale"
@@ -68,19 +69,41 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
     remove: (ripple: boolean) => {
       const { doc: current, selectedId } = latest.current
       if (!selectedId) return
-      const next = ripple ? rippleDelete(current, selectedId) : removeClip(current, selectedId)
+      const next = findZoom(current, selectedId) ? removeZoom(current, selectedId) : ripple ? rippleDelete(current, selectedId) : removeClip(current, selectedId)
       if (next === current) return
       commit(next)
       select(null)
     },
     duplicate: () => {
       const { doc: current, selectedId } = latest.current
+      const region = findZoom(current, selectedId)
+      if (region) {
+        const { id: _id, start: _start, ...settings } = region
+        const made = addZoom(current, zoomEnd(region), settings)
+        commit(made.doc)
+        select(made.id)
+        return
+      }
       const copy = selectedId ? duplicateClip(current, selectedId) : null
       if (!copy) return
       commit(copy.doc)
       select(copy.id)
     },
+    addZoom: (at?: number) => {
+      const made = addZoom(latest.current.doc, at ?? player?.time ?? 0)
+      commit(made.doc)
+      select(made.id)
+    },
   }), [commit, select, player])
+
+  /** Aims the selected zoom region; a drag on the preview is one undo step. */
+  const aimZoom = React.useCallback((focus: FocusPoint, phase: "move" | "end") => {
+    const { doc: current, selectedId } = latest.current
+    if (!selectedId || !findZoom(current, selectedId)) return
+    const next = updateZoom(current, selectedId, { focus })
+    if (phase === "move") editor.preview(next)
+    else commit(next)
+  }, [commit, editor])
 
   function addAsset(asset: Asset) {
     const clip = createMediaClip(asset, playhead())
@@ -193,6 +216,10 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
           event.preventDefault()
           actions.split()
           break
+        case "z":
+          event.preventDefault()
+          actions.addZoom()
+          break
         case "delete":
         case "backspace":
           if (!latest.current.selectedId) return
@@ -238,6 +265,7 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
 
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
         <button type="button" className={tool} onClick={addTitle}><Type className="size-3.5" aria-hidden="true" /> Title</button>
+        <button type="button" className={tool} onClick={() => actions.addZoom()} title="Add a zoom region at the playhead (Z)" aria-keyshortcuts="Z"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom</button>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <button type="button" className={tool} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
         <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
@@ -261,10 +289,10 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
           <MediaBin doc={doc} media={editor.media} importing={editor.importing} onImport={(files) => void importFiles(files)} onAdd={addAsset} onRemove={(asset) => { commit(removeAsset(doc, asset.id)); if (selectedClip && selectedClip.clip.kind !== "text" && selectedClip.clip.assetId === asset.id) select(null) }} />
         </aside>
         <div className="order-1 flex min-h-[220px] min-w-0 flex-col @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:min-h-0">
-          <Preview doc={doc} media={editor.media} onPlayer={onPlayer} />
+          <Preview doc={doc} media={editor.media} onPlayer={onPlayer} aiming={editor.selectedZoom} onAim={aimZoom} />
         </div>
         <aside className="order-4 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-3 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l" aria-label="Properties">
-          <Inspector editor={editor} doc={doc} />
+          <Inspector editor={editor} doc={doc} player={player} />
         </aside>
         <div className="order-2 min-w-0 @4xl:order-none @4xl:col-span-3 @4xl:row-start-2 @4xl:max-h-[42svh] @4xl:overflow-y-auto">
           <Timeline editor={editor} doc={doc} player={player} actions={actions} onNotice={(text) => setNotice({ text, error: true })} />

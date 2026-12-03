@@ -10,8 +10,15 @@
  *     opacity rising linearly from 0 to 1, and the sounds cross over the same way.
  *   - dip, duration d: black covers the track (and everything under it) rising to full over the last d/2 of the
  *     outgoing clip and falling back over the first d/2 of the incoming one; the sound dips with it.
+ *   - zoom, duration d: timed like a crossfade; the outgoing picture rushes in towards the frame's middle (up to
+ *     ZOOM_THROUGH_OUT×, speeding up) while the incoming one dissolves in over it, settling from ZOOM_THROUGH_IN× to 1×.
+ *
+ * Clips' keyframes (Ken Burns moves) add to their position and multiply their scale. Zoom regions move a camera over
+ * the pictures (media layers; titles and dips stay where they are): the plan carries the camera's transform, which the
+ * renderer applies to every picture.
  */
 
+import { cameraAt, cameraTransform, ease, motionAt, scaleLerp } from "../../../lib/media/model/motion.ts"
 import {
   adjacentBefore, clamp, clipEnd, EPSILON,
   type Clip, type Crop, type MediaClip, type TextClip, type Track, type Transition, type VideoProject,
@@ -59,7 +66,14 @@ export type FillLayer = { type: "fill"; color: string; opacity: number }
 
 export type Layer = MediaLayer | TextLayer | FillLayer
 
-export type FramePlan = { time: number; width: number; height: number; background: string; layers: Layer[] }
+/** A point p of the frame (project pixels) is drawn at p × scale + (x, y). */
+export type Camera = { scale: number; x: number; y: number }
+export const NO_CAMERA: Camera = { scale: 1, x: 0, y: 0 }
+
+export type FramePlan = { time: number; width: number; height: number; background: string; layers: Layer[]; camera: Camera }
+
+export const ZOOM_THROUGH_OUT = 2.6
+export const ZOOM_THROUGH_IN = 1.35
 
 /** One clip's state at a time on its track. */
 export type ActiveClip = {
@@ -73,7 +87,12 @@ export type ActiveClip = {
   dim: number
   /** Source seconds (unclamped; may be before 0 or past the end in a crossfade's run-on). */
   sourceTime: number
+  /** Scale about the frame's middle from a zoom transition; 1 otherwise. */
+  zoom: number
 }
+
+/** Transitions where both clips show at once around the cut. */
+const overlaps = (transition: Transition | null) => transition?.kind === "crossfade" || transition?.kind === "zoom"
 
 const transitionOf = (clip: Clip | undefined, before: Clip | null): Transition | null => (clip?.transition && before ? clip.transition : null)
 
@@ -95,8 +114,8 @@ export function clipSpan(track: Track, index: number) {
   const into = transitionOf(clip, adjacentBefore(track, index))
   const next = track.clips[index + 1]
   const out = next ? transitionOf(next, adjacentBefore(track, index + 1)) : null
-  const from = clip.start - (into?.kind === "crossfade" ? into.duration / 2 : 0)
-  const to = clipEnd(clip) + (out?.kind === "crossfade" ? out.duration / 2 : 0)
+  const from = clip.start - (overlaps(into) ? into!.duration / 2 : 0)
+  const to = clipEnd(clip) + (overlaps(out) ? out!.duration / 2 : 0)
   return { from, to, into, out }
 }
 
@@ -113,12 +132,18 @@ export function activeOnTrack(track: Track, t: number): ActiveClip[] {
     let visibility = fadeFactor(clip, t - start)
     let sound = visibility
     let dim = 0
+    let zoom = 1
     if (into) {
       const half = into.duration / 2
       if (into.kind === "crossfade") {
         const p = ramp(t, start - half, start + half)
         visibility *= p
         sound *= p
+      } else if (into.kind === "zoom") {
+        const p = ramp(t, start - half, start + half)
+        visibility *= ease("smooth", p)
+        sound *= p
+        zoom *= scaleLerp(ZOOM_THROUGH_IN, 1, ease("ease", p))
       } else if (t < start + half) {
         dim = Math.max(dim, 1 - ramp(t, start, start + half))
         sound *= ramp(t, start, start + half)
@@ -126,9 +151,11 @@ export function activeOnTrack(track: Track, t: number): ActiveClip[] {
     }
     if (out) {
       const half = out.duration / 2
-      if (out.kind === "crossfade") {
+      if (out.kind === "crossfade" || out.kind === "zoom") {
         // The picture stays: the next clip is drawn over it. The sound crosses over.
-        sound *= 1 - ramp(t, end - half, end + half)
+        const p = ramp(t, end - half, end + half)
+        sound *= 1 - p
+        if (out.kind === "zoom") zoom *= scaleLerp(1, ZOOM_THROUGH_OUT, p * p)
       } else if (t >= end - half) {
         dim = Math.max(dim, ramp(t, end - half, end))
         sound *= 1 - ramp(t, end - half, end)
@@ -143,6 +170,7 @@ export function activeOnTrack(track: Track, t: number): ActiveClip[] {
       gain: track.muted ? 0 : sound * volume,
       dim,
       sourceTime: media ? (clip as MediaClip).offset + (t - start) * (clip as MediaClip).speed : 0,
+      zoom,
     })
   }
   return found
@@ -166,8 +194,27 @@ export function placePicture(frame: { width: number; height: number }, source: R
   }
 }
 
-/** The compositing plan at time t: background, then video tracks from the bottom up. */
-export function planFrame(doc: VideoProject, t: number): FramePlan {
+/** Scales a layer's centre and size about the frame's middle (a zoom transition). */
+function zoomAbout(frame: { width: number; height: number }, place: { cx: number; cy: number; width: number; height: number }, zoom: number) {
+  if (zoom === 1) return place
+  return {
+    cx: frame.width / 2 + (place.cx - frame.width / 2) * zoom,
+    cy: frame.height / 2 + (place.cy - frame.height / 2) * zoom,
+    width: place.width * zoom,
+    height: place.height * zoom,
+  }
+}
+
+/** The camera's transform at time t from the project's zoom regions. */
+export function cameraOf(doc: VideoProject, t: number): Camera {
+  return doc.zooms.length ? cameraTransform(cameraAt(doc.zooms, t), doc.width, doc.height) : NO_CAMERA
+}
+
+/**
+ * The compositing plan at time t: background, then video tracks from the bottom up. `camera: false` leaves the zoom
+ * regions out (the preview shows the whole frame while a region's target is being placed).
+ */
+export function planFrame(doc: VideoProject, t: number, options: { camera?: boolean } = {}): FramePlan {
   const layers: Layer[] = []
   const videoTracks = doc.tracks.filter((track) => track.kind === "video")
   for (let index = videoTracks.length - 1; index >= 0; index--) {
@@ -180,9 +227,11 @@ export function planFrame(doc: VideoProject, t: number): FramePlan {
       const opacity = active.visibility * clip.transform.opacity
       if (clip.kind === "text") {
         if (opacity <= 0 || !clip.text.trim()) continue
+        const size = clip.size * clip.transform.scale
+        const at = zoomAbout(doc, { cx: doc.width / 2 + clip.transform.x, cy: doc.height / 2 + clip.transform.y, width: size, height: size }, active.zoom)
         layers.push({
-          type: "text", clipId: clip.id, text: clip.text, font: clip.font, bold: clip.bold, size: clip.size * clip.transform.scale, color: clip.color,
-          box: clip.box, boxOpacity: clip.boxOpacity, cx: doc.width / 2 + clip.transform.x, cy: doc.height / 2 + clip.transform.y, rotation: clip.transform.rotation, opacity,
+          type: "text", clipId: clip.id, text: clip.text, font: clip.font, bold: clip.bold, size: at.width, color: clip.color,
+          box: clip.box, boxOpacity: clip.boxOpacity, cx: at.cx, cy: at.cy, rotation: clip.transform.rotation, opacity,
         })
         continue
       }
@@ -190,7 +239,9 @@ export function planFrame(doc: VideoProject, t: number): FramePlan {
       const asset = doc.assets[clip.assetId]
       if (!asset || asset.width <= 0 || asset.height <= 0) continue
       const source = cropRect(asset.width, asset.height, clip.crop)
-      const place = placePicture(doc, source, clip.transform)
+      const move = clip.motion.length ? motionAt(clip.motion, t - clip.start) : null
+      const transform = move ? { ...clip.transform, x: clip.transform.x + move.x, y: clip.transform.y + move.y, scale: clip.transform.scale * move.scale } : clip.transform
+      const place = zoomAbout(doc, placePicture(doc, source, transform), active.zoom)
       layers.push({
         type: "media", clipId: clip.id, assetId: clip.assetId, kind: clip.kind,
         sourceTime: clip.kind === "video" ? clamp(active.sourceTime, 0, Math.max(0, asset.duration - 0.001)) : 0,
@@ -199,7 +250,7 @@ export function planFrame(doc: VideoProject, t: number): FramePlan {
     }
     if (dim > 0) layers.push({ type: "fill", color: "#000000", opacity: dim })
   }
-  return { time: t, width: doc.width, height: doc.height, background: doc.background, layers }
+  return { time: t, width: doc.width, height: doc.height, background: doc.background, layers, camera: options.camera === false ? NO_CAMERA : cameraOf(doc, t) }
 }
 
 /** A sound playing at time t. */

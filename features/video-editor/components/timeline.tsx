@@ -1,14 +1,15 @@
 "use client"
 
 import * as React from "react"
-import { Copy, Eye, EyeOff, Film, Lock, LockOpen, Music, Plus, Scissors, SquareSplitHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react"
+import { Copy, Eye, EyeOff, Film, Lock, LockOpen, Music, Plus, Scissors, SquareSplitHorizontal, Trash2, Volume2, VolumeX, X, ZoomIn } from "lucide-react"
 
 import { ClipHandle, ClipLabel, Lane, Playhead as PlayheadLine, Ruler as TimeRuler, SnapGuide, TIMELINE_GUTTER, TimelineClip, ZoomControl, useTimelineZoomGestures, type ClipTone } from "@/components/media-tools/timeline"
 import { cn } from "@/lib/utils"
 
 import {
-  addClip, addTrack, clipEnd, createMediaClip, findClip, moveClip, projectDuration, removeTrack, trackFor, trackTakes, trimEnd, trimStart, updateTrack,
-  type Clip, type Track, type VideoProject,
+  addClip, addTrack, clipEnd, createMediaClip, findClip, findZoom, moveClip, moveZoom, projectDuration, removeTrack, trackFor, trackTakes, trimEnd,
+  trimStart, trimZoomEnd, trimZoomStart, updateTrack, zoomEnd,
+  type Clip, type Track, type TransitionKind, type VideoProject, type ZoomRegion,
 } from "../model/document"
 import { SNAP_PX, snapMove, snapPoints, snapTime } from "../model/snapping"
 import { clampZoom, DEFAULT_ZOOM, pxToTime, timeToPx, zoomAround, zoomToFit, ZOOM_RANGE } from "../model/timeline-scale"
@@ -42,8 +43,16 @@ export function clipLabel(doc: VideoProject, clip: Clip) {
   return clip.kind === "text" ? clip.text.split("\n")[0] || "Title" : doc.assets[clip.assetId]?.name ?? "Missing file"
 }
 
+export const TRANSITION_NAMES: Record<TransitionKind, string> = { crossfade: "Crossfade", dip: "Dip to black", zoom: "Zoom through" }
+export const EASING_NAMES = { linear: "Linear", ease: "Ease", smooth: "Smooth", spring: "Spring" } as const
+
+/** A zoom region's name on the timeline and in labels. */
+export const zoomLabel = (zoom: ZoomRegion) => `${zoom.depth.toFixed(1).replace(/\.0$/, "")}× zoom`
+
 type Drag = {
   kind: "move" | "start" | "end"
+  /** What's dragged: a clip on a track, or a region on the Zoom lane. */
+  target: "clip" | "zoom"
   clipId: string
   pointerId: number
   startX: number
@@ -85,15 +94,62 @@ const ClipBlock = React.memo(function ClipBlock({ clip, label, zoom, selected, l
       {clip.transition && (
         <span
           className="absolute inset-y-0 left-0 w-3 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--timeline-ink)_28%,transparent),transparent)]"
-          title={`${clip.transition.kind === "dip" ? "Dip to black" : "Crossfade"}, ${clip.transition.duration} s`}
+          title={`${TRANSITION_NAMES[clip.transition.kind]}, ${clip.transition.duration} s`}
           aria-hidden="true"
         />
       )}
       <ClipLabel className={cn(clip.transition && "pl-3.5")}>{label}</ClipLabel>
+      {clip.kind !== "text" && clip.motion.filter((key) => key.time >= 0 && key.time <= clip.duration).map((key) => (
+        <span
+          key={key.time}
+          aria-hidden="true"
+          data-keyframe={key.time}
+          className="pointer-events-none absolute bottom-1 size-[7px] -translate-x-1/2 rotate-45 rounded-[1.5px] bg-[var(--timeline-ink)] opacity-50"
+          style={{ left: Math.min(width - 4, Math.max(4, timeToPx(key.time, zoom))) }}
+        />
+      ))}
       {!locked && width > 18 && (
         <>
           <ClipHandle edge="start" data-trim="start" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "start") }} />
           <ClipHandle edge="end" data-trim="end" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, clip, "end") }} />
+        </>
+      )}
+    </TimelineClip>
+  )
+})
+
+const ZoomBlock = React.memo(function ZoomBlock({ region, zoom, selected, onPointerDown }: {
+  region: ZoomRegion
+  zoom: number
+  selected: boolean
+  onPointerDown: (event: React.PointerEvent, region: ZoomRegion, kind: Drag["kind"]) => void
+}) {
+  const width = Math.max(4, timeToPx(region.duration, zoom))
+  const label = zoomLabel(region)
+  // The eases show as soft ramps at each end, so the hold reads at a glance.
+  const ramp = (seconds: number) => Math.min(width / 2, timeToPx(seconds, zoom))
+  return (
+    <TimelineClip
+      role="button"
+      tabIndex={0}
+      tone="coral"
+      left={timeToPx(region.start, zoom)}
+      width={width}
+      selected={selected}
+      aria-label={`${label} at ${Math.round(region.focus.x * 100)}% across, ${Math.round(region.focus.y * 100)}% down, ${region.start.toFixed(2)} to ${zoomEnd(region).toFixed(2)} seconds`}
+      data-zoom-id={region.id}
+      data-start={region.start.toFixed(3)}
+      data-duration={region.duration.toFixed(3)}
+      onPointerDown={(event) => onPointerDown(event, region, "move")}
+      className="flex items-center"
+    >
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeIn) }} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 bg-[linear-gradient(270deg,color-mix(in_oklab,var(--timeline-ink)_16%,transparent),transparent)]" style={{ width: ramp(region.easeOut) }} />
+      <ClipLabel className="flex items-center gap-1"><ZoomIn className="size-3 shrink-0" aria-hidden="true" />{label}</ClipLabel>
+      {width > 18 && (
+        <>
+          <ClipHandle edge="start" data-trim="start" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, region, "start") }} />
+          <ClipHandle edge="end" data-trim="end" onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event, region, "end") }} />
         </>
       )}
     </TimelineClip>
@@ -163,7 +219,22 @@ function TrackHeader({ track, canRemove, onChange, onRemove }: { track: Track; c
   )
 }
 
-export type TimelineActions = { split: () => void; remove: (ripple: boolean) => void; duplicate: () => void }
+function ZoomHeader({ onAdd }: { onAdd: () => void }) {
+  const button = "flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-6 @4xl:px-1.5"
+  return (
+    <div className="flex flex-col justify-center gap-0.5 px-2" style={{ height: "var(--lane)" }} data-track-header="Zoom">
+      <span className="flex min-w-0 items-center gap-1.5 px-1">
+        <ZoomIn className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 truncate text-[11px] font-medium">Zoom</span>
+      </span>
+      <span className="flex items-center">
+        <button type="button" className={button} onClick={onAdd} aria-label="Add a zoom region at the playhead" title="Add a zoom region at the playhead (Z)" aria-keyshortcuts="Z"><Plus className="size-3" aria-hidden="true" /> Add</button>
+      </span>
+    </div>
+  )
+}
+
+export type TimelineActions = { split: () => void; remove: (ripple: boolean) => void; duplicate: () => void; addZoom: (at?: number) => void }
 
 export function Timeline({ editor, doc, player, actions, onNotice }: {
   editor: VideoEditor
@@ -241,7 +312,17 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     const left = content.current?.getBoundingClientRect().left ?? 0
-    drag.current = { kind, clipId: clip.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, base: doc, grab: pxToTime(event.clientX - left, zoom) - clip.start, moved: false, last: null }
+    drag.current = { kind, target: "clip", clipId: clip.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, base: doc, grab: pxToTime(event.clientX - left, zoom) - clip.start, moved: false, last: null }
+  }, [doc, select, zoom])
+
+  const onZoomPointerDown = React.useCallback((event: React.PointerEvent, region: ZoomRegion, kind: Drag["kind"]) => {
+    if (event.button !== 0) return
+    select(region.id)
+    ;(event.target as HTMLElement).closest<HTMLElement>("[data-zoom-id]")?.focus({ preventScroll: true })
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    const left = content.current?.getBoundingClientRect().left ?? 0
+    drag.current = { kind, target: "zoom", clipId: region.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, base: doc, grab: pxToTime(event.clientX - left, zoom) - region.start, moved: false, last: null }
   }, [doc, select, zoom])
 
   React.useEffect(() => {
@@ -250,6 +331,28 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
       if (!current || event.pointerId !== current.pointerId) return
       if (!current.moved && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 3) return
       current.moved = true
+      if (current.target === "zoom") {
+        const region = findZoom(current.base, current.clipId)
+        if (!region) return
+        const time = timeAt(event.clientX)
+        const points = event.altKey ? [] : snapPoints(current.base, player?.time ?? null, [current.clipId])
+        const threshold = SNAP_PX / zoom
+        let next: VideoProject
+        let snapped: number | null
+        if (current.kind === "move") {
+          const moved = snapMove(time - current.grab, region.duration, points, threshold)
+          snapped = moved.snapped
+          next = moveZoom(current.base, current.clipId, moved.start)
+        } else {
+          const edge = snapTime(time, points, threshold)
+          snapped = edge.snapped
+          next = current.kind === "start" ? trimZoomStart(current.base, current.clipId, edge.time) : trimZoomEnd(current.base, current.clipId, edge.time)
+        }
+        current.last = next
+        setGuide(snapped)
+        preview(next)
+        return
+      }
       const found = findClip(current.base, current.clipId)
       if (!found) return
       const time = timeAt(event.clientX)
@@ -312,7 +415,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
   const visibleTo = pxToTime(view.left + view.width - GUTTER, zoom)
   const kinds = { video: doc.tracks.filter((track) => track.kind === "video").length, audio: doc.tracks.filter((track) => track.kind === "audio").length }
   const tool = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 @4xl:h-7 @4xl:min-w-7 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-  const selectedLocked = selectedId ? findClip(doc, selectedId)?.track.locked : true
+  const selectedLocked = selectedId ? (findZoom(doc, selectedId) ? false : findClip(doc, selectedId)?.track.locked) : true
 
   return (
     <section className={cn("flex min-w-0 flex-col border-t border-border bg-card/30", SIZES)} aria-label="Timeline">
@@ -340,6 +443,7 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
       <div className="flex min-w-0">
         <div className="w-[184px] shrink-0 border-r border-border/70 pb-2 @4xl:w-[150px]">
           <div className="border-b border-border/70" style={{ height: "var(--ruler)" }} />
+          <ZoomHeader onAdd={() => actions.addZoom()} />
           {doc.tracks.map((track) => (
             <TrackHeader
               key={track.id}
@@ -356,6 +460,24 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
         <div ref={scroller} className="relative min-w-0 flex-1 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden pb-2" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} data-testid="timeline-scroller" data-zoom={zoom}>
           <div ref={content} className="relative" style={{ width: contentWidth, marginLeft: GUTTER }}>
             <Ruler player={player} duration={duration} zoom={zoom} from={visibleFrom} to={visibleTo} onScrub={scrub} />
+            <Lane
+              style={{ height: "var(--lane)" }}
+              data-zoom-lane=""
+              role="group"
+              aria-label="Zoom lane"
+              title="Double-click to add a zoom region"
+              className="[&>span:first-child]:bg-[color-mix(in_oklab,var(--timeline-coral)_7%,var(--timeline-lane))]"
+              onPointerDown={(event) => {
+                if (event.target !== event.currentTarget || event.button !== 0) return
+                select(null)
+                player?.seek(timeAt(event.clientX))
+              }}
+              onDoubleClick={(event) => { if (event.target === event.currentTarget) actions.addZoom(timeAt(event.clientX)) }}
+            >
+              {doc.zooms.map((region) => (
+                <ZoomBlock key={region.id} region={region} zoom={zoom} selected={region.id === selectedId} onPointerDown={onZoomPointerDown} />
+              ))}
+            </Lane>
             {doc.tracks.map((track) => (
               <Lane
                 key={track.id}

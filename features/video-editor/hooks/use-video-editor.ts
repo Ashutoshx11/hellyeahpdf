@@ -6,7 +6,7 @@ import { canRedo, canUndo, createHistory, push, redo, undo, type History } from 
 import { MediaEngine } from "@/lib/media/engine"
 import { keepsFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
-import { createProject, findClip, type VideoProject } from "../model/document"
+import { createProject, findClip, findZoom, type VideoProject } from "../model/document"
 import { importFiles, videoThumbnail, type Imported } from "../lib/import"
 import { MediaStore } from "../lib/media-store"
 import { clearSaved, loadSaved, save } from "../lib/storage"
@@ -54,6 +54,8 @@ export function useVideoEditor() {
   const present = history?.present ?? null
   const doc = draft ?? present
   const selected = doc && selectedId ? findClip(doc, selectedId) : null
+  /** The selected zoom region (selection holds a clip or a zoom region). */
+  const selectedZoom = doc && !selected ? findZoom(doc, selectedId) : null
 
   const getEngine = React.useCallback(() => (engine.current ??= new MediaEngine()), [])
 
@@ -139,7 +141,8 @@ export function useVideoEditor() {
     doc,
     present,
     selected,
-    selectedId: selected ? selectedId : null,
+    selectedZoom,
+    selectedId: selected || selectedZoom ? selectedId : null,
     select: setSelectedId,
     commit,
     preview,
