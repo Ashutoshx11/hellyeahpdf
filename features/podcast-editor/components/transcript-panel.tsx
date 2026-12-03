@@ -69,7 +69,7 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
           : <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="model-status" data-ready="false"><CloudDownload className="size-3.5" aria-hidden="true" /> {formatMegabytes(cache.missingBytes || downloadBytes(model, speech.device))} to download the first time</p>)}
         <label className="block">
           <span className={labelClass}>Spoken language</span>
-          <select value={settings.language} disabled={busy} onChange={(event) => setSettings({ language: event.target.value })} className="mt-1.5 h-8 w-full rounded-lg border border-border bg-background/40 px-2 text-xs outline-none focus:border-primary dark:[color-scheme:dark]">
+          <select value={settings.language} disabled={busy} onChange={(event) => setSettings({ language: event.target.value })} className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background/40 px-2 text-xs outline-none focus:border-primary focus-visible:ring-1 focus-visible:ring-ring dark:[color-scheme:dark] @4xl:h-8">
             <option value="auto">Detect automatically</option>
             {LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -100,7 +100,7 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
             {transcript.cues.map((cue, index) => (
               <li key={`${cue.start}-${index}`}>
                 <button type="button" data-cue={index} data-start={cue.start} data-end={cue.end} onClick={() => editor.seek(cue.start + 1 / PROJECT_RATE)}
-                  className={cn("flex w-full gap-2 rounded-lg px-2 py-1 text-left text-[11px] leading-4 hover:bg-accent", index === current && "bg-primary/10")}>
+                  className={cn("flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px] leading-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @4xl:min-h-0", index === current && "bg-primary/10")}>
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">{formatTime(cue.start)}</span>
                   <span className="min-w-0">{cue.text}</span>
                 </button>

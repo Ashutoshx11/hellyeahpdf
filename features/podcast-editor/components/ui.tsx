@@ -55,7 +55,7 @@ export function NumberBox({ label, value, min, max, step = 0.1, suffix, onCommit
   return (
     <label className={cn("block min-w-0", className)}>
       <span className={labelClass}>{label}</span>
-      <span className="mt-1.5 flex h-8 items-center rounded-lg border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
+      <span className="mt-1.5 flex h-10 items-center rounded-lg @4xl:h-8 border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
         <input
           type="number"
           inputMode="decimal"
@@ -68,7 +68,7 @@ export function NumberBox({ label, value, min, max, step = 0.1, suffix, onCommit
           onBlur={() => { setFocused(false); commit() }}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-          className="min-w-0 flex-1 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
+          className="h-full min-w-0 flex-1 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none disabled:opacity-50 dark:[color-scheme:dark]"
         />
         {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
       </span>
@@ -87,13 +87,14 @@ export function TextBox({ label, value, onCommit, placeholder, maxLength = 200 }
         placeholder={placeholder}
         onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value) }}
         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
-        className="mt-1.5 h-8 w-full rounded-lg border border-border bg-background/40 px-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
+        className="mt-1.5 h-10 w-full rounded-lg @4xl:h-8 border border-border bg-background/40 px-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
       />
     </label>
   )
 }
 
-export const smallButton = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 px-2.5 text-[11px] font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+/** 40px tall while the editor is stacked (phones, tablets), compact beside the timeline. */
+export const smallButton = "inline-flex h-10 items-center @4xl:h-8 justify-center gap-1.5 rounded-lg border border-border bg-background/40 px-2.5 text-[11px] font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
 
 export function Hint({ children, tone }: { children: React.ReactNode; tone?: "error" | "warn" }) {
   return <p className={cn("text-[10px] leading-4", tone === "error" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{children}</p>
