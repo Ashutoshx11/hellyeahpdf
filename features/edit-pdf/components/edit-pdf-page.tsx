@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePen, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, TriangleAlert, Upload } from "lucide-react"
+import { Download, FilePen, LoaderCircle, RefreshCw, ShieldCheck, TriangleAlert, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -16,6 +16,7 @@ import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
 import { createRedactionTracker } from "../model/redaction-tracker"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 
 // Minimal views of the EmbedPDF plugins this screen calls.
@@ -229,23 +230,13 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   const busy = status === "reading" || status === "loading" || status === "saving"
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1440px] flex-col px-5 py-10 sm:px-7 md:py-12">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide>
       {dialog}
-      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
 
       <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Choose a PDF to edit" onChange={(event) => { if (event.target.files) void choose(event.target.files); event.target.value = "" }} />
 
       {file ? (
-        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/70 p-2">
+        <div className="mt-8 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/70 p-2">
           <span className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm font-medium"><FilePen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></span>
           {pendingCount > 0 && <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">{pendingCount} redaction{pendingCount === 1 ? "" : "s"} not applied yet</span>}
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-background/40 px-3 text-xs font-semibold hover:bg-accent disabled:opacity-40">
@@ -278,7 +269,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           <div ref={hostRef} className="h-full w-full" data-testid="pdf-editor" />
         </div>
       ) : (
-        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -309,6 +300,6 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           </aside>
         </div>
       )}
-    </div>
+    </ToolPage>
   )
 }

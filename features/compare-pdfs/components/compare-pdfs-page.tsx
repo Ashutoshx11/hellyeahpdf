@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeftRight, Download, FileText, ImageIcon, LoaderCircle, LockKeyhole, Minus, Plus, Replace, Trash2, Upload } from "lucide-react"
+import { ArrowLeftRight, Download, FileText, ImageIcon, LoaderCircle, Minus, Plus, Replace, Trash2, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { compareDocuments, type CompareProgress, type CompareResult } from "@/lib/document-runtime/compare/compare-documents"
@@ -16,6 +16,7 @@ import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Side = "original" | "revised"
 type Rect = [number, number, number, number]
@@ -157,20 +158,10 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1500px] flex-col px-5 py-8 sm:px-7">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide className="flex flex-1 flex-col">
       {dialog}
-      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-foreground sm:text-4xl">{route.title}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
 
-      <div className="mt-6 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
           <FileSlot label="Original" source={original} busy={adding.original} disabled={adding.original} onFiles={(files) => void addFile("original", files)} onRemove={() => setOriginal(null)} />
           <div className="flex justify-center">
@@ -251,7 +242,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
           )}
         </section>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

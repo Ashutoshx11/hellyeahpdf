@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, Eraser, FileText, LoaderCircle, LockKeyhole, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { Check, Download, Eraser, FileText, LoaderCircle, ShieldCheck, Trash2, Upload } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources, type PdfMetadata } from "@/lib/document-runtime/contracts"
@@ -11,6 +11,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 const empty: PdfMetadata = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" }
 const fields: Array<[keyof PdfMetadata, string, string]> = [
@@ -84,19 +85,8 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
   const changed = fields.some(([key]) => metadata[key] !== original[key])
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="metadata-heading">
           <h2 id="metadata-heading" className="text-sm font-medium">Document details</h2>
@@ -163,6 +153,6 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }

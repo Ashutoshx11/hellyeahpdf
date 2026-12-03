@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { formatRate, formatSize, uniqueNames, type IncomingFile } from "../model/protocol"
 import { createShareCode, parseShareCode, shareLink } from "../model/share-code"
 import { Receiver, Sender, type OpenSession, type ReceiverState, type ReceiverView, type SenderState } from "../model/transfer"
+import { ToolPage, PrivacyNote } from "@/components/workspace/page-layout"
 
 // WebRTC code loads only once someone shares or receives.
 const open: OpenSession = async (code, handlers) => (await import("../lib/session")).openSession(code, handlers)
@@ -439,18 +440,7 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
   }, [])
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" /> Straight to the other device, encrypted
-        </span>
-      </header>
-
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy={<PrivacyNote icon={ShieldCheck}>Straight to the other device, encrypted</PrivacyNote>}>
       <div className="mt-8 mb-6 flex justify-center">
         <div className="inline-flex rounded-xl border border-border bg-card/60 p-1" role="group" aria-label="Send or receive">
           {(["send", "receive"] as const).map((option) => (
@@ -474,6 +464,6 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
         <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         Public relays only help the two browsers find each other, using a hash of the code; files travel directly and encrypted. Some office or mobile networks block direct connections; if it can’t connect, try the same Wi-Fi.
       </p>
-    </div>
+    </ToolPage>
   )
 }

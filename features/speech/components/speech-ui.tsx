@@ -1,33 +1,24 @@
 "use client"
 
 import * as React from "react"
-import { FileAudio, LockKeyhole, Replace, ShieldCheck, Trash2 } from "lucide-react"
+import { FileAudio, Replace, ShieldCheck, Trash2 } from "lucide-react"
 
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 /** Layout and small controls the speech tools share, matching the image tools' look. */
 
 export function SpeechToolLayout({ route, children, aside, badge = "Recordings never leave this device" }: { route: WorkspaceRoute; children: React.ReactNode; aside: React.ReactNode; badge?: string }) {
   return (
     // Laid out by the width the page really has (the sidebar can take a lot of it), not the window's.
-    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> {badge}
-        </span>
-      </header>
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy={badge}>
       <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_310px]">
         {children}
         {aside}
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

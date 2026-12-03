@@ -9,7 +9,6 @@ import {
   Download,
   FileImage,
   LoaderCircle,
-  LockKeyhole,
   Plus,
   RotateCw,
   ScanLine,
@@ -19,6 +18,7 @@ import {
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage, PrivacyNote } from "@/components/workspace/page-layout"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -203,18 +203,12 @@ export function ScanDocumentPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-5 py-10 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Scan &amp; Workflow</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">Scan Document</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Capture or add page photos, arrange them, and export one polished PDF.</p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
-          {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-primary">{activeWorkflow.name}</span>}
-          <span className="flex items-center gap-2"><LockKeyhole className="size-4 text-primary" aria-hidden="true" /> Local processing only</span>
-        </div>
-      </header>
+    <ToolPage eyebrow="Scan & Workflow" title="Scan Document" description="Capture or add page photos, arrange them, and export one polished PDF." className="flex flex-1 flex-col" header={
+      <div className="flex flex-wrap items-center gap-2">
+        {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-[11px] text-primary">{activeWorkflow.name}</span>}
+        <PrivacyNote>Local processing only</PrivacyNote>
+      </div>
+    }>
 
       <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="scan-pages-heading">
@@ -322,7 +316,7 @@ export function ScanDocumentPage() {
           {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

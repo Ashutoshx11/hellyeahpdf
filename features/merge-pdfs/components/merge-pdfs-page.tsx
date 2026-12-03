@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import {
   PiArrowClockwise, PiArrowDown, PiArrowUp, PiCheckCircle, PiDownloadSimple,
-  PiFiles, PiInfo, PiLockKey, PiPlus, PiShieldCheck, PiSpinnerGap,
+  PiFiles, PiInfo, PiPlus, PiShieldCheck, PiSpinnerGap,
   PiTrash, PiUploadSimple, PiWarningCircle, PiX,
 } from "react-icons/pi"
 
@@ -15,6 +15,7 @@ import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { useMergePdfs } from "../hooks/use-merge-pdfs"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -35,19 +36,8 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
   const selectPreview = (key: string) => setPreviewChoice(chooseMergePreview(state, key))
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1440px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow="Page Management" title={route.title} description={route.description} wide={hasFiles}>
       {passwordDialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <PiLockKey className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
       <div className={`mt-8 grid items-start gap-5 ${hasFiles ? "lg:grid-cols-[minmax(310px,0.8fr)_minmax(0,1.5fr)]" : "lg:grid-cols-[minmax(0,1fr)_310px]"}`}>
         <div className={hasFiles ? "min-w-0 space-y-4" : "contents"}>
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="merge-files-heading" aria-busy={busy}>
@@ -141,7 +131,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
           </select>
         ) : undefined} />}
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

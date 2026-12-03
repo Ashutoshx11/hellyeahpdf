@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, ArrowRight, Check, Clipboard, Download, ImageIcon, LoaderCircle, LockKeyhole, MonitorSmartphone, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Clipboard, Download, ImageIcon, LoaderCircle, MonitorSmartphone, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react"
 
 import { labelClass, Note, Segmented, Slider } from "@/components/media-tools/controls"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
@@ -20,6 +20,7 @@ import {
   type BackgroundKind, type ExportFormat, type MockupOptions,
 } from "../model/settings"
 import { FrameIcon } from "./frame-icon"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Shot = { id: string; file: File; address: string }
 type Decoded = { image: ImageBitmap; size: Size }
@@ -170,18 +171,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
   })
 
   return (
-    <div className="@container mx-auto min-h-full w-full max-w-[1180px] px-4 py-8 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Screenshots never leave this device
-        </span>
-      </header>
-
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Screenshots never leave this device">
       <div className="mt-8 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="placeholder-panel h-fit min-w-0 overflow-hidden rounded-3xl @4xl:sticky @4xl:top-6" aria-labelledby="mockup-heading" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (shots.length < MAX_SHOTS) add(event.dataTransfer.files) }}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
@@ -311,7 +301,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

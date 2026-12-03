@@ -4,7 +4,7 @@ import "@fontsource/dancing-script/latin-400.css"
 import "@fontsource/caveat/latin-400.css"
 
 import * as React from "react"
-import { Check, ChevronLeft, ChevronRight, Copy, Download, Eraser, FileText, LoaderCircle, LockKeyhole, PenLine, ShieldCheck, Trash2, Type, Upload, X } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Copy, Download, Eraser, FileText, LoaderCircle, PenLine, ShieldCheck, Trash2, Type, Upload, X } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources, type PlacedImage } from "@/lib/document-runtime/contracts"
@@ -17,6 +17,7 @@ import { INK_COLOURS, SIGNATURE_FONTS, trimmedPng, typedSignature, uploadedSigna
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type Signature = SignaturePicture & { id: string }
 /** A signature on a page; the box is left, top, width, height as fractions of the page as shown. */
@@ -163,20 +164,10 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
   const pagesSigned = new Set(placements.map((placement) => placement.pageIndex)).size
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1280px] px-5 py-8 sm:px-7">
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-foreground sm:text-4xl">{route.title}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="placeholder-panel min-w-0 overflow-hidden rounded-3xl p-4" aria-label="Your PDF">
           <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF to sign" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
           {source ? (
@@ -258,7 +249,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 

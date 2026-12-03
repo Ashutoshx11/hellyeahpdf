@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react"
 import {
-  PiArrowClockwise, PiCheckCircle, PiDownloadSimple, PiInfo, PiLockKey,
-  PiShieldCheck, PiSpinnerGap, PiTrash, PiUploadSimple, PiWarningCircle, PiX,
+  PiArrowClockwise, PiCheckCircle, PiDownloadSimple, PiInfo, PiShieldCheck, PiSpinnerGap, PiTrash, PiUploadSimple, PiWarningCircle, PiX,
 } from "react-icons/pi"
 
 import { PdfPreview } from "@/components/document-preview/pdf-preview"
@@ -15,6 +14,7 @@ import { useRotatePdf } from "../hooks/use-rotate-pdf"
 import type { PdfRotation } from "@/lib/document-runtime/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 const angles: PdfRotation[] = [90, 180, 270]
 
@@ -36,19 +36,8 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
   const selectPreview = (key: string) => setPreviewChoice(chooseRotatePreview(state, key))
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1440px] px-5 py-10 sm:px-7 md:py-16">
+    <ToolPage eyebrow="Page Management" title={route.title} description={route.description} wide={Boolean(source)}>
       {passwordDialog}
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">Page Management</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <PiLockKey className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
       <div className={`mt-8 grid items-start gap-5 ${source ? "lg:grid-cols-[minmax(310px,0.8fr)_minmax(0,1.5fr)]" : "lg:grid-cols-[minmax(0,1fr)_310px]"}`}>
         <div className={source ? "min-w-0 space-y-4" : "contents"}>
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="rotate-file-heading" aria-busy={busy}>
@@ -139,6 +128,6 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
           </select>
         ) : undefined} />}
       </div>
-    </div>
+    </ToolPage>
   )
 }

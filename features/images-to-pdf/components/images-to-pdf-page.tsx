@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowDown, ArrowUp, Check, Download, Images, LoaderCircle, LockKeyhole, Plus, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Download, Images, LoaderCircle, Plus, ShieldCheck, Trash2, Upload } from "lucide-react"
 
 import { documentError, IMAGE_LIMITS, validateImageSources, type PdfJobRequest, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -9,6 +9,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ToolPage } from "@/components/workspace/page-layout"
 
 type SelectedImage = { id: string; file: File; previewUrl: string }
 type PageSize = Extract<PdfJobRequest, { operation: "pdf.from-images" }>["pageSize"]
@@ -113,18 +114,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
   }
 
   return (
-    <div className="mx-auto min-h-full w-full max-w-[1180px] px-5 py-10 sm:px-7 md:py-16">
-      <header className="flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-          <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{route.description}</p>
-        </div>
-        <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" /> Files stay on this device
-        </span>
-      </header>
-
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="selected-images-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
@@ -234,7 +224,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
           </div>
         </aside>
       </div>
-    </div>
+    </ToolPage>
   )
 }
 
