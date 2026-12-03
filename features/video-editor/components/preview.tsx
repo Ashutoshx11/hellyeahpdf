@@ -71,7 +71,7 @@ function Transport({ player, doc }: { player: PreviewPlayer | null; doc: VideoPr
   const time = usePlayhead(player)
   const playing = usePlaying(player)
   const duration = projectDuration(doc)
-  const button = "flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+  const button = "flex size-10 items-center @4xl:size-8 justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
   return (
     <div className="flex items-center gap-1 border-t border-border px-2 py-1" role="group" aria-label="Playback">
       <button type="button" className={button} aria-label="Go to start" title="Start (Home)" onClick={() => player?.seek(0)}><SkipBack className="size-3.5" aria-hidden="true" /></button>
