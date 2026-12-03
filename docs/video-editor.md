@@ -8,7 +8,9 @@
 - **Timeline.** Video and audio tracks (up to 12). The top video track draws over the ones below it. Move clips by dragging, including onto another track of the same kind. Trim either edge by dragging it. Split at the playhead (S), delete (Delete or Backspace), ripple delete (Shift + Delete: later clips on that track close the gap) and duplicate (Ctrl + D). Moves and trims snap to clip edges, the playhead and 0; hold Alt to drag without snapping. Zoom with − and +, Ctrl + wheel or Fit, and scroll sideways inside the timeline. Click or drag the ruler to move the playhead. Each track can be muted, locked, removed, and (video tracks) hidden.
 - **Preview.** The project is drawn on a canvas in real time from `<video>` elements, with the sound mixed through Web Audio. Space plays and pauses. J, K and L shuttle backwards, stop and forwards (press L or J again for 2× and 4×; backwards is silent). ← and → step one frame (Shift: one second). Home and End go to the start and end. When paused, every seek waits for each visible video to land on the exact frame before drawing, so the still preview is frame-accurate.
 - **Clip settings** in the side panel: position (x, y, scale, rotation, opacity), crop on each side, speed (0.25× to 4×, pitch kept), volume (0–200 %), fade in and out, the length of stills and titles, and for titles the text, font (sans, serif or mono), bold, size, colour and an optional box with its colour and opacity.
-- **Transitions** on a clip that starts exactly where the previous clip on its track ends: **crossfade** or **dip to black**, 0.1–5 s, never longer than the clips allow. The preview and the export draw them with the same code.
+- **Transitions** on a clip that starts exactly where the previous clip on its track ends: **crossfade**, **dip to black** or **zoom through**, 0.1–5 s, never longer than the clips allow. The preview and the export draw them with the same code.
+- **Zoom regions** on the Zoom lane above the tracks (toolbar **Zoom**, the lane's **Add**, Z, or double-click the lane): a camera over the pictures that zooms into a target (1.1–4×), eases in and out over set times with a linear, ease, smooth or spring curve, and pans straight from one target to the next when two regions are less than a second apart. Drag a region to move it or its edges to trim it, with snapping. While one is selected and playback is paused, the preview shows the whole frame with the region's view on it: click, drag or use the arrow keys there to aim. Titles stay put. The maths is in `lib/media/model/motion.ts` (easing adapted from OpenScreen, MIT).
+- **Keyframes (Motion)** on video and image clips: Ken Burns presets (slow zoom in, zoom out, pan left, pan right) write ordinary keyframes over the clip, which can then be edited, added at the playhead or removed. A keyframe adds to the clip's position and multiplies its scale; keyframes stay on the same source frames when the clip is trimmed or split.
 - **Project settings:** name, size (1080p, 720p, vertical 1080 × 1920 or square 1080 × 1080), background colour and frame rate (24, 25, 30 or 60).
 - **Undo and redo** with Ctrl + Z and Ctrl + Shift + Z (or Ctrl + Y), up to 100 steps. A drag counts as one step.
 - **Export** to MP4 (H.264 and AAC) or WebM (VP9 and Opus) at the project size or half of it, at 24, 25, 30 or 60 fps. Progress is shown, and Cancel stops the worker at once. The file name comes from the project name, and the download goes into Recent files like every other tool's output.
@@ -57,7 +59,7 @@ The code is in `features/video-editor/`.
 A ZIP archive (media is stored, not compressed again):
 
 ```
-project.json        {"format": "hellyeah-video-editor", "version": 1, "project": { ... }}
+project.json        {"format": "hellyeah-video-editor", "version": 2, "project": { ... }}
 media/<assetId>     the original bytes of each file in the media bin
 ```
 
@@ -65,7 +67,7 @@ media/<assetId>     the original bytes of each file in the media bin
 
 ```jsonc
 {
-  "version": 1,
+  "version": 2,
   "name": "My video",                         // up to 120 characters
   "width": 1920, "height": 1080,              // even, 16–4096
   "fps": 30,                                  // 24, 25, 30 or 60
@@ -96,9 +98,13 @@ media/<assetId>     the original bytes of each file in the media bin
           "speed": 1,                          // 0.25–4; offset + duration × speed must fit in the source
           "volume": 1,                         // 0–2
           "fadeIn": 0, "fadeOut": 0.5,         // 0–10 each, together no longer than the clip
-          "transition": null,                  // or {"kind": "crossfade" | "dip", "duration": 0.1–5}, from the clip before
+          "transition": null,                  // or {"kind": "crossfade" | "dip" | "zoom", "duration": 0.1–5}, from the clip before
           "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0, "opacity": 1 },  // scale 0.05–10, rotation −360–360, opacity 0–1
-          "crop": { "left": 0, "top": 0, "right": 0, "bottom": 0 }                   // fractions 0–0.9; left + right and top + bottom ≤ 0.95
+          "crop": { "left": 0, "top": 0, "right": 0, "bottom": 0 },                  // fractions 0–0.9; left + right and top + bottom ≤ 0.95
+          "motion": [                          // keyframes, in time order (up to 64); [] for none
+            { "time": 0, "x": 0, "y": 0, "scale": 1, "easing": "linear" },     // time: seconds from the clip's start
+            { "time": 4, "x": 0, "y": 0, "scale": 1.2, "easing": "linear" }    // easing: how it eases into this key
+          ]
         },
         {
           "id": "c-…", "kind": "text",
@@ -112,13 +118,24 @@ media/<assetId>     the original bytes of each file in the media bin
         }
       ]
     }
+  ],
+  "zooms": [                                  // the Zoom lane: in time order, never overlapping
+    {
+      "id": "zoom-…", "start": 1, "duration": 3,           // at least 0.2 s
+      "depth": 2,                                          // 1.1–4
+      "focus": { "x": 0.75, "y": 0.25 },                   // target, fractions of the frame
+      "easeIn": 0.6, "easeOut": 0.6,                       // 0–5 s each, together no longer than the region
+      "easing": "smooth"                                   // "linear" | "ease" | "smooth" | "spring"
+    }
   ]
 }
 ```
 
+Version 1 files (before zoom regions, keyframes and the zoom-through transition) still open, with none of those.
+
 Opening a project checks every field, and a project that fails any check is refused with the reason rather than opened half-way. The checks:
 
-- `format` must be `hellyeah-video-editor`, and `version` must be 1.
+- `format` must be `hellyeah-video-editor`, and `version` must be 1 or 2.
 - Every number is within the range above, and fields the editor doesn't know are dropped. Colours are `#rrggbb`. Ids are unique across tracks and clips.
 - Every asset's type is one the media bin takes. Its `media/<id>` entry must be in the ZIP, and its size must match.
 - Clips on a track don't overlap and are in order. Each clip is on a track of its kind, and its media exists and is of the same kind.
