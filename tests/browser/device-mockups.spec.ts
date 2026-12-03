@@ -139,6 +139,8 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
   await page.getByRole("button", { name: "Browser (dark)" }).click()
   await page.getByLabel("Address bar text for pasted.png").fill("https://app.example.dev/insights")
   await expect(page.getByLabel("Address bar text for pasted.png")).toHaveValue("app.example.dev/insights")
+  // "None" (see-through) is the first colour.
+  await page.getByRole("button", { name: "Colour", exact: true }).click()
   await page.getByRole("button", { name: "None", exact: true }).click()
   await page.getByRole("button", { name: "1x", exact: true }).click()
   await page.getByRole("button", { name: "4:3", exact: true }).click()
@@ -160,4 +162,35 @@ test("a pasted screenshot in a dark browser window, on a transparent background,
   const picture = await inspect(page, file.bytes, "image/webp")
   expect(picture).toMatchObject({ width: 1600, height: 1200, cornerAlpha: 0, middleAlpha: 255 })
   expect(picture.colours).toBeGreaterThan(20)
+})
+
+test("a chosen screenshot starts on a wallpaper, and the export matches the preview", async ({ page }) => {
+  await page.goto("/tools/device-mockups")
+  await expect(page.getByRole("button", { name: "Wallpaper", exact: true })).toHaveAttribute("aria-pressed", "true")
+  const shot = await appScreenshot(page, 1440, 900, "#6d5dfc")
+  await page.locator('input[aria-label="Choose screenshots"]').setInputFiles({ name: "app.png", mimeType: "image/png", buffer: shot })
+  await expect(page.locator("[data-shot]")).toHaveCount(1)
+  await page.getByRole("button", { name: "1x", exact: true }).click()
+  await expect(page.getByTestId("mockup-size")).toHaveText("1600 × 900 px")
+
+  /** A 64 × 36 copy of a picture, as RGB values. */
+  const small = (source: string) => `(async () => {
+    const bitmap = await createImageBitmap(${source})
+    const canvas = new OffscreenCanvas(64, 36)
+    const ctx = canvas.getContext("2d")
+    ctx.drawImage(bitmap, 0, 0, 64, 36)
+    return Array.from(ctx.getImageData(0, 0, 64, 36).data).filter((_, index) => index % 4 !== 3)
+  })()`
+  // The preview draws its placeholder colour until the wallpaper's picture has loaded; wait until it settles.
+  const preview = async () => (await page.evaluate(small('document.querySelector("[data-testid=mockup-preview]")'))) as number[]
+  let shown = await preview()
+  await expect.poll(async () => { const next = await preview(); const same = next.every((value, index) => Math.abs(value - shown[index]) < 2); shown = next; return same }, { intervals: [300] }).toBe(true)
+
+  const file = await save(page, () => page.getByRole("button", { name: "Download PNG" }).click())
+  expect(file.name).toBe("mockup-1600x900.png")
+  const exported = await page.evaluate(small(`new Blob([Uint8Array.from(atob("${file.bytes.toString("base64")}"), (c) => c.charCodeAt(0))], { type: "image/png" })`)) as number[]
+  const difference = exported.reduce((sum, value, index) => sum + Math.abs(value - shown[index]), 0) / exported.length
+  expect(difference).toBeLessThan(6)
+  // And it is a wallpaper, not a flat placeholder: plenty of colours along the edges.
+  expect(new Set(exported.slice(0, 64 * 3).map((value) => value >> 4)).size).toBeGreaterThan(4)
 })

@@ -36,7 +36,7 @@ export const DEFAULT_ADDRESS = "yourproduct.com"
 export const DEFAULTS: MockupOptions = {
   frame: "browser-light",
   finish: "graphite",
-  background: "gradient",
+  background: "wallpaper",
   gradient: "dusk",
   wallpaper: DEFAULT_WALLPAPER,
   solid: "#f4f1ec",

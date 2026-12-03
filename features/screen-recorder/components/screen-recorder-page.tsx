@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Redo2, Save, Undo2, X } from "lucide-react"
 
+import { MenuButton, MenuItem } from "@/components/media-tools/menu"
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -29,7 +30,7 @@ import { PlayerContext } from "./player-context"
 import { RecordView } from "./record-view"
 import { Stage } from "./stage"
 import { Timeline, type TimelineActions } from "./timeline"
-import { clock, isTyping, MenuButton, MenuItem, ProgressBar, toolButton } from "./ui"
+import { clock, isTyping, menuItemClass, ProgressBar, toolButton } from "./ui"
 import styles from "./screen-recorder.module.css"
 
 type Notice = { text: string; error?: boolean }
@@ -364,12 +365,12 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
                   <button type="button" className={toolButton} onClick={newProject} title="New project (start over)" aria-label="New project"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
                   <button type="button" className={toolButton} onClick={() => projectInput.current?.click()} disabled={Boolean(busy)} title={`Open a project file (${PROJECT_EXTENSION})`} aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
                 </span>
-                <MenuButton className="@4xl:hidden" label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
+                <MenuButton className="@4xl:hidden" buttonClassName={toolButton} label="More" menuLabel="Project" align="end" icon={<Ellipsis className="size-4" aria-hidden="true" />}>
                   {(close) => (
                     <>
-                      <MenuItem icon={<FilePlus2 />} label="New project" onSelect={() => { close(); newProject() }} />
-                      <MenuItem icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} onSelect={() => { close(); projectInput.current?.click() }} />
-                      <MenuItem icon={<Keyboard />} label="Keyboard shortcuts" onSelect={() => { close(); player?.pause(); setShowShortcuts(true) }} />
+                      <MenuItem className={menuItemClass} icon={<FilePlus2 />} label="New project" onSelect={() => { close(); newProject() }} />
+                      <MenuItem className={menuItemClass} icon={<FolderOpen />} label="Open a project file" hint={PROJECT_EXTENSION} onSelect={() => { close(); projectInput.current?.click() }} />
+                      <MenuItem className={menuItemClass} icon={<Keyboard />} label="Keyboard shortcuts" onSelect={() => { close(); player?.pause(); setShowShortcuts(true) }} />
                     </>
                   )}
                 </MenuButton>

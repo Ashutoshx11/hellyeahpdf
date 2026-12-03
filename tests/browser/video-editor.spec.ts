@@ -541,6 +541,12 @@ test("keyboard: the ruler is a playhead slider, the export dialog keeps and retu
   await expect.poll(async () => Number(await slider.getAttribute("aria-valuenow"))).toBeGreaterThan(2.9)
   await page.keyboard.press("Home")
   await expect(slider).toHaveAttribute("aria-valuenow", "0")
+  // The 0:00 label starts clear of the playhead parked at the start, and isn't cut off by the scroller's edge.
+  const zero = (await slider.locator('[data-ruler-label="0"]').boundingBox())!
+  const line = (await page.getByTestId("playhead").boundingBox())!
+  const scroller = (await page.getByTestId("timeline-scroller").boundingBox())!
+  expect(zero.x).toBeGreaterThan(line.x + line.width)
+  expect(zero.x).toBeGreaterThan(scroller.x)
   await page.keyboard.press("Shift+ArrowRight")
   await expect(slider).toHaveAttribute("aria-valuenow", "1")
   await page.keyboard.press("ArrowLeft")

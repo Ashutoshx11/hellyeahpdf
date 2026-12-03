@@ -404,7 +404,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
             >
               {tickList.map((tick) => (
                 <span key={tick.time} className={cn(styles.tick, tick.major && styles.tickMajor)} style={{ left: tick.time * zoom }}>
-                  {tick.major && <span className="absolute bottom-2 left-1 font-mono text-[11px] leading-none whitespace-nowrap text-muted-foreground tabular-nums">{rulerLabel(tick.time, major)}</span>}
+                  {tick.major && <span className={cn("absolute bottom-2 font-mono text-[11px] leading-none whitespace-nowrap text-muted-foreground tabular-nums", tick.time === 0 ? "left-2.5" : "left-1")} data-ruler-label={tick.time}>{rulerLabel(tick.time, major)}</span>}
                 </span>
               ))}
             </div>
