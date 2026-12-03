@@ -60,6 +60,21 @@ function useElementSize<T extends HTMLElement>() {
   return [ref, size] as const
 }
 
+/** Whether this browser can decode the file as an image. */
+async function canOpen(file: File) {
+  try {
+    ;(await createImageBitmap(file)).close()
+    return true
+  } catch {
+    return false
+  }
+}
+
+const listNames = (files: File[]) => {
+  const names = files.map((file) => `“${file.name}”`)
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]
+}
+
 export function CollagePage({ route }: { route: WorkspaceRoute }) {
   const [options, setOptionsState] = useToolMemory<Options>("collage:options", DEFAULTS)
   const [photos, setPhotos] = useToolMemory<Photo[]>("collage:photos", [])
@@ -101,14 +116,19 @@ export function CollagePage({ route }: { route: WorkspaceRoute }) {
     setSelected(null)
   }
 
-  const add = (list: FileList | null) => {
+  const add = async (list: FileList | null) => {
     if (running || !list) return
-    const files = Array.from(list).filter((file) => file.size > 0)
+    const chosen = Array.from(list).filter((file) => file.size > 0)
+    // A file the browser can't open would be an empty grey cell, so it is left out and named.
+    const readable = await Promise.all(chosen.map(canOpen))
+    const unreadable = chosen.filter((_, index) => !readable[index])
+    const files = chosen.filter((_, index) => readable[index])
     const room = MAX_PHOTOS - photos.length
     const incoming = files.slice(0, Math.max(0, room)).map((file) => ({ id: crypto.randomUUID(), file }))
     const skipped = files.length - incoming.length
+    const unreadableText = unreadable.length ? `${listNames(unreadable)} couldn’t be opened as ${unreadable.length === 1 ? "an image" : "images"}, so ${unreadable.length === 1 ? "it wasn’t" : "they weren’t"} added. ${unreadable.length === 1 ? "It" : "They"} may be damaged or in a format this browser can’t read.` : ""
     if (!incoming.length) {
-      setMessage({ tone: "error", text: skipped ? `A collage holds up to ${MAX_PHOTOS} photos. Remove one to add another.` : "Those files are empty." })
+      setMessage({ tone: "error", text: unreadableText || (skipped ? `A collage holds up to ${MAX_PHOTOS} photos. Remove one to add another.` : "Those files are empty.") })
       return
     }
     const all = [...photos, ...incoming]
@@ -120,7 +140,9 @@ export function CollagePage({ route }: { route: WorkspaceRoute }) {
     }
     setPhotos(all)
     setCells(fillCells(cells, nextLayout.cells.length, all.map((photo) => photo.id), make))
-    if (skipped) setMessage({ tone: "info", text: `A collage holds up to ${MAX_PHOTOS} photos, so ${skipped} ${skipped === 1 ? "was" : "were"} left out.` })
+    const skippedText = skipped ? `A collage holds up to ${MAX_PHOTOS} photos, so ${skipped} ${skipped === 1 ? "was" : "were"} left out.` : ""
+    if (unreadableText) setMessage({ tone: "error", text: [unreadableText, skippedText].filter(Boolean).join(" ") })
+    else if (skippedText) setMessage({ tone: "info", text: skippedText })
   }
 
   const removePhoto = (id: string) => {
