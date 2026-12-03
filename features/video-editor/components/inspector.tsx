@@ -250,7 +250,7 @@ function ClipSettings({ editor, doc, clip, track, index, player }: { editor: Vid
             <NumberInput name="Text size" label="Size" suffix="px" value={clip.size} min={8} max={600} disabled={locked} onChange={(value) => set({ size: value }, "size")} />
           </div>
           <ColorField label="Colour" name="Text colour" value={clip.color} disabled={locked} onChange={(value) => set({ color: value }, "color")} />
-          <div className="-my-1">
+          <div className="-my-1.5">
             <SwitchRow label="Bold" checked={clip.bold} disabled={locked} onChange={(value) => set({ bold: value })} />
             <SwitchRow label="Background box" checked={clip.box !== null} disabled={locked} onChange={(value) => set({ box: value ? "#000000" : null })} />
           </div>

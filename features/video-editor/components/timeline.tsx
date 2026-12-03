@@ -466,8 +466,8 @@ export function Timeline({ editor, doc, player, actions, onNotice }: {
       {/* Side by side, one row: edit tools, the transport in the middle, timeline zoom on the right. Stacked: the
           transport first, then the tools in a strip that scrolls sideways, with the zoom beside it. */}
       <div className="flex flex-wrap items-center gap-x-2 border-b border-border px-2 py-1 @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <Transport player={player} doc={doc} className="order-1 basis-full @4xl:order-none @4xl:basis-auto" />
-        <div className="order-2 -ml-2 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto border-t border-border py-1 pr-6 pl-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] [scrollbar-width:none] @4xl:order-first @4xl:ml-0 @4xl:overflow-visible @4xl:border-t-0 @4xl:p-0 @4xl:[mask-image:none]" role="toolbar" aria-label="Timeline tools">
+        <Transport player={player} doc={doc} className="order-1 -mx-2 basis-[calc(100%+16px)] border-b border-border px-2 py-1 @4xl:order-none @4xl:mx-0 @4xl:basis-auto @4xl:border-b-0 @4xl:p-0" />
+        <div className="order-2 -ml-2 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1 pr-6 pl-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] [scrollbar-width:none] @4xl:order-first @4xl:ml-0 @4xl:overflow-visible @4xl:p-0 @4xl:[mask-image:none]" role="toolbar" aria-label="Timeline tools">
           {tool("Split", <Scissors className="size-3.5" aria-hidden="true" />, actions.split, "Split at the playhead (S)", { keys: "S" })}
           {tool("Delete", <Trash2 className="size-3.5" aria-hidden="true" />, () => actions.remove(false), "Delete the clip (Delete)", { keys: "Delete", disabled: !selectedId || selectedLocked })}
           {tool("Ripple delete", <SquareSplitHorizontal className="size-3.5" aria-hidden="true" />, () => actions.remove(true), "Delete and close the gap (Shift Delete)", { keys: "Shift+Delete", disabled: !selectedId || selectedLocked })}
