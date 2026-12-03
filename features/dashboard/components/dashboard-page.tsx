@@ -316,7 +316,7 @@ export function DashboardContent() {
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
                     {isFeature && tool.tagline && (
-                      <span className="mb-2 block text-[12px] font-normal text-neutral-300">
+                      <span className="mb-2 block text-[12px] font-normal text-neutral-200">
                         {tool.tagline}
                       </span>
                     )}
