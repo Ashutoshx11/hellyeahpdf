@@ -266,12 +266,11 @@ export const ART = {
     { type: "sheet", edge: { y: 0.76, tilt: 0.34, terms: [[0.09, 0.55, 0.35], [0.018, 1.9, 0.8]] }, stops: ["#ffe5c9", "#f8bf98", "#ea9680"], depth: 0.4, rim: 0.6, shadow: 0.16, shadowSize: 0.06 },
     { type: "sheet", edge: { y: 0.93, tilt: 0.3, terms: [[0.06, 0.6, 0.1]] }, stops: ["#fff2e3", "#fcd5b4"], depth: 0.25, rim: 0.55, shadow: 0.15, shadowSize: 0.05 },
   ],
-  // Cool silk ribbons drifting over a near-white field.
+  // Cool silk ribbons in periwinkle and lilac over a near-white field.
   mist: [
-    { type: "field", stops: ["#f5f7fc", "#e8ecf7", "#e0e4f4"], angle: 30, clouds: [{ x: 0.2, y: 0.8, r: 0.4, color: "#d9e6fb", alpha: 0.8 }, { x: 0.85, y: 0.2, r: 0.35, color: "#ece3f8", alpha: 0.8 }] },
-    { type: "ribbon", centre: { y: 0.3, tilt: 0.45, terms: [[0.14, 0.45, 0.1], [0.03, 1.3, 0.3]] }, width: 0.34, twist: [[0.42, 0.08]], stops: ["#b4c5f3", "#a2b2ee", "#c5b4ef"], opacity: 0.7, gloss: 0.65, shade: 0.28, shadow: 0.08, shadowSize: 0.08 },
-    { type: "ribbon", centre: { y: 0.55, tilt: 0.42, terms: [[0.15, 0.4, 0.45], [0.03, 1.2, 0.8]] }, width: 0.4, twist: [[0.45, 0.32]], stops: ["#9bbdf5", "#8aa2ec", "#b0a0ea"], opacity: 0.68, gloss: 0.7, shade: 0.3, shadow: 0.1, shadowSize: 0.08 },
-    { type: "ribbon", centre: { y: 0.78, tilt: 0.4, terms: [[0.12, 0.5, 0.75], [0.03, 1.5, 0.1]] }, width: 0.3, twist: [[0.4, 0.62]], stops: ["#c3d8f9", "#a5bff3", "#c8b9f1"], opacity: 0.7, gloss: 0.65, shade: 0.25, shadow: 0.08, shadowSize: 0.07 },
+    { type: "field", stops: ["#f6f7fc", "#eaedf8", "#e1e4f4"], angle: 30, clouds: [{ x: 0.2, y: 0.85, r: 0.4, color: "#dbe6fb", alpha: 0.8 }, { x: 0.85, y: 0.15, r: 0.35, color: "#efe6f9", alpha: 0.8 }] },
+    { type: "ribbon", centre: { y: 0.34, tilt: 0.5, terms: [[0.13, 0.42, 0.12], [0.025, 1.2, 0.3]] }, width: 0.3, twist: [[0.4, 0.1]], stops: ["#a9bdf5", "#8fa4ee", "#b6a3ee"], opacity: 0.9, gloss: 0.6, shade: 0.32, shadow: 0.12, shadowSize: 0.07 },
+    { type: "ribbon", centre: { y: 0.66, tilt: 0.46, terms: [[0.14, 0.4, 0.5], [0.025, 1.1, 0.8]] }, width: 0.36, twist: [[0.44, 0.36]], stops: ["#8fb2f5", "#7c93ea", "#a58ee8"], opacity: 0.9, gloss: 0.65, shade: 0.34, shadow: 0.14, shadowSize: 0.08 },
   ],
   // Warm sand dunes under a pale sky, lit from the left.
   dune: [
@@ -281,16 +280,16 @@ export const ART = {
     { type: "sheet", edge: { y: 0.7, tilt: 0.1, terms: [[0.09, 0.55, 0.15], [0.025, 1.7, 0.7]] }, stops: ["#e1a674", "#c47b4e"], depth: 0.35, rim: 0.32, rimSize: 0.005, shadow: 0.1, sun: 0.16, sunX: 0.6, seed: 7 },
     { type: "sheet", edge: { y: 0.85, tilt: -0.08, terms: [[0.07, 0.7, 0.45], [0.02, 2, 0.2]] }, stops: ["#d6925f", "#ad633b"], depth: 0.3, rim: 0.32, rimSize: 0.005, shadow: 0.12, sun: 0.18, sunX: 0.35, seed: 9 },
   ],
-  // A soft pastel colour field: peach, rose and lilac, with one veil of light across it.
+  // A soft pastel colour field, peach, rose and lilac, with two pale veils drifting across it.
   bloom: [
     { type: "field", stops: ["#fde6e0", "#f6cfe3", "#dccff7"], angle: 120, warp: 0.18, seed: 4, clouds: [
-      { x: 0.12, y: 0.18, r: 0.36, color: "#ffcaa8", alpha: 0.95 },
-      { x: 0.72, y: 0.26, r: 0.32, color: "#f2a8cf", alpha: 0.85 },
-      { x: 0.42, y: 0.86, r: 0.42, color: "#bdb3f2", alpha: 0.9 },
-      { x: 0.94, y: 0.88, r: 0.3, color: "#a9d4f5", alpha: 0.8 },
-      { x: 0.5, y: 0.48, r: 0.2, color: "#fff2ec", alpha: 0.7 },
+      { x: 0.12, y: 0.18, r: 0.36, color: "#ffc6a2", alpha: 0.95 },
+      { x: 0.72, y: 0.22, r: 0.32, color: "#f2a3cc", alpha: 0.85 },
+      { x: 0.42, y: 0.86, r: 0.42, color: "#b7acf2", alpha: 0.9 },
+      { x: 0.94, y: 0.88, r: 0.3, color: "#a4d0f5", alpha: 0.8 },
     ] },
-    { type: "ribbon", centre: { y: 0.55, tilt: -0.5, terms: [[0.12, 0.45, 0.2]] }, width: 0.5, twist: [], stops: ["#ffffff", "#fff6fb", "#ffffff"], opacity: 0.22, gloss: 0.5, shade: 0.12, shadow: 0.03, shadowSize: 0.1 },
+    { type: "sheet", edge: { y: 0.52, tilt: -0.4, terms: [[0.1, 0.45, 0.2], [0.02, 1.4, 0.6]] }, stops: ["#fbe3f0", "#efc4e2", "#d2b8f0"], depth: 0.6, rim: 0.55, rimSize: 0.02, shadow: 0.08, shadowSize: 0.09, opacity: 0.6 },
+    { type: "sheet", edge: { y: 0.76, tilt: -0.36, terms: [[0.09, 0.5, 0.65], [0.02, 1.7, 0.1]] }, stops: ["#f9e4ff", "#d9c6f6", "#b9a8ee"], depth: 0.45, rim: 0.6, rimSize: 0.02, shadow: 0.1, shadowSize: 0.08, opacity: 0.65 },
   ],
   // Mint and teal sheets on a pale aqua field.
   seafoam: [
