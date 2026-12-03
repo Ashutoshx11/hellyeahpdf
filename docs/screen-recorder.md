@@ -18,6 +18,8 @@
 - **Autosave** to IndexedDB (`hell-yeah-screen-recorder`) and **project files** (`.hyscreen`: a zip with `project.json` and the recordings and images).
 - **Export.** MP4 (H.264 + AAC) at 30 or 60 fps, or a GIF (480–960 px wide, 8–15 fps, up to 900 frames). Frames are composed on an OffscreenCanvas in a worker and encoded with WebCodecs through Mediabunny; without an H.264 encoder the tool renders VP9 and converts with ffmpeg.wasm. Progress and Cancel.
 
+Layout: one column on phones and tablets; preview and inspector side by side with the timeline below from 896 px of editor width. On a 1024–1279 px screen with the app's sidebar open (672–895 px for the editor) a compact version of that layout is used, with a 264 px inspector (`.workspace*` in `components/screen-recorder.module.css`).
+
 Shortcuts: Space play/pause, ← → step (Shift: 1 s), Home/End, Z zoom, C cut, S speed, T text, A arrow, [ and ] trim to the playhead, Delete removes the selected item, Esc deselects.
 
 ## How it works

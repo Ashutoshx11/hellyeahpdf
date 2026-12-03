@@ -296,14 +296,14 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
               onNotice={onNotice} />
           </div>
         ) : (
-          <div className="grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0">
+          <div className={cn(styles.workspace, "grid shrink-0 grid-cols-1 @4xl:min-h-0 @4xl:flex-1 @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:grid-rows-[minmax(260px,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_320px]")} data-testid="workspace">
+            <div className={cn(styles.workspacePreview, "order-1 flex h-[min(56svh,480px)] min-w-0 flex-col @4xl:order-none @4xl:col-start-1 @4xl:row-start-1 @4xl:h-auto @4xl:min-h-0")}>
               <Stage editor={editor} doc={doc} onPlayer={onPlayer} />
             </div>
-            <aside className="order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l" aria-label="Properties">
+            <aside className={cn(styles.workspaceInspector, "order-3 min-h-0 border-t border-border bg-card/40 @4xl:order-none @4xl:col-start-2 @4xl:row-start-1 @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l")} aria-label="Properties">
               <Inspector editor={editor} doc={doc} onNotice={onNotice} />
             </aside>
-            <div className="order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto">
+            <div className={cn(styles.workspaceTimeline, "order-2 min-w-0 @4xl:order-none @4xl:col-span-2 @4xl:row-start-2 @4xl:max-h-[44svh] @4xl:overflow-y-auto")}>
               <Timeline editor={editor} doc={doc} player={player} actions={actions} />
             </div>
           </div>

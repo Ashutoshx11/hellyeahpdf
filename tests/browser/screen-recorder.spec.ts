@@ -315,3 +315,28 @@ test("a take interrupted by a reload is offered back and opens in the editor", a
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
   await expect(page.getByTestId("recover")).toHaveCount(0)
 })
+
+// With the app's sidebar open, a 1024–1279 px screen leaves the editor 672–895 px: preview and inspector go side by
+// side with the timeline below; narrower (a tablet) it stays one column.
+for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]] as const) {
+  test(`at ${width} px the preview and inspector are ${sideBySide ? "side by side" : "stacked"}, with nothing scrolling sideways`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await importFile(page, await screenVideo(page, 2))
+    const stage = (await page.getByTestId("stage").boundingBox())!
+    const inspector = (await page.getByRole("complementary", { name: "Properties" }).boundingBox())!
+    const timeline = (await page.getByTestId("play").boundingBox())!
+    if (sideBySide) {
+      expect(inspector.x).toBeGreaterThanOrEqual(stage.x + stage.width - 1)
+      expect(Math.abs(inspector.y - stage.y)).toBeLessThan(2)
+      expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
+      expect(stage.height).toBeGreaterThan(220)
+      await expect(page.getByRole("button", { name: "Wallpaper" })).toBeInViewport()
+    } else {
+      expect(inspector.y).toBeGreaterThan(stage.y + stage.height - 1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    await page.screenshot({ path: `/tmp/claude-1000/gaps2/recorder-layout-${width}.png` })
+  })
+}
