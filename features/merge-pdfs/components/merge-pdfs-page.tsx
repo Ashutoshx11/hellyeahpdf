@@ -109,7 +109,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
             <p className="mt-2 text-[10px] leading-4 text-muted-foreground">The file list is locked until this job finishes or you cancel.</p>
           </div>}
 
-          <SoftPillButton type="button" variant="primary" roundedClassName="rounded-xl" className="mt-6 w-full text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-35" contentClassName="flex h-11 items-center justify-center gap-2 px-4" disabled={!canMerge} onClick={merge}><PiDownloadSimple className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.merge" ? "Merging…" : "Merge & download"}</SoftPillButton>
+          <ActionButton disabled={!canMerge} onClick={merge} className="mt-6 w-full"><PiDownloadSimple className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.merge" ? "Merging…" : "Merge & download"}</ActionButton>
           {busy && <SoftPillButton type="button" roundedClassName="rounded-xl" className="mt-2 w-full text-sm font-medium" contentClassName="flex h-11 items-center justify-center gap-2 px-4" onClick={cancel}><PiX className="size-4" aria-hidden="true" />Cancel</SoftPillButton>}
           {!busy && unreadCount > 0 && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</ActionButton>}
 

@@ -29,6 +29,14 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
   ({ tone = "primary", size = "lg", className, contentClassName, children, type = "button", ...props }, ref) => {
     const outer = cn(tone === "primary" ? "font-semibold" : "font-medium", "disabled:pointer-events-none disabled:opacity-40", className)
     const content = cn("flex items-center justify-center gap-2 whitespace-nowrap", sizes[size].content, contentClassName)
+    // A main action that is waiting for input stays a quiet outlined button, not a greyed-out solid slab.
+    if (tone === "primary" && props.disabled) {
+      return (
+        <button ref={ref} type={type} className={cn("block cursor-not-allowed border border-border bg-muted/40 font-semibold text-muted-foreground", sizes[size].radius, className)} {...props}>
+          <span className={content}>{children}</span>
+        </button>
+      )
+    }
     return tone === "primary"
       ? <SoftPillButton ref={ref} type={type} variant="primary" roundedClassName={sizes[size].radius} className={outer} contentClassName={content} {...props}>{children}</SoftPillButton>
       : <PixelSoftPillButton ref={ref} type={type} roundedClassName={sizes[size].radius} className={outer} contentClassName={content} {...props}>{children}</PixelSoftPillButton>

@@ -106,7 +106,7 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
             <p className="mt-2 text-[10px] leading-4 text-muted-foreground">The file and angle are locked until this job finishes or you cancel.</p>
           </div>}
 
-          <SoftPillButton type="button" variant="primary" roundedClassName="rounded-xl" className="mt-6 w-full text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-35" contentClassName="flex h-11 items-center justify-center gap-2 px-4" disabled={!canRotate} onClick={rotate}><PiArrowClockwise className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.rotate" ? "Rotating…" : "Rotate & download"}</SoftPillButton>
+          <ActionButton disabled={!canRotate} onClick={rotate} className="mt-6 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.rotate" ? "Rotating…" : "Rotate & download"}</ActionButton>
           {busy && <SoftPillButton type="button" roundedClassName="rounded-xl" className="mt-2 w-full text-sm font-medium" contentClassName="flex h-11 items-center justify-center gap-2 px-4" onClick={cancel}><PiX className="size-4" aria-hidden="true" />Cancel</SoftPillButton>}
           {!busy && unread && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDF</ActionButton>}
 
