@@ -159,7 +159,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="fixed top-3.5 right-3.5 z-50 flex items-center">
+      {/* While the phone drawer is open these sit under its scrim (z-40), dimmed like the rest of the page. */}
+      <div className={`fixed top-3.5 right-3.5 flex items-center ${mobileNavOpen ? "z-30 dock:z-50" : "z-50"}`}>
         <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${floatingVisible ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
           <StarTool />
           <ThemeToggle />
