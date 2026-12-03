@@ -15,8 +15,8 @@ export function CornerDecorator({ isOpen = true, controlsWidth = DEFAULT_CONTROL
     <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
       <div
         className={`fixed top-0 right-0 transition-[transform,opacity] duration-[250ms] ease-[cubic-bezier(0.2,0.75,0.2,1)] ${
-          isOpen ? "md:translate-y-0 md:opacity-100" : "md:-translate-y-16 md:opacity-0"
-        } -translate-y-[140px] opacity-0 md:opacity-100`}
+          isOpen ? "dock:translate-y-0 dock:opacity-100" : "dock:-translate-y-16 dock:opacity-0"
+        } -translate-y-[140px] opacity-0 dock:opacity-100`}
       >
         <div className="corner-gradient absolute top-3.5 h-32 w-full origin-top">
           <svg

@@ -13,7 +13,7 @@ import { StarTool } from "@/components/workspace/star-tool"
 import { StudioRail } from "@/components/workspace/studio-rail"
 import { DownloadNamePrompt } from "@/components/workspace/download-name-prompt"
 import { WorkspaceSettings } from "@/components/workspace/workspace-settings"
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsShellDrawer } from "@/hooks/use-mobile"
 import { handOffFile } from "@/lib/workspace/open-file"
 
 const RAIL_WIDTH = 56
@@ -37,7 +37,8 @@ function getSavedWidth(): number {
  * sidebar, Ctrl+Shift+B hides both for focus, and Ctrl+K opens search from anywhere.
  */
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
-  const isMobile = useIsMobile()
+  // Below the dock breakpoint (phones, tablets, laptops zoomed to 125–150%) navigation is a drawer.
+  const isMobile = useIsShellDrawer()
   const router = useRouter()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
@@ -192,16 +193,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         }}
       />
 
-      {/* Phones: rail and sidebar slide in together as one drawer. */}
+      {/* Below the dock breakpoint: rail and sidebar slide in together as one drawer. */}
       <button
         type="button"
         aria-label="Close navigation"
         tabIndex={mobileNavOpen ? 0 : -1}
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity ${EASE} md:hidden ${mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity ${EASE} dock:hidden ${mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
         onClick={closeMobileNav}
       />
       <div
-        className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex h-svh bg-sidebar transition-[transform,opacity] ${EASE} md:hidden ${mobileNavOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-full opacity-0"}`}
+        className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex h-svh bg-sidebar transition-[transform,opacity] ${EASE} dock:hidden ${mobileNavOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-full opacity-0"}`}
         inert={!mobileNavOpen || undefined}
       >
         {isMobile && (
@@ -212,13 +213,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* Desktop: the rail, then the resizable sidebar. */}
+      {/* From the dock breakpoint: the rail, then the resizable sidebar. */}
       {!isMobile && (
         <>
-          <div className={`workspace-sidebar workspace-rail relative z-10 hidden shrink-0 overflow-hidden md:block transition-[width] will-change-[width] ${EASE}`} style={{ width: railVisible ? RAIL_WIDTH : 0 }} inert={!railVisible || undefined}>
+          <div className={`workspace-sidebar workspace-rail relative z-10 hidden shrink-0 overflow-hidden dock:block transition-[width] will-change-[width] ${EASE}`} style={{ width: railVisible ? RAIL_WIDTH : 0 }} inert={!railVisible || undefined}>
             <StudioRail sidebarOpen={desktopSidebarOpen} onToggleSidebar={toggleSidebar} onOpenPalette={() => setPaletteOpen(true)} />
           </div>
-          <div className={`relative z-10 hidden shrink-0 overflow-hidden md:block ${isResizing ? "" : `transition-[width] will-change-[width] ${EASE}`}`} style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}>
+          <div className={`relative z-10 hidden shrink-0 overflow-hidden dock:block ${isResizing ? "" : `transition-[width] will-change-[width] ${EASE}`}`} style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}>
             <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setSidebarOpen(false)} sidebarWidth={sidebarWidth} />
             {desktopSidebarOpen && (
               <div
@@ -232,7 +233,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 onMouseDown={handleResizeStart}
                 onDoubleClick={() => setWidth(SIDEBAR_DEFAULT)}
                 onKeyDown={handleResizeKey}
-                className={`fixed top-0 z-[52] hidden h-full w-1 cursor-col-resize select-none outline-none focus-visible:bg-primary/40 md:block ${isResizing ? "bg-primary/30" : "bg-transparent hover:bg-primary/20"}`}
+                className={`fixed top-0 z-[52] hidden h-full w-1 cursor-col-resize select-none outline-none focus-visible:bg-primary/40 dock:block ${isResizing ? "bg-primary/30" : "bg-transparent hover:bg-primary/20"}`}
                 style={{ left: RAIL_WIDTH + sidebarWidth }}
               >
                 <div className="absolute inset-y-0 -right-1 -left-1" />
@@ -246,15 +247,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <main className="relative flex h-full w-full flex-col overflow-hidden">
           <div
             data-sidebar-open={railVisible}
-            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} md:border-t md:border-l ${railVisible ? "md:translate-y-3.5 md:rounded-tl-xl" : "md:translate-y-0 md:rounded-tl-none"}`}
+            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} dock:border-t dock:border-l ${railVisible ? "dock:translate-y-3.5 dock:rounded-tl-xl" : "dock:translate-y-0 dock:rounded-tl-none"}`}
           >
-            <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${railVisible ? "md:-top-3.5" : "md:top-0"}`} />
+            <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${railVisible ? "dock:-top-3.5" : "dock:top-0"}`} />
           </div>
 
           <CornerDecorator isOpen={railVisible} controlsWidth={controlsWidth} />
 
           {/* When the floating button sits over this corner, push the page down to clear it. */}
-          <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "md:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}>
+          <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}>
             {children}
           </div>
         </main>

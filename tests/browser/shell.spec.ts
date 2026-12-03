@@ -107,7 +107,7 @@ test("the corner tab grows to hold the star on tool pages", async ({ page }) => 
   }
 })
 
-test("business tools fit beside the rail and sidebar at laptop width", async ({ page }) => {
+test("business tools fit at small-laptop width, where navigation is a drawer", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 })
   for (const path of ["/tools/gst-invoice", "/tools/pos-billing", "/tools/gst-filing-prep"]) {
     await page.goto(path)
