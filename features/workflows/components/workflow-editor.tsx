@@ -40,9 +40,12 @@ type Message = { tone: "info" | "error"; text: string }
 
 const NODE_WIDTH = 236
 const FIT = { padding: 0.12, maxZoom: 1 } as const
-// Below this width (a phone, or a tablet beside the sidebar) a whole workflow rarely fits at a size you can read.
-const NARROW_CANVAS = 640
-// The smallest zoom a narrow canvas opens at: node names stay about 10px.
+// An editor narrower than this (a phone, or a tablet beside the sidebar; @2xl, where the node list becomes a sheet)
+// rarely fits a whole workflow at a size you can read.
+const NARROW_EDITOR = 672
+// A narrow editor shows the whole workflow down to MIN_FIT_ZOOM; one that needs less opens at READABLE_ZOOM
+// (node names about 10px) instead.
+const MIN_FIT_ZOOM = 0.7
 const READABLE_ZOOM = 0.8
 const EDGE_GAP = 20
 const HISTORY_LIMIT = 100
@@ -108,6 +111,7 @@ function Editor() {
   const pickTarget = React.useRef<string | null>(null)
   const hintTimer = React.useRef<number | undefined>(undefined)
   const { ask: askPassword, dialog: passwordDialog } = usePasswordPrompt()
+  const editorRef = React.useRef<HTMLDivElement>(null)
   const canvasRef = React.useRef<HTMLDivElement>(null)
   const paletteRef = React.useRef<HTMLElement>(null)
   const panelRef = React.useRef<HTMLElement>(null)
@@ -168,16 +172,16 @@ function Editor() {
 
   /**
    * Shows the workflow: all of it when it fits at a readable size, which is always the case on a wide screen.
-   * On a narrow canvas a larger one opens at a readable zoom from its first nodes (or around `focus`), to pan from.
+   * In a narrow editor a larger one opens at a readable zoom from its first nodes (or around `focus`), to pan from.
    */
   const frame = React.useCallback((focus?: string) => {
     const canvas = canvasRef.current
     const ids = graphRef.current.nodes.map((node) => node.id)
-    if (!canvas || !ids.length || canvas.clientWidth >= NARROW_CANVAS) return void flow.fitView(FIT)
+    if (!canvas || !ids.length || (editorRef.current?.clientWidth ?? 0) >= NARROW_EDITOR) return void flow.fitView(FIT)
     const { clientWidth: width, clientHeight: height } = canvas
     const box = flow.getNodesBounds(ids)
     const fits = Math.min(width / (box.width * (1 + 2 * FIT.padding)), height / (box.height * (1 + 2 * FIT.padding)))
-    if (fits >= READABLE_ZOOM) return void flow.fitView(FIT)
+    if (fits >= MIN_FIT_ZOOM) return void flow.fitView(FIT)
     const zoom = READABLE_ZOOM
     const node = focus ? flow.getInternalNode(focus) : undefined
     if (node) {
@@ -613,7 +617,7 @@ function Editor() {
   const canRedo = steps.redo > 0
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
+    <div ref={editorRef} className="@container flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card/40">
       {passwordDialog}
       <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label={inputLabel(focused?.kind)} onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
       <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Import workflow file" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
