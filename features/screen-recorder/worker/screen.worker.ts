@@ -22,14 +22,15 @@ import {
 import { PcmConverter, TimeStretcher } from "../../../lib/media/model/time-stretch.ts"
 import { encodeGif } from "../../../lib/media/worker/gif.ts"
 import { blobTarget, ensureAac, openInput } from "../../../lib/media/worker/webcodecs.ts"
-import { outputSize } from "../model/layout.ts"
+import { outputSize, wallpaper } from "../model/layout.ts"
+import { loadWallpaper } from "../../../lib/graphics/wallpapers.ts"
 import { musicGain, musicPosition, planMusic, voiceSources, type MusicPlan } from "../model/music.ts"
 import type { ScreenProject, Source } from "../model/project.ts"
 import { diffFrames, toGrey, type ActivitySample } from "../model/suggest.ts"
 import { rampProgramAt, rampSourceAt } from "../model/ramps.ts"
 import { clipAt, isTake, joinGain, placedSources, type Join, type Placed, type TakeClip } from "../model/takes.ts"
 import { programDuration, programToSource, type Segment } from "../model/timeline.ts"
-import { pictureOf, type Picture, type Pictures } from "../render/draw.ts"
+import { pictureOf, wallpaperKey, type Picture, type Pictures } from "../render/draw.ts"
 import { drawFrame, frameClips, makeComposition } from "../render/clips.ts"
 import { MAX_GIF_FRAMES, type Exported, type ExportSettings, type WorkerReply, type WorkerRequest } from "./protocol.ts"
 
@@ -447,6 +448,12 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
       const bitmap = await createImageBitmap(blob)
       bitmaps.push(bitmap)
       images.set(id, pictureOf(bitmap, bitmap.width, bitmap.height))
+    }
+    // The wallpaper's picture, decoded the same way the preview does it, so both draw the same pixels.
+    if (doc.style.background.kind === "wallpaper") {
+      const paper = wallpaper(doc.style.background.id)
+      const bitmap = await loadWallpaper(paper).catch(() => { throw new JobError(`The wallpaper “${paper.name}” couldn’t load. Check the connection and try again.`) })
+      if (bitmap) images.set(wallpaperKey(paper.id), pictureOf(bitmap, bitmap.width, bitmap.height))
     }
     const times = Array.from({ length: frames }, (_, frame) => programToSource(scene.segs, frame / fps))
 

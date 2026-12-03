@@ -56,42 +56,8 @@ export function cameraRect(camera: Pick<CameraStyle, "position" | "size" | "shap
   return { x, y, width: boxW, height: boxH }
 }
 
-/** A source rectangle that fills `box` without stretching (centre crop). */
-export function coverCrop(sourceWidth: number, sourceHeight: number, boxWidth: number, boxHeight: number): Rect {
-  const scale = Math.max(boxWidth / Math.max(1, sourceWidth), boxHeight / Math.max(1, sourceHeight))
-  const width = boxWidth / scale
-  const height = boxHeight / scale
-  return { x: (sourceWidth - width) / 2, y: (sourceHeight - height) / 2, width, height }
-}
-
-/**
- * Wallpapers, made here (no third-party images): a base colour under a few large soft colour glows, like a mesh
- * gradient. `css` draws the same thing for the picker's swatches.
- */
-export type Wallpaper = { id: string; name: string; base: string; glows: { x: number; y: number; r: number; color: string }[] }
-
-export const WALLPAPERS: Wallpaper[] = [
-  { id: "dusk", name: "Dusk", base: "#1e1b4b", glows: [{ x: 0.15, y: 0.1, r: 0.9, color: "#7c3aed" }, { x: 0.9, y: 0.25, r: 0.8, color: "#db2777" }, { x: 0.6, y: 1, r: 0.9, color: "#f59e0b" }] },
-  { id: "lagoon", name: "Lagoon", base: "#042f2e", glows: [{ x: 0.1, y: 0.9, r: 0.9, color: "#0d9488" }, { x: 0.85, y: 0.1, r: 0.8, color: "#2563eb" }, { x: 0.55, y: 0.55, r: 0.5, color: "#34d399" }] },
-  { id: "peach", name: "Peach", base: "#fde2e4", glows: [{ x: 0.1, y: 0.1, r: 0.8, color: "#fb923c" }, { x: 0.95, y: 0.85, r: 0.9, color: "#f472b6" }, { x: 0.7, y: 0.15, r: 0.5, color: "#fde68a" }] },
-  { id: "glacier", name: "Glacier", base: "#e0f2fe", glows: [{ x: 0.2, y: 0.85, r: 0.8, color: "#93c5fd" }, { x: 0.85, y: 0.15, r: 0.8, color: "#c4b5fd" }, { x: 0.5, y: 0.5, r: 0.4, color: "#f0f9ff" }] },
-  { id: "ember", name: "Ember", base: "#1c1917", glows: [{ x: 0.85, y: 0.85, r: 0.9, color: "#dc2626" }, { x: 0.2, y: 0.2, r: 0.7, color: "#ea580c" }, { x: 0.5, y: 0.0, r: 0.5, color: "#facc15" }] },
-  { id: "forest", name: "Forest", base: "#052e16", glows: [{ x: 0.1, y: 0.2, r: 0.8, color: "#15803d" }, { x: 0.9, y: 0.9, r: 0.8, color: "#65a30d" }, { x: 0.6, y: 0.4, r: 0.4, color: "#a3e635" }] },
-  { id: "aurora", name: "Aurora", base: "#020617", glows: [{ x: 0.2, y: 0.0, r: 0.8, color: "#22d3ee" }, { x: 0.8, y: 0.3, r: 0.7, color: "#a855f7" }, { x: 0.4, y: 1, r: 0.8, color: "#10b981" }] },
-  { id: "sand", name: "Sand", base: "#f5f0e6", glows: [{ x: 0.0, y: 1, r: 0.9, color: "#e7c9a9" }, { x: 1, y: 0, r: 0.8, color: "#f3d9b1" }, { x: 0.6, y: 0.6, r: 0.4, color: "#ffffff" }] },
-  { id: "slate", name: "Slate", base: "#0f172a", glows: [{ x: 0.5, y: 0, r: 1, color: "#334155" }, { x: 0.5, y: 1.1, r: 0.7, color: "#1e293b" }] },
-  { id: "rose", name: "Rose", base: "#4c0519", glows: [{ x: 0.2, y: 0.2, r: 0.9, color: "#be123c" }, { x: 0.9, y: 0.9, r: 0.8, color: "#fb7185" }] },
-  { id: "ocean", name: "Ocean", base: "#172554", glows: [{ x: 0.0, y: 0.0, r: 0.9, color: "#1d4ed8" }, { x: 1, y: 1, r: 0.9, color: "#0891b2" }, { x: 0.7, y: 0.2, r: 0.4, color: "#60a5fa" }] },
-  { id: "paper", name: "Paper", base: "#fafaf9", glows: [{ x: 0.5, y: 0, r: 1, color: "#ffffff" }, { x: 0.5, y: 1.2, r: 0.9, color: "#e7e5e4" }] },
-]
-
-export const wallpaper = (id: string) => WALLPAPERS.find((item) => item.id === id) ?? WALLPAPERS[0]
-
-/** The wallpaper as CSS, for swatches. Glow radii are fractions of the frame's diagonal. */
-export function wallpaperCss(paper: Wallpaper) {
-  const glows = paper.glows.map((glow) => `radial-gradient(circle at ${glow.x * 100}% ${glow.y * 100}%, ${glow.color} 0%, transparent ${Math.round(glow.r * 70)}%)`)
-  return [...glows, paper.base].join(", ")
-}
+/** Wallpapers live in lib/graphics/wallpapers.ts (shared with Device Mockups). */
+export { coverCrop, wallpaper, WALLPAPERS, CURRENT_WALLPAPERS, OLDER_WALLPAPERS, DEFAULT_WALLPAPER, type Wallpaper } from "../../../lib/graphics/wallpapers.ts"
 
 /** Point on the edge of a `width`×`height` box for a CSS-style gradient angle (0° points up, clockwise). */
 export function gradientLine(angle: number, width: number, height: number) {

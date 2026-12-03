@@ -9,6 +9,7 @@
  */
 
 import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
+import { DEFAULT_WALLPAPER } from "../../../lib/graphics/wallpapers.ts"
 import type { Look } from "./look.ts"
 import type { CaptionLook, CaptionTranslation } from "./captions-types.ts"
 import type { Clip, LayoutRegion, Music, Range, Source } from "./pieces.ts"
@@ -134,7 +135,7 @@ export const CAMERA_POSITIONS: CameraPosition[] = ["top-left", "top", "top-right
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = { fontSize: 0.05, color: "#ffffff", background: true, position: "bottom" }
 
 export const DEFAULT_STYLE: Style = {
-  background: { kind: "wallpaper", id: "dusk" },
+  background: { kind: "wallpaper", id: DEFAULT_WALLPAPER },
   padding: 8,
   radius: 18,
   shadow: "medium",

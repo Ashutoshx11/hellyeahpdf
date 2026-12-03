@@ -9,13 +9,14 @@
  * While paused, the elements in view are seeked to the exact time and the frame is drawn once they've all landed.
  */
 
-import { outputSize } from "../model/layout"
+import { outputSize, wallpaper } from "../model/layout"
 import { musicGain, musicPosition, planMusic, type MusicPlan } from "../model/music"
 import type { ScreenProject, SourceKind } from "../model/project"
 import { segmentSpeedAt } from "../model/ramps"
 import { blendAt, clipAt, isTake, joinGain, placedSources, type Placed } from "../model/takes"
 import { programDuration, programToSource, segmentFrom, sourceToProgram } from "../model/timeline"
-import { pictureOf, type Picture, type Pictures } from "../render/draw"
+import { pictureOf, wallpaperKey, type Picture, type Pictures } from "../render/draw"
+import { loadWallpaper } from "@/lib/graphics/wallpapers"
 import { drawFrame, makeComposition, type Composition } from "../render/clips"
 import type { Peaks } from "../worker/protocol"
 import type { MediaStore } from "./media-store"
@@ -239,7 +240,22 @@ export class ScreenPlayer {
         this.requestDraw()
       }, () => undefined).finally(() => this.loadingImages.delete(id))
     }
+    this.wantWallpaper(this.doc)
     return { screen: picture("screen"), camera: this.doc.style.camera.visible ? picture("camera") : null, images: this.images }
+  }
+
+  /** Starts loading the picture of `doc`'s wallpaper, if it has one, and draws again once it's there. */
+  private wantWallpaper(doc: ScreenProject) {
+    const background = doc.style.background
+    if (background.kind !== "wallpaper") return
+    const key = wallpaperKey(background.id)
+    if (this.images.has(key) || this.loadingImages.has(key)) return
+    this.loadingImages.add(key)
+    void loadWallpaper(wallpaper(background.id)).then((bitmap) => {
+      if (!bitmap || this.disposed) return
+      this.images.set(key, pictureOf(bitmap, bitmap.width, bitmap.height))
+      this.requestDraw()
+    }, () => undefined).finally(() => this.loadingImages.delete(key))
   }
 
   /**
@@ -249,6 +265,7 @@ export class ScreenPlayer {
   paintVersion(doc: ScreenProject, canvas: HTMLCanvasElement) {
     const context = canvas.getContext("2d", { alpha: false })
     if (!context) return
+    this.wantWallpaper(doc)
     drawFrame(context, makeComposition(doc), this.picturesFor, { width: canvas.width, height: canvas.height, time: this.time, fps: 30 })
   }
 
