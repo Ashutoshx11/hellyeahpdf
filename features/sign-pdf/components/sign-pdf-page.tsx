@@ -257,7 +257,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 function SignatureChoice({ signature, label, selected, onSelect }: { signature: Signature; label: string; selected: boolean; onSelect: () => void }) {
   const url = useObjectUrl(signature.png)
   return (
-    <button type="button" aria-pressed={selected} aria-label={label} onClick={onSelect} className={`flex h-16 w-full items-center justify-center rounded-xl border bg-white dark:bg-neutral-300 p-2 ${selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
+    <button type="button" aria-pressed={selected} aria-label={label} onClick={onSelect} className={`flex h-16 w-full items-center justify-center rounded-xl border bg-white dark:bg-neutral-300/85 p-2 ${selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- local object URL */}
       {url && <img src={url} alt="" className="max-h-full max-w-full object-contain" />}
     </button>
@@ -317,7 +317,7 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
           <div className="grid gap-1.5">
             {SIGNATURE_FONTS.map((option) => (
               <button key={option.family} type="button" aria-pressed={font === option.family} aria-label={`${option.label} style`} onClick={() => setFont(option.family)}
-                className={`h-12 truncate rounded-xl border bg-white dark:bg-neutral-300 px-3 text-left text-2xl ${font === option.family ? "border-primary ring-2 ring-primary/30" : "border-border"}`} style={{ fontFamily: `"${option.family}", cursive`, color: colour }}>
+                className={`h-12 truncate rounded-xl border bg-white dark:bg-neutral-300/85 px-3 text-left text-2xl ${font === option.family ? "border-primary ring-2 ring-primary/30" : "border-border"}`} style={{ fontFamily: `"${option.family}", cursive`, color: colour }}>
                 {name.trim() || "Your name"}
               </button>
             ))}
@@ -370,7 +370,7 @@ const DrawPad = React.forwardRef<DrawPadHandle, { colour: string }>(function Dra
       width={900}
       height={300}
       aria-label="Draw your signature"
-      className="h-[110px] w-full touch-none rounded-xl border border-border bg-white dark:bg-neutral-300"
+      className="h-[110px] w-full touch-none rounded-xl border border-border bg-white dark:bg-neutral-300/85"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
         const at = point(event)
