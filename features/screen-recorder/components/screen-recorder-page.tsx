@@ -42,6 +42,8 @@ function SaveStatus({ state }: { state: SaveState }) {
 }
 
 /** Width over height of the finished video. */
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
+
 function outputRatio(doc: ScreenProject) {
   const size = outputSize(doc.style, 1080)
   return size.width / size.height
@@ -334,7 +336,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1.5">
           <div className="order-0 flex min-w-0 flex-1 items-baseline gap-2 @4xl:flex-none @4xl:shrink @4xl:basis-auto">
             <h1 className="shrink-0 text-[13px] font-semibold tracking-tight">{route.title}</h1>
-            {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={doc.name} data-testid="document-summary">{doc.name} · {hasClips(doc) ? `${clipsOf(doc).filter((clip) => clip.kind === "take").length} takes` : `${screen.width} × ${screen.height}`} · {clock(length)}</span>}
+            {screen && !recording && <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" title={doc.name} data-testid="document-summary">{doc.name} · {hasClips(doc) ? plural(clipsOf(doc).filter((clip) => clip.kind === "take").length, "take") : `${screen.width} × ${screen.height}`} · {clock(length)}</span>}
           </div>
           {!showRecorder && (
             <>
