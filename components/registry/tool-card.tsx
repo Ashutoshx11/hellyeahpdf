@@ -70,7 +70,7 @@ export function ToolCard({ name, description, icon, href, planned = false, actio
           <Icon className={featured ? "size-5" : "size-[18px]"} aria-hidden="true" />
         </span>
 
-        <span className={cn("absolute z-10 flex items-center", featured ? "top-6 right-6" : "top-5 right-5")}>
+        <span className={cn("absolute top-0 right-0 z-10 flex items-center", featured ? "h-11" : "h-10")}>
           {planned ? <PlannedTag /> : (
             <PiArrowUpRight className="size-4 text-neutral-400 transition-[transform,color] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200" aria-hidden="true" />
           )}
