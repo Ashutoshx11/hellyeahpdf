@@ -1,19 +1,20 @@
 "use client"
 
 import * as React from "react"
-import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react"
 
-import { projectDuration, zoomEnd, type FocusPoint, type VideoProject, type ZoomRegion } from "../model/document"
-import { stepFrames, timecode } from "../model/timeline-scale"
+import { cn } from "@/lib/utils"
+
+import { zoomEnd, type FocusPoint, type VideoProject, type ZoomRegion } from "../model/document"
 import { PreviewPlayer } from "../lib/preview-player"
 import type { MediaStore } from "../lib/media-store"
-import { usePlayhead, usePlaying } from "./timeline"
+import { usePlaying } from "./timeline"
+import styles from "./video-editor.module.css"
 
 /** The longest side the preview draws at; the export draws at full size. */
 const PREVIEW_SIDE = 960
 
 /**
- * The canvas the timeline plays on, and the transport under it. Hands its player to the page once made. While a zoom
+ * The canvas the timeline plays on (the transport is in the timeline's toolbar). Hands its player to the page once made. While a zoom
  * region is selected and playback is paused, the preview shows the whole frame with the region's view on it, to aim.
  */
 export function Preview({ doc, media, onPlayer, aiming, onAim }: {
@@ -72,7 +73,7 @@ export function Preview({ doc, media, onPlayer, aiming, onAim }: {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px] p-2 @3xl:p-4">
+      <div className={cn(styles.stage, "relative flex min-h-0 flex-1 items-center justify-center p-3 @4xl:p-6")}>
         {showAim && aiming && onAim && <AimOverlay canvas={canvas} region={aiming} onAim={onAim} />}
         <canvas
           ref={canvas}
@@ -81,11 +82,10 @@ export function Preview({ doc, media, onPlayer, aiming, onAim }: {
           data-testid="preview-canvas"
           aria-label={`Preview of ${doc.name}, ${doc.width} by ${doc.height}`}
           role="img"
-          className="block max-h-full max-w-full rounded-md shadow-sm"
+          className="block max-h-full max-w-full rounded-lg shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_24px_-8px_rgb(0_0_0/0.25)]"
           style={{ aspectRatio: `${doc.width} / ${doc.height}`, maxHeight: "min(100%, 62svh)" }}
         />
       </div>
-      <Transport player={player} doc={doc} />
     </div>
   )
 }
@@ -167,26 +167,6 @@ function AimOverlay({ canvas, region, onAim }: { canvas: React.RefObject<HTMLCan
         className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--timeline-coral)] shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
         style={{ left: `${region.focus.x * 100}%`, top: `${region.focus.y * 100}%` }}
       />
-    </div>
-  )
-}
-
-function Transport({ player, doc }: { player: PreviewPlayer | null; doc: VideoProject }) {
-  const time = usePlayhead(player)
-  const playing = usePlaying(player)
-  const duration = projectDuration(doc)
-  const button = "flex size-11 items-center @4xl:size-8 justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
-  return (
-    <div className="flex items-center gap-1 border-t border-border px-2 py-1" role="group" aria-label="Playback">
-      <button type="button" className={button} aria-label="Go to start" title="Start (Home)" onClick={() => player?.seek(0)}><SkipBack className="size-3.5" aria-hidden="true" /></button>
-      <button type="button" className={button} aria-label="Previous frame" title="Previous frame (←)" onClick={() => { player?.pause(); player?.seek(stepFrames(player?.time ?? 0, doc.fps, -1)) }}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-      <button type="button" className={button} aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause (Space or K)" : "Play (Space or L)"} disabled={duration <= 0} onClick={() => player?.toggle()} data-testid="play-toggle">
-        {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
-      </button>
-      <button type="button" className={button} aria-label="Next frame" title="Next frame (→)" onClick={() => { player?.pause(); player?.seek(stepFrames(player?.time ?? 0, doc.fps, 1)) }}><ChevronRight className="size-4" aria-hidden="true" /></button>
-      <button type="button" className={button} aria-label="Go to end" title="End (End)" onClick={() => player?.seek(duration)}><SkipForward className="size-3.5" aria-hidden="true" /></button>
-      <span className="ml-2 font-mono text-[11px] tabular-nums" data-testid="timecode">{timecode(time, doc.fps)}</span>
-      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">/ {timecode(duration, doc.fps)}</span>
     </div>
   )
 }
