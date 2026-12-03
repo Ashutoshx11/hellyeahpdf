@@ -369,9 +369,9 @@ test("a take interrupted by a reload is offered back and opens in the editor", a
 
 // The editor opens with the app's sidebar folded. From a 1024 px screen the Look panel, the preview and the
 // Properties panel sit side by side with the timeline across the bottom; on a tablet it is one column: the preview,
-// its timeline right under it, then the panels.
+// its timeline right under it, then the two panels side by side.
 for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]] as const) {
-  test(`at ${width} px the panels are ${sideBySide ? "beside the preview" : "stacked under it"}, with nothing scrolling sideways`, async ({ page }) => {
+  test(`at ${width} px the panels are ${sideBySide ? "beside the preview" : "under it, side by side"}, with nothing scrolling sideways`, async ({ page }) => {
     test.setTimeout(60_000)
     await page.setViewportSize({ width, height })
     await open(page)
@@ -392,7 +392,8 @@ for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]
     } else {
       expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
       expect(look.y).toBeGreaterThan(timeline.y)
-      expect(inspector.y).toBeGreaterThan(look.y + look.height - 1)
+      expect(Math.abs(inspector.y - look.y)).toBeLessThan(2)
+      expect(inspector.x).toBeGreaterThanOrEqual(look.x + look.width - 1)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   })
