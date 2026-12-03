@@ -29,7 +29,8 @@ export const MIN_ZOOM = 0.5
 export const MAX_ZOOM = 400
 
 const KIND_ICON: Record<TrackKind, typeof Mic> = { voice: Mic, music: Music, sfx: Sparkles }
-const KIND_TONE: Record<TrackKind, ClipTone> = { voice: "sky", music: "violet", sfx: "amber" }
+/** Every podcast track is audio, so every clip takes the audio hue (as audio does in the Video Editor); lanes and icons tell tracks apart. */
+const KIND_TONE: Record<TrackKind, ClipTone> = { voice: "mint", music: "mint", sfx: "mint" }
 
 type Drag = {
   mode: "move" | "start" | "end"
