@@ -11,30 +11,18 @@
 import type { CaptionStyle } from "../../../lib/media/model/captions.ts"
 import type { Look } from "./look.ts"
 import type { CaptionLook, CaptionTranslation } from "./captions-types.ts"
+import type { Clip, LayoutRegion, Music, Range, Source } from "./pieces.ts"
 
-export const DOCUMENT_VERSION = 1
+/** 2: several takes and title cards (`clips`), background music, split-screen stretches. Version 1 files still open. */
+export const DOCUMENT_VERSION = 2
 export const PROJECT_FORMAT = "hellyeah-screen-recorder"
 export const PROJECT_EXTENSION = ".hyscreen"
 
-export type SourceKind = "screen" | "camera" | "mic"
-
-/** A recorded or imported media file. `offset`: seconds after the screen recording started that this one did. */
-export type Source = {
-  id: string
-  kind: SourceKind
-  name: string
-  type: string
-  size: number
-  duration: number
-  width: number
-  height: number
-  hasAudio: boolean
-  offset: number
-}
+export type { Source, SourceKind } from "./pieces.ts"
 
 export type ImageAsset = { id: string; name: string; type: string; size: number; width: number; height: number }
 
-export type Range = { id: string; start: number; end: number }
+export type { Range } from "./pieces.ts"
 /** `ramp`: seconds over which the rate eases into and out of this speed (model/ramps.ts); absent or 0 jumps. */
 export type SpeedRegion = Range & { speed: number; ramp?: number }
 
@@ -122,6 +110,12 @@ export type ScreenProject = {
   cameraHidden: Range[]
   style: Style
   transcript: Transcript | null
+  /** Takes and title cards in order (model/takes.ts); unset for a project of one take. */
+  clips?: Clip[]
+  /** Background music (model/music.ts). */
+  music?: Music | null
+  /** Stretches where the screen and camera are split (model/split.ts). */
+  cameraLayouts?: LayoutRegion[]
 }
 
 export const MIN_SPEED = 0.25
@@ -178,16 +172,18 @@ export function createProject(name = "Screen recording"): ScreenProject {
   }
 }
 
-/** Starts the edit over on a new take: the look is kept, everything timed to the old recording goes. */
+/** Starts the edit over on a new take: the look and the music are kept, everything timed to the old recording goes. */
 export function withTake(doc: ScreenProject, sources: ScreenProject["sources"], name?: string): ScreenProject {
   const duration = sources.screen?.duration ?? 0
-  return pruneImages({ ...doc, name: name ?? doc.name, sources, trim: { start: 0, end: duration }, cuts: [], speeds: [], zooms: [], annotations: [], cameraHidden: [], transcript: null })
+  const { clips: _clips, ...rest } = doc
+  return pruneImages({ ...rest, name: name ?? doc.name, sources, trim: { start: 0, end: duration }, cuts: [], speeds: [], zooms: [], annotations: [], cameraHidden: [], transcript: null, cameraLayouts: [] })
 }
 
 /** The ids of every file the project needs (sources and images). */
 export function assetIds(doc: ScreenProject): string[] {
-  const ids = [doc.sources.screen, doc.sources.camera, doc.sources.mic].filter((source): source is Source => source !== null).map((source) => source.id)
-  return [...ids, ...Object.keys(doc.images)]
+  const sources = [doc.sources.screen, doc.sources.camera, doc.sources.mic, ...(doc.clips ?? []).flatMap((clip) => (clip.kind === "take" ? [clip.sources.screen, clip.sources.camera, clip.sources.mic] : []))]
+  const ids = sources.filter((source): source is Source => source !== null && source !== undefined).map((source) => source.id)
+  return [...new Set([...ids, ...(doc.music ? [doc.music.file.id] : []), ...Object.keys(doc.images)])]
 }
 
 /** Images no longer used by the background or an annotation are dropped. */
