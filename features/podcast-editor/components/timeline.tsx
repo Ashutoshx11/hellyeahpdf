@@ -62,10 +62,11 @@ type Props = {
 
 export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timeline({ editor, doc, zoom, setZoom, snapping, onAddAudio, onDropFiles, onAddTrack }, ref) {
   const scroller = React.useRef<HTMLDivElement>(null)
-  const [view, setView] = React.useState({ left: 0, width: 800 })
+  const [view, setView] = React.useState({ left: 0, width: 800, stacked: false })
   const drag = React.useRef<Drag | null>(null)
   const [guide, setGuide] = React.useState<number | null>(null)
-  const narrow = view.width < 560
+  // Touch-sized rows whenever the editor is stacked (as its other controls are), or the lanes are narrow anyway.
+  const narrow = view.stacked || view.width < 560
   const header = narrow ? 152 : 176
   const row = narrow ? NARROW_ROW : ROW
   const ruler = narrow ? NARROW_RULER : RULER
@@ -77,10 +78,17 @@ export const Timeline = React.forwardRef<TimelineHandle, Props>(function Timelin
   React.useEffect(() => {
     const element = scroller.current
     if (!element) return
-    const update = () => setView({ left: element.scrollLeft, width: element.clientWidth })
+    // The editor stacks below its `@4xl` container width (56rem), like the rest of its controls.
+    const container = element.closest<HTMLElement>(".\\@container")
+    const update = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const stacked = container ? container.clientWidth < 56 * rem : false
+      setView({ left: element.scrollLeft, width: element.clientWidth, stacked })
+    }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(element)
+    if (container) observer.observe(container)
     let frame = 0
     const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update) }
     element.addEventListener("scroll", onScroll, { passive: true })
