@@ -67,7 +67,7 @@ import {
 function SoonTag({ inverted = false }: { inverted?: boolean }) {
   return (
     <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", inverted
-      ? "border-white/20 text-neutral-300 dark:border-black/20 dark:text-neutral-700"
+      ? "border-white/20 text-neutral-300"
       : "border-black/10 text-neutral-500 dark:border-white/10 dark:text-neutral-400")}>
       Soon
     </span>
@@ -265,7 +265,7 @@ export function DashboardContent() {
                   key={tool.name}
                   as={Link}
                   href={tool.href}
-                  variant={isFeature ? "primary" : "secondary"}
+                  variant={isFeature ? "feature" : "secondary"}
                   roundedClassName="rounded-2xl"
                   contentClassName="flex h-full flex-col justify-between"
                   className={cn(
@@ -279,9 +279,9 @@ export function DashboardContent() {
                   {isFeature ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 saturate-75 dark:opacity-40 transition-all duration-300 ease-out group-hover:opacity-40 dark:group-hover:opacity-55 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
+                      className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 saturate-75 transition-all duration-300 ease-out group-hover:opacity-40 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white dark:text-neutral-950" />
+                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white" />
                     </div>
                   ) : (
                     <div
@@ -296,7 +296,7 @@ export function DashboardContent() {
                       className={cn(
                         "flex items-center justify-center rounded-xl border transition-colors",
                         isFeature
-                          ? "size-11 border-white/10 bg-white/10 text-white dark:border-black/15 dark:bg-black/10 dark:text-neutral-900"
+                          ? "size-11 border-white/10 bg-white/10 text-white"
                           : "size-10 border-black/10 bg-black/[0.04] text-neutral-900 group-hover:bg-black/[0.08] group-hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:bg-white/[0.08] dark:group-hover:border-white/[0.14]"
                       )}
                     >
@@ -307,7 +307,7 @@ export function DashboardContent() {
                       className={cn(
                         "size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
                         isFeature
-                          ? "text-neutral-400 group-hover:text-white dark:text-neutral-600 dark:group-hover:text-neutral-950"
+                          ? "text-neutral-400 group-hover:text-white"
                           : "text-neutral-500 group-hover:text-neutral-950 dark:text-neutral-500 dark:group-hover:text-neutral-200"
                       )}
                       aria-hidden="true"
@@ -316,14 +316,14 @@ export function DashboardContent() {
                   </div>
                   <div className="mt-auto pt-6 relative z-10">
                     {isFeature && tool.tagline && (
-                      <span className="mb-2 block text-[12px] font-normal text-neutral-200 dark:text-neutral-600">
+                      <span className="mb-2 block text-[12px] font-normal text-neutral-300">
                         {tool.tagline}
                       </span>
                     )}
                     <span
                       className={cn(
                         isFeature
-                          ? "text-[24px] sm:text-[26px] font-semibold tracking-[-0.03em] text-white dark:text-neutral-950"
+                          ? "text-[24px] sm:text-[26px] font-semibold tracking-[-0.03em] text-white"
                           : "text-[15px] font-medium tracking-tight text-neutral-800 group-hover:text-neutral-950 dark:text-neutral-200 dark:group-hover:text-white",
                         "block"
                       )}
