@@ -139,6 +139,8 @@ function parseMotion(raw: unknown, what: string): MotionKey[] {
       x: number(key.x, -MAX_SIDE * 2, MAX_SIDE * 2, `${what}’s keyframe x`),
       y: number(key.y, -MAX_SIDE * 2, MAX_SIDE * 2, `${what}’s keyframe y`),
       scale: number(key.scale, 0.05, 10, `${what}’s keyframe scale`),
+      ...(key.opacity === undefined ? {} : { opacity: number(key.opacity, 0, 1, `${what}’s keyframe opacity`) }),
+      ...(key.volume === undefined ? {} : { volume: number(key.volume, 0, 1, `${what}’s keyframe volume`) }),
       easing: easing(key.easing, `${what}’s keyframe`),
     }
   })

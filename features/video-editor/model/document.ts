@@ -10,7 +10,7 @@
  */
 
 import {
-  EASINGS, kenBurnsKeys, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH, motionAt,
+  EASINGS, kenBurnsKeys, levelsAt, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH, motionAt,
   type Easing, type FocusPoint, type KenBurns, type MotionKey, type ZoomRegion,
 } from "../../../lib/media/model/motion.ts"
 import { MAX_SPEED, MIN_SPEED } from "../../../lib/media/model/video-edit.ts"
@@ -739,11 +739,14 @@ function shiftKeys(keys: MotionKey[], by: number): MotionKey[] {
 export function clampKey(key: MotionKey): MotionKey {
   const limit = MAX_SIDE * 2
   const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback)
+  const level = (value: number) => round(clamp(finite(value, 1), 0, 1))
   return {
     time: round(clamp(finite(key.time, 0), -KEY_TIME_LIMIT, KEY_TIME_LIMIT)),
     x: round(clamp(finite(key.x, 0), -limit, limit)),
     y: round(clamp(finite(key.y, 0), -limit, limit)),
     scale: round(clamp(finite(key.scale, 1), 0.05, 10)),
+    ...(key.opacity === undefined ? {} : { opacity: level(key.opacity) }),
+    ...(key.volume === undefined ? {} : { volume: level(key.volume) }),
     easing: EASINGS.includes(key.easing) ? key.easing : "linear",
   }
 }
@@ -757,7 +760,7 @@ function tidyKeys(keys: MotionKey[]): MotionKey[] {
 
 function editMotion(doc: VideoProject, clipId: string, edit: (clip: MediaClip, track: Track) => MotionKey[] | null): VideoProject {
   const found = editable(doc, clipId)
-  if (!found || (found.clip.kind !== "video" && found.clip.kind !== "image")) return doc
+  if (!found || found.clip.kind === "text") return doc
   const keys = edit(found.clip as MediaClip, found.track)
   if (!keys) return doc
   const next = { ...found.clip, motion: tidyKeys(keys) } as MediaClip
@@ -778,14 +781,17 @@ export function panTravel(doc: VideoProject, clip: MediaClip) {
 
 /** Replaces a clip's keyframes with a Ken Burns move over the whole clip. */
 export const applyKenBurns = (doc: VideoProject, clipId: string, preset: KenBurns) =>
-  editMotion(doc, clipId, (clip) => kenBurnsKeys(preset, clip.duration, panTravel(doc, clip)))
+  editMotion(doc, clipId, (clip) => {
+    const keyed = clip.motion.some((key) => key.opacity !== undefined || key.volume !== undefined)
+    return kenBurnsKeys(preset, clip.duration, panTravel(doc, clip)).map((key) => (keyed ? { ...key, ...levelsAt(clip.motion, key.time) } : key))
+  })
 
 /** A key at `time` seconds into the clip holding the move as it is there; nothing when one is already that close. */
 export const addMotionKey = (doc: VideoProject, clipId: string, time: number) =>
   editMotion(doc, clipId, (clip) => {
     const at = round(clamp(time, 0, clip.duration))
     if (clip.motion.some((key) => Math.abs(key.time - at) < 0.02)) return null
-    return [...clip.motion, { ...motionAt(clip.motion, at), time: at, easing: clip.motion.length ? "ease" : "linear" }]
+    return [...clip.motion, { ...motionAt(clip.motion, at), ...levelsAt(clip.motion, at), time: at, easing: clip.motion.length ? "ease" : "linear" }]
   })
 
 export const updateMotionKey = (doc: VideoProject, clipId: string, index: number, change: Partial<MotionKey>) =>
