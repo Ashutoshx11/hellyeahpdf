@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, CircleAlert, Download, FileText, LoaderCircle, LockKeyholeOpen, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { Check, CircleAlert, Download, FileText, LoaderCircle, LockKeyholeOpen, Plus, RotateCcw, Trash2 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -10,7 +10,8 @@ import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone, FileList, FileRow, InspectorNote, RowAction, ToolAction, ToolAlert, ToolColumns, ToolPanel } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Status = "waiting" | "working" | "unlocked" | "not-locked" | "skipped" | "failed"
@@ -38,7 +39,6 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
   // A file interrupted by leaving the page is waiting again on return.
   const [items, setItems] = useToolMemory<Item[]>("unlock-pdf:items", [], { keep: (list) => list.map((item) => item.status === "working" ? { ...item, status: "waiting" } : item) })
   const [error, setError] = React.useState<string | null>(null)
-  const [isDragging, setIsDragging] = React.useState(false)
   const [running, setRunning] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
@@ -95,80 +95,62 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
     }
   }
 
+  const choose = () => inputRef.current?.click()
+
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Files and passwords stay on this device">
       {dialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="unlock-files-heading">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <div>
-              <h2 id="unlock-files-heading" className="text-[13px]/[18px] font-medium">Locked PDFs</h2>
-              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} PDF${items.length === 1 ? "" : "s"}` : "Add PDFs; you’ll be asked for a password only if one is needed."}</p>
-            </div>
-            {items.length > 0 && (
-              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}>
-                <Upload className="size-4" aria-hidden="true" /> Add PDFs
-              </ActionButton>
-            )}
-          </div>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
-
-          {items.length === 0 ? (
-            <div className="p-5">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-                onDragOver={(event) => event.preventDefault()}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFiles(event.dataTransfer.files) }}
-                className={`group flex min-h-[360px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-              >
-                <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><LockKeyholeOpen className="size-6" aria-hidden="true" /></span>
-                <span className="mt-5 text-base font-medium text-foreground">Drop locked PDFs here</span>
-                <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose up to 30 from this device</span>
-                <ActionLabel className="mt-5">Choose PDFs</ActionLabel>
-              </button>
-            </div>
-          ) : (
-            <ol className="space-y-2 p-4 sm:p-5">
-              {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm" data-unlock-status={item.status}>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
-                    <span className={`mt-0.5 flex items-center gap-1 text-[11px] ${item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
-                      {item.status === "working" ? <LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> : item.status === "unlocked" ? <Check className="size-3 text-primary" aria-hidden="true" /> : item.status === "failed" ? <CircleAlert className="size-3" aria-hidden="true" /> : null}
-                      {statusText[item.status]}{item.pageCount ? ` · ${item.pageCount} page${item.pageCount === 1 ? "" : "s"}` : ""} · {formatBytes(item.file.size)}{item.error ? ` — ${item.error}` : ""}
-                    </span>
-                  </span>
-                  {item.status === "unlocked" && item.output && (
-                    <button type="button" aria-label={`Download ${item.output.name}`} title={`Download ${item.output.name}`} onClick={() => downloadPdfArtifact(item.output!, item.output!.name)} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"><Download className="size-3.5" aria-hidden="true" /></button>
-                  )}
-                  <button type="button" aria-label={`Remove ${item.file.name}`} disabled={running} onClick={() => setItems((current) => current.filter((other) => other.id !== item.id))} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
+      <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple tabIndex={-1} aria-label="Choose PDFs" onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
         <InspectorPanel>
           <InspectorHeader icon={<LockKeyholeOpen aria-hidden="true" />} eyebrow="Remove the password" title="How it works" />
-          <ul className="mt-3 space-y-2 text-[12px] leading-5 text-muted-foreground">
+          <ul className="mt-4 space-y-2 border-t border-border pt-4 text-[12px] leading-5 text-muted-foreground">
             <li>PDFs that only block printing or editing open without a password.</li>
             <li>For password-protected PDFs, you’ll be asked for the password. It’s used once and never saved.</li>
             <li>Other tools unlock files the same way, so you only need this page to keep an unlocked copy.</li>
           </ul>
-          <ActionButton onClick={() => void downloadAll()} disabled={!unlocked.length || running} className="mt-6 w-full">
-            <Download className="size-4" aria-hidden="true" /> {unlocked.length > 1 ? `Download ${unlocked.length} PDFs (ZIP)` : "Download unlocked PDF"}
-          </ActionButton>
-          {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Only unlock files you have the right to open. Processing happens in this tab with the open-source qpdf engine.
-          </div>
+          <ToolAction onClick={() => void downloadAll()} disabled={!unlocked.length || running} busy={running} busyLabel="Unlocking…">
+            {unlocked.length > 1 ? `Download ${unlocked.length} PDFs (ZIP)` : "Download unlocked PDF"}
+          </ToolAction>
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {items.length > 0 && !running && <ActionButton tone="secondary" size="md" onClick={() => { setItems([]); setError(null) }} className="mt-2 w-full"><RotateCcw className="size-4" aria-hidden="true" /> Start over</ActionButton>}
+          <InspectorNote>Only unlock files you have the right to open. Processing happens in this tab with the open-source qpdf engine.</InspectorNote>
         </InspectorPanel>
-      </div>
+      }>
+        <ToolPanel
+          id="unlock-files-heading"
+          title="Locked PDFs"
+          busy={running}
+          description={items.length ? `${items.length} PDF${items.length === 1 ? "" : "s"}${unlocked.length ? ` · ${unlocked.length} unlocked` : ""}` : "Add PDFs; you’ll be asked for a password only if one is needed."}
+          actions={items.length > 0 && <ActionButton tone="secondary" size="md" onClick={choose} disabled={running}><Plus className="size-4" aria-hidden="true" /> Add PDFs</ActionButton>}
+        >
+          {items.length === 0 ? (
+            <DropZone icon={<LockKeyholeOpen aria-hidden="true" />} title="Drop locked PDFs here" hint="or choose up to 30 from this device" action="Choose PDFs" limits="Maximum 250 MB per file" onChoose={choose} onFiles={(list) => void addFiles(list)} />
+          ) : (
+            <FileList>
+              {items.map((item) => (
+                  <FileRow
+                    key={item.id}
+                    data-unlock-status={item.status}
+                    icon={item.status === "unlocked" ? <LockKeyholeOpen aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                    name={item.file.name}
+                    detail={
+                      <span className="flex items-center gap-1">
+                        {item.status === "working" ? <LoaderCircle className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : item.status === "unlocked" ? <Check className="size-3 shrink-0 text-foreground" aria-hidden="true" /> : item.status === "failed" ? <CircleAlert className="size-3 shrink-0 text-foreground" aria-hidden="true" /> : null}
+                        <span className={item.status === "failed" ? "text-foreground" : undefined}>{statusText[item.status]}</span>{item.pageCount ? ` · ${item.pageCount} page${item.pageCount === 1 ? "" : "s"}` : ""} · {formatBytes(item.file.size)}
+                      </span>
+                    }
+                    error={item.error}
+                    actions={<>
+                      {item.status === "unlocked" && item.output && <RowAction label={`Download ${item.output.name}`} onClick={() => downloadPdfArtifact(item.output!, item.output!.name)}><Download aria-hidden="true" /></RowAction>}
+                      <RowAction label={`Remove ${item.file.name}`} tone="danger" disabled={running} onClick={() => setItems((current) => current.filter((other) => other.id !== item.id))}><Trash2 aria-hidden="true" /></RowAction>
+                    </>}
+                  />
+              ))}
+            </FileList>
+          )}
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }
