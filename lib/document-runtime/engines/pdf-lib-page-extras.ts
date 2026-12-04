@@ -11,7 +11,8 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PageLabelRule, type PageLabelStyle, type PaperSize, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
-import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { displayedPage, dropUnreachable, pageTurn, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { detachStructure, restoreStructure } from "./pdf-lib-structure.ts"
 import { parsePageSelection } from "../page-ranges.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
@@ -53,7 +54,7 @@ function withContents(document: PDFDocument) {
 async function embedVisible(output: PDFDocument, page: PDFPage) {
   const box = page.getCropBox()
   const embedded = await output.embedPage(page, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height })
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const turn = pageTurn(page)
   const { width, height } = displayedPage(page)
   return { embedded, turn, width, height, boxWidth: box.width, boxHeight: box.height }
 }
@@ -105,9 +106,12 @@ export function duplexOrder(pageCount: number, backsReversed: boolean) {
 async function duplexCollate(source: PdfSource, backsReversed: boolean, report: Report) {
   const document = await openSource(source)
   const order = duplexOrder(document.getPageCount(), backsReversed)
+  const structure = detachStructure(document)
   const output = await PDFDocument.create()
   const copied = await output.copyPages(document, order)
   copied.forEach((page, index) => { output.addPage(page); report("transforming", index + 1, copied.length) })
+  restoreStructure(output, [{ structure, indices: order, pages: copied }])
+  dropUnreachable(output)
   return pdfArtifact(await saveVerified(output, order.length, verifyFailure("collated"), report), `${outputBaseName(source.file.name)}-collated.pdf`, order.length, [source])
 }
 
@@ -142,6 +146,7 @@ async function combineOnePage(source: PdfSource, direction: "vertical" | "horizo
     }
     report("transforming", pages.length + index + 1, pages.length * 2)
   }
+  restoreStructure(output, [{ structure: detachStructure(document), indices: [], pages: [] }], { outline: "none" })
   return pdfArtifact(await saveVerified(output, 1, verifyFailure("combined"), report), `${outputBaseName(source.file.name)}-one-page.pdf`, 1, [source])
 }
 
@@ -160,6 +165,8 @@ async function fitPageSize(source: PdfSource, size: PaperSize, orientation: "aut
     drawUpright(sheet, visible, (width - visible.width * scale) / 2, (height - visible.height * scale) / 2, scale)
     report("transforming", index + 1, total)
   }
+  // Pages are redrawn, so links can't follow; bookmarks open the right page, and the title and author stay.
+  restoreStructure(output, [{ structure: detachStructure(document), indices: document.getPageIndices(), pages: output.getPages() }], { links: false, forms: false, outline: "fit" })
   return pdfArtifact(await saveVerified(output, total, verifyFailure("resized"), report), `${outputBaseName(source.file.name)}-${size}.pdf`, total, [source])
 }
 
@@ -169,12 +176,14 @@ async function rotateAngle(source: PdfSource, angle: number, pages: string, repo
   const chosen = new Set(parsePageSelection(pages, total))
   const output = await PDFDocument.create()
   const clockwise = Math.round(angle * 10) / 10
+  // Tilted pages are redrawn from the page as it is, so read its geometry before detaching links and bookmarks.
+  const structure = detachStructure(document)
   for (let index = 0; index < total; index += 1) {
     const page = document.getPage(index)
     if (!chosen.has(index) || clockwise % 90 === 0) {
       // Right angles (and pages left alone) keep the page itself, so links and form fields survive.
       const [copy] = await output.copyPages(document, [index])
-      if (chosen.has(index)) copy.setRotation(degrees((((copy.getRotation().angle + clockwise) % 360) + 360) % 360))
+      if (chosen.has(index)) copy.setRotation(degrees((((pageTurn(copy) + clockwise) % 360) + 360) % 360))
       output.addPage(copy)
     } else {
       // Any other angle tilts the upright page on a sheet just big enough to hold it (as BentoPDF does).
@@ -201,6 +210,11 @@ async function rotateAngle(source: PdfSource, angle: number, pages: string, repo
     }
     report("transforming", index + 1, total)
   }
+  // Pages turned by right angles (or left alone) are copies, so their links and fields come back; tilted ones keep bookmarks.
+  restoreStructure(output, [{ structure, indices: document.getPageIndices(), pages: output.getPages() }], { outline: clockwise % 90 === 0 ? "exact" : "fit" })
+  // Embedded pages are written lazily; write them first so nothing they need looks unused.
+  await output.flush()
+  dropUnreachable(output)
   return pdfArtifact(await saveVerified(output, total, verifyFailure("rotated"), report), `${outputBaseName(source.file.name)}-rotated.pdf`, total, [source])
 }
 
@@ -279,6 +293,7 @@ async function posterize(source: PdfSource, rows: number, columns: number, overl
     }
     report("transforming", index + 1, total)
   }
+  restoreStructure(output, [{ structure: detachStructure(document), indices: [], pages: [] }], { outline: "none" })
   return pdfArtifact(await saveVerified(output, made, verifyFailure("posterized"), report), `${outputBaseName(source.file.name)}-poster-${rows}x${columns}.pdf`, made, [source])
 }
 

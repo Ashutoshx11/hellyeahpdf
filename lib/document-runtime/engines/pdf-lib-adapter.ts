@@ -2,6 +2,7 @@ import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, P
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 import { countSignatures } from "./pdf-lib-signatures.ts"
+import { detachStructure, restoreStructure, type CopiedPart } from "./pdf-lib-structure.ts"
 
 // The engines run in the PDF worker, where nothing else waits for the thread. By default pdf-lib pauses on a
 // timer every 100 objects it reads and every 50 it writes (at least 4 ms each in a browser), which only adds waiting.
@@ -75,14 +76,21 @@ export async function mergePdfSources(
 ): Promise<PdfArtifact> {
   const output = await PDFDocument.create()
   let expectedPages = 0
+  const parts: CopiedPart[] = []
   onProgress("merging", 0, sources.length)
   for (let index = 0; index < sources.length; index += 1) {
     const source = await openSource(sources[index])
-    const pages = await output.copyPages(source, source.getPageIndices())
+    // Bookmarks, links and form fields of every file follow their pages into the merged file.
+    const structure = detachStructure(source)
+    const indices = source.getPageIndices()
+    const pages = await output.copyPages(source, indices)
     for (const page of pages) output.addPage(page)
+    parts.push({ structure, indices, pages })
     expectedPages += source.getPageCount()
     onProgress("merging", index + 1, sources.length)
   }
+  restoreStructure(output, parts)
+  dropUnreachable(output)
   const bytes = await saveVerified(output, expectedPages, "The merged PDF could not be verified. Your source files are unchanged; please try again.", onProgress)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
@@ -90,6 +98,15 @@ export async function mergePdfSources(
     pageCount: expectedPages,
     sourceIds: sources.map((source) => source.id),
   }
+}
+
+/**
+ * How far a page is turned for display: 0, 90, 180 or 270, whatever form its /Rotate takes (inherited,
+ * negative, or past 360). A value that isn't a multiple of 90 is ignored, as PDF viewers ignore it.
+ */
+export function pageTurn(page: PDFPage) {
+  const angle = page.getRotation().angle
+  return Number.isFinite(angle) && angle % 90 === 0 ? ((angle % 360) + 360) % 360 : 0
 }
 
 export async function rotatePdfSource(
@@ -100,7 +117,7 @@ export async function rotatePdfSource(
   const document = await openSource(source)
   const pages = document.getPages()
   // Add to the existing rotation so already-rotated scans turn by the requested amount.
-  const expectedAngles = pages.map((page) => (page.getRotation().angle + rotation) % 360)
+  const expectedAngles = pages.map((page) => (pageTurn(page) + rotation) % 360)
   onProgress("transforming", 0, pages.length)
   pages.forEach((page, index) => {
     page.setRotation(degrees(expectedAngles[index]))
@@ -124,7 +141,7 @@ export async function rotatePdfSource(
  */
 export function displayedPage(page: PDFPage) {
   const box = page.getCropBox()
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const turn = pageTurn(page)
   const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
   const toPage = (vx: number, vy: number, angle = 0) => {
     const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
