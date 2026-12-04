@@ -13,7 +13,7 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { parsePageSelection } from "@/lib/document-runtime/page-ranges"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { DropZone, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, SegmentedField, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult, formatFileSize } from "@/components/workspace/tool-kit"
+import { DropZone, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, SegmentedField, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Format = "png" | "jpeg"
@@ -145,7 +145,7 @@ export function PdfToImagesPage({ route }: { route: WorkspaceRoute }) {
           <InspectorNote>Pages are drawn by pdf.js in this tab. Nothing is uploaded.</InspectorNote>
         </InspectorPanel>
       }>
-        <ToolPanel id="images-source-heading" title="Your PDF" description={source ? `${source.pageCount} page${source.pageCount === 1 ? "" : "s"} · ${formatFileSize(source.file.size)}` : "Each page you pick becomes its own image."} busy={Boolean(busy)}>
+        <ToolPanel id="images-source-heading" title="Your PDF" description="Each page you pick becomes its own image." busy={Boolean(busy)}>
           {source ? (
             <>
               <FileRow

@@ -11,7 +11,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { DropZone, FieldHint, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolResult, formatFileSize } from "@/components/workspace/tool-kit"
+import { DropZone, FieldHint, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Permissions = { allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
@@ -146,7 +146,7 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           <InspectorNote>HellYeah never keeps your password. If you forget it, the protected file can’t be opened.</InspectorNote>
         </InspectorPanel>
       }>
-        <ToolPanel id="protect-file-heading" title="Your PDF" description={source ? `${source.pageCount} page${source.pageCount === 1 ? "" : "s"} · ${formatFileSize(source.file.size)}` : "Locked PDFs are unlocked first, then protected with your new password."} busy={Boolean(busy)}>
+        <ToolPanel id="protect-file-heading" title="Your PDF" description="Locked PDFs are unlocked first, then protected with your new password." busy={Boolean(busy)}>
           {source ? (
             <>
               <FileRow
