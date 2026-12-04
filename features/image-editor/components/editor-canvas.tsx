@@ -459,7 +459,7 @@ export function EditorCanvas({ editor, doc, assets, onEditText }: { editor: Edit
       </div>
 
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2">
-        <p className="pointer-events-auto hidden rounded-lg border border-border bg-card/85 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur @5xl:block">
+        <p className="pointer-events-auto hidden rounded-lg border border-border bg-card/85 px-2 py-1 text-[11px] text-muted-foreground backdrop-blur @5xl:block">
           Drag empty space to select · Shift-click adds · hold Space to pan · Ctrl + wheel to zoom · Alt turns off snapping
         </p>
         <div className="pointer-events-auto ml-auto flex items-center gap-0.5 rounded-xl border border-border bg-card/90 p-0.5 shadow-sm backdrop-blur" role="group" aria-label="Zoom">

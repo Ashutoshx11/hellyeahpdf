@@ -160,6 +160,8 @@ test("passport photo: custom sizes, zooming out shows the chosen background, and
   await frame.focus()
   for (let step = 0; step < 8; step++) await frame.press("-")
   await page.locator('input[type="color"]').fill("#000000")
+  // Brightness and contrast are folded away until asked for.
+  await page.getByRole("button", { name: "Adjust photo" }).click()
   await page.getByRole("slider", { name: "Brightness" }).fill("40")
   await page.getByRole("button", { name: "Make passport photo" }).click()
   const photo = await downloadFrom(page, () => page.getByRole("button", { name: "Download photo (JPG)" }).click())
@@ -199,6 +201,8 @@ test("collage: four photos fill a 2 × 2 grid, spacing shows the background, and
   await addCollagePhotos(page)
   await expect(page.getByRole("button", { name: "2 × 2 grid, 4 photos" })).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("button", { name: "1:1", exact: true }).click()
+  // Size, corners and background sit under "More settings".
+  await page.getByRole("button", { name: "More settings" }).click()
   await page.getByRole("button", { name: "1080", exact: true }).click()
   await page.getByRole("button", { name: "PNG", exact: true }).click()
   await page.locator('input[type="color"]').fill("#000000")
@@ -278,6 +282,7 @@ test("image to SVG: a logo traces into a valid SVG of its colours, without its b
   await open(page, "/tools/image-to-svg", "Choose an image")
   await page.locator('input[aria-label="Choose an image"]').setInputFiles(file("logo.png", await makeImage(page, { width: 300, height: 200, shapes: LOGO })))
   await page.getByRole("slider", { name: "Number of colours" }).fill("3")
+  await page.getByRole("button", { name: "More settings" }).click()
   await page.getByRole("switch", { name: /Remove background/ }).click()
   await page.getByRole("button", { name: "Trace to SVG" }).click()
   await expect(page.getByTestId("svg-preview")).toBeVisible()

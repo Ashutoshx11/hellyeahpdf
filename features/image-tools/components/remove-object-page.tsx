@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { CircleAlert, Download, Eraser, ImageIcon, LoaderCircle, Redo2, RotateCcw, Square, Undo2, Upload, X } from "lucide-react"
+import { CircleAlert, Download, Eraser, LoaderCircle, Redo2, Replace, RotateCcw, Square, Trash2, Undo2 } from "lucide-react"
 
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
@@ -18,7 +18,7 @@ import { formatBytes, IMAGE_ACCEPT, keepFormat, outputName, type OutputFormat, t
 import type { Size } from "../model/geometry"
 import { AiModelCard } from "./ai-model-card"
 import { Note, Slider } from "./controls"
-import { ImageToolLayout, ProgressBar, SettingsPanel } from "./image-tool-ui"
+import { DropZone, ImageToolLayout, ProgressBar, SettingsPanel } from "./image-tool-ui"
 import { MaskPainter } from "./mask-painter"
 
 type Version = { file: File; size: Size; format: SniffedFormat }
@@ -42,7 +42,6 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
   const [showOriginal, setShowOriginal] = React.useState(false)
   const [encodable, setEncodable] = React.useState<ReadonlySet<OutputFormat>>(() => new Set(["jpeg", "png"]))
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = React.useState(false)
   const hintId = React.useId()
 
   React.useEffect(() => {
@@ -168,8 +167,8 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
           </div>
           {current && (
             <div className="flex gap-2">
-              <ActionButton tone="secondary" size="md" onClick={() => { setEdit(EMPTY); setNotice(null) }} disabled={running} aria-label="Remove the image"><X className="size-4" aria-hidden="true" /> Clear</ActionButton>
-              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}><Upload className="size-4" aria-hidden="true" /> Change image</ActionButton>
+              <ActionButton tone="secondary" size="md" onClick={() => { setEdit(EMPTY); setNotice(null) }} disabled={running} aria-label="Remove the image"><Trash2 className="size-4" aria-hidden="true" /> Remove</ActionButton>
+              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()} disabled={running}><Replace className="size-4" aria-hidden="true" /> Replace</ActionButton>
             </div>
           )}
         </div>
@@ -177,20 +176,7 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
 
         {!current ? (
           <div className="p-4 sm:p-5">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setDragging(false); void choose(event.dataTransfer.files) }}
-              className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
-              <span className="mt-5 text-base font-medium text-foreground">Drop an image here</span>
-              <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose one from this device. It’s edited in this tab.</span>
-              <ActionLabel className="mt-5">Choose image</ActionLabel>
-            </button>
+            <DropZone title="Drop an image here" hint="or choose one from this device. It’s edited in this tab." action="Choose image" onChoose={() => inputRef.current?.click()} onFiles={(files) => void choose(files)} />
           </div>
         ) : (
           <div className="space-y-4 p-3 sm:p-5">

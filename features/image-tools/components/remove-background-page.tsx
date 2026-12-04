@@ -88,7 +88,7 @@ export function RemoveBackgroundPage({ route }: { route: WorkspaceRoute }) {
     >
       <ImageFilesPanel
         batch={batch}
-        heading="Images"
+        heading="Images to cut out"
         detail={detail}
         pending={pending}
         workingLabel="Cutting out"
