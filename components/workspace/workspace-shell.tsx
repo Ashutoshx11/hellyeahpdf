@@ -22,7 +22,7 @@ const SIDEBAR_MAX = 420
 const SIDEBAR_DEFAULT = 260
 const SIDEBAR_STORAGE_KEY = "sidebar-width"
 /** Full editors open with the studio sidebar folded away so the canvas gets the room; Ctrl+B still brings it back. */
-const EDITOR_PATHS = new Set(["/design", "/tools/design-editor", "/tools/screen-recorder", "/tools/device-mockups"])
+const EDITOR_PATHS = new Set(["/design", "/tools/design-editor", "/tools/screen-recorder", "/tools/device-mockups", "/tools/workflow-builder", "/tools/video-editor", "/tools/podcast-editor", "/tools/image-editor"])
 const EASE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 
 function getSavedWidth(): number {
