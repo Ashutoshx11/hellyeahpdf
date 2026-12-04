@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { activeOnTrack, planFrame, ZOOM_THROUGH_IN, type MediaLayer } from "../../../features/video-editor/model/compose.ts"
+import { activeOnTrack, audioSpans, planFrame, ZOOM_THROUGH_IN, type MediaLayer } from "../../../features/video-editor/model/compose.ts"
 import {
-  addAsset, addClip, addMotionKey, addZoom, applyKenBurns, createMediaClip, createProject, findClip, moveZoom, removeMotionKey, removeZoom, splitClip,
+  addAsset, addClip, addMotionKey, detachAudio, addZoom, applyKenBurns, createMediaClip, createProject, findClip, moveZoom, removeMotionKey, removeZoom, splitClip,
   trimStart, trimZoomEnd, trimZoomStart, updateClip, updateMotionKey, updateZoom, zoomEnd,
   type Asset, type MediaClip, type VideoProject,
 } from "../../../features/video-editor/model/document.ts"
@@ -146,4 +146,18 @@ test("zoom edits undo and redo as single steps", () => {
   assert.deepEqual(history.present.zooms, [])
   history = redo(redo(history))
   assert.equal(history.present.zooms[0].depth, 3.5)
+})
+
+test("separating audio moves a video's sound onto its own track and silences the video", () => {
+  let doc = updateClip(oneClip(), "clip-a", { volume: 0.5, fadeIn: 1 })
+  const result = detachAudio(doc, "clip-a")!
+  doc = result.doc
+  const sound = clipOf(doc, result.id)
+  assert.equal(sound.kind, "audio")
+  assert.deepEqual([sound.assetId, sound.start, sound.duration, sound.offset, sound.volume, sound.fadeIn], ["a", 0, 4, 0, 0.5, 1])
+  assert.equal(findClip(doc, result.id)!.track.kind, "audio")
+  assert.equal(clipOf(doc, "clip-a").volume, 0)
+  assert.deepEqual(audioSpans(doc).map((span) => span.clipId), [result.id])
+  assert.equal(detachAudio(doc, "clip-a"), null, "nothing left to separate")
+  assert.deepEqual(clipOf(parseProject(serializeProject(doc)), result.id), sound)
 })

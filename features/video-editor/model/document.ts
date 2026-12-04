@@ -497,6 +497,30 @@ export function duplicateClip(doc: VideoProject, clipId: string): { doc: VideoPr
   return { doc: replaceTrack(doc, { ...found.track, clips: [...found.track.clips, { ...copy, start }] }), id: copy.id }
 }
 
+/**
+ * Moves a video clip's sound onto its own audio clip, at the same time and with the same source, speed, volume and
+ * fades, and silences the video. Null when the clip has no sound, its track is locked, or there is no room for a track.
+ */
+export function detachAudio(doc: VideoProject, clipId: string): { doc: VideoProject; id: string } | null {
+  const found = editable(doc, clipId)
+  if (!found || found.clip.kind !== "video" || !doc.assets[found.clip.assetId]?.hasAudio || found.clip.volume <= 0) return null
+  const video = found.clip as MediaClip
+  let next = doc
+  let target = next.tracks.find((track) => track.kind === "audio" && !track.locked && freeStart(track, video.duration, video.start) === video.start)
+  if (!target) {
+    if (next.tracks.length >= MAX_TRACKS) return null
+    next = addTrack(next, "audio")
+    target = next.tracks[next.tracks.length - 1]
+  }
+  const sound: MediaClip = {
+    ...structuredCloneClip(video) as MediaClip, id: newId("clip"), kind: "audio", transition: null, transform: { ...IDENTITY }, crop: { ...NO_CROP },
+    motion: [],
+  }
+  const silenced: MediaClip = { ...video, volume: 0 }
+  next = replaceTrack(next, { ...found.track, clips: found.track.clips.map((item) => (item.id === clipId ? silenced : item)) })
+  return { doc: replaceTrack(next, { ...target, clips: [...target.clips, sound] }), id: sound.id }
+}
+
 function structuredCloneClip(clip: Clip): Clip {
   return clip.kind === "text" ? { ...clip, transform: { ...clip.transform } } : { ...clip, transform: { ...clip.transform }, crop: { ...clip.crop }, motion: clip.motion.map((key) => ({ ...key })) }
 }
