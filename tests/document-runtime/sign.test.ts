@@ -85,3 +85,40 @@ test("ink bounds find the signature; lifting it off paper keeps ink and clears w
   assert.deepEqual([photo[3], photo[7], photo[11]], [0, 255, 128])
   assert.deepEqual([...photo.slice(4, 7)], [20, 20, 60], "ink keeps its colour")
 })
+
+test("pages with a reversed media box or a crop box past the media box get the signature where the preview showed it", async () => {
+  const { PDFName: Name } = await import("pdf-lib")
+  const { getDocument, OPS, Util } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const document = await PDFDocument.create()
+  // [0 792 612 0] is a valid rectangle with its corners swapped; viewers show it like [0 0 612 792].
+  document.addPage([612, 792]).node.set(Name.of("MediaBox"), document.context.obj([0, 792, 612, 0]))
+  // Viewers clip the crop box to the media box.
+  document.addPage([612, 792]).node.set(Name.of("CropBox"), document.context.obj([-50, -50, 700, 900]))
+  document.addPage([612, 792]).setRotation(degrees(270))
+  const source = { id: "A", file: new File([new Uint8Array(await document.save())], "odd.pdf", { type: "application/pdf" }) }
+  const box: [number, number, number, number] = [0.1, 0.2, 0.3, 0.1]
+  const signed = await run(source, { operation: "pdf.place-images", images: [{ png, placements: [0, 1, 2].map((pageIndex) => ({ pageIndex, box })) }] })
+  const loading = getDocument({ data: new Uint8Array(await signed.blob.arrayBuffer()) })
+  const shown = await loading.promise
+  for (let number = 1; number <= 3; number += 1) {
+    const page = await shown.getPage(number)
+    const viewport = page.getViewport({ scale: 1 })
+    const list = await page.getOperatorList()
+    let matrix = [1, 0, 0, 1, 0, 0]
+    const stack: number[][] = []
+    let drawn: number[] | null = null
+    list.fnArray.forEach((fn, index) => {
+      if (fn === OPS.save) stack.push(matrix)
+      else if (fn === OPS.restore) matrix = stack.pop() ?? matrix
+      else if (fn === OPS.transform) matrix = Util.transform(matrix, list.argsArray[index])
+      else if (fn === OPS.paintImageXObject) drawn = Util.transform(viewport.transform, matrix)
+    })
+    assert.ok(drawn, `page ${number} has the picture`)
+    const [a, b, c, d, e, f] = drawn as number[]
+    // In the viewport (y down) an upright picture runs +x along its width and −y up its height.
+    assert.ok(a > 0 && d < 0 && Math.abs(b) < 1e-6 && Math.abs(c) < 1e-6, `page ${number} picture is upright, not mirrored: ${drawn}`)
+    const got = [e / viewport.width, (f + d) / viewport.height, a / viewport.width, -d / viewport.height]
+    got.forEach((value, index) => assert.ok(Math.abs(value - box[index]) < 0.002, `page ${number}: expected ${box}, got ${got}`))
+  }
+  await loading.destroy()
+})

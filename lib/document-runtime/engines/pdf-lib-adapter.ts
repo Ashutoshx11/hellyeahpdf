@@ -118,13 +118,41 @@ export async function rotatePdfSource(
   }
 }
 
+type Box = { x: number; y: number; width: number; height: number }
+
+/** A box with its corners in either order (some files write [0 792 612 0]), as lower-left plus size. */
+function normalizedBox({ x, y, width, height }: Box): Box {
+  return { x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height) }
+}
+
+/**
+ * The part of the page a viewer shows: the crop box clipped to the media box, with either corner order
+ * accepted. This is what pdf.js and PDFium draw, so placements measured on a preview land in the same place.
+ */
+export function visibleBox(page: PDFPage): Box {
+  const media = normalizedBox(page.getMediaBox())
+  const crop = normalizedBox(page.getCropBox())
+  const left = Math.max(media.x, crop.x)
+  const bottom = Math.max(media.y, crop.y)
+  const right = Math.min(media.x + media.width, crop.x + crop.width)
+  const top = Math.min(media.y + media.height, crop.y + crop.height)
+  // A crop box outside the media box is ignored, as viewers do.
+  return right > left && top > bottom ? { x: left, y: bottom, width: right - left, height: top - bottom } : media
+}
+
+/** The page's /Rotate as 0, 90, 180 or 270; viewers ignore a value that isn't a multiple of 90. */
+export function displayedTurn(page: PDFPage) {
+  const angle = page.getRotation().angle
+  return angle % 90 ? 0 : ((angle % 360) + 360) % 360
+}
+
 /**
  * The page as it is displayed (after /Rotate, within the crop box): its size, and a function that maps a
  * point and angle on that displayed page back into the page's own coordinates.
  */
 export function displayedPage(page: PDFPage) {
-  const box = page.getCropBox()
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const box = visibleBox(page)
+  const turn = displayedTurn(page)
   const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
   const toPage = (vx: number, vy: number, angle = 0) => {
     const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]
