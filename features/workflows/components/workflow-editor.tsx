@@ -26,7 +26,7 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import type { BrowserExecutors } from "../lib/executors"
 import {
-  blockingProblems, canConnect, createNode, edgeId, emptyGraph, graphProblems, starterGraph,
+  blockingProblems, canConnect, createNode, edgeId, emptyGraph, filesFromFolder, graphProblems, starterGraph,
   type WorkflowEdge, type WorkflowGraph, type WorkflowNode,
 } from "../model/graph"
 import { fitZoom, NODE_WIDTH, planGrid, viewOf, type Viewport } from "../model/layout"
@@ -105,6 +105,7 @@ function Editor() {
   const executors = React.useRef<BrowserExecutors | null>(null)
   const abortRef = React.useRef<AbortController | null>(null)
   const fileInput = React.useRef<HTMLInputElement>(null)
+  const folderInput = React.useRef<HTMLInputElement>(null)
   const importInput = React.useRef<HTMLInputElement>(null)
   const pickTarget = React.useRef<string | null>(null)
   const hintTimer = React.useRef<number | undefined>(undefined)
@@ -407,11 +408,23 @@ function Editor() {
     input.click()
   }, [])
 
-  async function addFiles(list: FileList) {
+  const pickFolder = React.useCallback((nodeId: string) => {
+    const input = folderInput.current
+    if (!input) return
+    pickTarget.current = nodeId
+    setSelected(new Set([nodeId]))
+    input.click()
+  }, [])
+
+  async function addFiles(list: FileList, fromFolder = false) {
     const nodeId = pickTarget.current ?? [...selected].find((id) => NODE_CATALOG[graphRef.current.nodes.find((node) => node.id === id)?.kind ?? "output"].inputs.length === 0)
     pickTarget.current = null
     const node = graphRef.current.nodes.find((item) => item.id === nodeId)
-    const incoming = Array.from(list)
+    const incoming = fromFolder && node ? filesFromFolder(node.kind, Array.from(list)) : Array.from(list)
+    if (fromFolder && node && !incoming.length) {
+      setMessage({ tone: "error", text: `That folder has no ${node.kind === "input-pdf" ? "PDFs" : node.kind === "input-images" ? "images" : "files"}.` })
+      return
+    }
     if (!node || !incoming.length || running || reading) return
     clearRun()
     setMessage(null)
@@ -748,6 +761,7 @@ function Editor() {
     <EditorFrame topBar={topBar} layoutId="workflow-builder" fill>
       {passwordDialog}
       <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label={inputLabel(focused?.kind)} onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }} />
+      <input ref={folderInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Add a folder" {...{ webkitdirectory: "" }} onChange={(event) => { if (event.target.files) void addFiles(event.target.files, true); event.target.value = "" }} />
       <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Import workflow file" onChange={(event) => { void importGraph(event.target.files); event.target.value = "" }} />
 
       <div ref={editorRef} className="@container relative flex min-h-0 flex-1">
@@ -862,6 +876,7 @@ function Editor() {
               reading={reading}
               onOption={(key, value) => setOption(focused.id, key, value)}
               onPickFiles={() => pickFiles(focused.id)}
+              onPickFolder={() => pickFolder(focused.id)}
               onRemoveFile={(index) => { setFiles((current) => ({ ...current, [focused.id]: (current[focused.id] ?? []).filter((_, other) => other !== index) })); clearRun() }}
               onDuplicate={() => duplicate([focused.id])}
               onDelete={() => removeElements([focused.id], [])}

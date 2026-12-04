@@ -11,7 +11,7 @@ import { executePdfJob } from "../../../lib/document-runtime/operations/execute-
 import { getTool } from "../../../lib/registry/index.ts"
 import { NODE_CATALOG, NODE_CATEGORIES, NODE_KINDS, TEMPLATES, nodesInCategory, type NodeKind } from "../../../lib/workflow/catalog.ts"
 import { summarizeSaved } from "../../../lib/workflow/library.ts"
-import { canConnect, createNode, edgeId, graphProblems, pipeline, starterGraph, type WorkflowGraph } from "../../../features/workflows/model/graph.ts"
+import { canConnect, createNode, edgeId, filesFromFolder, graphProblems, pipeline, starterGraph, type WorkflowGraph } from "../../../features/workflows/model/graph.ts"
 import { NODE_SPECS, optionProblem } from "../../../features/workflows/model/nodes.ts"
 import { packOutput, pageList, runWorkflow, uniqueNames, type Executors, type NodeUpdate } from "../../../features/workflows/model/run.ts"
 import {
@@ -376,4 +376,11 @@ test("the saved library saves, lists, renames, duplicates, deletes and opens eve
   const full = JSON.stringify(Array.from({ length: SAVED_LIMIT }, (_, index) => ({ id: `w${index}`, name: "x", nodes: [] })))
   assert.deepEqual(upsertSaved(full, g), { error: `You can keep up to ${SAVED_LIMIT} workflows. Delete one first.` })
   assert.ok("raw" in upsertSaved(full, { ...g, id: "w3" }), "replacing one that's already saved is fine")
+})
+
+test("a chosen folder gives an input node only the files it takes, in natural name order", () => {
+  const folder = ["b10.pdf", "b2.PDF", ".hidden.pdf", "notes.txt", "photo.png"].map((name) => new File(["x"], name))
+  assert.deepEqual(filesFromFolder("input-pdf", folder).map((file) => file.name), ["b2.PDF", "b10.pdf"])
+  assert.deepEqual(filesFromFolder("input-images", folder).map((file) => file.name), ["photo.png"])
+  assert.deepEqual(filesFromFolder("input-files", folder).map((file) => file.name), ["b2.PDF", "b10.pdf", "notes.txt", "photo.png"])
 })
