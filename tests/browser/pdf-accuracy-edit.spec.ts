@@ -325,14 +325,14 @@ test("Edit Metadata shows details kept only in XMP, and saves them to the info a
 })
 
 test("Edit PDF keeps added text where it was put, in its font and size, and the page text stays selectable", async ({ page }) => {
-  const document = await PDFDocument.create()
-  const font = await document.embedFont(StandardFonts.Helvetica)
-  document.addPage([595, 842]).drawText("Party: Asha Traders", { x: 60, y: 760, size: 18, font })
-  const turned = document.addPage([595, 842])
+  const pdf = await PDFDocument.create()
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  pdf.addPage([595, 842]).drawText("Party: Asha Traders", { x: 60, y: 760, size: 18, font })
+  const turned = pdf.addPage([595, 842])
   turned.drawText("Second page", { x: 60, y: 760, size: 18, font })
   turned.setRotation(degrees(90))
   await page.goto("/tools/edit-pdf")
-  await page.getByLabel("Choose a PDF to edit").setInputFiles(await upload("deal.pdf", document))
+  await page.getByLabel("Choose a PDF to edit").setInputFiles(await upload("deal.pdf", pdf))
   await expect(page.getByRole("button", { name: "Download edited PDF" })).toBeEnabled({ timeout: 30_000 })
   await page.evaluate(async () => {
     type Task<T> = { toPromise(): Promise<T> }
