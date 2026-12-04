@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFDocument } from "pdf-lib"
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFParser, PDFRawStream, PDFRef, PDFStream, PDFWriter, ParseSpeeds, decodePDFRawStream } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfSource } from "../contracts.ts"
 import { declaresEncryption, noPauses, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
@@ -136,11 +136,143 @@ export async function protectPdf(source: PdfSource, options: ProtectOptions, cre
   return { blob: new Blob([new Uint8Array(encrypted)], { type: "application/pdf" }), fileName: `${outputBaseName(name)}-protected.pdf`, pageCount: state.pageCount, sourceIds: [source.id] }
 }
 
-/** Saves a fresh copy with pdf-lib, which finds objects by scanning the file rather than trusting its index. */
-async function rebuildWithPdfLib(bytes: Uint8Array) {
+const endobjKeyword = new TextEncoder().encode("endobj")
+
+function lastIndexOf(bytes: Uint8Array, needle: Uint8Array) {
+  for (let index = bytes.length - needle.length; index >= 0; index -= 1) {
+    let found = true
+    for (let offset = 0; offset < needle.length && found; offset += 1) found = bytes[index + offset] === needle[offset]
+    if (found) return index
+  }
+  return -1
+}
+
+/** Everything up to the end of the last whole object, closed off so it parses as a file. */
+function upToLastObject(bytes: Uint8Array) {
+  const end = lastIndexOf(bytes, endobjKeyword)
+  if (end < 0) return null
+  const cut = new Uint8Array(end + endobjKeyword.length + 7)
+  cut.set(bytes.subarray(0, end + endobjKeyword.length))
+  cut.set(new TextEncoder().encode("\n%%EOF\n"), end + endobjKeyword.length)
+  return cut
+}
+
+async function parse(bytes: Uint8Array | null) {
+  if (!bytes) return null
   try {
-    const document = await PDFDocument.load(bytes, readOptions)
-    return new Uint8Array(await document.save({ useObjectStreams: false, ...noPauses }))
+    return await PDFParser.forBytesWithOptions(bytes, ParseSpeeds.Fastest).parseDocument()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Reads every object pdf-lib can find by scanning the file. A file that doesn't end the way a PDF ends was
+ * cut off (an interrupted download): it's read up to its last whole object, since the object it stops in
+ * would otherwise be read with whatever bytes follow it.
+ */
+async function parseObjects(bytes: Uint8Array) {
+  const tail = new TextDecoder("latin1").decode(bytes.subarray(Math.max(0, bytes.length - 1024)))
+  if (!tail.includes("%%EOF")) return await parse(upToLastObject(bytes)) ?? await parse(bytes)
+  return await parse(bytes) ?? await parse(upToLastObject(bytes))
+}
+
+const inheritable = ["Resources", "MediaBox", "CropBox", "Rotate"]
+
+/**
+ * Rebuilds a document around the pages that survive. pdf-lib finds objects by scanning the file rather than
+ * trusting its index, so it reads files whose cross-reference table is broken or missing. The page tree is
+ * then rebuilt: pages keep the order the old tree gave them, pages it no longer reaches (or all of them, when
+ * the tree itself was lost) follow in the order they were written, and references to parts of the file that
+ * are gone are dropped so every page opens.
+ */
+async function salvageWithPdfLib(bytes: Uint8Array) {
+  const context = await parseObjects(bytes)
+  if (!context) return null
+  const name = (value: string) => PDFName.of(value)
+  const objects = new Map(context.enumerateIndirectObjects().map(([ref, object]) => [ref.tag, { ref, object }]))
+  const isPage = (value: unknown): value is PDFDict => value instanceof PDFDict && value.lookup(name("Type")) === name("Page")
+
+  const ordered: PDFRef[] = []
+  const placed = new Set<string>()
+  const oldRoot = context.lookup(context.trailerInfo.Root)
+  const catalog = oldRoot instanceof PDFDict && oldRoot.lookup(name("Type")) === name("Catalog") ? oldRoot : undefined
+  const walk = (ref: unknown, depth: number) => {
+    if (!(ref instanceof PDFRef) || placed.has(ref.tag) || depth > 64) return
+    const node = objects.get(ref.tag)?.object
+    if (isPage(node)) { ordered.push(ref); placed.add(ref.tag); return }
+    placed.add(ref.tag)
+    const kids = node instanceof PDFDict ? node.lookup(name("Kids")) : undefined
+    if (kids instanceof PDFArray) for (const kid of kids.asArray()) walk(kid, depth + 1)
+  }
+  if (catalog) walk(catalog.get(name("Pages")), 0)
+  const loose = [...objects.values()].filter(({ ref, object }) => isPage(object) && !placed.has(ref.tag)).map(({ ref }) => ref)
+  ordered.push(...loose.sort((first, second) => first.objectNumber - second.objectNumber))
+  if (!ordered.length) return null
+
+  const exists = (value: unknown) => !(value instanceof PDFRef) || context.lookup(value) !== undefined
+  // A stream that was cut short decodes to nothing (or fails to); its drawing is gone.
+  const readable = (stream: unknown) => {
+    if (!(stream instanceof PDFRawStream)) return stream instanceof PDFStream
+    try {
+      return !stream.contents.length || decodePDFRawStream(stream).decode().length > 0
+    } catch {
+      return false
+    }
+  }
+  // Pages whose drawing was in the part of the file that's gone would come back blank; leave them out.
+  const lost = new Set<string>()
+  const tree = context.nextRef()
+  let commonBox: PDFArray | undefined
+  for (const ref of ordered) {
+    const page = objects.get(ref.tag)!.object as PDFDict
+    // Inherited settings move onto the page, since its old parents may be gone.
+    for (const key of inheritable) {
+      if (page.has(name(key))) continue
+      let parent = page.lookup(name("Parent"))
+      for (let depth = 0; parent instanceof PDFDict && depth < 64; depth += 1) {
+        const value = parent.get(name(key))
+        if (value !== undefined && exists(value)) { page.set(name(key), value); break }
+        parent = parent.lookup(name("Parent"))
+      }
+    }
+    const contents = page.get(name("Contents"))
+    if (!exists(contents)) { page.delete(name("Contents")); lost.add(ref.tag) }
+    const list = page.lookup(name("Contents"))
+    if (list instanceof PDFArray) {
+      for (let index = list.size() - 1; index >= 0; index -= 1) if (!exists(list.get(index)) || !readable(list.lookup(index))) list.remove(index)
+      if (!list.size()) lost.add(ref.tag)
+    } else if (list !== undefined && !readable(list)) {
+      page.delete(name("Contents"))
+      lost.add(ref.tag)
+    }
+    if (!exists(page.get(name("Resources"))) || !page.has(name("Resources"))) page.set(name("Resources"), context.obj({}))
+    const box = page.lookup(name("MediaBox"))
+    if (box instanceof PDFArray && box.size() === 4) commonBox ??= box
+    page.set(name("Parent"), tree)
+  }
+  const kept = ordered.filter((ref) => !lost.has(ref.tag))
+  if (!kept.length) return null
+  ordered.splice(0, ordered.length, ...kept)
+  for (const ref of ordered) {
+    const page = objects.get(ref.tag)!.object as PDFDict
+    const box = page.lookup(name("MediaBox"))
+    if (!(box instanceof PDFArray) || box.size() !== 4) page.set(name("MediaBox"), commonBox ?? context.obj([0, 0, 612, 792]))
+  }
+  context.assign(tree, context.obj({ Type: "Pages", Kids: ordered, Count: ordered.length }))
+  const root = catalog ?? context.obj({ Type: "Catalog" }) as PDFDict
+  root.set(name("Pages"), tree)
+  // The old catalog's other entries (bookmarks, form) are kept only when what they point to survived.
+  for (const [key, value] of root.entries()) if (!exists(value)) root.delete(key)
+  context.trailerInfo.Root = catalog ? context.trailerInfo.Root : context.register(root)
+  if (!exists(context.trailerInfo.Info)) context.trailerInfo.Info = undefined
+  context.trailerInfo.Encrypt = undefined
+  context.trailerInfo.ID = undefined
+
+  try {
+    const rebuilt = await PDFWriter.forContext(context, Infinity).serializeToBuffer()
+    const document = await PDFDocument.load(rebuilt, readOptions)
+    return { bytes: new Uint8Array(await document.save({ useObjectStreams: false, ...noPauses })), pages: document.getPageCount() }
   } catch {
     return null
   }
@@ -148,8 +280,9 @@ async function rebuildWithPdfLib(bytes: Uint8Array) {
 
 /**
  * Rewrites a damaged PDF. qpdf goes first: it keeps encryption and fixes many structural problems. Its
- * WebAssembly build can't rebuild a broken cross-reference table, so for unencrypted files pdf-lib, which
- * scans for objects, rebuilds the file instead. A PDF that needs a password has to be unlocked first.
+ * WebAssembly build can't rebuild a broken cross-reference table or read a cut-off file, so for unencrypted
+ * files pdf-lib, which scans for objects, salvages every page it can find instead. A PDF that needs a
+ * password has to be unlocked first.
  */
 export async function repairPdf(source: PdfSource, createQpdf: QpdfFactory = browserQpdf): Promise<PdfArtifact> {
   const name = source.file.name
@@ -179,7 +312,7 @@ export async function repairPdf(source: PdfSource, createQpdf: QpdfFactory = bro
   }
   if (!repaired) {
     if (encrypted) throw new DocumentJobError("PASSWORD_PROTECTED", `“${name}” is encrypted and damaged. Unlock it first, then repair it.`)
-    repaired = await rebuildWithPdfLib(bytes)
+    repaired = (await salvageWithPdfLib(bytes))?.bytes ?? null
     problemsFound = true
     if (!repaired) throw new DocumentJobError("INVALID_PDF", `“${name}” is too damaged to recover. Nothing usable was found in it.`)
   }

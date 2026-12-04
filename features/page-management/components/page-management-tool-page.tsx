@@ -180,11 +180,15 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
       const client = clientRef.current
       // Locked PDFs are unlocked here (asking for a password only if needed), so every tool accepts them.
       const outcome = await inspectAndUnlock((job) => client.run(job), request.sources, askPassword)
-      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
-      const inspected: SelectedPdf[] = outcome.ready
+      // A file that won't open is what Repair is for: take it as it is (page count unknown) instead of refusing it.
+      const damaged = tool === "repair-pdf" ? outcome.failed.filter((item) => item.error.code === "INVALID_PDF") : []
+      const failed = outcome.failed.filter((item) => !damaged.includes(item))
+      if (failed.length) throw new Error(failed[0].error.message)
+      const inspected: SelectedPdf[] = [...outcome.ready, ...damaged.map((item) => ({ ...item.source, pageCount: 0 }))]
       const notes = [
         outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
         outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
+        damaged.length ? `“${damaged[0].source.file.name}” can’t be opened as it is. Repair will look for the pages that are still in it.` : "",
       ].filter(Boolean)
       if (notes.length) setMessage(notes.join(" "))
 
@@ -289,7 +293,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
           id="selected-files-heading"
           title="Your PDFs"
           busy={isReading || isProcessing}
-          description={files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages} pages · ${formatBytes(totalSize)}` : config.minimumFiles === 2 ? "Add the two PDFs to combine." : acceptsMultiple ? `Add up to ${config.maximumFiles} PDFs.` : "Add the PDF to work on."}
+          description={files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages || files.every((item) => item.pageCount) ? `${totalPages} pages` : "damaged"} · ${formatBytes(totalSize)}` : config.minimumFiles === 2 ? "Add the two PDFs to combine." : acceptsMultiple ? `Add up to ${config.maximumFiles} PDFs.` : "Add the PDF to work on."}
           actions={files.length > 0 && (
             <ActionButton tone="secondary" size="md" onClick={choose} disabled={isReading || isProcessing}>
               <Plus className="size-4" aria-hidden="true" /> {acceptsMultiple ? "Add PDFs" : "Replace PDF"}
@@ -315,7 +319,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                     key={`${item.file.name}-${item.file.lastModified}-${index}`}
                     icon={<FileText aria-hidden="true" />}
                     name={item.file.name}
-                    detail={`${item.pageCount} page${item.pageCount === 1 ? "" : "s"} · ${formatBytes(item.file.size)}`}
+                    detail={`${item.pageCount ? `${item.pageCount} page${item.pageCount === 1 ? "" : "s"}` : "Damaged"} · ${formatBytes(item.file.size)}`}
                     actions={<>
                       {acceptsMultiple && (
                         <span className="hidden items-center gap-0.5 sm:flex">
@@ -328,7 +332,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
                   />
                 ))}
               </FileList>
-              {files.length === 1 && !acceptsMultiple && (
+              {files.length === 1 && !acceptsMultiple && files[0].pageCount > 0 && (
                 <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
               )}
               {files.length < config.minimumFiles && (
