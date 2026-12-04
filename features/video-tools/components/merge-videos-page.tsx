@@ -144,7 +144,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
       route={route}
       aside={
         <SettingsPanel icon={<Combine className="size-5" aria-hidden="true" />} title="Merge">
-          <Segmented<MergeSize> label="Frame size" value={options.size} columns={5} options={(Object.keys(MERGE_SIZES) as MergeSize[]).map((value) => ({ value, label: MERGE_SIZES[value].label }))} onChange={(value) => setOptions({ size: value })} />
+          <Segmented<MergeSize> label="Frame size" value={options.size} columns={3} options={(Object.keys(MERGE_SIZES) as MergeSize[]).map((value) => ({ value, label: MERGE_SIZES[value].label }))} onChange={(value) => setOptions({ size: value })} />
           <Segmented<MergeOptions["fit"]> label="Clips of another shape" value={options.fit} options={[{ value: "contain", label: "Letterbox" }, { value: "cover", label: "Fill (crop)" }]} onChange={(fit) => setOptions({ fit })} />
           <Segmented label="Frame rate" value={String(options.fps)} options={MERGE_FPS.map((fps) => ({ value: String(fps), label: `${fps} fps` }))} onChange={(fps) => setOptions({ fps: Number(fps) })} />
           <Segmented<MergeOptions["format"]> label="Save as" value={options.format} options={(["mp4", "webm"] as const).map((value) => {

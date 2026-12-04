@@ -4,12 +4,13 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { ChevronRight, X } from "lucide-react"
 
+import { PanelSection } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
 import styles from "./video-editor.module.css"
 
 /**
- * The editor's building blocks, in the Screen Recorder's language: settings are free rows under 13 px section titles
+ * The editor's building blocks, in the Screen Recorder's language: settings are free rows under folding uppercase titles
  * on a 4 px spacing scale, 11 px labels, 12 px controls that are 32 px tall side by side and 44 px tall while the editor
  * is stacked (phones and tablets; `@4xl` is the editor's own width). Settings few people change fold under More.
  */
@@ -34,18 +35,9 @@ export function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
-/** A group of settings under a 13 px title. The heading names it for screen readers' heading navigation; the section
- * isn't labelled itself, so "Text" or "Speed" find the field, not the group. */
-export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <section className="min-w-0 space-y-3 border-t border-border/70 px-4 py-4 first:border-t-0">
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <h3 className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
+/** A folding group of settings under a small uppercase title: the studio editor kit's PanelSection, remembered per title. */
+export function Section({ id, title, children, action, defaultOpen }: { id?: string; title: string; children: React.ReactNode; action?: React.ReactNode; defaultOpen?: boolean }) {
+  return <PanelSection id={`ve-${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} title={title} action={action} defaultOpen={defaultOpen}>{children}</PanelSection>
 }
 
 /** Which More disclosures are open, kept while the inspector switches selections. */

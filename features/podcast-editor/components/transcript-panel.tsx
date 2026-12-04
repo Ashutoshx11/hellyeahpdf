@@ -87,7 +87,7 @@ export function TranscriptPanel({ editor, doc }: { editor: PodcastEditor; doc: P
       </Panel>
 
       {transcript && (
-        <Panel title={`${transcript.cues.length} phrase${transcript.cues.length === 1 ? "" : "s"}`} action={
+        <Panel id="phrases" title={`${transcript.cues.length} phrase${transcript.cues.length === 1 ? "" : "s"}`} action={
           <button type="button" className={smallButton} aria-label="Remove transcript" title="Remove transcript" onClick={() => editor.commit((value) => ({ ...value, transcript: null }))}><Trash2 className="size-3.5" aria-hidden="true" /></button>
         }>
           {stale && <Hint tone="warn">The episode has changed since this was transcribed, so times may no longer match. Transcribe again to update it.</Hint>}
