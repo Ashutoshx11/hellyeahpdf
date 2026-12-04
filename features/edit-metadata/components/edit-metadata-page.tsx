@@ -93,7 +93,7 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
       <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
       <ToolColumns inspector={
         <InspectorPanel>
-          <InspectorHeader icon={<Tags aria-hidden="true" />} eyebrow="Document details" title="Save" description="Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here." />
+          <InspectorHeader icon={<Tags aria-hidden="true" />} eyebrow="Document details" title="Save" description="Empty fields are removed. The document info and its XMP metadata are both written, so every viewer shows what you set here." />
           <ToolAction onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} busy={busy === "saving"}>Save details</ToolAction>
           <ActionButton tone="secondary" size="md" onClick={() => void save(true)} disabled={!source || Boolean(busy)} className="mt-2 w-full">
             <Eraser className="size-3.5" aria-hidden="true" /> Remove all metadata
