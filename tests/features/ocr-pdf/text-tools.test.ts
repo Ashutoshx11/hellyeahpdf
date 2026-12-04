@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyTextTool, findMatches, joinPages, pageOffsets, replaceAll, replaceRange, textStats } from "../../../features/ocr-pdf/lib/text-tools.ts"
+import { applyTextTool, findMatches, joinPages, pageOffsets, replaceAll, replaceMatch, replaceRange, textStats } from "../../../features/ocr-pdf/lib/text-tools.ts"
 
 const text = joinPages([
   { page: 1, text: "Quarterly invoice\nsummary for the board.\n\nPayment received." },
@@ -27,6 +27,17 @@ test("replace changes one match or all of them", () => {
   assert.equal(replaceAll("One two one", "one", "1"), "1 two 1")
   assert.equal(replaceAll("One two one", "one", "1", true), "One two 1")
   assert.equal(replaceAll("$1 and $1", "$1", "$&"), "$& and $&")
+})
+
+test("replacing one match moves on past it, even when the replacement contains the search", () => {
+  let step = replaceMatch("invoice, invoice, invoice", "invoice", "invoices", false, 0)
+  assert.deepEqual(step, { text: "invoices, invoice, invoice", current: 1 })
+  step = replaceMatch(step.text, "invoice", "invoices", false, step.current)
+  assert.deepEqual(step, { text: "invoices, invoices, invoice", current: 2 })
+  step = replaceMatch(step.text, "invoice", "invoices", false, step.current)
+  assert.deepEqual(step, { text: "invoices, invoices, invoices", current: 0 })
+  assert.deepEqual(replaceMatch("a b a", "a", "c", false, 1), { text: "a b c", current: 0 })
+  assert.deepEqual(replaceMatch("a b", "z", "c", false, 0), { text: "a b", current: 0 })
 })
 
 test("counts leave the page markers out", () => {

@@ -44,6 +44,19 @@ export function replaceRange(text: string, [start, end]: Range, replacement: str
   return text.slice(0, start) + replacement + text.slice(end)
 }
 
+/**
+ * Replaces match `index` and says which match comes next: the first one after the replacement, so a
+ * replacement that contains the search ("invoice" → "invoices") isn't matched again in the same place.
+ * Wraps to the first match when none follow.
+ */
+export function replaceMatch(text: string, query: string, replacement: string, matchCase: boolean, index: number) {
+  const range = findMatches(text, query, matchCase)[index]
+  if (!range) return { text, current: 0 }
+  const next = replaceRange(text, range, replacement)
+  const after = findMatches(next, query, matchCase).findIndex(([at]) => at >= range[0] + replacement.length)
+  return { text: next, current: Math.max(after, 0) }
+}
+
 export function replaceAll(text: string, query: string, replacement: string, matchCase = false) {
   return findMatches(text, query, matchCase).reduceRight((result, range) => replaceRange(result, range, replacement), text)
 }

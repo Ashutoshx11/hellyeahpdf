@@ -3,7 +3,7 @@
 import * as React from "react"
 import { PiArrowCounterClockwise, PiArrowUUpLeft, PiCaretDown, PiCaretUp, PiCheck, PiCopy, PiDownloadSimple, PiMagnifyingGlass } from "react-icons/pi"
 
-import { applyTextTool, findMatches, pageOffsets, replaceAll, replaceRange, TEXT_TOOLS, textStats, type Range, type TextTool } from "../lib/text-tools"
+import { applyTextTool, findMatches, pageOffsets, replaceAll, replaceMatch, TEXT_TOOLS, textStats, type Range, type TextTool } from "../lib/text-tools"
 
 type Props = {
   text: string
@@ -78,7 +78,9 @@ export function OcrTextPanel({ text, edited, onChange, onReset, onDownload }: Pr
 
   const replaceOne = () => {
     if (active < 0) return
-    commit(replaceRange(text, matches[active], replacement))
+    const next = replaceMatch(text, query, replacement, matchCase, active)
+    commit(next.text)
+    setCurrent(next.current)
   }
 
   return (
