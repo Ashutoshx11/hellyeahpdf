@@ -1,8 +1,9 @@
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from "pdf-lib"
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFStream, PDFString, decodePDFRawStream, rgb } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfMetadata, type PdfProgress, type PdfSource, type StampFont } from "../contracts.ts"
 import { browserFonts, fontPicker, type FontLoader } from "./pdf-lib-annotate.ts"
 import { dropUnreachable, noPauses, openSource, outputBaseName, readOptions, saveVerified } from "./pdf-lib-adapter.ts"
+import { buildXmp, decodeXmp, readXmp } from "./xmp-metadata.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 
@@ -101,23 +102,41 @@ function infoDictionary(document: PDFDocument) {
   return info instanceof PDFDict ? info : null
 }
 
-/** The document information fields, as plain strings (empty when unset). */
+/** The catalog's XMP packet as text, or "" when there is none or it can't be read. */
+function xmpPacket(document: PDFDocument) {
+  try {
+    const stream = document.catalog.lookup(PDFName.of("Metadata"))
+    if (stream instanceof PDFRawStream) return decodeXmp(decodePDFRawStream(stream).decode())
+    if (stream instanceof PDFStream) return decodeXmp(stream.getContents())
+  } catch {
+    // A damaged or unsupported packet reads as none.
+  }
+  return ""
+}
+
+/**
+ * The document information fields, as plain strings (empty when unset). A field the information dictionary
+ * lacks is read from the XMP metadata, which is all some files (and PDF 2.0) carry.
+ */
 export async function readMetadata(source: PdfSource) {
   const document = await openSource(source)
   const info = infoDictionary(document)
+  const xmp = readXmp(xmpPacket(document))
   const metadata = Object.fromEntries(metadataKeys.map(([key, name]) => {
     const value = info?.lookup(PDFName.of(name))
-    return [key, value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : ""]
+    const text = value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : ""
+    return [key, text.trim() ? text : xmp[key]]
   })) as PdfMetadata
   return { metadata, pageCount: document.getPageCount() }
 }
 
 /**
- * Writes the information fields, or with `clear` removes every field and date. XMP metadata is removed in
- * both cases, so viewers can't show older values from it instead of the ones written here.
+ * Writes the information fields and a matching XMP packet, so every viewer shows the same values whichever
+ * it reads, or with `clear` removes every field, date and the XMP metadata.
  */
 export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, clear: boolean, report: Report): Promise<PdfArtifact> {
   const document = await openSource(source)
+  const previousXmp = xmpPacket(document)
   document.catalog.delete(PDFName.of("Metadata"))
   const info = infoDictionary(document)
   if (clear) {
@@ -136,6 +155,11 @@ export async function writeMetadata(source: PdfSource, metadata: PdfMetadata, cl
       if (value) fields.set(PDFName.of(name), PDFHexString.fromText(value))
       else fields.delete(PDFName.of(name))
     }
+    const trimmed = Object.fromEntries(metadataKeys.map(([key]) => [key, metadata[key].trim()])) as PdfMetadata
+    const xmp = buildXmp(trimmed, { created: document.getCreationDate(), modified: document.getModificationDate() ?? new Date() }, previousXmp)
+    // Uncompressed, as PDF/A asks, so tools that scan files for XMP find it too.
+    const stream = document.context.stream(new TextEncoder().encode(xmp), { Type: "Metadata", Subtype: "XML" })
+    document.catalog.set(PDFName.of("Metadata"), document.context.register(stream))
   }
   dropUnreachable(document)
   report("saving")

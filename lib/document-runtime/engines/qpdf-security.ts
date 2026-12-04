@@ -118,7 +118,8 @@ export async function protectPdf(source: PdfSource, options: ProtectOptions, cre
   let encrypted: Uint8Array
   try {
     qpdf.FS.writeFile(input, bytes)
-    const code = run(qpdf, ["--encrypt", options.password, owner, "256", ...permissions, "--", input, output])
+    // Named arguments, so a password that starts with "-" isn't read as an option.
+    const code = run(qpdf, ["--encrypt", `--user-password=${options.password}`, `--owner-password=${owner}`, "--bits=256", ...permissions, "--", input, output])
     if (code !== 0 && code !== 3) throw new DocumentJobError("WORKER_FAILED", `“${name}” could not be protected. Your original is unchanged; please try again.`)
     encrypted = qpdf.FS.readFile(output)
     // Prove the result: it must open with the password and must not open without it.

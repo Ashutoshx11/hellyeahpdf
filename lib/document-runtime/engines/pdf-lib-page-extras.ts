@@ -8,7 +8,7 @@
  * page labels are written directly instead of through CPDF; and every tool honours each page's
  * /Rotate and crop box, so pages come out the way they look in a viewer.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib"
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PageLabelRule, type PageLabelStyle, type PaperSize, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource } from "../contracts.ts"
 import { displayedPage, dropUnreachable, pageTurn, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
@@ -317,7 +317,8 @@ async function pageLabels(source: PdfSource, rules: PageLabelRule[], report: Rep
   for (const rule of labelRanges(rules, total)) {
     const entry = document.context.obj({}) as PDFDict
     if (rule.style !== "none") entry.set(PDFName.of("S"), PDFName.of(labelStyles[rule.style]))
-    if (rule.prefix) entry.set(PDFName.of("P"), PDFString.of(rule.prefix))
+    // A hex text string is UTF-16 when needed, so a prefix in any language reads back as typed.
+    if (rule.prefix) entry.set(PDFName.of("P"), PDFHexString.fromText(rule.prefix))
     if (rule.start !== 1) entry.set(PDFName.of("St"), PDFNumber.of(rule.start))
     nums.push(PDFNumber.of(rule.fromPage - 1), entry)
   }
