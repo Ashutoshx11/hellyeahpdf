@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfJobRequest, type PdfOperationOptions, type TextStamp } from "../../lib/document-runtime/contracts.ts"
-import { DEJAVU_VERSION, fillStampText, stampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { DEJAVU_VERSION, fillStampText, flattenPdf, stampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
 import { nodeFonts } from "./node-fonts.ts"
 import { repairPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
@@ -265,4 +265,82 @@ test("on small pages the margin shrinks and text too long for the page is drawn 
   const a4Footer = a4.stamps.find((item) => item.text === long)!
   assert.ok(Math.abs(a4Footer.size - 14) < 0.01 && Math.abs(a4Footer.y - (842 - 28)) < 1)
   assert.ok(Math.abs(a4.stamps.find((item) => item.text === "DRAFT COPY")!.size - 80) < 0.01)
+})
+
+
+/** What pdf.js reads on page 1 once flattened: each text item and where it starts on the page as shown. */
+async function flattenedText(file: File) {
+  const result = await flattenPdf({ id: "A", file }, () => {}, nodeFonts)
+  const [page] = await shownStamps(result.blob)
+  const document = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()))
+  return { items: page.stamps, height: page.height, document, changed: result.changed }
+}
+
+/** Saves without pdf-lib redrawing any field, the way a viewer that relies on NeedAppearances leaves a file. */
+async function asFilled(build: (document: PDFDocument) => void | Promise<void>) {
+  const document = await PDFDocument.create()
+  document.addPage([400, 600])
+  await build(document)
+  return new File([new Uint8Array(await document.save({ updateFieldAppearances: false }))], "form.pdf", { type: "application/pdf" })
+}
+
+test("flatten draws the value a form holds, not a stale picture, when the form asks viewers to redraw fields", async () => {
+  const file = await asFilled((document) => {
+    const field = document.getForm().createTextField("name")
+    field.setText("Old value")
+    field.addToPage(document.getPage(0), { x: 40, y: 500, width: 220, height: 24 })
+    document.getForm().updateFieldAppearances()
+    // Another app changed the value and set NeedAppearances instead of redrawing the field.
+    field.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("Asha Rao"))
+    document.catalog.lookup(PDFName.of("AcroForm"), PDFDict).set(PDFName.of("NeedAppearances"), PDFBool.True)
+  })
+  const { items, document } = await flattenedText(file)
+  assert.deepEqual(items.map((item) => item.text), ["Asha Rao"])
+  assert.equal(document.catalog.lookup(PDFName.of("AcroForm")), undefined)
+  assert.equal(document.getPage(0).node.lookup(PDFName.of("Annots")), undefined)
+})
+
+test("flatten draws a field value in Cyrillic or with ₹ that has no picture yet", async () => {
+  const file = await asFilled((document) => {
+    const field = document.getForm().createTextField("payee")
+    field.addToPage(document.getPage(0), { x: 40, y: 500, width: 260, height: 24 })
+    field.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("Жизнь ₹ 500"))
+    document.catalog.lookup(PDFName.of("AcroForm"), PDFDict).set(PDFName.of("NeedAppearances"), PDFBool.True)
+  })
+  const { items } = await flattenedText(file)
+  assert.equal(items.map((item) => item.text).join(""), "Жизнь ₹ 500")
+})
+
+test("flatten puts a field where it was shown even when its picture has an offset box, and a ticked box without /AS stays ticked", async () => {
+  const file = await asFilled((document) => {
+    const { context } = document
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" })
+    // The picture is drawn in a box that starts at (100, 100), not at the origin.
+    const picture = context.register(context.flateStream("BT /F1 12 Tf 104 106 Td (Shown here) Tj ET", { Type: "XObject", Subtype: "Form", BBox: [100, 100, 300, 124], Resources: { Font: { F1: font } } }))
+    const widget = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Tx", T: PDFHexString.fromText("place"), V: PDFHexString.fromText("Shown here"), Rect: [40, 400, 240, 424], F: 4, AP: { N: picture } }))
+    const tick = context.register(context.flateStream("BT /F1 12 Tf 2 4 Td (TICKED) Tj ET", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 60, 20], Resources: { Font: { F1: font } } }))
+    const off = context.register(context.flateStream("", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 60, 20] }))
+    const box = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Btn", T: PDFHexString.fromText("agree"), V: PDFName.of("Yes"), Rect: [40, 300, 100, 320], F: 4, AP: { N: { Yes: tick, Off: off } } }))
+    document.getPage(0).node.set(PDFName.of("Annots"), context.obj([widget, box]))
+    document.catalog.set(PDFName.of("AcroForm"), context.obj({ Fields: [widget, box] }))
+  })
+  const { items, height, changed } = await flattenedText(file)
+  assert.equal(changed, 2)
+  const shown = items.find((item) => item.text === "Shown here")!
+  // The picture's box is mapped onto the field's rectangle: 4 pt in and 6 pt up from (40, 400).
+  assert.ok(Math.abs(shown.x - 44) < 0.5 && Math.abs(shown.y - (height - 406)) < 0.5, `field text at ${shown.x},${shown.y}`)
+  assert.ok(items.some((item) => item.text === "TICKED"), "the ticked state is drawn")
+})
+
+test("annotations written inline in the page's list are kept or flattened like referenced ones", async () => {
+  const file = await pdf(1, (document) => {
+    const { context } = document
+    const note = context.register(context.obj({ Type: "Annot", Subtype: "Text", Rect: [10, 10, 30, 30], Contents: PDFHexString.fromText("hi") }))
+    // Some files write annotations straight into /Annots instead of as separate objects.
+    const link = context.obj({ Type: "Annot", Subtype: "Link", Rect: [40, 40, 90, 60], A: { S: "URI", URI: PDFHexString.fromText("https://example.com") } })
+    document.getPage(0).node.set(PDFName.of("Annots"), context.obj([note, link]))
+  })
+  const cleaned = (await run(file, { operation: "pdf.remove-annotations", keepLinks: true })).document.getPage(0).node.lookup(PDFName.of("Annots"), PDFArray)
+  assert.equal(cleaned.size(), 1)
+  assert.equal(cleaned.lookup(0, PDFDict).lookup(PDFName.of("Subtype")), PDFName.of("Link"))
 })

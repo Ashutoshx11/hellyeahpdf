@@ -1,7 +1,7 @@
 import {
-  PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFTextField, StandardFonts,
+  PDFArray, PDFBool, PDFCheckBox, PDFDict, PDFDropdown, PDFName, PDFNumber, PDFOptionList, PDFRadioGroup, PDFRawStream, PDFRef, PDFStream, PDFTextField, StandardFonts,
   concatTransformationMatrix, degrees, drawObject, popGraphicsState, pushGraphicsState, rgb,
-  type PDFDocument, type PDFFont, type PDFPage,
+  type PDFDocument, type PDFField, type PDFFont, type PDFForm, type PDFObject, type PDFPage,
 } from "pdf-lib"
 
 // fontkit's prebuilt subsetter uses a Babel generator that expects a global regeneratorRuntime.
@@ -288,7 +288,9 @@ function normalAppearance(document: PDFDocument, annotation: PDFDict) {
   let normal = appearances.get(PDFName.of("N"))
   const resolved = normal instanceof PDFRef ? document.context.lookup(normal) : normal
   if (resolved instanceof PDFDict && !(resolved instanceof PDFStream)) {
-    const state = annotation.lookup(PDFName.of("AS"))
+    // A checkbox or radio button shows its /AS state; without one, its field's value (which may sit on a parent).
+    let state = annotation.lookup(PDFName.of("AS"))
+    for (let node: PDFDict | undefined = annotation, depth = 0; !(state instanceof PDFName) && node && depth < 8; node = node.lookupMaybe(PDFName.of("Parent"), PDFDict), depth += 1) state = node.lookup(PDFName.of("V"))
     normal = state instanceof PDFName ? resolved.get(state) : undefined
   }
   if (!(normal instanceof PDFRef)) return null
@@ -325,7 +327,6 @@ function bake(document: PDFDocument, page: PDFPage, annotation: PDFDict, name: s
   return true
 }
 
-/** Turns form fields and visible annotations into ordinary page content; links and hidden items are left alone. */
 /**
  * Ported from BentoPDF: before flattening, delete password fields and widgets marked hidden or no-view.
  * pdf-lib would otherwise draw them, printing a typed password or a hidden value onto the page for good.
@@ -366,38 +367,101 @@ function removeHiddenFormFields(document: PDFDocument) {
   return removed.size
 }
 
-export async function flattenPdf(source: PdfSource, report: Report): Promise<PdfArtifact> {
+/** The text a field shows: its value, or for a list, the chosen options. */
+function shownValues(field: PDFField) {
+  if (field instanceof PDFTextField) return [field.getText() ?? ""]
+  if (field instanceof PDFDropdown || field instanceof PDFOptionList) return field.getSelected()
+  return []
+}
+
+/**
+ * Redraws the fields whose stored picture can't be trusted before they're baked in. A form marked
+ * NeedAppearances asks viewers to draw every field from its value, so its stored pictures are often stale
+ * (an old value) or blank; fields with no picture at all need one too. Text is drawn in Helvetica, or in
+ * DejaVu Sans when a value needs ₹, Greek, Cyrillic or other characters Helvetica lacks. A value neither
+ * can draw (such as Hindi, which needs shaping) keeps the field's own picture.
+ */
+async function refreshFieldAppearances(document: PDFDocument, form: PDFForm, loadFont: FontLoader) {
+  const redrawAll = form.acroForm.dict.lookup(PDFName.of("NeedAppearances")) === PDFBool.True
+  let helvetica: PDFFont | undefined
+  let unicode: Promise<{ font: PDFFont; covers: (text: string) => boolean }> | undefined
+  const unicodeFont = () => unicode ??= loadFont.dejavu(false).then(async (bytes) => {
+    const parsed = fontkit.create(bytes)
+    document.registerFontkit(fontkit)
+    return { font: await document.embedFont(bytes, { subset: true }), covers: (text: string) => [...text].every((character) => !character.trim() || parsed.hasGlyphForCodePoint(character.codePointAt(0)!)) }
+  })
+  for (const field of form.getFields()) {
+    try {
+      if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
+        // Their pictures are per state; only a missing one is drawn.
+        if (field.needsAppearancesUpdate()) field.updateAppearances()
+        continue
+      }
+      if (!(field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList)) continue
+      if (!redrawAll && !field.needsAppearancesUpdate()) continue
+      const text = shownValues(field).join("\n")
+      helvetica ??= await document.embedFont(StandardFonts.Helvetica)
+      let font: PDFFont | null = measure(helvetica, text, 10) === null ? null : helvetica
+      if (!font && !DEVANAGARI.test(text) && !OTHER_INDIC.test(text)) {
+        const candidate = await unicodeFont()
+        if (candidate.covers(text)) font = candidate.font
+      }
+      if (font) field.updateAppearances(font)
+    } catch {
+      // A field pdf-lib can't redraw keeps the picture it came with.
+    }
+  }
+}
+
+/**
+ * Turns form fields and visible annotations into ordinary page content; links and hidden items are left alone.
+ * Every widget and annotation is drawn the same way, from its appearance mapped onto its rectangle (see `bake`),
+ * so fields with a /Matrix or an offset BBox land where viewers showed them.
+ */
+export async function flattenPdf(source: PdfSource, report: Report, loadFont: FontLoader = browserFonts): Promise<PdfArtifact> {
   const document = await openSource(source)
   let flattened = 0
   // getForm() would add an empty form to a PDF without one, so it is only asked for when there is one.
-  if (document.catalog.has(PDFName.of("AcroForm"))) {
+  const hasForm = document.catalog.has(PDFName.of("AcroForm"))
+  if (hasForm) {
     const form = document.getForm()
-    const fields = form.getFields().length
     removeHiddenFormFields(document)
-    try { form.flatten() } catch { form.flatten({ updateFieldAppearances: false }) }
-    flattened += fields
+    flattened += form.getFields().length
+    await refreshFieldAppearances(document, form, loadFont)
   }
   const pages = document.getPages()
   for (const [index, page] of pages.entries()) {
     const list = annotations(page)
     if (list) {
-      const kept: PDFRef[] = []
+      const kept: PDFObject[] = []
       for (let item = 0; item < list.size(); item += 1) {
-        const ref = list.get(item)
+        const entry = list.get(item)
         const annotation = list.lookup(item)
-        if (!(annotation instanceof PDFDict) || !(ref instanceof PDFRef)) continue
+        if (!(annotation instanceof PDFDict)) continue
         const subtype = annotation.lookup(PDFName.of("Subtype"))
         if (subtype === PDFName.of("Popup")) continue
-        // Links keep working; hidden (bit 2) and no-view (bit 6) annotations never show, so they aren't drawn;
-        // anything without an appearance to draw is left as it was.
+        // Hidden (bit 2) and no-view (bit 6) items never show, so they aren't drawn.
         const hidden = flag(annotation, 2) || flag(annotation, 32)
+        if (subtype === PDFName.of("Widget")) {
+          // Form widgets leave with the form, drawn if they had something to show.
+          const drawn = !hidden && bake(document, page, annotation, `HypFlat${index}x${item}`)
+          if (drawn && !hasForm) flattened += 1
+          if (!drawn && !hasForm) kept.push(entry)
+          continue
+        }
+        // Links keep working; anything without an appearance to draw is left as it was.
         if (subtype !== PDFName.of("Link") && !hidden && bake(document, page, annotation, `HypFlat${index}x${item}`)) flattened += 1
-        else kept.push(ref)
+        else kept.push(entry)
       }
       if (kept.length) page.node.set(PDFName.of("Annots"), document.context.obj(kept))
       else page.node.delete(PDFName.of("Annots"))
     }
     report("transforming", index + 1, pages.length)
+  }
+  if (hasForm) {
+    // pdf-lib keeps the form it read and revisits its fields on save, so its list is emptied before it goes.
+    document.getForm().acroForm.dict.set(PDFName.of("Fields"), document.context.obj([]))
+    document.catalog.delete(PDFName.of("AcroForm"))
   }
   if (!flattened) throw new DocumentJobError("INVALID_REQUEST", "This PDF has no form fields or annotations to flatten.")
   // Removed fields leave their values and appearance streams behind as unused objects; drop them.
@@ -415,12 +479,12 @@ export async function removeAnnotations(source: PdfSource, keepLinks: boolean, r
   for (const [index, page] of pages.entries()) {
     const list = annotations(page)
     if (list) {
-      const kept: PDFRef[] = []
+      const kept: PDFObject[] = []
       for (let item = 0; item < list.size(); item += 1) {
-        const ref = list.get(item)
         const annotation = list.lookup(item)
         const subtype = annotation instanceof PDFDict ? annotation.lookup(PDFName.of("Subtype")) : null
-        if (ref instanceof PDFRef && (subtype === PDFName.of("Widget") || (keepLinks && subtype === PDFName.of("Link")))) kept.push(ref)
+        // Kept as they were listed, whether a reference or written inline.
+        if (subtype === PDFName.of("Widget") || (keepLinks && subtype === PDFName.of("Link"))) kept.push(list.get(item))
         else if (subtype !== PDFName.of("Popup")) removed += 1
       }
       if (kept.length) page.node.set(PDFName.of("Annots"), document.context.obj(kept))
