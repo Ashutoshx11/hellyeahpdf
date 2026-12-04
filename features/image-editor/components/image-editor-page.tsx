@@ -221,13 +221,13 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
 
   const editText = () => window.setTimeout(() => { textRef.current?.focus(); textRef.current?.select() }, 0)
   const addButton = cn(barButton("ghost"), "px-2.5")
-  const short = "hidden @6xl:inline"
+  const short = "hidden @7xl:inline"
 
   const topBar = (
     <EditorTopBar icon={PaintbrushVertical} title="Image Editor"
       subtitle={<span className="flex min-w-0 items-center gap-1.5"><span className="truncate" data-testid="document-summary">{doc.name} · {doc.width} × {doc.height}</span><SaveStatus state={editor.saveState} /></span>}
       center={(
-        <div className="flex flex-wrap items-center justify-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1 @4xl:flex-nowrap">
           <div className="flex items-center gap-0.5" role="group" aria-label="Add layer">
             <button type="button" className={addButton} onClick={() => imageInput.current?.click()} aria-label="Image" title="Add images"><ImageIcon className="size-3.5" aria-hidden="true" /><span className="hidden @xl:inline">Image</span></button>
             <button type="button" className={addButton} onClick={addText} aria-label="Text" title="Add text"><Type className="size-3.5" aria-hidden="true" /><span className="hidden @xl:inline">Text</span></button>
@@ -240,8 +240,8 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
           <button type="button" className={barButton("ghost")} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
           <BarDivider />
           <div className="flex items-center gap-0.5" role="group" aria-label="Canvas size">
-            <button type="button" className={barButton("ghost")} onClick={() => editor.selectedIds.length && fitCanvas(editor.selectedIds)} disabled={!editor.selectedIds.length} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layers"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @7xl:inline">Crop to selection</span></button>
-            <button type="button" className={barButton("ghost")} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /><span className="hidden @7xl:inline">Fit to layers</span></button>
+            <button type="button" className={barButton("ghost")} onClick={() => editor.selectedIds.length && fitCanvas(editor.selectedIds)} disabled={!editor.selectedIds.length} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layers"><Crop className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={barButton("ghost")} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /></button>
           </div>
         </div>
       )}

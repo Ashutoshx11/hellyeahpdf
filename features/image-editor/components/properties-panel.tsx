@@ -128,7 +128,7 @@ function SelectionProperties({ editor }: { editor: Editor }) {
   const locked = layers.filter((layer) => layer.locked).length
   return (
     <div data-testid="selection-properties">
-      <Section id="selection" title="Selection" action={<span className="text-[11px] text-muted-foreground tabular-nums">{layers.length} layers</span>}>
+      <Section id="selection" title={`${layers.length} layers selected`}>
         <p className="text-[11px] leading-5 text-muted-foreground" data-testid="selection-box">
           {Math.round(box.width)} × {Math.round(box.height)} px at {Math.round(box.x)}, {Math.round(box.y)}{locked ? ` · ${locked} locked (they stay put)` : ""}
         </p>
