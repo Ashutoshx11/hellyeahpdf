@@ -77,7 +77,7 @@ export function SocialResizePage({ route }: { route: WorkspaceRoute }) {
           <Segmented<SocialPresetId>
             label="Format"
             value={options.preset}
-            columns={2}
+            columns={1}
             options={(Object.keys(SOCIAL_PRESETS) as SocialPresetId[]).map((value) => ({ value, label: `${SOCIAL_PRESETS[value].label} · ${SOCIAL_PRESETS[value].detail}` }))}
             onChange={(value) => setOptions({ preset: value })}
           />
