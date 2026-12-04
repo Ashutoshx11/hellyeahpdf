@@ -56,4 +56,6 @@ test("POS: a completed sale downloads its receipt with the charged total", async
   const receipt = await downloadText(page, () => page.getByRole("button", { name: "Download", exact: true }).click())
   expect(receipt.text).toContain(hex("Notebook A5"))
   expect(receipt.text).toContain(hex(Number(total).toFixed(2)))
+  // Notebook A5 is ₹89 with 12% GST included: taxable 79.46, then CGST and SGST of 4.77 each.
+  for (const value of ["CGST", "SGST", "79.46", "4.77"]) expect(receipt.text).toContain(hex(value))
 })
