@@ -66,6 +66,31 @@ test("OCR makes a scanned page searchable with the engine served from this site"
   await expect(page.getByText(/words read on 1 page/)).toBeVisible()
   expect(external.filter((url) => !url.includes("/_vercel/"))).toEqual([])
 
+  // The recognised text is shown, searchable and editable, and what is shown is what downloads and copies.
+  const box = page.getByRole("textbox", { name: "Recognised text", exact: true })
+  await expect(box).toHaveValue(/^--- Page 1 ---\n\n.*quarterly invoice/i)
+  await page.getByLabel("Search the recognised text").fill("INVOICE")
+  await expect(page.getByRole("status", { name: "Search matches" })).toHaveText("1 of 1")
+  await page.getByRole("button", { name: "Match case", exact: true }).click()
+  await expect(page.getByRole("status", { name: "Search matches" })).toHaveText("No matches")
+  await page.getByRole("button", { name: "Match case", exact: true }).click()
+  await page.getByLabel("Replace with").fill("bill")
+  await page.getByRole("button", { name: "Replace every match", exact: true }).click()
+  await expect(box).toHaveValue(/quarterly bill/i)
+  await page.getByRole("button", { name: "UPPER", exact: true }).click()
+  await expect(box).toHaveValue(/^--- Page 1 ---\n\n.*QUARTERLY BILL/)
+  await page.getByRole("button", { name: "Undo the last clean-up or replace", exact: true }).click()
+  await expect(box).not.toHaveValue(/QUARTERLY/)
+  const edited = await download(page, () => page.getByRole("button", { name: "Download text as shown (.txt)", exact: true }).click())
+  expect(edited.name).toBe("scan.txt")
+  expect(edited.bytes.toString("utf8")).toMatch(/quarterly bill/i)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.getByRole("button", { name: "Copy full text", exact: true }).click()
+  // The Windows clipboard stores line breaks as CRLF.
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n")).toBe(await box.inputValue())
+  await page.getByRole("button", { name: "Reset to the recognised text", exact: true }).click()
+  await expect(box).toHaveValue(/quarterly invoice/i)
+
   // Running again skips the page: it now has text.
   await page.getByLabel("Choose a scanned PDF").setInputFiles({ name: "searchable.pdf", mimeType: "application/pdf", buffer: output.bytes })
   await page.getByRole("button", { name: "Make searchable" }).click()

@@ -16,7 +16,11 @@ import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/l
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { ToolPage } from "@/components/workspace/page-layout"
 
-type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; words: number; recognised: number; skipped: number; note: string | null }
+import { joinPages, type OcrPageText } from "../lib/text-tools"
+import { OcrTextPanel } from "./ocr-text-panel"
+
+// `pages` is missing from results kept before the text panel existed.
+type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; pages?: OcrPageText[]; words: number; recognised: number; skipped: number; note: string | null }
 
 function stem(name: string) {
   return name.replace(/\.pdf$/i, "").replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "document"
@@ -28,6 +32,10 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
   const [dpi, setDpi] = useToolMemory("ocr-pdf:dpi", 200)
   const [skipText, setSkipText] = useToolMemory("ocr-pdf:skip-text", true)
   const [result, setResult] = useToolMemory<Result | null>("ocr-pdf:result", null)
+  // The recognised text as edited in the panel; null while it is unchanged.
+  const [editedText, setEditedText] = useToolMemory<string | null>("ocr-pdf:text", null)
+  const shownText = React.useMemo(() => editedText ?? (result?.pages?.length ? joinPages(result.pages) : ""), [editedText, result])
+  const clearResult = () => { setResult(null); setEditedText(null) }
   const [busy, setBusy] = React.useState<"reading" | "ocr" | null>(null)
   const [progress, setProgress] = React.useState<OcrProgress | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -44,7 +52,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
     const file = Array.from(list).at(-1)
     if (!file || busy) return
     setError(null)
-    setResult(null)
+    clearResult()
     const incoming = [{ id: crypto.randomUUID(), file }]
     try { validatePdfSources(incoming) } catch (caught) { return setError(documentError(caught).message) }
     setBusy("reading")
@@ -64,7 +72,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
     if (!source || busy) return
     setBusy("ocr")
     setError(null)
-    setResult(null)
+    clearResult()
     const abort = new AbortController()
     abortRef.current = abort
     try {
@@ -72,7 +80,9 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
       if (!pages.length) throw new Error("Every page already has selectable text, so there was nothing to read. Turn off “Skip pages that already have text” to read them anyway.")
       const texts = pages.map((page) => ocrPageText(page, dpi))
       const body = bodyFontSize(texts)
-      const text = new Blob([plainText(texts.map((page) => blocksOf(page, body)))], { type: "text/plain;charset=utf-8" })
+      const blocks = texts.map((page) => blocksOf(page, body))
+      const text = new Blob([plainText(blocks)], { type: "text/plain;charset=utf-8" })
+      const pageTexts = pages.map((page, index) => ({ page: page.pageIndex + 1, text: blocks[index].map((block) => block.text).join("\n\n") }))
       const words = pages.reduce((sum, page) => sum + page.lines.reduce((count, line) => count + line.words.length, 0), 0)
       let pdf: Result["pdf"] = null
       let note: string | null = null
@@ -92,7 +102,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
         abort.signal.removeEventListener("abort", cancelLayer)
       }
       if (abort.signal.aborted) throw new DOMException("Cancelled", "AbortError")
-      const made: Result = { pdf, text, words, recognised: pages.length, skipped: skipped.length, note }
+      const made: Result = { pdf, text, pages: pageTexts, words, recognised: pages.length, skipped: skipped.length, note }
       setResult(made)
       if (pdf) downloadPdfArtifact(pdf.blob, pdf.fileName)
       else downloadPdfArtifact(text, `${stem(source.file.name)}.txt`)
@@ -123,7 +133,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
               </span>
               <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setResult(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
+              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); clearResult() }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
             </div>
           ) : (
             <button
@@ -143,6 +153,15 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
               <ActionLabel className="mt-5">Choose PDF</ActionLabel>
             </button>
           )}
+          {source && result?.pages?.length ? (
+            <OcrTextPanel
+              text={shownText}
+              edited={editedText !== null}
+              onChange={setEditedText}
+              onReset={() => setEditedText(null)}
+              onDownload={(text) => downloadPdfArtifact(new Blob([text], { type: "text/plain;charset=utf-8" }), `${stem(source.file.name)}.txt`)}
+            />
+          ) : null}
           <p className="mt-4 text-[11px] leading-5 text-muted-foreground">The pages stay exactly as they are. The recognised words are laid invisibly over them, so you can search, select and copy the text.</p>
         </section>
 
