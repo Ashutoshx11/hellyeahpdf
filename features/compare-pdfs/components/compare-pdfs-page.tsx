@@ -162,8 +162,8 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
     <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide className="flex flex-1 flex-col">
       {dialog}
 
-      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
+      <div className="mt-8 grid flex-1 gap-5 @4xl:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm @4xl:sticky @4xl:top-4">
           <FileSlot label="Original" source={original} busy={adding.original} disabled={adding.original} onFiles={(files) => void addFile("original", files)} onRemove={() => setOriginal(null)} />
           <div className="flex justify-center">
             <button type="button" aria-label="Swap original and revised" disabled={!original || !revised || adding.original || adding.revised} onClick={() => { setOriginal(revised); setRevised(original) }} className="flex size-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30">
