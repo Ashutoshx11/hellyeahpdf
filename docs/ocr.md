@@ -10,6 +10,19 @@
 
 Pages that already have selectable text (20+ characters from pdf.js) are skipped by default, so text isn't doubled.
 
+## Recognised text panel
+
+After a run, OCR PDF shows what was read under the file card ([ocr-text-panel.tsx](../features/ocr-pdf/components/ocr-text-panel.tsx)). Each page starts with a `--- Page N ---` line using the PDF page number, so skipped pages leave a gap. The text can be edited in place and has:
+
+- literal search with a match count, next/previous (Enter / Shift+Enter, Ctrl+F to jump to the box) and match case
+- highlights drawn by a mirror behind the textarea that wraps exactly like it
+- replace and replace all, and go to page
+- clean-ups: join lines, tidy spaces, and UPPER, lower and Title Case. They skip the page lines.
+- undo for the clean-ups and replaces, and reset to the OCR output
+- copy full text, download `.txt` as shown, and word, character and line counts
+
+The text logic is pure and tested in [text-tools.ts](../features/ocr-pdf/lib/text-tools.ts). Edits are kept with the tool's other state and cleared when a new file is added or OCR runs again. The sidebar's "Download text (.txt)" still gives the untouched OCR output.
+
 ## Assets
 
 `scripts/sync-tesseract-assets.mjs` copies to `/tesseract/<version>/`:
@@ -27,4 +40,5 @@ English, and English + Hindi. Hindi is recognised and comes out in the .txt down
 ## Tests
 
 - `tests/document-runtime/ocr-text-layer.test.ts` reads the searchable PDF back with pdf.js. It checks the words and their positions, on upright and rotated pages.
-- `tests/browser/ocr.spec.ts` runs real Tesseract on a canvas-drawn "scan", end to end, and checks no request leaves the site.
+- `tests/features/ocr-pdf/text-tools.test.ts` covers search, replace, page markers, counts and the clean-ups.
+- `tests/browser/ocr.spec.ts` runs real Tesseract on a canvas-drawn "scan", end to end, and checks no request leaves the site. It also searches, replaces, cleans up, undoes, copies, downloads and resets in the text panel.
