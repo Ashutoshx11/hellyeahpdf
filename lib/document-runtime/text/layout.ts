@@ -30,7 +30,8 @@ function joinRuns(runs: PageTextItem[]) {
     const gap = run.x - end
     if (text && gap > run.fontSize * 0.2 && !text.endsWith(" ") && !run.text.startsWith(" ")) text += " "
     text += run.text
-    end = Math.max(end, run.x + run.width)
+    // pdf.js fills gaps with space runs as wide as the gap; they don't make the text any wider.
+    if (run.text.trim()) end = Math.max(end, run.x + run.width)
   }
   return { text: text.replace(/\s+/g, " ").trim(), x: runs[0].x, right: end }
 }
@@ -52,7 +53,7 @@ function segmentsOf(items: PageTextItem[]): Segment[] {
       const wide = Math.max(6, run.fontSize * 1.2)
       if (!pieces.length || (run.x - end > wide && run.text.trim())) pieces.push([run])
       else pieces.at(-1)!.push(run)
-      end = Math.max(end, run.x + run.width)
+      if (run.text.trim()) end = Math.max(end, run.x + run.width)
     }
     return pieces.flatMap((piece) => {
       const joined = joinRuns(piece)
@@ -103,6 +104,30 @@ function findGutter(segments: Segment[]) {
 function readingOrder(segments: Segment[], depth = 0): Segment[] {
   const sorted = [...segments].sort(byPosition)
   if (depth > 3 || sorted.length < 4) return sorted
+  return bands(sorted).flatMap((band) => columnOrder(band, depth))
+}
+
+/**
+ * Splits the page where several blank lines' worth of space runs across it, so a table, figure caption or
+ * footer is judged apart from the columns above it.
+ */
+function bands(sorted: Segment[]) {
+  const rows: Array<{ row: number; y: number }> = []
+  for (const segment of sorted) if (rows.at(-1)?.row !== segment.row) rows.push({ row: segment.row, y: segment.y })
+  const gaps = rows.slice(1).map((row, index) => rows[index].y - row.y)
+  const font = median(sorted.map((segment) => segment.fontSize))
+  const wide = Math.max(3 * (median(gaps.filter((gap) => gap > 0)) || font * 1.2), 3 * font)
+  const cuts = new Set(rows.slice(1).filter((_, index) => gaps[index] > wide).map((row) => row.row))
+  const groups: Segment[][] = [[]]
+  for (const segment of sorted) {
+    if (cuts.has(segment.row) && groups.at(-1)!.length && groups.at(-1)!.at(-1)!.row !== segment.row) groups.push([])
+    groups.at(-1)!.push(segment)
+  }
+  return groups
+}
+
+function columnOrder(sorted: Segment[], depth: number): Segment[] {
+  if (sorted.length < 4) return sorted
   const gutter = findGutter(sorted)
   if (!gutter) return sorted
   const ordered: Segment[] = []

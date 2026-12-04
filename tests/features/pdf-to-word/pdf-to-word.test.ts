@@ -119,3 +119,29 @@ test("the Word file keeps tables and bullets as real Word structure", async () =
   assert.ok(xml.includes(">point one<") && !xml.includes("• point one"))
   assert.equal(xml.split("<w:pageBreakBefore/>").length - 1, 1)
 })
+
+test("a table below two columns doesn't hide the gutter: each part of the page is read on its own", () => {
+  const left = ["The left column opens the story and", "keeps on going for a few more lines", "until it reaches the very bottom."]
+  const right = ["Then the right column carries on with", "its own paragraph of plain words that", "end the article on this first page."]
+  const blocks = blocksOf(page([
+    run("Two Column Newsletter", 190, 790, 22),
+    ...left.map((text, index) => run(text, 50, 740 - index * 14, 10, 170)),
+    ...right.map((text, index) => run(text, 320, 740 - index * 14, 10, 175)),
+    ...[["Item", "Qty", "Price"], ["Pens", "10", "50.00"], ["Paper", "2", "250.00"]].flatMap((cells, row) => cells.map((cell, column) => run(cell, 50 + column * 160, 600 - row * 16, 10))),
+    run("Footer text that runs across the whole width of the page.", 50, 60, 10, 280),
+  ]))
+  assert.deepEqual(blocks.map((block) => block.kind === "table" ? block.rows : block.text), [
+    "Two Column Newsletter", left.join(" "), right.join(" "),
+    [["Item", "Qty", "Price"], ["Pens", "10", "50.00"], ["Paper", "2", "250.00"]],
+    "Footer text that runs across the whole width of the page.",
+  ])
+})
+
+test("pdf.js space runs that fill a gap don't glue table cells together", () => {
+  const space = (x: number, y: number, width: number) => run(" ", x, y, 10, width)
+  const blocks = blocksOf(page([
+    run("Item", 50, 600, 10, 19.5), space(69.5, 600, 140.6), run("Qty", 210, 600, 10, 15.6), space(225.6, 600, 144.4), run("Price", 370, 600, 10, 22.8),
+    run("Pens", 50, 584, 10, 22.8), space(72.8, 584, 137.2), run("10", 210, 584, 10, 11.1), space(221.1, 584, 148.9), run("50.00", 370, 584, 10, 25),
+  ]))
+  assert.deepEqual(blocks.map((block) => block.rows), [[["Item", "Qty", "Price"], ["Pens", "10", "50.00"]]])
+})
