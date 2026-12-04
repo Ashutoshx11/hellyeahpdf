@@ -18,7 +18,7 @@ import {
 import { formatBytes, IMAGE_ACCEPT } from "../model/formats"
 import type { Size } from "../model/geometry"
 import { CENTERED, COVER_LIMITS, type Placement } from "../model/placement"
-import { ColorField, Note, Segmented, Slider } from "./controls"
+import { ColorField, MoreSettings, Note, Segmented, Slider } from "./controls"
 import { DropZone, ImageToolLayout, ProgressBar, SettingsPanel, useBlobImage } from "./image-tool-ui"
 import { PlacedPhoto, ZoomControls } from "./placed-photo"
 
@@ -249,11 +249,13 @@ export function CollagePage({ route }: { route: WorkspaceRoute }) {
           <LayoutPicker value={layout.id} count={photos.length} onChange={chooseLayout} disabled={running} />
           <Segmented label="Shape" value={options.aspect} columns={5} options={(Object.keys(ASPECTS) as AspectId[]).map((value) => ({ value, label: ASPECTS[value].label }))} onChange={(aspect) => setOptions({ aspect })} />
           <Slider label="Spacing" value={options.spacing} min={0} max={8} step={0.5} suffix="%" onChange={(spacing) => setOptions({ spacing })} />
-          <Slider label="Corner radius" value={options.radius} min={0} max={10} step={0.5} suffix="%" onChange={(radius) => setOptions({ radius })} />
-          <ColorField label="Background" value={options.background} onChange={(background) => setOptions({ background })} />
-          <Segmented label="Size (longest side)" value={String(options.longSide)} columns={4} options={LONG_SIDES.map((side) => ({ value: String(side), label: `${side}` }))} onChange={(side) => setOptions({ longSide: Number(side) })} />
           <Segmented label="Save as" value={options.format} options={[{ value: "jpeg", label: "JPG" }, { value: "png", label: "PNG" }]} onChange={(format) => setOptions({ format })} />
-          {options.format === "jpeg" && <Slider label="Quality" value={options.quality} min={50} max={100} suffix="%" onChange={(quality) => setOptions({ quality })} />}
+          <MoreSettings changed={options.radius !== DEFAULTS.radius || options.background !== DEFAULTS.background || options.longSide !== DEFAULTS.longSide || options.quality !== DEFAULTS.quality}>
+            <Slider label="Corner radius" value={options.radius} min={0} max={10} step={0.5} suffix="%" onChange={(radius) => setOptions({ radius })} />
+            <ColorField label="Background" value={options.background} onChange={(background) => setOptions({ background })} />
+            <Segmented label="Size (longest side)" value={String(options.longSide)} columns={4} options={LONG_SIDES.map((side) => ({ value: String(side), label: `${side}` }))} onChange={(side) => setOptions({ longSide: Number(side) })} />
+            {options.format === "jpeg" && <Slider label="Quality" value={options.quality} min={50} max={100} suffix="%" onChange={(quality) => setOptions({ quality })} />}
+          </MoreSettings>
           <Note>
             <span className="text-foreground" data-testid="collage-size">{output.width} × {output.height} px</span> {options.format === "png" ? "PNG (lossless, larger)" : "JPG"}. {options.longSide === 3508 ? "That’s A4 at 300 dpi." : ""}
           </Note>
@@ -369,7 +371,7 @@ function LayoutPicker({ value, count, onChange, disabled }: { value: string; cou
               onClick={() => onChange(layout)}
               className={cn(
                 "relative flex flex-col items-center gap-0.5 rounded-xl border px-1 pt-1.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
-                active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+                active ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
               )}
             >
               <LayoutIcon layout={layout} />
