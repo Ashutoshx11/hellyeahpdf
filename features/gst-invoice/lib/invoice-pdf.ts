@@ -45,7 +45,7 @@ export async function buildInvoicePdf(data: GstInvoiceData) {
   draw(`Invoice No: ${data.invoice.invoiceNumber}`, margin, 9, true)
   draw(`Date: ${indianDate(data.invoice.invoiceDate)}`, 360, 9)
   y -= 16
-  draw(`Place of supply: ${stateName(data.invoice.placeOfSupply) || "—"}`, margin, 9)
+  draw(`Place of supply: ${data.invoice.placeOfSupply ? `${stateName(data.invoice.placeOfSupply)} (${data.invoice.placeOfSupply})` : "—"}`, margin, 9)
   draw(`Reverse charge: ${data.invoice.reverseCharge ? "Yes" : "No"}`, 360, 9)
   y -= 28
   draw("BILL TO", margin, 8, true, muted)
@@ -98,6 +98,7 @@ export async function buildInvoicePdf(data: GstInvoiceData) {
   if (totals.utgst) summaryRow("UTGST", totals.utgst)
   if (totals.igst) summaryRow("IGST", totals.igst)
   if (totals.cess) summaryRow("Cess", totals.cess)
+  if (totals.otherCharges) summaryRow(data.other.otherLabel.trim() || "Other charges", totals.otherCharges)
   if (totals.roundOff) summaryRow("Round off", totals.roundOff)
   line(6)
   summaryRow("Grand total (Rs.)", totals.grandTotal, true)

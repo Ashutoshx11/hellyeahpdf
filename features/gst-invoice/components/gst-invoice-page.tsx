@@ -26,6 +26,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import PixelSoftPillButton from "@/components/ui/pixel-soft-pill-button"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import {
+  GST_RATES,
   GST_STATES,
   GSTIN_PATTERN,
   amountInWords,
@@ -156,7 +157,7 @@ function InvoicePaper({ data, totals, compact = false, editor }: { data: GstInvo
                 <td className="px-3 text-zinc-500"><input aria-label={`Item ${index + 1} HSN or SAC`} title="Click to edit HSN or SAC" className={previewTableField} inputMode="numeric" value={item.hsn} onChange={(event) => editor.updateItem(item.id, { hsn: event.target.value.replace(/\D/g, "").slice(0, 8) })} placeholder="—" /></td>
                 <td className="px-3 text-right"><div className="grid min-w-20 grid-cols-[1fr_1.2fr] gap-1"><input aria-label={`Item ${index + 1} quantity`} title="Click to edit quantity" className={previewTableField} type="number" min="0" step="0.01" value={item.quantity} onChange={(event) => editor.updateItem(item.id, { quantity: Number(event.target.value) })} /><select aria-label={`Item ${index + 1} unit`} title="Click to change unit" className={`${previewTableField} cursor-pointer`} value={item.unit} onChange={(event) => editor.updateItem(item.id, { unit: event.target.value })}>{["NOS", "PCS", "KGS", "MTR", "LTR", "BOX", "HRS", "DAY", "OTH"].map((unit) => <option key={unit}>{unit}</option>)}</select></div></td>
                 <td className="px-3 text-right"><input aria-label={`Item ${index + 1} rate`} title="Click to edit rate" className={`${previewTableField} text-right`} type="number" min="0" step="0.01" value={item.rate} onChange={(event) => editor.updateItem(item.id, { rate: Number(event.target.value) })} /></td>
-                <td className="px-3 text-right"><select aria-label={`Item ${index + 1} GST rate`} title="Click to change GST rate" className={`${previewTableField} cursor-pointer text-right`} value={item.gstRate} onChange={(event) => editor.updateItem(item.id, { gstRate: Number(event.target.value) })}>{[0, 0.1, 0.25, 1.5, 3, 5, 6, 7.5, 12, 18, 28].map((rate) => <option value={rate} key={rate}>{rate}%</option>)}</select></td>
+                <td className="px-3 text-right"><select aria-label={`Item ${index + 1} GST rate`} title="Click to change GST rate" className={`${previewTableField} cursor-pointer text-right`} value={item.gstRate} onChange={(event) => editor.updateItem(item.id, { gstRate: Number(event.target.value) })}>{GST_RATES.map((rate) => <option value={rate} key={rate}>{rate}%</option>)}</select></td>
                 <td className="py-4 pl-3 text-right font-semibold">{formatInr(item.total)}</td>
               </tr>)}</tbody>
             </table>
@@ -196,7 +197,7 @@ function SummaryRows({ totals, preview = false }: { totals: GstInvoiceTotals; pr
   const rows = [
     ["Taxable value", totals.taxable],
     ["CGST", totals.cgst], ["SGST", totals.sgst], ["UTGST", totals.utgst], ["IGST", totals.igst],
-    ["Cess", totals.cess], ["Round off", totals.roundOff],
+    ["Cess", totals.cess], ["Other charges", totals.otherCharges], ["Round off", totals.roundOff],
   ] as const
   return (
     <dl className="space-y-3 text-[13px]/[18px]">
@@ -561,7 +562,7 @@ function ItemsForm({ items, totals, onChange, onAdd, onDuplicate, onDelete }: { 
             <Field label="Quantity" required><input className={inputClass} type="number" min="0" step="0.01" value={item.quantity} onChange={(e) => onChange(item.id, { quantity: Number(e.target.value) })} /></Field>
             <Field label="Rate per unit (₹)" required><input className={inputClass} type="number" min="0" step="0.01" value={item.rate} onChange={(e) => onChange(item.id, { rate: Number(e.target.value) })} /></Field>
             <Field label="Discount"><div className="grid grid-cols-[1fr_90px] gap-2"><input className={inputClass} type="number" min="0" step="0.01" value={item.discount} onChange={(e) => onChange(item.id, { discount: Number(e.target.value) })} /><select className={inputClass} value={item.discountType} onChange={(e) => onChange(item.id, { discountType: e.target.value as GstLineItem["discountType"] })}><option value="percent">%</option><option value="flat">₹</option></select></div></Field>
-            <Field label="GST rate"><select className={inputClass} value={item.gstRate} onChange={(e) => onChange(item.id, { gstRate: Number(e.target.value) })}>{[0, 0.1, 0.25, 1.5, 3, 5, 6, 7.5, 12, 18, 28].map((rate) => <option value={rate} key={rate}>{rate}%</option>)}</select></Field>
+            <Field label="GST rate"><select className={inputClass} value={item.gstRate} onChange={(e) => onChange(item.id, { gstRate: Number(e.target.value) })}>{GST_RATES.map((rate) => <option value={rate} key={rate}>{rate}%</option>)}</select></Field>
             <Field label="Cess rate"><input className={inputClass} type="number" min="0" step="0.01" value={item.cessRate} onChange={(e) => onChange(item.id, { cessRate: Number(e.target.value) })} /></Field>
             <label className="flex items-center gap-3 self-end pb-3 text-[13px]/[18px]"><input className="size-4 accent-foreground" type="checkbox" checked={item.isService} onChange={(e) => onChange(item.id, { isService: e.target.checked })} />Service item (SAC)</label>
           </div>
@@ -580,7 +581,7 @@ function OtherForm({ value, totals, onChange }: { value: GstOtherCharges; totals
       <Field label="Shipping charges (₹)"><input className={inputClass} type="number" min="0" step="0.01" value={value.shipping} onChange={(e) => onChange({ shipping: Number(e.target.value) })} /></Field>
       <Field label="GST on shipping"><select className={inputClass} value={value.shippingGstRate} onChange={(e) => onChange({ shippingGstRate: Number(e.target.value) })}>{[0, 5, 12, 18, 28].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></Field>
       <Field label="Other charges (₹)"><input className={inputClass} type="number" min="0" step="0.01" value={value.other} onChange={(e) => onChange({ other: Number(e.target.value) })} /></Field>
-      <Field label="Other charges label"><input className={inputClass} value={value.otherLabel} onChange={(e) => onChange({ otherLabel: e.target.value })} placeholder="Packaging, handling…" /></Field>
+      <Field label="Other charges label"><input className={inputClass} value={value.otherLabel} onChange={(e) => onChange({ otherLabel: e.target.value })} placeholder="Reimbursed expenses…" /></Field>
     </div>
     <SectionLabel>Invoice summary</SectionLabel>
     <div className="border-y border-border/70 py-5"><SummaryRows totals={totals} /><p className="mt-5 border-t border-border/60 pt-4 text-[12px]/[16px] italic text-muted-foreground">{amountInWords(totals.grandTotal)}</p></div>
