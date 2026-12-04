@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Copy, Download, FileAudio, TextQuote } from "lucide-react"
+import { Check, Copy, Download, TextQuote } from "lucide-react"
 
 import { ActionButton } from "@/components/ui/action-button"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -11,7 +11,7 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { formatClock, toJson, toSrt, toText, toVtt } from "@/lib/speech/model/cues"
 import { languageName } from "@/lib/speech/model/whisper"
 import { useTranscription, type Transcript } from "@/components/media-tools/use-transcription"
-import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, SettingsPanel, SpeechToolLayout, stemOf, Toggle, useFilePicker, VIDEO_ACCEPT } from "./speech-ui"
+import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, RecordingPreview, SettingsPanel, SpeechToolLayout, stemOf, Toggle, useFilePicker, VIDEO_ACCEPT } from "./speech-ui"
 import { ConsentDialog, LENGTH_NOTE, LiveTranscript, RunControls, SpeechNotes, WhisperSettings } from "./whisper-controls"
 
 type Saved = Transcript & { source: string }
@@ -83,8 +83,8 @@ export function SpeechToTextPage({ route }: { route: WorkspaceRoute }) {
         </SettingsPanel>
       }
     >
-      <div className="min-w-0 space-y-5">
-        <Panel id="recording-heading" title="Recording"
+      <div className="flex min-w-0 flex-col gap-5">
+        <Panel id="recording-heading" title="Recording" className="flex-1"
           detail={file ? `${file.name} · ${formatBytes(file.size)}` : "MP3, WAV, M4A, OGG, Opus, FLAC, or a video (MP4, WebM)."}
           actions={file ? <FileActions noun="recording" disabled={busy} onRemove={() => { setFile(null); setResult(null) }} onReplace={picker.choose} /> : undefined}>
           {picker.input}
@@ -95,10 +95,7 @@ export function SpeechToTextPage({ route }: { route: WorkspaceRoute }) {
           ) : result ? (
             <TranscriptView result={result} timestamps={timestamps} />
           ) : (
-            <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center">
-              <FileAudio className="size-5 text-muted-foreground" aria-hidden="true" />
-              <p className="max-w-xs text-[11px] leading-5 text-muted-foreground">Choose the model and language, then press Transcribe. The transcript shows here with timestamps.</p>
-            </div>
+            <RecordingPreview file={file} hint="Choose the model and language, then press Transcribe. The transcript shows here with timestamps." />
           )}
         </Panel>
 

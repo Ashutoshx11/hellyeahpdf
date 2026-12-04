@@ -34,7 +34,7 @@ export function SettingsPanel({ icon, title, children }: { icon: React.ReactNode
 /** The main card: a heading row with optional actions, then its body. */
 export function Panel({ id, title, detail, actions, children, className }: { id: string; title: string; detail?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("placeholder-panel min-w-0 overflow-hidden rounded-3xl", className)} aria-labelledby={id}>
+    <section className={cn("placeholder-panel flex min-w-0 flex-col overflow-hidden rounded-3xl", className)} aria-labelledby={id}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0 flex-1">
           <h2 id={id} className="text-[13px]/[18px] font-medium">{title}</h2>
@@ -42,7 +42,7 @@ export function Panel({ id, title, detail, actions, children, className }: { id:
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      <div className="p-3 sm:p-5">{children}</div>
+      <div className="flex flex-1 flex-col p-3 sm:p-5">{children}</div>
     </section>
   )
 }
@@ -164,7 +164,7 @@ export function DropZone({ title, hint, action, onChoose, onFiles, icon }: { tit
       onDragOver={(event) => event.preventDefault()}
       onDragLeave={() => setDragging(false)}
       onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
-      className={cn("group flex min-h-[280px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[320px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
+      className={cn("group flex min-h-[300px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[340px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
     >
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">{icon ?? <FileAudio className="size-6" aria-hidden="true" />}</span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
@@ -224,4 +224,22 @@ export function useBlobSource(ref: React.RefObject<HTMLMediaElement | null>, blo
       URL.revokeObjectURL(url)
     }
   }, [ref, blob])
+}
+
+/**
+ * The chosen recording before the tool has run: a player to check it's the right one, then what happens next. The
+ * same look as the audio tools' preview, so every tool shows what it's working on.
+ */
+export function RecordingPreview({ file, hint, icon }: { file: File; hint: React.ReactNode; icon?: React.ReactNode }) {
+  const audio = React.useRef<HTMLAudioElement>(null)
+  useBlobSource(audio, file)
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <audio ref={audio} controls preload="metadata" className="w-full" aria-label={`Play ${file.name}`} data-testid="recording-preview" />
+      <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center">
+        <span className="text-muted-foreground [&_svg]:size-5" aria-hidden="true">{icon ?? <FileAudio />}</span>
+        <p className="max-w-xs text-[11px] leading-5 text-muted-foreground">{hint}</p>
+      </div>
+    </div>
+  )
 }
