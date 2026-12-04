@@ -10,16 +10,61 @@ export const BLANK_SENSITIVITY = {
 } as const
 export type BlankSensitivity = keyof typeof BLANK_SENSITIVITY
 
-// A pixel carries ink when it is noticeably darker than paper (0-255 luminance).
+// A pixel carries ink when it is noticeably darker than the paper it is on (0-255 luminance). White paper
+// keeps the long-standing 225 cut-off; scanned paper is often grey or yellowed, so the paper's own shade is
+// measured first and ink is whatever is clearly darker than that.
 const PAPER = 225
+const INK_CONTRAST = 30
+// Paper darker than this isn't paper: a dark slide, a photo or a coloured cover is never treated as blank.
+const DARKEST_PAPER = 170
+// Strongly coloured marks (a yellow highlighter, red stamp) count as ink even when they are light.
+const INK_CHROMA = 64
+// Scanners leave shadows and punch holes along the edges; this much of each edge is not looked at.
+const EDGE = 0.03
 
-/** The share of RGBA pixels darker than paper. */
-export function inkCoverage(pixels: Uint8ClampedArray) {
-  let ink = 0
-  for (let index = 0; index < pixels.length; index += 4) {
-    if (0.299 * pixels[index] + 0.587 * pixels[index + 1] + 0.114 * pixels[index + 2] < PAPER) ink += 1
+const luminance = (pixels: Uint8ClampedArray, index: number) => 0.299 * pixels[index] + 0.587 * pixels[index + 1] + 0.114 * pixels[index + 2]
+
+/**
+ * The share of RGBA pixels that carry ink. Pass the image width to leave out a thin band along each edge,
+ * where scans pick up shadows. On paper that isn't white, ink is measured against the paper's own shade.
+ */
+export function inkCoverage(pixels: Uint8ClampedArray, width?: number) {
+  const total = pixels.length / 4
+  if (!total) return 0
+  const columns = width && width > 0 ? width : total
+  const rows = Math.floor(total / columns)
+  const [left, top] = width ? [Math.floor(columns * EDGE), Math.floor(rows * EDGE)] : [0, 0]
+  const inside = (pixel: number) => {
+    const x = pixel % columns
+    const y = Math.floor(pixel / columns)
+    return x >= left && x < columns - left && y >= top && y < rows - top
   }
-  return pixels.length ? ink / (pixels.length / 4) : 0
+
+  // The paper is the median shade: on a page that is mostly empty, that's the paper itself.
+  const histogram = new Uint32Array(256)
+  let counted = 0
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    if (!inside(pixel)) continue
+    histogram[Math.round(luminance(pixels, pixel * 4))] += 1
+    counted += 1
+  }
+  if (!counted) return 0
+  let paper = 255
+  for (let shade = 255, seen = 0; shade >= 0; shade -= 1) {
+    seen += histogram[shade]
+    if (seen * 2 >= counted) { paper = shade; break }
+  }
+  const cutoff = paper < DARKEST_PAPER ? PAPER : Math.min(PAPER, paper - INK_CONTRAST)
+
+  let ink = 0
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    if (!inside(pixel)) continue
+    const index = pixel * 4
+    const shade = luminance(pixels, index)
+    const chroma = Math.max(pixels[index], pixels[index + 1], pixels[index + 2]) - Math.min(pixels[index], pixels[index + 1], pixels[index + 2])
+    if (shade < cutoff || (chroma > INK_CHROMA && shade < paper)) ink += 1
+  }
+  return ink / counted
 }
 
 /** The zero-based indexes of the pages whose coverage is within the limit. */
