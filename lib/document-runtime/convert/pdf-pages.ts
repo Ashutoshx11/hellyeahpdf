@@ -4,6 +4,7 @@
 import type { PageText } from "../preview/contracts.ts"
 import { openPdfPreview } from "../preview/pdf-preview.ts"
 import { blocksOf, bodyFontSize, plainText } from "../text/layout.ts"
+import { withDpi } from "./image-dpi.ts"
 
 export type PageImageFormat = "png" | "jpeg"
 export type RenderedPage = { blob: Blob; pageNumber: number; width: number; height: number; capped: boolean }
@@ -33,7 +34,12 @@ export async function renderPdfPages(file: Blob, options: { format: PageImageFor
       await document.renderPage({ canvas, pageNumber: pageIndex + 1, width: 1, zoom: options.dpi / 72, pixelRatio: 1, signal: options.signal, maximumPixels: MAXIMUM_PIXELS })
       // The canvas CSS size is the unscaled target; a smaller bitmap means the pixel cap applied.
       const capped = canvas.width + 1 < parseFloat(canvas.style.width)
-      rendered.push({ blob: await canvasBlob(canvas, options.format), pageNumber: pageIndex + 1, width: canvas.width, height: canvas.height, capped })
+      // The file records its resolution, so it prints at the page's real size; a capped page records the DPI it got.
+      const encoded = new Uint8Array(await (await canvasBlob(canvas, options.format)).arrayBuffer())
+      const pageWidthPoints = parseFloat(canvas.style.width) / (options.dpi / 72)
+      const dpi = capped && pageWidthPoints > 0 ? (canvas.width / pageWidthPoints) * 72 : options.dpi
+      const blob = new Blob([withDpi(encoded, dpi)], { type: options.format === "png" ? "image/png" : "image/jpeg" })
+      rendered.push({ blob, pageNumber: pageIndex + 1, width: canvas.width, height: canvas.height, capped })
       canvas.width = 0
       canvas.height = 0
       options.onPage?.(index + 1, pages.length)
