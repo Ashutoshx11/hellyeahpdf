@@ -1,55 +1,143 @@
 import type * as React from "react"
 import Link from "next/link"
-import { PiArrowUpRight } from "react-icons/pi"
+import { PiArrowUpRight, PiBug, PiGitPullRequest, PiGithubLogo, PiHeart, PiMegaphone, PiNotebook, PiShieldCheck, PiStack } from "react-icons/pi"
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { PageContainer, PageHeader, SectionHeading } from "@/components/workspace/page-layout"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { studios, studioTools } from "@/lib/registry"
 
-import { CONTENT, CREDITS, LICENCE, SOURCE } from "../model/pages"
+import { CONTENT, CREDITS, hasContent, LICENCE, PLACEHOLDER, REPO_FILES, SOURCE } from "../model/pages"
 
-function Pending({ what }: { what: string }) {
-  return <p className="rounded-xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground" data-placeholder>{what} coming soon.</p>
+type NotYet = {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>
+  title: string
+  body: string
+  /** Only links that exist today. */
+  actions: Array<{ label: string; href: string }>
+  /** Real ways to help or read on, shown as cards under the notice. */
+  more?: { heading: string; note: string; items: Array<{ icon: NotYet["icon"]; title: string; body: string; href: string }> }
+}
+
+/** What each page says until it has real copy in model/pages.ts. Nothing here is invented: every link exists. */
+const NOT_YET: Record<keyof typeof CONTENT, NotYet> = {
+  "/technical-blog": {
+    icon: PiNotebook,
+    title: "No posts yet",
+    body: "Engineering notes will be published here. Until then, the most complete record of how HellYeah works is its source code and its commit history.",
+    actions: [{ label: "Read the source", href: SOURCE.href }, { label: "Commit history", href: REPO_FILES.commits }],
+    more: {
+      heading: "Read in the meantime",
+      note: "In the app",
+      items: [
+        { icon: PiShieldCheck, title: "How files stay on your device", body: "What runs in this tab, what uses the network, and why nothing is uploaded.", href: "/about" },
+        { icon: PiStack, title: "The open-source engines", body: "pdf.js, pdf-lib, qpdf, PDFium, LibreOffice and the other projects every tool is built on.", href: "/about#credits-heading" },
+      ],
+    },
+  },
+  "/sponsor": {
+    icon: PiMegaphone,
+    title: "Sponsored slots aren’t open yet",
+    body: "There are no sponsors today, and nothing in the app is paid placement. When sponsored slots open, what they include and how to book one will be written here.",
+    actions: [{ label: "Contact the maintainers on GitHub", href: REPO_FILES.issues }],
+  },
+  "/donate": {
+    icon: PiHeart,
+    title: "Donations aren’t set up yet",
+    body: "There’s no way to give money to the project yet. When there is, it will be listed here. Every tool stays free either way.",
+    actions: [],
+    more: {
+      heading: "Other ways to help",
+      note: "Free",
+      items: [
+        { icon: PiGithubLogo, title: "Star the repository", body: "It helps other people find the project.", href: SOURCE.href },
+        { icon: PiBug, title: "Report a bug or an idea", body: "Tell the maintainers what broke, or what you wish a tool could do.", href: REPO_FILES.issues },
+        { icon: PiGitPullRequest, title: "Contribute", body: "How to run the app locally, the code layout and the house rules.", href: REPO_FILES.contributing },
+      ],
+    },
+  },
+}
+
+const isExternal = (href: string) => href.startsWith("http")
+
+function NotYetState({ state }: { state: NotYet }) {
+  const Icon = state.icon
+  return (
+    <>
+      <section className="placeholder-panel mt-12 flex flex-col items-center rounded-3xl px-6 py-14 text-center" aria-labelledby="not-yet-heading">
+        <span className="flex size-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm"><Icon className="size-5" aria-hidden="true" /></span>
+        <h2 id="not-yet-heading" className="mt-5 text-[15px]/[22px] font-medium text-foreground">{state.title}</h2>
+        <p className="mt-2 max-w-md text-[13px] leading-6 text-muted-foreground">{state.body}</p>
+        {state.actions.length > 0 && (
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {state.actions.map((action) => <ExternalLink key={action.href} href={action.href}>{action.label}</ExternalLink>)}
+          </div>
+        )}
+      </section>
+      {state.more && (
+        <section className="mt-14" aria-labelledby="more-heading">
+          <SectionHeading id="more-heading" title={state.more.heading} count={0} note={state.more.note} />
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
+            {state.more.items.map((item) => {
+              const ItemIcon = item.icon
+              const body = (
+                <>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background/60 text-foreground"><ItemIcon className="size-4" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-[13px] font-medium text-foreground">{item.title}{isExternal(item.href) && <PiArrowUpRight className="size-3 text-muted-foreground" aria-hidden="true" />}</span>
+                    <span className="mt-0.5 block text-[12px] leading-5 text-muted-foreground">{item.body}</span>
+                  </span>
+                </>
+              )
+              const className = "flex h-full items-start gap-3 rounded-xl border border-border bg-card/60 p-4 outline-none transition-colors hover:border-foreground/20 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+              return (
+                <li key={item.title}>
+                  {isExternal(item.href)
+                    ? <a href={item.href} target="_blank" rel="noreferrer" className={className}>{body}</a>
+                    : <Link href={item.href} className={className}>{body}</Link>}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </>
+  )
 }
 
 export function ContentPage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/about") return <AboutPage route={route} />
-  const page = CONTENT[route.path as keyof typeof CONTENT]
+  const key = route.path as keyof typeof CONTENT
+  const page = CONTENT[key]
   return (
-    <div className="mx-auto min-h-full w-full max-w-[860px] px-5 py-10 sm:px-7 md:py-16">
-      <header className="border-b border-border pb-8">
-        <p className="text-[11px] font-medium tracking-[0.1em] text-primary uppercase">{route.section}</p>
-        <h1 className="mt-3 text-[clamp(32px,3.6vw,48px)] leading-[1.05] font-semibold tracking-[-0.055em] text-pretty text-foreground">{route.title}</h1>
-        <div className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">{page.intro ?? <Pending what="Introduction" />}</div>
-      </header>
-
-      <div className="mt-8 space-y-8">
-        {route.path === "/technical-blog" && !page.sections.length && <Pending what="The first post is" />}
-        {page.sections.map((section) => (
-          <section key={section.heading} aria-labelledby={`section-${section.heading}`}>
-            <h2 id={`section-${section.heading}`} className="text-base font-semibold">{section.heading}</h2>
-            <div className="mt-2 text-sm leading-6 text-muted-foreground">{section.body ?? <Pending what="This section is" />}</div>
-            {section.links && (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {section.links.map((link) => link.href ? (
-                  <li key={link.label}><a href={link.href} target={link.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">{link.label} <PiArrowUpRight className="size-3" aria-hidden="true" /></a></li>
-                ) : (
-                  <li key={link.label} className="rounded-full border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground" data-placeholder>{link.label}: link coming soon</li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-
-      </div>
-    </div>
+    <PageContainer>
+      <PageHeader eyebrow={route.section} title={route.title} description={page.intro ?? route.description} />
+      {hasContent(page) ? (
+        <div className="mt-12 max-w-2xl space-y-10">
+          {page.sections.filter((section) => section.body !== PLACEHOLDER || section.links?.some((link) => link.href !== PLACEHOLDER)).map((section) => (
+            <section key={section.heading} aria-labelledby={`section-${section.heading}`}>
+              <h2 id={`section-${section.heading}`} className="text-[15px] font-semibold text-foreground">{section.heading}</h2>
+              {section.body && <p className="mt-2 text-[13px] leading-6 text-muted-foreground">{section.body}</p>}
+              {section.links?.some((link) => link.href) && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {section.links.filter((link): link is { label: string; href: string } => Boolean(link.href)).map((link) => <ExternalLink key={link.label} href={link.href}>{link.label}</ExternalLink>)}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <NotYetState state={NOT_YET[key]} />
+      )}
+    </PageContainer>
   )
 }
 
 function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const className = "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+  if (!isExternal(href)) return <Link href={href} className={className}>{children}</Link>
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent">
+    <a href={href} target="_blank" rel="noreferrer" className={className}>
       {children} <PiArrowUpRight className="size-3" aria-hidden="true" />
     </a>
   )
