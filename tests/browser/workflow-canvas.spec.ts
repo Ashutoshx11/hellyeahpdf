@@ -125,6 +125,9 @@ test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 test("Workflow Studio owns the builder: the rail highlights it on both pages and the sidebar shows the studio", async ({ page }) => {
   const rail = page.getByRole("navigation", { name: "Studios" })
   const sidebar = page.getByRole("complementary", { name: "Workflow Studio tools" })
+  // The builder opens with the sidebar folded, like every full editor; Ctrl+B brings it back.
+  await expect(sidebar).toBeHidden()
+  await page.keyboard.press("Control+b")
   await expect(rail.getByRole("link", { name: "Workflow Studio", exact: true })).toHaveAttribute("data-active", "true")
   await expect(rail.getByRole("link", { name: "PDF Studio", exact: true })).toHaveAttribute("data-active", "false")
   await expect(sidebar.getByRole("link", { name: "Workflow Builder" })).toHaveAttribute("aria-current", "page")
