@@ -5,20 +5,18 @@ import {
   ArrowDown,
   ArrowUp,
   Camera,
-  Check,
-  Download,
   FileImage,
-  LoaderCircle,
   Plus,
+  RotateCcw,
   RotateCw,
   ScanLine,
   Trash2,
-  Upload,
 } from "lucide-react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
 import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
+import { DropZone, InspectorNote, InspectorSection, SegmentedField, ToolAction, ToolAlert } from "@/components/workspace/tool-kit"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -206,11 +204,11 @@ export function ScanDocumentPage() {
     <ToolPage eyebrow="Scan & Workflow" title="Scan Document" description="Capture or add page photos, arrange them, and export one polished PDF." className="flex flex-1 flex-col" header={
       <div className="flex flex-wrap items-center gap-2">
         {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-[11px] text-primary">{activeWorkflow.name}</span>}
-        <PrivacyNote>Local processing only</PrivacyNote>
+        <PrivacyNote />
       </div>
     }>
 
-      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="mt-8 grid flex-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_300px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="scan-pages-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
             <div>
@@ -232,21 +230,10 @@ export function ScanDocumentPage() {
 
           {pages.length === 0 ? (
             <div className="p-4 sm:p-5">
-              <button
-                type="button"
-                onClick={() => uploadInputRef.current?.click()}
-                className="group flex min-h-[430px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/20 px-6 text-center hover:border-primary/50 hover:bg-primary/[0.025]"
-              >
-                <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                  <ScanLine className="size-6" aria-hidden="true" />
-                </span>
-                <span className="mt-5 text-base font-medium text-foreground">Add your first page</span>
-                <span className="mt-2 max-w-xs text-[13px] leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
-                <span className="mt-5 flex items-center gap-2 text-[12px]/[16px] font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
-              </button>
+              <DropZone icon={<ScanLine aria-hidden="true" />} title="Add your first page" hint="Drop page photos here, choose them from this device, or use Capture on your phone." action="Choose images" limits="JPG, PNG or WebP" onChoose={() => uploadInputRef.current?.click()} onFiles={(list) => addFiles(list)} />
             </div>
           ) : (
-            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+            <div className="grid gap-4 p-4 @xl:grid-cols-2 sm:p-5 @5xl:grid-cols-3">
               {pages.map((page, index) => (
                 <article key={page.id} className="group overflow-hidden rounded-2xl border border-border bg-card">
                   <div className="relative aspect-[4/3] overflow-hidden bg-muted/30">
@@ -277,39 +264,22 @@ export function ScanDocumentPage() {
         <InspectorPanel>
           <InspectorHeader icon={<ScanLine aria-hidden="true" />} eyebrow="Output" title="Finish your scan" description="Choose how the pages should look in the final PDF." />
 
-          <fieldset className="mt-6">
-            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Page color</legend>
-            <div className="mt-2 grid gap-1.5">
-              {colorModes.map((mode) => (
-                <button
-                  key={mode.value}
-                  type="button"
-                  onClick={() => setSelectedColorMode(mode.value)}
-                  aria-pressed={colorMode === mode.value}
-                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-[12px]/[16px] font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
-                >
-                  {mode.label}
-                  {colorMode === mode.value && <Check className="size-3.5 text-primary" aria-hidden="true" />}
-                </button>
-              ))}
+          <InspectorSection>
+            <SegmentedField label="Page colour" value={colorMode} options={colorModes.map((mode) => ({ value: mode.value, label: mode.label }))} onChange={(value) => setSelectedColorMode(value)} />
+            <div className="space-y-2 text-[12px]/[16px] text-muted-foreground">
+              <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
+              <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground tabular-nums">{pages.length}</span></p>
             </div>
-          </fieldset>
+          </InspectorSection>
 
-          <div className="my-6 border-t border-border" />
-          <div className="space-y-3 text-[12px]/[16px] text-muted-foreground">
-            <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
-            <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground">{pages.length}</span></p>
-          </div>
-
-          <ActionButton
-            onClick={exportPdf}
-            disabled={!pages.length || isExporting}
-            className="mt-6 w-full"
-          >
-            {isExporting ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-            {isExporting ? "Creating PDF…" : "Download PDF"}
-          </ActionButton>
-          {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
+          <ToolAction onClick={exportPdf} disabled={!pages.length || isExporting} busy={isExporting} busyLabel="Creating PDF…">Download PDF</ToolAction>
+          {message && <ToolAlert tone="info">{message}</ToolAlert>}
+          {pages.length > 0 && !isExporting && (
+            <ActionButton tone="secondary" size="md" onClick={() => { pages.forEach((page) => URL.revokeObjectURL(page.previewUrl)); setPages([]); setMessage(null) }} className="mt-2 w-full">
+              <RotateCcw className="size-4" aria-hidden="true" /> Start over
+            </ActionButton>
+          )}
+          <InspectorNote>Pages are cleaned up and joined in this tab. Photos are never uploaded.</InspectorNote>
         </InspectorPanel>
       </div>
     </ToolPage>

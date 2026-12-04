@@ -16,7 +16,8 @@ import type { PreviewDocument } from "@/lib/document-runtime/preview/contracts"
 import { INK_COLOURS, SIGNATURE_FONTS, trimmedPng, typedSignature, uploadedSignature, type SignatureFont, type SignaturePicture } from "@/lib/document-runtime/sign/signature-image"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone } from "@/components/workspace/tool-kit"
 import { ToolPage } from "@/components/workspace/page-layout"
 
 type Signature = SignaturePicture & { id: string }
@@ -201,15 +202,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
               </p>
             </>
           ) : (
-            <button type="button" onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addFile(event.dataTransfer.files) }}
-              className="group flex min-h-[420px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/20 px-6 text-center hover:border-primary/50 hover:bg-primary/[0.025]">
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop the PDF to sign here"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
+            <DropZone title="Drop the PDF to sign here" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={busy === "reading"} busyTitle="Reading your PDF…" onChoose={() => inputRef.current?.click()} onFiles={(list) => void addFile(list)} />
           )}
         </section>
 
