@@ -4,12 +4,13 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { ChevronRight, X } from "lucide-react"
 
+import { PanelSection } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
 import styles from "./podcast-editor.module.css"
 
 /**
- * The side panel's building blocks, in the Screen Recorder's house style: one 4 px spacing scale, 13 px section titles,
+ * The side panels' building blocks, in the Screen Recorder's house style: one 4 px spacing scale, folding uppercase section titles,
  * 12 px controls and body text, 11 px labels; controls are 44 px tall while the editor is stacked (phones, tablets)
  * and 32 px once the panels sit side by side. Settings few people change fold under a "More" row.
  */
@@ -17,17 +18,9 @@ import styles from "./podcast-editor.module.css"
 /** A field's label: 11 px, sentence case. */
 export const labelClass = "block text-[11px] text-muted-foreground"
 
-export function Panel({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  const id = React.useId()
-  return (
-    <section aria-labelledby={id} className="space-y-3 border-b border-border/70 px-4 py-4 last:border-b-0">
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <h3 id={id} className="truncate text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
+/** A folding group of settings under a small uppercase title: the studio editor kit's PanelSection, remembered per id. */
+export function Panel({ id, title, children, action }: { id?: string; title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return <PanelSection id={`pe-${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} title={title} action={action}>{children}</PanelSection>
 }
 
 /** Which "More" disclosures are open, kept while the panel switches tabs and selections. */
@@ -213,9 +206,6 @@ export function SelectBox({ label, value, onChange, disabled, children }: { labe
 
 /** A secondary button in the panel: 44 px tall while stacked, 32 px side by side. */
 export const smallButton = "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-foreground/[0.05] px-3 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 @4xl:h-8 @4xl:min-w-8 @4xl:px-2.5"
-
-/** Toolbar buttons: quiet icons (and labels), 44 px targets while stacked, 32 px side by side. */
-export const toolButton = "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30 @4xl:h-8 @4xl:min-w-8 @4xl:px-2"
 
 export function Hint({ children, tone }: { children: React.ReactNode; tone?: "error" | "warn" }) {
   return <p className={cn("text-[11px] leading-4", tone === "error" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{children}</p>
