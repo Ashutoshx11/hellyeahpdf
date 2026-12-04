@@ -101,3 +101,27 @@ test("a PDF with no pictures explains what to use instead", async () => {
     (error: unknown) => error instanceof DocumentJobError && /No pictures were found.*PDF to Images/.test(error.message))
   assert.throws(() => validatePdfJobRequest({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.extract-images", minimumSize: -1, sources: [{ id: "A", file }] }), /minimum image size/)
 })
+
+test("1-bit scans and 4-bit palette images are saved as exact PNGs, honouring an inverted Decode", async () => {
+  const document = await PDFDocument.create()
+  const { context } = document
+  const raw = (entries: Record<string, unknown>, data: Uint8Array) => context.register(PDFRawStream.of(context.obj({ Type: "XObject", Subtype: "Image", Filter: "FlateDecode", ...entries }), deflateSync(data)))
+  const page = document.addPage([300, 300])
+  // 1-bit, 20 wide: rows padded to 3 bytes. Pattern 1010… → white, black, white…
+  page.node.setXObject(PDFName.of("Bits"), raw({ Width: 20, Height: 20, ColorSpace: "DeviceGray", BitsPerComponent: 1 }, new Uint8Array(3 * 20).fill(0xaa)))
+  page.node.setXObject(PDFName.of("Inverted"), raw({ Width: 24, Height: 24, ColorSpace: "DeviceGray", BitsPerComponent: 1, Decode: [1, 0] }, new Uint8Array(3 * 24).fill(0xf0)))
+  // 4-bit palette: index 1 = green, 2 = blue.
+  page.node.setXObject(PDFName.of("Pal4"), raw({ Width: 22, Height: 22, BitsPerComponent: 4, ColorSpace: [PDFName.of("Indexed"), PDFName.of("DeviceRGB"), 2, PDFHexString.of("00000000FF000000FF")] }, new Uint8Array(11 * 22).fill(0x12)))
+  const file = new File([new Uint8Array(await document.save())], "scan.pdf", { type: "application/pdf" })
+  const result = await executePdfJob({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.extract-images", minimumSize: 10, sources: [{ id: "A", file }] }, () => {})
+  assert.ok(result.operation === "pdf.extract-images" && "fileCount" in result.artifact)
+  assert.equal(result.artifact.skipped, 0)
+  const zip = await JSZip.loadAsync(await result.artifact.blob.arrayBuffer())
+  const pngs = await Promise.all(Object.keys(zip.files).sort().map(async (name) => readPng(await zip.files[name].async("uint8array"))))
+  const bits = pngs.find((png) => png.width === 20)!
+  assert.deepEqual([bits.colorType, ...bits.scanlines.subarray(1, 5)], [0, 255, 0, 255, 0])
+  const inverted = pngs.find((png) => png.width === 24)!
+  assert.deepEqual([...inverted.scanlines.subarray(1, 9)], [0, 0, 0, 0, 255, 255, 255, 255], "Decode [1 0] turns set bits black")
+  const pal = pngs.find((png) => png.width === 22)!
+  assert.deepEqual([pal.colorType, ...pal.scanlines.subarray(1, 7)], [2, 0, 255, 0, 0, 0, 255])
+})
