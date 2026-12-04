@@ -57,3 +57,65 @@ test("the Word file has headings, centred text, sizes and a break before each ne
   assert.equal(xml.split("<w:pageBreakBefore/>").length - 1, 1)
   assert.ok(xml.indexOf("<w:pageBreakBefore/>") > xml.indexOf("Body") && xml.indexOf("<w:pageBreakBefore/>") < xml.indexOf("Second page"))
 })
+
+test("two columns are read one after the other, with a full-width title and footer in place", () => {
+  const left = ["Left column starts here with", "some words that wrap across", "several lines of the page."]
+  const right = ["Right column follows after it", "and also wraps over a few", "lines before it ends here."]
+  const items = [
+    run("A Two Column Article Title", 180, 780, 20),
+    ...left.flatMap((text, index) => [run(text, 60, 740 - index * 14, 10, 230)]),
+    ...right.flatMap((text, index) => [run(text, 320, 740 - index * 14, 10, 230)]),
+    run("Footer note that spans across the whole page width", 60, 60, 10, 470),
+  ]
+  const blocks = blocksOf(page(items))
+  assert.deepEqual(blocks.map((block) => block.text), [
+    "A Two Column Article Title",
+    "Left column starts here with some words that wrap across several lines of the page.",
+    "Right column follows after it and also wraps over a few lines before it ends here.",
+    "Footer note that spans across the whole page width",
+  ])
+})
+
+test("a column break mid-sentence carries the paragraph on; after a full stop it starts a new one", () => {
+  const columns = (leftEnd: string) => [
+    ...["The first column of a story", "keeps going for a while and", leftEnd].map((text, index) => run(text, 60, 740 - index * 14, 10, 230)),
+    ...["end, where it flows into the", "next column and finishes."].map((text, index) => run(text, 320, 740 - index * 14, 10, 230)),
+  ]
+  assert.deepEqual(blocksOf(page(columns("stops at the very"))).map((block) => block.text), [
+    "The first column of a story keeps going for a while and stops at the very end, where it flows into the next column and finishes.",
+  ])
+  assert.equal(blocksOf(page(columns("stops at a full stop."))).length, 2)
+})
+
+test("aligned rows become a table, row by row, with cells kept apart", () => {
+  const blocks = blocksOf(page([
+    run("Item", 60, 700), run("Qty", 260, 700), run("Price", 400, 700),
+    run("Pens", 60, 686), run("10", 262, 686), run("50.00", 398, 686),
+    run("Paper", 60, 672), run("2", 264, 672), run("250.00", 396, 672),
+    run("Totals are shown after the table.", 60, 640),
+  ]))
+  assert.equal(blocks[0].kind, "table")
+  assert.deepEqual(blocks[0].rows, [["Item", "Qty", "Price"], ["Pens", "10", "50.00"], ["Paper", "2", "250.00"]])
+  assert.equal(blocks[0].text.split("\n")[1], "Pens\t10\t50.00")
+  assert.deepEqual([blocks[1].kind, blocks[1].text], ["paragraph", "Totals are shown after the table."])
+})
+
+test("an indented first line after a full stop starts a new paragraph", () => {
+  const texts = blocksOf(page([
+    run("First paragraph ends here.", 60, 700), run("Second one is indented", 76, 686), run("and wraps back.", 60, 672),
+  ])).map((block) => block.text)
+  assert.deepEqual(texts, ["First paragraph ends here.", "Second one is indented and wraps back."])
+})
+
+test("the Word file keeps tables and bullets as real Word structure", async () => {
+  const blob = await writeDocx([[
+    { kind: "table", text: "A\tB\n1\t2", rows: [["A", "B"], ["1", "2"]], fontSize: 11, align: "left" },
+    { kind: "paragraph", text: "• point one", fontSize: 11, align: "left" },
+  ], [{ kind: "table", text: "C\tD", rows: [["C", "D"]], fontSize: 11, align: "left" }]], "Report")
+  const xml = await (await JSZip.loadAsync(await blob.arrayBuffer())).file("word/document.xml")!.async("string")
+  assert.equal(xml.split("<w:tbl>").length - 1, 2)
+  assert.equal(xml.split("<w:tc>").length - 1, 6)
+  assert.match(xml, /<w:numPr>/)
+  assert.ok(xml.includes(">point one<") && !xml.includes("• point one"))
+  assert.equal(xml.split("<w:pageBreakBefore/>").length - 1, 1)
+})
