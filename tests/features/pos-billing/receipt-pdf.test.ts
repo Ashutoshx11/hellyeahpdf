@@ -60,3 +60,24 @@ test("editing the live shop, catalogue and cart after a sale leaves the old rece
   assert.equal(await receiptText(receipt), before)
   assert.ok(before.includes(hex("Cotton T-Shirt")) && !before.includes(hex("Renamed Tee")))
 })
+
+test("POS totals are whole paise, taxable + CGST + SGST is the total, and inclusive prices aren't changed by tax", () => {
+  const draft = { ...createPosDraft(), billDiscount: 7, cart: [{ productId: "cotton-tee", quantity: 3, discount: 5 }, { productId: "steel-bottle", quantity: 1, discount: 0 }] }
+  const inclusive = calculatePosBill(draft, DEFAULT_POS_PRODUCTS, true)
+  for (const value of [inclusive.taxable, inclusive.tax, inclusive.cgst, inclusive.sgst, inclusive.total, ...inclusive.lines.map((line) => line.tax)]) assert.equal(Math.round(value * 100) / 100, value)
+  assert.equal(Math.round((inclusive.taxable + inclusive.cgst + inclusive.sgst) * 100), Math.round(inclusive.total * 100))
+  assert.ok(inclusive.sgst - inclusive.cgst >= 0 && inclusive.sgst - inclusive.cgst <= 0.011)
+  // 3 × 499 less 5% then 7% = 1322.60; 349 less 7% = 324.57; GST inside those prices.
+  assert.equal(inclusive.total, 1647.17)
+  const exclusive = calculatePosBill({ ...createPosDraft(), cart: [{ productId: "steel-bottle", quantity: 1, discount: 0 }] }, DEFAULT_POS_PRODUCTS, false)
+  assert.deepEqual([exclusive.taxable, exclusive.cgst, exclusive.sgst, exclusive.total], [349, 31.41, 31.41, 411.82])
+})
+
+test("the receipt shows the discount before the rows that add up, and CGST/SGST separately", async () => {
+  const receipt = finalizedReceipt()
+  receipt.draft.billDiscount = 10
+  const totals = calculatePosBill(receipt.draft, receipt.products, receipt.shop.pricesIncludeGst)
+  const text = await receiptText(receipt)
+  for (const value of ["CGST", "SGST", totals.cgst.toFixed(2), totals.sgst.toFixed(2), totals.taxable.toFixed(2)]) assert.ok(text.includes(hex(value)), `missing ${value}`)
+  assert.ok(text.indexOf(hex("Discount")) < text.indexOf(hex("Taxable")))
+})

@@ -68,6 +68,9 @@ export type PosTotals = {
   discount: number
   taxable: number
   tax: number
+  /** The GST split for a counter sale, which is always intra-state: half CGST, the rest (any odd paisa) SGST. */
+  cgst: number
+  sgst: number
   total: number
   itemCount: number
 }
@@ -120,6 +123,8 @@ export function createPosReceipt(id: string, createdAt: string, shop: PosShop, p
   }
 }
 
+const paise = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
+
 export function calculatePosBill(draft: PosDraft, products: PosProduct[], pricesIncludeGst: boolean): PosTotals {
   const productMap = new Map(products.map((product) => [product.id, product]))
   const billFactor = Math.max(0, Math.min(100, draft.billDiscount)) / 100
@@ -139,9 +144,10 @@ export function calculatePosBill(draft: PosDraft, products: PosProduct[], prices
     const combinedDiscount = 1 - (1 - itemFactor) * (1 - billFactor)
     const discountedValue = listValue * (1 - combinedDiscount)
     const taxRate = Math.max(0, effectiveProduct.gstRate) / 100
-    const taxable = pricesIncludeGst ? discountedValue / (1 + taxRate) : discountedValue
-    const tax = pricesIncludeGst ? discountedValue - taxable : taxable * taxRate
-    const total = taxable + tax
+    // Every printed amount is whole paise, and taxable + GST is exactly the line total.
+    const total = pricesIncludeGst ? paise(discountedValue) : paise(paise(discountedValue) * (1 + taxRate))
+    const taxable = pricesIncludeGst ? paise(discountedValue / (1 + taxRate)) : paise(discountedValue)
+    const tax = paise(total - taxable)
     return [{
       product: effectiveProduct,
       quantity,
@@ -154,15 +160,20 @@ export function calculatePosBill(draft: PosDraft, products: PosProduct[], prices
     }]
   })
 
-  return lines.reduce<PosTotals>((totals, line) => ({
+  const sum = (pick: (line: PosCalculatedLine) => number) => paise(lines.reduce((total, line) => total + pick(line), 0))
+  const tax = sum((line) => line.tax)
+  const cgst = paise(Math.floor(Math.round(tax * 100) / 2) / 100)
+  return {
     lines,
-    listValue: totals.listValue + line.listValue,
-    discount: totals.discount + line.discountValue,
-    taxable: totals.taxable + line.taxable,
-    tax: totals.tax + line.tax,
-    total: totals.total + line.total,
-    itemCount: totals.itemCount + line.quantity,
-  }), { lines, listValue: 0, discount: 0, taxable: 0, tax: 0, total: 0, itemCount: 0 })
+    listValue: sum((line) => line.listValue),
+    discount: sum((line) => line.discountValue),
+    taxable: sum((line) => line.taxable),
+    tax,
+    cgst,
+    sgst: paise(tax - cgst),
+    total: sum((line) => line.total),
+    itemCount: lines.reduce((count, line) => count + line.quantity, 0),
+  }
 }
 
 export function formatPosMoney(value: number) {

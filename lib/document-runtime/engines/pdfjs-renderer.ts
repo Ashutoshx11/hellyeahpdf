@@ -127,13 +127,17 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
         if (disposed) throw previewCancelled()
         const page = await Promise.race([document.getPage(pageNumber), failure])
         try {
-          const [, , width, height] = page.view
+          // Positions are given as the page is shown (after /Rotate and a mediabox not at 0,0), with y
+          // measured up from the bottom, so reading order follows what the reader sees.
+          const viewport = page.getViewport({ scale: 1 })
+          const { width, height } = viewport
           const content = await Promise.race([page.getTextContent(), failure])
           const items = content.items.flatMap((item) => {
             if (!("str" in item)) return []
             const [a, b, , , x, y] = item.transform
+            const [shownX, shownY] = viewport.convertToViewportPoint(x, y) as [number, number]
             // The text matrix scale is the font size, also when the text is rotated.
-            return [{ text: item.str, x, y, width: item.width, fontSize: Math.hypot(a, b), endsLine: item.hasEOL }]
+            return [{ text: item.str, x: shownX, y: height - shownY, width: item.width, fontSize: Math.hypot(a, b), endsLine: item.hasEOL }]
           })
           return { width, height, items }
         } finally {

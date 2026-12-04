@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { adaptiveThreshold, detectPageQuad, estimateSkew, warpPerspective, type Pixels } from "../model/scan-geometry"
 import { ActionButton } from "@/components/ui/action-button"
 import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 import { DropZone, InspectorNote, InspectorSection, SegmentedField, ToolAction, ToolAlert } from "@/components/workspace/tool-kit"
@@ -59,36 +60,76 @@ function parseActiveWorkflow(value: string): ActiveWorkflow | null {
   }
 }
 
-async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) {
+// Plenty for an A4 page at 300+ DPI; bigger photos are scaled down first so clean-up stays quick.
+const MAX_SIDE = 4000
+
+function pixelsCanvas(pixels: Pixels) {
+  const canvas = document.createElement("canvas")
+  canvas.width = pixels.width
+  canvas.height = pixels.height
+  canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height), 0, 0)
+  return canvas
+}
+
+/**
+ * Turns one photo into a clean page: the user's rotation, then (with `autoEdges`) the sheet is found and
+ * flattened, or, when the photo is already just the page, tilted text is straightened. Colour comes last.
+ */
+async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean, autoEdges: boolean) {
   const bitmap = await createImageBitmap(page.file)
   const quarterTurns = ((page.rotation % 360) + 360) % 360
   const sideways = quarterTurns === 90 || quarterTurns === 270
-  const canvas = document.createElement("canvas")
-  canvas.width = sideways ? bitmap.height : bitmap.width
-  canvas.height = sideways ? bitmap.width : bitmap.height
+  const fit = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+  const drawnWidth = Math.round(bitmap.width * fit)
+  const drawnHeight = Math.round(bitmap.height * fit)
+  let canvas = document.createElement("canvas")
+  canvas.width = sideways ? drawnHeight : drawnWidth
+  canvas.height = sideways ? drawnWidth : drawnHeight
 
-  const context = canvas.getContext("2d", { willReadFrequently: mode !== "color" })
+  const context = canvas.getContext("2d", { willReadFrequently: true })
   if (!context) throw new Error("Your browser could not prepare this page.")
 
   context.translate(canvas.width / 2, canvas.height / 2)
   context.rotate((quarterTurns * Math.PI) / 180)
-  context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
+  context.drawImage(bitmap, -drawnWidth / 2, -drawnHeight / 2, drawnWidth, drawnHeight)
   bitmap.close()
 
-  if (mode !== "color") {
+  if (autoEdges) {
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    for (let index = 0; index < pixels.data.length; index += 4) {
-      const gray = Math.round(
-        pixels.data[index] * 0.299 +
-        pixels.data[index + 1] * 0.587 +
-        pixels.data[index + 2] * 0.114
-      )
-      const output = mode === "black-white" ? (gray > 154 ? 255 : 0) : gray
-      pixels.data[index] = output
-      pixels.data[index + 1] = output
-      pixels.data[index + 2] = output
+    const quad = detectPageQuad(pixels)
+    if (quad) canvas = pixelsCanvas(warpPerspective(pixels, quad, MAX_SIDE))
+    else {
+      const skew = estimateSkew(pixels)
+      if (Math.abs(skew) >= 0.3) {
+        // Rotate back by the measured tilt, onto white so the new corners look like paper.
+        const straight = document.createElement("canvas")
+        straight.width = canvas.width
+        straight.height = canvas.height
+        const target = straight.getContext("2d")!
+        target.fillStyle = "#fff"
+        target.fillRect(0, 0, straight.width, straight.height)
+        target.translate(straight.width / 2, straight.height / 2)
+        target.rotate((-skew * Math.PI) / 180)
+        target.drawImage(canvas, -canvas.width / 2, -canvas.height / 2)
+        canvas = straight
+      }
     }
-    context.putImageData(pixels, 0, 0)
+  }
+
+  if (mode !== "color") {
+    const target = canvas.getContext("2d", { willReadFrequently: true })!
+    const pixels = target.getImageData(0, 0, canvas.width, canvas.height)
+    if (mode === "black-white") {
+      target.putImageData(new ImageData(new Uint8ClampedArray(adaptiveThreshold(pixels).data), canvas.width, canvas.height), 0, 0)
+    } else {
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        const gray = Math.round(pixels.data[index] * 0.299 + pixels.data[index + 1] * 0.587 + pixels.data[index + 2] * 0.114)
+        pixels.data[index] = gray
+        pixels.data[index + 1] = gray
+        pixels.data[index + 2] = gray
+      }
+      target.putImageData(pixels, 0, 0)
+    }
   }
 
   const format = optimize ? "image/jpeg" : "image/png"
@@ -102,6 +143,7 @@ async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) 
 export function ScanDocumentPage() {
   const [pages, setPages] = useToolMemory<ScanPage[]>("scan-document:pages", [], { revive: (list) => list.map((page) => ({ ...page, previewUrl: URL.createObjectURL(page.file) })) })
   const [selectedColorMode, setSelectedColorMode] = useToolMemory<ColorMode | null>("scan-document:color-mode", null)
+  const [edges, setEdges] = useToolMemory<"auto" | "off">("scan-document:edges", "auto")
   const [isExporting, setIsExporting] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const uploadInputRef = React.useRef<HTMLInputElement>(null)
@@ -161,8 +203,11 @@ export function ScanDocumentPage() {
       const { PDFDocument } = await import("pdf-lib")
       const pdfDocument = await PDFDocument.create()
 
-      for (const page of pages) {
-        const prepared = await prepareImage(page, colorMode, optimize)
+      for (const [index, page] of pages.entries()) {
+        setMessage(`Cleaning up page ${index + 1} of ${pages.length}…`)
+        // Let the message paint before the pixel work on this page starts.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        const prepared = await prepareImage(page, colorMode, optimize, edges === "auto")
         const image = prepared.format === "image/jpeg"
           ? await pdfDocument.embedJpg(prepared.bytes)
           : await pdfDocument.embedPng(prepared.bytes)
@@ -265,6 +310,7 @@ export function ScanDocumentPage() {
           <InspectorHeader icon={<ScanLine aria-hidden="true" />} eyebrow="Output" title="Finish your scan" description="Choose how the pages should look in the final PDF." />
 
           <InspectorSection>
+            <SegmentedField label="Page edges" value={edges} options={[{ value: "auto", label: "Auto crop & straighten", title: "Find the sheet, flatten the perspective and straighten tilted text" }, { value: "off", label: "Keep photo" }]} onChange={setEdges} />
             <SegmentedField label="Page colour" value={colorMode} options={colorModes.map((mode) => ({ value: mode.value, label: mode.label }))} onChange={(value) => setSelectedColorMode(value)} />
             <div className="space-y-2 text-[12px]/[16px] text-muted-foreground">
               <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>

@@ -4,6 +4,7 @@ import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStr
 
 import { DocumentJobError, validatePdfJobRequest, type PdfJobRequest, type PdfOperationOptions } from "../../lib/document-runtime/contracts.ts"
 import { nodeFonts } from "./node-fonts.ts"
+import { pageOperators } from "./fixtures.ts"
 import { textToPdf } from "../../lib/document-runtime/engines/pdf-lib-text.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 
@@ -151,4 +152,23 @@ test("saved details are written to the XMP metadata too, in any language, and re
   assert.equal(xmp.get("pdfaid:part"), "2")
   assert.equal(xmp.get("pdfaid:conformance"), "B")
   await loading.destroy()
+})
+
+test("Markdown: headings are larger, list markers become bullets, markup isn't printed", async () => {
+  const { markdownRows, stripInline } = await import("../../lib/document-runtime/engines/pdf-lib-text.ts")
+  const rows = markdownRows("# Title\n\nSome **bold** and `code` with a [link](https://x.y).\n- first\n  - nested\n1. one\n> quoted\n---\n```\n# not a heading\n```", { font: "sans", size: 11 })
+  const visible = rows.filter((row) => row.text || row.rule)
+  assert.deepEqual(visible.map((row) => row.rule ? "<rule>" : row.text), ["Title", "Some bold and code with a link.", "• first", "• nested", "1. one", "quoted", "<rule>", "# not a heading"])
+  assert.equal(visible[0].size, 22)
+  assert.equal(visible[0].bold, true)
+  assert.ok(visible[3].indent > visible[2].indent, "nested items are indented")
+  assert.equal(visible[7].font, "mono")
+  assert.equal(stripInline("snake_case_name and *em* and __strong__"), "snake_case_name and em and strong")
+
+  const result = await textToPdf({ ...textOptions, markdown: true, text: "# Report\n\n- Alpha item\n- Beta item" }, report, nodeFonts)
+  const document = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()))
+  const operators = pageOperators(document.getPage(0))
+  assert.ok(!operators.includes(Buffer.from("# Report").toString("hex").toUpperCase()), "the # isn't printed")
+  assert.match(operators, /22 Tf/)
+  assert.throws(() => validatePdfJobRequest({ version: 1, jobId: "j", sessionId: "s", revision: 0, sources: [], operation: "pdf.from-text", text: "hi", ...textOptions, markdown: "yes" }), /Choose a font/)
 })

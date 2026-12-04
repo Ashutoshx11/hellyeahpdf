@@ -114,7 +114,7 @@ export type PdfOperationOptions =
   | { operation: "pdf.flatten" }
   | { operation: "pdf.remove-annotations"; keepLinks: boolean }
   | { operation: "pdf.repair" }
-  | { operation: "pdf.from-text"; text: string; fontSize: number; pageSize: "a4" | "letter"; font: StampFont; title: string }
+  | { operation: "pdf.from-text"; text: string; fontSize: number; pageSize: "a4" | "letter"; font: StampFont; title: string; markdown?: boolean }
   | { operation: "pdf.read-metadata" }
   | { operation: "pdf.add-text-layer"; pages: OcrPage[] }
   | { operation: "pdf.set-metadata"; metadata: PdfMetadata; clear: boolean }
@@ -381,7 +381,8 @@ function validateOperationOptions(value: Record<string, unknown>) {
       if (typeof value.text !== "string" || !value.text.trim()) invalidRequest("Type or add some text first.")
       if ((value.text as string).length > 5_000_000) invalidRequest("That text is too long. Keep it under 5 million characters.")
       if (typeof value.fontSize !== "number" || value.fontSize < 6 || value.fontSize > 48 || (value.pageSize !== "a4" && value.pageSize !== "letter")
-        || (value.font !== "sans" && value.font !== "serif" && value.font !== "mono") || typeof value.title !== "string" || value.title.length > 200) invalidRequest("Choose a font, size and page size.")
+        || (value.font !== "sans" && value.font !== "serif" && value.font !== "mono") || typeof value.title !== "string" || value.title.length > 200
+        || (value.markdown !== undefined && typeof value.markdown !== "boolean")) invalidRequest("Choose a font, size and page size.")
       break
     case "pdf.set-metadata": {
       const metadata = value.metadata

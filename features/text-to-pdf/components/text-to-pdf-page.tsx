@@ -20,6 +20,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
   const [font, setFont] = useToolMemory<StampFont>("text-to-pdf:font", "sans")
   const [fontSize, setFontSize] = useToolMemory("text-to-pdf:size", 11)
   const [pageSize, setPageSize] = useToolMemory<"a4" | "letter">("text-to-pdf:page", "a4")
+  const [format, setFormat] = useToolMemory<"plain" | "markdown">("text-to-pdf:format", "plain")
   const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; pageCount: number } | null>("text-to-pdf:output", null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -38,6 +39,8 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
     setError(null)
     setOutput(null)
     setText(await file.text())
+    // A Markdown file is set as Markdown; any other text file as it is.
+    setFormat(/\.(md|markdown)$/i.test(file.name) || file.type === "text/markdown" ? "markdown" : "plain")
     if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, ""))
   }
 
@@ -48,7 +51,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
     setOutput(null)
     try {
       const client = (clientRef.current ??= new PdfWorkerClient())
-      const result = await client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, sources: [], operation: "pdf.from-text", text, fontSize, pageSize, font, title: title.trim() || "Text" })
+      const result = await client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, sources: [], operation: "pdf.from-text", text, fontSize, pageSize, font, title: title.trim() || "Text", markdown: format === "markdown" })
       if (!("artifact" in result) || !("pageCount" in result.artifact)) throw new Error("Unexpected result")
       const made = { blob: result.artifact.blob, fileName: result.artifact.fileName, pageCount: result.artifact.pageCount }
       setOutput(made)
@@ -72,6 +75,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
           <InspectorHeader icon={<FileType aria-hidden="true" />} eyebrow="Plain text to PDF" title="Output settings" />
           <InspectorSection>
             <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} placeholder="Text" />
+            {seg("Format", format, [["plain", "Plain text"], ["markdown", "Markdown"]], setFormat)}
             {seg("Font", font, [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]], setFont)}
             {seg("Size", fontSize, [[10, "10 pt"], [11, "11 pt"], [12, "12 pt"], [14, "14 pt"]], setFontSize)}
             {seg("Page", pageSize, [["a4", "A4"], ["letter", "US Letter"]], setPageSize)}

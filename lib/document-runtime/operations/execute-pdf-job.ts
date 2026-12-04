@@ -64,8 +64,8 @@ export async function executePdfJob(value: unknown, report: (event: PdfJobEvent)
     return { ...identity, kind: "complete", operation: "pdf.add-text-layer", artifact: await (await ocrEngine()).addTextLayer(request.sources[0], request.pages, onProgress) }
   }
   if (request.operation === "pdf.from-text") {
-    const { text, fontSize, pageSize, font, title } = request
-    return { ...identity, kind: "complete", operation: "pdf.from-text", artifact: await (await textEngine()).textToPdf({ text, fontSize, pageSize, font, title }, onProgress) }
+    const { text, fontSize, pageSize, font, title, markdown } = request
+    return { ...identity, kind: "complete", operation: "pdf.from-text", artifact: await (await textEngine()).textToPdf({ text, fontSize, pageSize, font, title, markdown }, onProgress) }
   }
   if (request.operation === "pdf.read-metadata") {
     return { ...identity, kind: "complete", operation: "pdf.read-metadata", ...await (await textEngine()).readMetadata(request.sources[0]) }
