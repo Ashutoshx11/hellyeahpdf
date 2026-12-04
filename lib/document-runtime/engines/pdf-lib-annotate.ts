@@ -91,6 +91,24 @@ export function fillStampText(text: string, values: StampValues) {
 
 const MARGIN = 28
 
+/** The gap kept between edge text and the page edge: 28 pt, or less on small pages such as receipts and labels. */
+export function stampMargin(visibleWidth: number, visibleHeight: number) {
+  return Math.min(MARGIN, Math.max(4, Math.min(visibleWidth, visibleHeight) * 0.1))
+}
+
+/**
+ * How much to shrink a stamp so it stays on the page: edge text must fit between the side margins and a
+ * centred (possibly turned) watermark inside the margins. Tiled text is meant to run off the edges. 1 = as asked.
+ */
+export function stampFit(visibleWidth: number, visibleHeight: number, position: StampPosition, width: number, height: number, angle: number) {
+  if (position === "tile" || width <= 0) return 1
+  const margin = stampMargin(visibleWidth, visibleHeight)
+  const room = [visibleWidth - margin * 2, visibleHeight - margin * 2]
+  if (position !== "center") return Math.min(1, room[0] / width)
+  const radians = (angle * Math.PI) / 180
+  const [cos, sin] = [Math.abs(Math.cos(radians)), Math.abs(Math.sin(radians))]
+  return Math.min(1, room[0] / (width * cos + height * sin), room[1] / (width * sin + height * cos))
+}
 
 /**
  * Where the text starts and at what angle, worked out on the page as it is displayed (so a page with
@@ -98,6 +116,7 @@ const MARGIN = 28
  */
 function placements(page: PDFPage, position: StampPosition, width: number, height: number, angle: number) {
   const { width: visibleWidth, height: visibleHeight, toPage } = displayedPage(page)
+  const margin = stampMargin(visibleWidth, visibleHeight)
 
   const visual: Array<[number, number, number]> = []
   // Rotated text is centred on its anchor; corner and edge text stays level.
@@ -116,8 +135,8 @@ function placements(page: PDFPage, position: StampPosition, width: number, heigh
       for (let x = stepX / 2 - (Math.round(y / stepY) % 2) * (stepX / 2); x < visibleWidth + stepX; x += stepX) centred(x, y)
     }
   } else {
-    const x = horizontal === "left" ? MARGIN : horizontal === "right" ? visibleWidth - MARGIN - width : (visibleWidth - width) / 2
-    const y = vertical === "top" ? visibleHeight - MARGIN - height * 0.8 : MARGIN
+    const x = horizontal === "left" ? margin : horizontal === "right" ? visibleWidth - margin - width : (visibleWidth - width) / 2
+    const y = vertical === "top" ? visibleHeight - margin - height * 0.8 : margin
     visual.push([x, y, 0])
   }
 
@@ -230,8 +249,12 @@ export async function stampText(source: PdfSource, stamps: TextStamp[], pages: s
       const text = fillStampText(stamp.text, { n: startNumber + index, page: pageIndex + 1, total, date, file })
       if (!text.trim()) continue
       const face = await fontFor(stamp, text)
-      for (const at of placements(page, stamp.position, face.width, stamp.fontSize, stamp.rotation)) {
-        face.draw(page, text, { x: at.x, y: at.y, size: stamp.fontSize, color: hexColor(stamp.color), opacity: stamp.opacity, rotate: degrees(at.angle) })
+      // Text too long for a small page is drawn smaller rather than running off it.
+      const shown = displayedPage(page)
+      const fit = stampFit(shown.width, shown.height, stamp.position, face.width, stamp.fontSize, stamp.rotation)
+      const size = stamp.fontSize * fit
+      for (const at of placements(page, stamp.position, face.width * fit, size, stamp.rotation)) {
+        face.draw(page, text, { x: at.x, y: at.y, size, color: hexColor(stamp.color), opacity: stamp.opacity, rotate: degrees(at.angle) })
       }
     }
     report("transforming", index + 1, chosen.length)
