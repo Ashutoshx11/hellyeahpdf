@@ -175,3 +175,19 @@ test("fonts and images that pages share are copied into the output once, not onc
   assert.ok("artifact" in mixed)
   assert.equal(await fontCount(mixed.artifact.blob), 2)
 })
+
+test("odd page counts: n-up leaves the last cells empty, a booklet pads to whole sheets with blanks at the back", async () => {
+  const five = { id: "A", file: await pdfFixture("five.pdf", eight.slice(0, 5)) }
+  const sheets = await shown((await run(five, { operation: "pdf.pages-per-sheet", perSheet: 2 })).blob)
+  assert.deepEqual(labels(sheets).map((list) => [...list].sort()), [["P1", "P2"], ["P3", "P4"], ["P5"]])
+  assert.ok(sheets[0].labels.find((label) => label.text === "P1")!.x < sheets[0].labels.find((label) => label.text === "P2")!.x)
+  assert.ok(sheets[2].labels[0].x < sheets[2].width / 2, "the last page sits in the first cell")
+
+  // 1 page pads to 4 (P1 alone on the front's right half); 3 pages: P1 on the front, P2 | P3 inside; 5 pages
+  // pad to 8, so pages 6-8 are blank and P4 | P5 share the last inside side.
+  for (const [count, expected] of [[1, [["P1"], []]], [3, [["P1"], ["P2", "P3"]]], [5, [["P1"], ["P2"], ["P3"], ["P4", "P5"]]]] as Array<[number, string[][]]>) {
+    const booklet = await shown((await run({ id: "B", file: await pdfFixture("zine.pdf", eight.slice(0, count)) }, { operation: "pdf.booklet", sheet: "a4", binding: "left" })).blob)
+    assert.deepEqual(labels(booklet), expected, `${count} pages`)
+    assert.ok(booklet[0].labels[0].x > booklet[0].width / 2, `${count} pages: the cover is on the right half`)
+  }
+})
