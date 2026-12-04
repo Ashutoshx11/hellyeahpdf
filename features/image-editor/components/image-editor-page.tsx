@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Circle, Crop, Download, FilePlus2, FolderOpen, Frame, ImageIcon, LoaderCircle, LockKeyhole, Minus, Redo2, Save, Square, Type, Undo2, X } from "lucide-react"
+import { Circle, Crop, Download, Ellipsis, FilePlus2, FolderOpen, Frame, ImageIcon, LoaderCircle, Minus, PaintbrushVertical, Redo2, Save, Square, Type, Undo2, X } from "lucide-react"
 
-import { ActionButton } from "@/components/ui/action-button"
+import { BarDivider, barButton, CanvasArea, EditorFrame, EditorTopBar, Panel } from "@/components/studio-editor/kit"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
@@ -125,7 +125,7 @@ export function ImageEditorPage({ route }: { route: WorkspaceRoute }) {
 function SaveStatus({ state }: { state: SaveState }) {
   const text = { idle: "", saving: "Saving…", saved: "Saved on this device", failed: "Couldn’t autosave", off: "Autosave is off in Settings" }[state]
   if (!text) return null
-  return <span className={cn("hidden truncate text-[11px] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
+  return <span className={cn("hidden shrink-0 truncate before:mr-1.5 before:content-['·'] @lg:inline", state === "failed" ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="save-status" data-state={state}>{text}</span>
 }
 
 function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDropProject }: {
@@ -220,11 +220,47 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
   }
 
   const editText = () => window.setTimeout(() => { textRef.current?.focus(); textRef.current?.select() }, 0)
-  const tool = "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+  const addButton = cn(barButton("ghost"), "px-2.5")
+  const short = "hidden @6xl:inline"
+
+  const topBar = (
+    <EditorTopBar icon={PaintbrushVertical} title="Image Editor"
+      subtitle={<span className="flex min-w-0 items-center gap-1.5"><span className="truncate" data-testid="document-summary">{doc.name} · {doc.width} × {doc.height}</span><SaveStatus state={editor.saveState} /></span>}
+      center={(
+        <div className="flex flex-wrap items-center justify-center gap-1">
+          <div className="flex items-center gap-0.5" role="group" aria-label="Add layer">
+            <button type="button" className={addButton} onClick={() => imageInput.current?.click()} aria-label="Image" title="Add images"><ImageIcon className="size-3.5" aria-hidden="true" /><span className="hidden @xl:inline">Image</span></button>
+            <button type="button" className={addButton} onClick={addText} aria-label="Text" title="Add text"><Type className="size-3.5" aria-hidden="true" /><span className="hidden @xl:inline">Text</span></button>
+            <button type="button" className={addButton} onClick={() => addShape("rect")} aria-label="Rectangle" title="Add a rectangle"><Square className="size-3.5" aria-hidden="true" /><span className={short}>Rectangle</span></button>
+            <button type="button" className={addButton} onClick={() => addShape("ellipse")} aria-label="Ellipse" title="Add an ellipse"><Circle className="size-3.5" aria-hidden="true" /><span className={short}>Ellipse</span></button>
+            <button type="button" className={addButton} onClick={() => addShape("line")} aria-label="Line" title="Add a line"><Minus className="size-3.5" aria-hidden="true" /><span className={short}>Line</span></button>
+          </div>
+          <BarDivider />
+          <button type="button" className={barButton("ghost")} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
+          <button type="button" className={barButton("ghost")} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
+          <BarDivider />
+          <div className="flex items-center gap-0.5" role="group" aria-label="Canvas size">
+            <button type="button" className={barButton("ghost")} onClick={() => editor.selectedIds.length && fitCanvas(editor.selectedIds)} disabled={!editor.selectedIds.length} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layers"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @7xl:inline">Crop to selection</span></button>
+            <button type="button" className={barButton("ghost")} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /><span className="hidden @7xl:inline">Fit to layers</span></button>
+          </div>
+        </div>
+      )}
+      end={(
+        <>
+          <ProjectActions busy={busy} saving={saving} onNew={editor.showStart} onOpen={onOpenProject} onSave={() => void saveProject()} />
+          <div ref={exportRef} className="relative ml-1">
+            <button type="button" className={barButton("primary")} onClick={() => setExportOpen((open) => !open)} aria-expanded={exportOpen} aria-haspopup="dialog"><Download className="size-3.5" aria-hidden="true" /> Export</button>
+            {exportOpen && <ExportPanel doc={doc} blobs={() => editor.assets.blobs()} onClose={() => setExportOpen(false)} />}
+          </div>
+        </>
+      )}
+    />
+  )
 
   return (
+    // Stacked (below the frame's @4xl), the page scrolls as one column: canvas, then layers, then properties.
     <div
-      className="@container flex h-full min-h-0 flex-col"
+      className="h-full min-h-0"
       onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
       onDrop={(event) => {
         const files = [...event.dataTransfer.files]
@@ -236,59 +272,64 @@ function Workspace({ editor, doc, notice, setNotice, busy, onOpenProject, onDrop
       }}
     >
       <input ref={imageInput} type="file" accept={IMAGE_ACCEPT} multiple className="sr-only" tabIndex={-1} aria-label="Choose images to add" onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) void addImages(files) }} />
-
-      <header className="flex min-h-12 items-center gap-3 border-b border-border py-2 pr-4 pl-4 md:pr-[196px]">
-        <h1 className="shrink-0 text-sm font-semibold tracking-tight">Image Editor</h1>
-        <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground @md:inline" data-testid="document-summary">{doc.name} · {doc.width} × {doc.height}</span>
-        <span className="ml-auto flex min-w-0 items-center gap-2">
-          <SaveStatus state={editor.saveState} />
-          <span className="hidden items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground @6xl:flex"><LockKeyhole className="size-3 text-primary" aria-hidden="true" /> Stays on this device</span>
-        </span>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5" role="toolbar" aria-label="Editor tools">
-        <div className="flex items-center gap-0.5" role="group" aria-label="Add layer">
-          <button type="button" className={tool} onClick={() => imageInput.current?.click()}><ImageIcon className="size-3.5" aria-hidden="true" /> Image</button>
-          <button type="button" className={tool} onClick={addText}><Type className="size-3.5" aria-hidden="true" /> Text</button>
-          <button type="button" className={tool} onClick={() => addShape("rect")} aria-label="Rectangle"><Square className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline">Rectangle</span></button>
-          <button type="button" className={tool} onClick={() => addShape("ellipse")} aria-label="Ellipse"><Circle className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline">Ellipse</span></button>
-          <button type="button" className={tool} onClick={() => addShape("line")} aria-label="Line"><Minus className="size-3.5" aria-hidden="true" /><span className="hidden @2xl:inline">Line</span></button>
-        </div>
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-        <button type="button" className={tool} onClick={undo} disabled={!editor.canUndo} aria-label="Undo" title="Undo (Ctrl Z)" aria-keyshortcuts="Control+Z"><Undo2 className="size-3.5" aria-hidden="true" /></button>
-        <button type="button" className={tool} onClick={redo} disabled={!editor.canRedo} aria-label="Redo" title="Redo (Ctrl Shift Z)" aria-keyshortcuts="Control+Shift+Z"><Redo2 className="size-3.5" aria-hidden="true" /></button>
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-        <div className="flex items-center gap-0.5" role="group" aria-label="Canvas size">
-          <button type="button" className={tool} onClick={() => editor.selectedIds.length && fitCanvas(editor.selectedIds)} disabled={!editor.selectedIds.length} aria-label="Crop canvas to selection" title="Crop the canvas to the selected layers"><Crop className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Crop to selection</span></button>
-          <button type="button" className={tool} onClick={() => fitCanvas()} disabled={!hasVisible} aria-label="Fit canvas to layers" title="Fit the canvas around every visible layer"><Frame className="size-3.5" aria-hidden="true" /><span className="hidden @5xl:inline">Fit to layers</span></button>
-        </div>
-        <div className="ml-auto flex items-center gap-0.5">
-          <button type="button" className={tool} onClick={editor.showStart} title="Start a new design" aria-label="New design"><FilePlus2 className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">New</span></button>
-          <button type="button" className={tool} onClick={onOpenProject} disabled={busy} title="Open a project file" aria-label="Open project"><FolderOpen className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Open</span></button>
-          <button type="button" className={tool} onClick={() => void saveProject()} disabled={saving} title={`Save as a project file (${PROJECT_EXTENSION})`} aria-label="Save project"><Save className="size-3.5" aria-hidden="true" /><span className="hidden @4xl:inline">Save project</span></button>
-          <div ref={exportRef} className="relative ml-1">
-            <ActionButton size="sm" onClick={() => setExportOpen((open) => !open)} aria-expanded={exportOpen} aria-haspopup="dialog"><Download className="size-3.5" aria-hidden="true" /> Export</ActionButton>
-            {exportOpen && <ExportPanel doc={doc} blobs={() => editor.assets.blobs()} onClose={() => setExportOpen(false)} />}
-          </div>
-        </div>
-      </div>
-
-      {notice && (
-        <div className={cn("flex items-start gap-2 border-b px-4 py-2 text-[11px]", notice.error ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-primary/[0.05] text-muted-foreground")} role={notice.error ? "alert" : "status"}>
-          <span className="min-w-0 flex-1">{notice.text}</span>
-          <button type="button" aria-label="Dismiss" className="shrink-0 rounded p-0.5 hover:bg-accent" onClick={() => setNotice(null)}><X className="size-3" aria-hidden="true" /></button>
-        </div>
-      )}
-
-      <div className="flex min-h-0 flex-1 flex-col @2xl:flex-row">
-        <div className="flex h-[58svh] min-h-[300px] shrink-0 @2xl:h-auto @2xl:min-h-0 @2xl:flex-1 @2xl:shrink">
+      <EditorFrame topBar={topBar} layoutId="image-editor" testId="image-editor" leftLabel="Layers" rightLabel="Properties"
+        left={<Panel label="Layers"><LayersPanel editor={editor} /></Panel>}
+        right={<Panel label="Properties"><PropertiesPanel editor={editor} textRef={textRef} /></Panel>}>
+        <CanvasArea label="Image canvas" className="h-[62svh] shrink-0 basis-auto @4xl:h-auto @4xl:shrink @4xl:basis-0" cardClassName="items-stretch"
+          pill={notice ? (
+            <div className={cn("flex max-w-xl items-center gap-2 rounded-xl border py-1 pr-1 pl-3.5 text-[12px] shadow-sm", notice.error ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-border bg-card/80 text-foreground/85")} role={notice.error ? "alert" : "status"}>
+              <span className="min-w-0 flex-1 py-1">{notice.text}</span>
+              <button type="button" aria-label="Dismiss" className="flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" onClick={() => setNotice(null)}><X className="size-3.5" aria-hidden="true" /></button>
+            </div>
+          ) : undefined}>
           <EditorCanvas editor={editor} doc={doc} assets={editor.assets} onEditText={editText} />
-        </div>
-        <aside className="flex min-h-0 flex-col border-border bg-card/40 @2xl:w-[256px] @2xl:shrink-0 @2xl:overflow-y-auto @2xl:border-l @5xl:w-[288px]" aria-label="Layers and properties">
-          <div className="border-b border-border"><LayersPanel editor={editor} /></div>
-          <PropertiesPanel editor={editor} textRef={textRef} />
-        </aside>
-      </div>
+        </CanvasArea>
+      </EditorFrame>
     </div>
+  )
+}
+
+/** New, Open and Save project: icon buttons side by side, folded into a "Project" menu on a narrow editor. */
+function ProjectActions({ busy, saving, onNew, onOpen, onSave }: { busy: boolean; saving: boolean; onNew: () => void; onOpen: () => void; onSave: () => void }) {
+  const [open, setOpen] = React.useState(false)
+  const root = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (!open) return
+    const onDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false) }
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false) }
+    window.addEventListener("pointerdown", onDown)
+    window.addEventListener("keydown", onKey)
+    return () => { window.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey) }
+  }, [open])
+  const actions = [
+    { label: "New design", title: "Start a new design", icon: FilePlus2, onClick: onNew, disabled: false },
+    { label: "Open project", title: "Open a project file", icon: FolderOpen, onClick: onOpen, disabled: busy },
+    { label: "Save project", title: `Save as a project file (${PROJECT_EXTENSION})`, icon: saving ? LoaderCircle : Save, onClick: onSave, disabled: saving },
+  ]
+  return (
+    <>
+      <div className="hidden items-center gap-0.5 @2xl:flex">
+        {actions.map(({ label, title, icon: Icon, onClick, disabled }) => (
+          <button key={label} type="button" className={barButton("ghost")} onClick={onClick} disabled={disabled} title={title} aria-label={label}>
+            <Icon className={cn("size-3.5", Icon === LoaderCircle && "animate-spin")} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <div ref={root} className="relative @2xl:hidden">
+        <button type="button" className={barButton("ghost")} aria-label="Project" title="Project" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Ellipsis className="size-3.5" aria-hidden="true" />
+        </button>
+        {open && (
+          <div role="menu" aria-label="Project" className="absolute top-full right-0 z-30 mt-2 w-52 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl">
+            {actions.map(({ label, icon: Icon, onClick, disabled }) => (
+              <button key={label} type="button" role="menuitem" disabled={disabled} onClick={() => { setOpen(false); onClick() }}
+                className="flex h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[12px] outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+                <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" /> {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   )
 }

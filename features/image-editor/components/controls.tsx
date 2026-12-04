@@ -2,24 +2,20 @@
 
 import * as React from "react"
 
+import { PanelSection, SliderField } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
-/** Compact, labelled controls for the editor's side panel (the same look as the other image tools' settings). */
+/**
+ * Compact, labelled controls for the editor's panels, on the studio editor kit: 32 px tall side by side, 44 px while
+ * the editor is stacked (`@4xl` is the editor frame's own width).
+ */
 
-export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
-const boxClass = "flex h-8 min-w-0 items-center rounded-lg border border-border bg-background/40 px-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-ring"
+export const labelClass = "text-[11px] text-muted-foreground"
+const boxClass = "flex h-11 min-w-0 items-center rounded-lg border border-transparent bg-foreground/[0.05] px-2.5 transition-colors hover:bg-foreground/[0.07] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring @4xl:h-8"
 
-export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  const id = React.useId()
-  return (
-    <section aria-labelledby={id} className="space-y-3 border-b border-border px-4 py-4 last:border-b-0">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id={id} className="text-[12px]/[16px] font-semibold">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
+/** A folding group of settings (the kit's PanelSection); its fold is remembered by title. */
+export function Section({ title, children, action, id }: { title: string; children: React.ReactNode; action?: React.ReactNode; id?: string }) {
+  return <PanelSection id={`ie-${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} title={title} action={action}>{children}</PanelSection>
 }
 
 export function Slider({ label, value, min, max, step = 1, suffix = "", onChange }: {
@@ -31,16 +27,7 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", onChange
   suffix?: string
   onChange: (value: number) => void
 }) {
-  const id = React.useId()
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className={labelClass}>{label}</label>
-        <span className="font-mono text-[11px] text-foreground tabular-nums">{Math.round(value * 100) / 100}{suffix}</span>
-      </div>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-1.5 w-full accent-foreground" />
-    </div>
-  )
+  return <SliderField label={label} value={value} min={min} max={max} step={step} format={(shown) => `${Math.round(shown * 100) / 100}${suffix}`} onChange={onChange} />
 }
 
 /**
@@ -64,7 +51,7 @@ export function NumberInput({ label, value, min = -100_000, max = 100_000, step 
   return (
     <label className={cn("block min-w-0", className)}>
       <span className={labelClass}>{label}</span>
-      <span className={cn(boxClass, "mt-1")}>
+      <span className={cn(boxClass, "mt-1.5")}>
         <input
           type="number"
           aria-label={label}
@@ -80,7 +67,7 @@ export function NumberInput({ label, value, min = -100_000, max = 100_000, step 
             const number = Number(event.target.value)
             if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(min, number)))
           }}
-          className="h-full w-full min-w-0 bg-transparent font-mono text-[11px] text-foreground tabular-nums outline-none dark:[color-scheme:dark]"
+          className="h-full w-full min-w-0 bg-transparent text-[12px] text-foreground tabular-nums outline-none dark:[color-scheme:dark]"
         />
         {suffix && <span className="pl-1 text-[11px] text-muted-foreground">{suffix}</span>}
       </span>
@@ -92,7 +79,7 @@ export function ColorInput({ label, value, onChange, disabled }: { label: string
   return (
     <label className={cn("block min-w-0", disabled && "opacity-40")}>
       <span className={labelClass}>{label}</span>
-      <span className={cn(boxClass, "mt-1 gap-2")}>
+      <span className={cn(boxClass, "mt-1.5 gap-2")}>
         <input type="color" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="size-5 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0 disabled:cursor-not-allowed" />
         <span className="truncate font-mono text-[11px] text-muted-foreground uppercase">{value}</span>
       </span>
@@ -104,8 +91,8 @@ export function Select<T extends string>({ label, value, options, onChange, clas
   return (
     <label className={cn("block min-w-0", className)}>
       <span className={labelClass}>{label}</span>
-      <span className={cn(boxClass, "mt-1 px-1")}>
-        <select value={value} onChange={(event) => onChange(event.target.value as T)} className="w-full min-w-0 bg-transparent text-[11px] text-foreground outline-none dark:[color-scheme:dark]">
+      <span className={cn(boxClass, "mt-1.5 px-1.5")}>
+        <select value={value} onChange={(event) => onChange(event.target.value as T)} className="w-full min-w-0 bg-transparent text-[12px] text-foreground outline-none dark:[color-scheme:dark]">
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </span>
@@ -117,7 +104,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
   return (
     <fieldset className="min-w-0">
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-1.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={String(option.value)}
@@ -127,8 +114,8 @@ export function Segmented<T extends string | number>({ label, value, options, on
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-8 items-center justify-center rounded-lg border text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+              "flex h-11 items-center justify-center rounded-lg border text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8",
+              value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
             )}
           >
             {option.label}
@@ -141,7 +128,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
 
 export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12px] text-foreground @4xl:min-h-0">
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-3.5 accent-foreground" />
       {label}
     </label>
@@ -157,7 +144,7 @@ export function IconButton({ label, onClick, disabled, children, pressed, classN
       aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30", className)}
+      className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30 @4xl:size-8", className)}
     >
       {children}
     </button>
