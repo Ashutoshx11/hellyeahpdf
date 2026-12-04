@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, FileText, LoaderCircle, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { FileMinus2, FileText, Trash2 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { BLANK_SENSITIVITY, blankPages, type BlankSensitivity } from "@/lib/document-runtime/analysis/blank-pages"
@@ -12,8 +12,8 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { DropZone, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, SegmentedField, SettingNote, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
+import { InspectorHeader, InspectorPanel, ToolPage } from "@/components/workspace/page-layout"
 
 type Result = { blob: Blob; fileName: string; removed: number; left: number }
 
@@ -38,7 +38,6 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
   const [scan, setScan] = React.useState<{ id: string; done: number; pages: PageScan[] | null; overrides: Map<number, boolean> } | null>(null)
   const [action, setAction] = React.useState<"reading" | "removing" | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
   const { ask, dialog } = usePasswordPrompt()
@@ -111,40 +110,70 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
     setScan((value) => value && { ...value, overrides: new Map(value.overrides).set(index, !(value.overrides.get(index) ?? found.has(index))) })
   }
 
+  const choose = () => inputRef.current?.click()
+  const clear = () => { setSource(null); setResult(null); setError(null) }
+
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="blank-source-heading">
-          <h2 id="blank-source-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
+        <InspectorPanel>
+          <InspectorHeader icon={<FileMinus2 aria-hidden="true" />} eyebrow="Find empty pages" title="Output settings" />
+          <InspectorSection>
+            <SegmentedField
+              label="Sensitivity"
+              value={sensitivity}
+              disabled={Boolean(busy)}
+              options={(Object.keys(BLANK_SENSITIVITY) as BlankSensitivity[]).map((option) => ({ value: option, label: BLANK_SENSITIVITY[option].label }))}
+              onChange={(option) => { setSensitivity(option); setScan((value) => value && { ...value, overrides: new Map() }); setResult(null) }}
+            />
+            <SettingNote>{BLANK_SENSITIVITY[sensitivity].hint}</SettingNote>
+            {scans && (
+              <p className="text-[12px]/[18px] text-foreground" aria-live="polite">
+                {chosen.length ? <>{chosen.length} blank page{chosen.length === 1 ? "" : "s"} to remove: <span className="font-medium">{pageList(chosen)}</span></> : "No blank pages found. Click a page to remove it anyway, or try another sensitivity."}
+              </p>
+            )}
+          </InspectorSection>
+          <ToolAction onClick={() => void remove()} disabled={!scans || !chosen.length || Boolean(busy)} busy={busy === "removing"}>
+            {chosen.length ? `Remove ${chosen.length} page${chosen.length === 1 ? "" : "s"}` : "Remove blank pages"}
+          </ToolAction>
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {result && !error && (
+            <ToolResult title={`${result.removed} page${result.removed === 1 ? "" : "s"} removed · ${result.left} left`} fileName={result.fileName} size={result.blob.size} onDownload={() => downloadPdfArtifact(result.blob, result.fileName)} onStartOver={clear} />
+          )}
+          <InspectorNote>Pages are looked at in this tab. Links and form fields on the pages you keep stay as they are.</InspectorNote>
+        </InspectorPanel>
+      }>
+        <ToolPanel id="blank-source-heading" title="Your PDF" description="Every page is checked for ink. You choose what goes before anything is removed." busy={Boolean(busy)}>
           {source ? (
             <>
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
-                </span>
-                <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-                <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setResult(null); setError(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-              </div>
+              <FileRow
+                as="div"
+                icon={<FileText aria-hidden="true" />}
+                name={source.file.name}
+                detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}
+                actions={<>
+                  <RowButton onClick={choose} disabled={Boolean(busy)}>Replace</RowButton>
+                  <RowAction label={`Remove ${source.file.name}`} tone="danger" disabled={Boolean(busy)} onClick={clear}><Trash2 aria-hidden="true" /></RowAction>
+                </>}
+              />
               {busy === "scanning" && (
-                <p className="mt-6 flex items-center gap-2 text-[12px]/[16px] text-muted-foreground" aria-live="polite"><LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Looking at page {Math.min((current?.done ?? 0) + 1, source.pageCount)} of {source.pageCount}…</p>
+                <ToolProgress label={`Looking at page ${Math.min((current?.done ?? 0) + 1, source.pageCount)} of ${source.pageCount}…`} percent={((current?.done ?? 0) / Math.max(1, source.pageCount)) * 100} />
               )}
               {scans && (
                 <>
-                  <p className="mt-5 text-[11px] text-muted-foreground">Pages marked with a cross will be removed. Click a page to change it.</p>
+                  <p className="mt-5 text-[11px] text-muted-foreground">Pages marked with a bin will be removed. Click a page to change it.</p>
                   <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3">
                     {scans.map((scan, index) => {
                       const removing = chosen.includes(index)
                       return (
                         <li key={index}>
                           <button type="button" aria-pressed={removing} aria-label={`Page ${index + 1}${removing ? ", will be removed" : ""}`} disabled={Boolean(busy)} onClick={() => toggle(index)}
-                            className={`relative block w-full overflow-hidden rounded-xl border-2 bg-white p-1 transition-colors ${removing ? "border-destructive" : "border-transparent hover:border-border"}`}>
+                            className={`relative block w-full overflow-hidden rounded-xl border-2 bg-white p-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${removing ? "border-foreground" : "border-transparent hover:border-border"}`}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- local object URL */}
-                            <img src={scan.thumbnail} alt="" className={`mx-auto max-h-32 w-auto ${removing ? "opacity-40" : ""}`} />
-                            {removing && <span className="absolute inset-0 flex items-center justify-center"><Trash2 className="size-6 text-destructive" aria-hidden="true" /></span>}
+                            <img src={scan.thumbnail} alt="" className={`mx-auto max-h-32 w-auto ${removing ? "opacity-30" : ""}`} />
+                            {removing && <span className="absolute inset-0 flex items-center justify-center"><span className="flex size-9 items-center justify-center rounded-full bg-neutral-900 text-white shadow-sm"><Trash2 className="size-4" aria-hidden="true" /></span></span>}
                           </button>
                           <span className="mt-1 block text-center text-[11px] text-muted-foreground">{index + 1}</span>
                         </li>
@@ -155,59 +184,10 @@ export function RemoveBlankPagesPage({ route }: { route: WorkspaceRoute }) {
               )}
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFile(event.dataTransfer.files) }}
-              className={`group mt-4 flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
+            <DropZone title="Drop a PDF here" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={busy === "reading"} busyTitle="Reading your PDF…" onChoose={choose} onFiles={(list) => void addFile(list)} />
           )}
-        </section>
-
-        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <fieldset disabled={Boolean(busy)}>
-            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Sensitivity</legend>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {(Object.keys(BLANK_SENSITIVITY) as BlankSensitivity[]).map((option) => (
-                <button key={option} type="button" aria-pressed={sensitivity === option} onClick={() => { setSensitivity(option); setScan((value) => value && { ...value, overrides: new Map() }); setResult(null) }}
-                  className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium disabled:opacity-50 ${sensitivity === option ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{BLANK_SENSITIVITY[option].label}</button>
-              ))}
-            </div>
-          </fieldset>
-          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground">{BLANK_SENSITIVITY[sensitivity].hint}</p>
-
-          {scans && (
-            <p className="text-[12px]/[16px]" aria-live="polite">
-              {chosen.length ? <>{chosen.length} blank page{chosen.length === 1 ? "" : "s"} to remove: <span className="font-medium">{pageList(chosen)}</span></> : "No blank pages found. Click a page to remove it anyway, or try another sensitivity."}
-            </p>
-          )}
-          <ActionButton onClick={() => void remove()} disabled={!scans || !chosen.length || Boolean(busy)} className="w-full">
-            {busy === "removing" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-            {chosen.length ? `Remove ${chosen.length} page${chosen.length === 1 ? "" : "s"}` : "Remove blank pages"}
-          </ActionButton>
-          {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          {result && !error && (
-            <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {result.removed} page{result.removed === 1 ? "" : "s"} removed · {result.left} left</p>
-              <button type="button" onClick={() => downloadPdfArtifact(result.blob, result.fileName)} className="text-[11px] font-semibold text-primary hover:underline">Download again</button>
-            </div>
-          )}
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Pages are looked at in this tab. Links and form fields on the pages you keep stay as they are.
-          </div>
-        </aside>
-      </div>
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }

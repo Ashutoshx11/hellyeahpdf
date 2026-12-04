@@ -670,3 +670,9 @@
 html[data-studio-fullscreen] .workspace-main-surface { transform: none !important; }
 html[data-studio-fullscreen] .workspace-corner,
 html[data-studio-fullscreen] .workspace-floating { display: none; }
+
+/* ToolProgress (components/workspace/tool-kit.tsx): the bar of a job that can't say how far along it is. */
+@keyframes tool-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}

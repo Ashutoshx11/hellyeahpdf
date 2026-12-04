@@ -1,19 +1,17 @@
 "use client"
 
 import { useRef, useState } from "react"
-import {
-  PiArrowClockwise, PiCheckCircle, PiDownloadSimple, PiInfo, PiShieldCheck, PiSpinnerGap, PiTrash, PiUploadSimple, PiWarningCircle, PiX,
-} from "react-icons/pi"
+import { PiArrowClockwise, PiTrash, PiX } from "react-icons/pi"
 
 import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { SourceThumbnail } from "@/components/document-preview/source-thumbnail"
 import { chooseRotatePreview, rotatePreviewSources, selectedRotatePreview, type RotatePreviewChoice } from "../model/rotate-preview"
 
-import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { useRotatePdf } from "../hooks/use-rotate-pdf"
 import type { PdfRotation } from "@/lib/document-runtime/contracts"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone, FileRow, InspectorNote, InspectorSection, RowAction, SegmentedField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const angles: PdfRotation[] = [90, 180, 270]
@@ -23,7 +21,6 @@ function formatBytes(bytes: number) {
 }
 
 export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
-  const [dragging, setDragging] = useState(false)
   const [previewChoice, setPreviewChoice] = useState<RotatePreviewChoice | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const {
@@ -35,96 +32,68 @@ export function RotatePdfPage({ route }: { route: WorkspaceRoute }) {
   const source = state.source
   const selectPreview = (key: string) => setPreviewChoice(chooseRotatePreview(state, key))
 
+  const choose = () => inputRef.current?.click()
+
+  const inspector = (
+    <InspectorPanel>
+      <InspectorHeader icon={<PiArrowClockwise aria-hidden="true" />} eyebrow="Correct orientation" title={source ? `${state.angle}° clockwise` : "Output settings"} description="Every page turns clockwise by the chosen angle. Changing the file or angle clears the old result." />
+      <InspectorSection>
+        <SegmentedField label="Clockwise rotation" value={String(state.angle)} disabled={busy} options={angles.map((angle) => ({ value: String(angle), label: `${angle}°` }))} onChange={(value) => setAngle(Number(value) as PdfRotation)} />
+      </InspectorSection>
+      {busy && <ToolProgress label={progressText} percent={progressPercent} note="The file and angle are locked until this job finishes or you cancel." />}
+      <ToolAction disabled={!canRotate} onClick={rotate} busy={state.job?.operation === "pdf.rotate"} busyLabel="Rotating…" icon={<PiArrowClockwise className="size-4" aria-hidden="true" />}>Rotate & download</ToolAction>
+      {busy && <ActionButton tone="secondary" onClick={cancel} className="mt-2 w-full"><PiX className="size-4" aria-hidden="true" /> Cancel</ActionButton>}
+      {!busy && unread && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDF</ActionButton>}
+      {state.error && <ToolAlert>{state.error}</ToolAlert>}
+      {state.notice && !state.error && !state.output && <ToolAlert tone="info">{state.notice}</ToolAlert>}
+      {state.output && !state.error && (
+        <ToolResult title={state.notice ?? "Done"} fileName={state.output.fileName} size={state.output.blob.size} onDownload={downloadAgain} onStartOver={clear}>
+          <button type="button" aria-pressed={preview?.kind === "result"} onClick={() => selectPreview(state.output!.jobId)} className="mt-2 ml-6 block rounded text-[12px]/[16px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">Preview rotated PDF</button>
+        </ToolResult>
+      )}
+      <InspectorNote>PDF reading and rotation run in a local worker. The original file stays unchanged.</InspectorNote>
+    </InspectorPanel>
+  )
+
   return (
-    <ToolPage eyebrow="Page Management" title={route.title} description={route.description} wide={Boolean(source)}>
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide={Boolean(source)}>
       {passwordDialog}
-      <div className={`mt-8 grid items-start gap-5 ${source ? "lg:grid-cols-[minmax(310px,0.8fr)_minmax(0,1.5fr)]" : "lg:grid-cols-[minmax(0,1fr)_310px]"}`}>
-        <div className={source ? "min-w-0 space-y-4" : "contents"}>
-        <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="rotate-file-heading" aria-busy={busy}>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4">
-            <div>
-              <h2 id="rotate-file-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
-              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{source
-                ? `${source.pageCount === null ? "Not read yet" : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · ${formatBytes(source.file.size)}`
-                : "Choose one PDF, then pick how far to turn every page."}</p>
-            </div>
-            {source && <ActionButton tone="secondary" size="md" disabled={busy} onClick={() => inputRef.current?.click()}><PiArrowClockwise className="size-4" aria-hidden="true" /> Replace</ActionButton>}
-          </div>
-          <input ref={inputRef} type="file" accept="application/pdf,.pdf" disabled={busy} className="sr-only" aria-label="Choose a PDF to rotate" onChange={(event) => { if (event.target.files) void selectFile(event.target.files); event.target.value = "" }} />
-
-          {!source ? (
-            <div className="p-5">
-              <button
-                type="button" onClick={() => inputRef.current?.click()}
-                onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
-                onDragOver={(event) => event.preventDefault()}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => { event.preventDefault(); setDragging(false); void selectFile(event.dataTransfer.files) }}
-                className={`group flex min-h-[430px] w-full items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-              >
-                <span className="flex flex-col items-center">
-                  <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><PiUploadSimple className="size-6" aria-hidden="true" /></span>
-                  <span className="mt-5 text-base font-medium text-foreground">Drop a PDF here</span>
-                  <span className="mt-2 text-[13px] leading-6 text-muted-foreground">or choose one file from this device</span>
-                  <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-                  <span className="mt-4 text-[11px] text-muted-foreground">250 MB maximum</span>
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="p-3 sm:p-4">
-              <div className={`rounded-xl border bg-card p-3 shadow-sm ${preview?.kind === "source" ? "border-foreground/35" : "border-border"}`}>
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <button type="button" aria-label={`Preview file: ${source.file.name}`} aria-pressed={preview?.key === source.id} disabled={source.pageCount === null} onClick={() => selectPreview(source.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 disabled:cursor-default">
-                    <SourceThumbnail blob={source.file} label="First page of the selected PDF" enabled={!busy && source.pageCount !== null} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px]/[16px] font-medium" title={source.file.name}>{source.file.name}</span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground">{source.pageCount === null ? (source.error ? "Needs attention" : "Not read yet") : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · {formatBytes(source.file.size)}</span>
-                      {source.pageCount !== null && <span className="mt-2 block text-[11px] font-medium text-muted-foreground">{preview?.key === source.id ? "Viewing original" : "Open preview"}</span>}
-                    </span>
-                  </button>
-                  <button type="button" aria-label={`Remove file: ${source.file.name}`} title="Remove file" disabled={busy} onClick={clear} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-20 [&_svg]:size-3.5 [&_svg]:shrink-0"><PiTrash /></button>
-                </div>
-                {source.error && <p className="mt-3 flex items-start gap-2 text-[12px] leading-5 text-foreground [overflow-wrap:anywhere]"><PiWarningCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{source.error.message}</p>}
-              </div>
-              <fieldset className="mt-4" disabled={busy}>
-                <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Clockwise rotation</legend>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {angles.map((angle) => <button key={angle} type="button" aria-pressed={state.angle === angle} onClick={() => setAngle(angle)} className={`h-10 rounded-xl border text-[12px]/[16px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 disabled:cursor-not-allowed disabled:opacity-40 ${state.angle === angle ? "border-foreground/35 bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent"}`}>{angle}°</button>)}
-                </div>
-              </fieldset>
-            </div>
-          )}
-        </section>
-
-        <InspectorPanel>
-          <InspectorHeader icon={<PiArrowClockwise aria-hidden="true" />} eyebrow="Correct orientation" title={source ? `${state.angle}° clockwise` : "Output settings"} description="Every page turns clockwise by the chosen angle. Changing the file or angle clears the old result." />
-
-          {busy && <div className="mt-5" role="status" aria-live="polite">
-            <p className="flex items-center gap-2 text-[12px]/[16px] text-foreground"><PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progressText}</p>
-            {progressPercent !== null && <progress value={progressPercent} max={100} aria-label={progressText} className="mt-3 h-1.5 w-full overflow-hidden rounded-full accent-current" />}
-            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">The file and angle are locked until this job finishes or you cancel.</p>
-          </div>}
-
-          <ActionButton disabled={!canRotate} onClick={rotate} className="mt-6 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.rotate" ? "Rotating…" : "Rotate & download"}</ActionButton>
-          {busy && <SoftPillButton type="button" roundedClassName="rounded-xl" className="mt-2 w-full text-[13px]/[18px] font-medium" contentClassName="flex h-11 items-center justify-center gap-2 px-4" onClick={cancel}><PiX className="size-4" aria-hidden="true" />Cancel</SoftPillButton>}
-          {!busy && unread && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDF</ActionButton>}
-
-          {state.error && <p role="alert" className="mt-3 rounded-xl border border-foreground/20 bg-foreground/[0.04] px-3 py-2.5 text-[12px] leading-5 text-foreground [overflow-wrap:anywhere]">{state.error}</p>}
-          {state.notice && !state.error && <p role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-5 text-muted-foreground">{state.output ? <PiCheckCircle className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" /> : <PiInfo className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}{state.notice}</p>}
-          {state.output && <button type="button" className="mt-3 flex items-center gap-1.5 text-[12px]/[16px] font-semibold text-foreground hover:underline" onClick={downloadAgain}><PiDownloadSimple className="size-4" aria-hidden="true" />Download again · {formatBytes(state.output.blob.size)}</button>}
-
-          {state.output && <button type="button" aria-pressed={preview?.kind === "result"} onClick={() => selectPreview(state.output!.jobId)} className="mt-3 block text-[12px]/[16px] font-medium text-foreground underline underline-offset-4">Preview rotated PDF</button>}
-
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground"><PiShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" /><p>PDF reading and rotation run in a local worker. The original file stays unchanged.</p></div>
-        </InspectorPanel>
-        </div>
-        {source && <PdfPreview source={preview} paused={busy} controls={previewSources.length > 0 ? (
-          <select aria-label="Preview document" value={preview?.key ?? ""} onChange={(event) => selectPreview(event.target.value)} className="h-8 max-w-[200px] min-w-0 rounded-lg border border-border bg-background px-2 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25">
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf" disabled={busy} className="sr-only" tabIndex={-1} aria-label="Choose a PDF to rotate" onChange={(event) => { if (event.target.files) void selectFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns wide={Boolean(source)} inspector={source ? (
+        <PdfPreview source={preview} paused={busy} controls={previewSources.length > 0 ? (
+          <select aria-label="Preview document" value={preview?.key ?? ""} onChange={(event) => selectPreview(event.target.value)} className="h-8 max-w-[200px] min-w-0 rounded-lg border border-border bg-background px-2 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {previewSources.map((item) => <option key={item.key} value={item.key}>{item.title} · {item.expectedPageCount} {item.expectedPageCount === 1 ? "page" : "pages"}</option>)}
           </select>
-        ) : undefined} />}
-      </div>
+        ) : undefined} />
+      ) : inspector}>
+        <div className={source ? "min-w-0 space-y-4" : "contents"}>
+          <ToolPanel
+            id="rotate-file-heading"
+            title="Your PDF"
+            busy={busy}
+            description={source
+              ? `${source.pageCount === null ? "Not read yet" : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · ${formatBytes(source.file.size)}`
+              : "Choose one PDF, then pick how far to turn every page."}
+            actions={source && <ActionButton tone="secondary" size="md" disabled={busy} onClick={choose}><PiArrowClockwise className="size-4" aria-hidden="true" /> Replace</ActionButton>}
+          >
+            {!source ? (
+              <DropZone title="Drop a PDF here" hint="or choose one file from this device" action="Choose PDF" limits="250 MB maximum" onChoose={choose} onFiles={(list) => void selectFile(list)} />
+            ) : (
+              <FileRow as="div" selected={preview?.kind === "source"} error={source.error?.message} actions={<RowAction label={`Remove file: ${source.file.name}`} disabled={busy} onClick={clear}><PiTrash aria-hidden="true" /></RowAction>} name={source.file.name}>
+                <button type="button" aria-label={`Preview file: ${source.file.name}`} aria-pressed={preview?.key === source.id} disabled={source.pageCount === null} onClick={() => selectPreview(source.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+                  <SourceThumbnail blob={source.file} label="First page of the selected PDF" enabled={!busy && source.pageCount !== null} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px]/[18px] font-medium" title={source.file.name}>{source.file.name}</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount === null ? (source.error ? "Needs attention" : "Not read yet") : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · {formatBytes(source.file.size)}</span>
+                    {source.pageCount !== null && <span className="mt-1.5 block text-[11px] font-medium text-muted-foreground">{preview?.key === source.id ? "Viewing original" : "Open preview"}</span>}
+                  </span>
+                </button>
+              </FileRow>
+            )}
+          </ToolPanel>
+          {source && inspector}
+        </div>
+      </ToolColumns>
     </ToolPage>
   )
 }

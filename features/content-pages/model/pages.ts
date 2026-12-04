@@ -1,5 +1,5 @@
-// Copy for the Blog, Sponsor and Donate pages (About has its own layout in content-page.tsx). Replace each PLACEHOLDER with your own words;
-// until then the page shows a clearly marked "coming soon" box in its place.
+// Copy for the Blog, Sponsor and Donate pages (About has its own layout in content-page.tsx). Replace each PLACEHOLDER
+// with your own words. Until a page has real copy it shows an honest "not yet" state with only links that exist.
 export const PLACEHOLDER = null
 type Text = string | typeof PLACEHOLDER
 type Link = { label: string; href: string | typeof PLACEHOLDER }
@@ -27,9 +27,20 @@ export const CONTENT: Record<"/technical-blog" | "/sponsor" | "/donate", Content
   },
 }
 
+/** True once a page has any real copy: then it shows that copy instead of its "not yet" state. */
+export function hasContent(page: ContentPage) {
+  return page.intro !== PLACEHOLDER || page.sections.some((section) => section.body !== PLACEHOLDER || section.links?.some((link) => link.href !== PLACEHOLDER))
+}
+
 /** The repository and licence, as shown on About. The licence matches LICENSE at the repo root. */
 export const SOURCE = { href: "https://github.com/Ashutoshx7/hellyeahpdf", label: "github.com/Ashutoshx7/hellyeahpdf" }
 export const LICENCE = { name: "GNU Affero General Public License v3.0", short: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }
+/** Files that exist at the root of the repository. */
+export const REPO_FILES = {
+  contributing: `${SOURCE.href}/blob/main/CONTRIBUTING.md`,
+  commits: `${SOURCE.href}/commits/main`,
+  issues: `${SOURCE.href}/issues`,
+}
 
 /** Third-party engines bundled with the app, with their licences (shown on About for attribution). */
 export const CREDITS: Array<{ name: string; use: string; license: string; href: string }> = [

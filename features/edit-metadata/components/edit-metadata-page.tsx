@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, Eraser, FileText, LoaderCircle, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { Eraser, FileText, Tags, Trash2 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources, type PdfMetadata } from "@/lib/document-runtime/contracts"
@@ -10,7 +10,8 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone, FileRow, InspectorNote, RowAction, RowButton, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const empty: PdfMetadata = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "" }
@@ -30,7 +31,6 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
   const [done, setDone] = useToolMemory<{ blob: Blob; fileName: string; cleared: boolean } | null>("edit-metadata:done", null)
   const [busy, setBusy] = React.useState<"reading" | "saving" | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
   const { ask, dialog } = usePasswordPrompt()
@@ -84,75 +84,51 @@ export function EditMetadataPage({ route }: { route: WorkspaceRoute }) {
 
   const changed = fields.some(([key]) => metadata[key] !== original[key])
 
+  const choose = () => inputRef.current?.click()
+  const clear = () => { setSource(null); setDone(null); setError(null); setMetadata(empty); setOriginal(empty) }
+
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="metadata-heading">
-          <h2 id="metadata-heading" className="text-[13px]/[18px] font-medium">Document details</h2>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
+        <InspectorPanel>
+          <InspectorHeader icon={<Tags aria-hidden="true" />} eyebrow="Document details" title="Save" description="Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here." />
+          <ToolAction onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} busy={busy === "saving"}>Save details</ToolAction>
+          <ActionButton tone="secondary" size="md" onClick={() => void save(true)} disabled={!source || Boolean(busy)} className="mt-2 w-full">
+            <Eraser className="size-3.5" aria-hidden="true" /> Remove all metadata
+          </ActionButton>
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {done && !error && (
+            <ToolResult title={`${done.cleared ? "All metadata removed" : "Details saved"} in ${done.fileName}`} size={done.blob.size} onDownload={() => downloadPdfArtifact(done.blob, done.fileName)} onStartOver={clear} />
+          )}
+          <InspectorNote>Read and written in this tab. Nothing is uploaded.</InspectorNote>
+        </InspectorPanel>
+      }>
+        <ToolPanel id="metadata-heading" title="Document details" description="The title, author and other details PDF viewers show, and that travel with the file." busy={Boolean(busy)}>
           {source ? (
             <>
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
-                </span>
-                <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-                <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setDone(null); setMetadata(empty); setOriginal(empty) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-              </div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <FileRow
+                as="div"
+                icon={<FileText aria-hidden="true" />}
+                name={source.file.name}
+                detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}
+                actions={<>
+                  <RowButton onClick={choose} disabled={Boolean(busy)}>Replace</RowButton>
+                  <RowAction label={`Remove ${source.file.name}`} tone="danger" disabled={Boolean(busy)} onClick={clear}><Trash2 aria-hidden="true" /></RowAction>
+                </>}
+              />
+              <div className="mt-5 grid gap-4 @xl:grid-cols-2">
                 {fields.map(([key, label, hint]) => (
-                  <label key={key} className="block">
-                    <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-                    <input value={metadata[key]} maxLength={2000} disabled={Boolean(busy)} onChange={(event) => { setMetadata({ ...metadata, [key]: event.target.value }); setDone(null) }} className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary" />
-                    {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
-                  </label>
+                  <TextField key={key} label={label} hint={hint || undefined} value={metadata[key]} maxLength={2000} disabled={Boolean(busy)} onChange={(event) => { setMetadata({ ...metadata, [key]: event.target.value }); setDone(null) }} />
                 ))}
               </div>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFile(event.dataTransfer.files) }}
-              className={`group mt-4 flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
+            <DropZone title="Drop a PDF here" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={busy === "reading"} busyTitle="Reading your PDF…" onChoose={choose} onFiles={(list) => void addFile(list)} />
           )}
-        </section>
-
-        <InspectorPanel>
-          <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="Document details" title="Save" description="Empty fields are removed. Older XMP metadata is dropped so viewers show what you set here." />
-          <ActionButton onClick={() => void save(false)} disabled={!source || Boolean(busy) || !changed} className="mt-5 w-full">
-            {busy === "saving" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} Save details
-          </ActionButton>
-          <button type="button" onClick={() => void save(true)} disabled={!source || Boolean(busy)} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-[12px]/[16px] font-semibold hover:bg-accent disabled:cursor-not-allowed disabled:opacity-35">
-            <Eraser className="size-3.5" aria-hidden="true" /> Remove all metadata
-          </button>
-          {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          {done && !error && (
-            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {done.cleared ? "All metadata removed" : "Details saved"} in {done.fileName}</p>
-              <button type="button" onClick={() => downloadPdfArtifact(done.blob, done.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
-            </div>
-          )}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Read and written in this tab. Nothing is uploaded.
-          </div>
-        </InspectorPanel>
-      </div>
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }

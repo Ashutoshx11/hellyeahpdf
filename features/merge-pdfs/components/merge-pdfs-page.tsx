@@ -1,20 +1,16 @@
 "use client"
 
 import { useRef, useState } from "react"
-import {
-  PiArrowClockwise, PiArrowDown, PiArrowUp, PiCheckCircle, PiDownloadSimple,
-  PiFiles, PiInfo, PiPlus, PiShieldCheck, PiSpinnerGap,
-  PiTrash, PiUploadSimple, PiWarningCircle, PiX,
-} from "react-icons/pi"
+import { PiArrowClockwise, PiArrowDown, PiArrowUp, PiFiles, PiPlus, PiTrash, PiX } from "react-icons/pi"
 
 import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { SourceThumbnail } from "@/components/document-preview/source-thumbnail"
 import { chooseMergePreview, mergePreviewSources, selectedMergePreview, type MergePreviewChoice } from "../model/merge-preview"
 
-import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { useMergePdfs } from "../hooks/use-merge-pdfs"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { AddMoreButton, DropZone, FileList, FileRow, InspectorNote, RowAction, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 function formatBytes(bytes: number) {
@@ -22,12 +18,11 @@ function formatBytes(bytes: number) {
 }
 
 export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
-  const [dragging, setDragging] = useState(false)
   const [previewChoice, setPreviewChoice] = useState<MergePreviewChoice | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const {
     state, busy, unreadCount, totalPages, totalSize, canMerge, progressText, progressPercent,
-    addFiles, cancel, merge, retryReading, moveSource, removeSource, downloadAgain,
+    addFiles, cancel, merge, retryReading, moveSource, removeSource, clearAll, downloadAgain,
     passwordDialog,
   } = useMergePdfs()
   const previewSources = mergePreviewSources(state)
@@ -35,103 +30,83 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
   const hasFiles = state.sources.length > 0
   const selectPreview = (key: string) => setPreviewChoice(chooseMergePreview(state, key))
 
+  const choose = () => inputRef.current?.click()
+
+  const inspector = (
+    <InspectorPanel>
+      <InspectorHeader icon={<PiFiles aria-hidden="true" />} eyebrow="Combine documents" title={hasFiles ? `${totalPages} pages · ${formatBytes(totalSize)}` : "Output settings"} description="Files merge from top to bottom. Changing the list clears the old result and its preview." />
+      {busy && <ToolProgress label={progressText} percent={progressPercent} note="The file list is locked until this job finishes or you cancel." />}
+      <ToolAction disabled={!canMerge} onClick={merge} busy={state.job?.operation === "pdf.merge"} busyLabel="Merging…">Merge & download</ToolAction>
+      {busy && <ActionButton tone="secondary" onClick={cancel} className="mt-2 w-full"><PiX className="size-4" aria-hidden="true" /> Cancel</ActionButton>}
+      {!busy && unreadCount > 0 && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</ActionButton>}
+      {state.error && <ToolAlert>{state.error}</ToolAlert>}
+      {state.notice && !state.error && !state.output && <ToolAlert tone="info">{state.notice}</ToolAlert>}
+      {state.output && !state.error && (
+        <ToolResult title={state.notice ?? "Merged"} fileName={state.output.fileName} size={state.output.blob.size} onDownload={downloadAgain} onStartOver={clearAll}>
+          <button type="button" aria-pressed={preview?.kind === "result"} onClick={() => selectPreview(state.output!.jobId)} className="mt-2 ml-6 block rounded text-[12px]/[16px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">Preview merged PDF</button>
+        </ToolResult>
+      )}
+      <InspectorNote>PDF reading and merging run in a local worker. Originals stay unchanged. Forms, bookmarks and digital signatures are not guaranteed to be preserved.</InspectorNote>
+    </InspectorPanel>
+  )
+
   return (
-    <ToolPage eyebrow="Page Management" title={route.title} description={route.description} wide={hasFiles}>
+    <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide={hasFiles}>
       {passwordDialog}
-      <div className={`mt-8 grid items-start gap-5 ${hasFiles ? "lg:grid-cols-[minmax(310px,0.8fr)_minmax(0,1.5fr)]" : "lg:grid-cols-[minmax(0,1fr)_310px]"}`}>
-        <div className={hasFiles ? "min-w-0 space-y-4" : "contents"}>
-        <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="merge-files-heading" aria-busy={busy}>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4">
-            <div>
-              <h2 id="merge-files-heading" className="text-[13px]/[18px] font-medium">Your PDFs</h2>
-              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{state.sources.length
-                ? `${state.sources.length} ${state.sources.length === 1 ? "file" : "files"} · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
-                : "Add two or more PDFs, then arrange them in the exact order you want."}</p>
-            </div>
-            {state.sources.length > 0 && <ActionButton tone="secondary" size="md" disabled={busy} onClick={() => inputRef.current?.click()}><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</ActionButton>}
-          </div>
-          <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple disabled={busy} className="sr-only" aria-label="Choose PDFs to merge" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
-
-          {state.sources.length === 0 ? (
-            <div className="p-5">
-              <button
-                type="button" onClick={() => inputRef.current?.click()}
-                onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
-                onDragOver={(event) => event.preventDefault()}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files) }}
-                className={`group flex min-h-[430px] w-full items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-              >
-                <span className="flex flex-col items-center">
-                  <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><PiUploadSimple className="size-6" aria-hidden="true" /></span>
-                  <span className="mt-5 text-base font-medium text-foreground">Drop PDFs here</span>
-                  <span className="mt-2 text-[13px] leading-6 text-muted-foreground">or choose up to 30 files from this device</span>
-                  <ActionLabel className="mt-5">Choose PDFs</ActionLabel>
-                  <span className="mt-4 text-[11px] text-muted-foreground">250 MB per file · 500 MB combined</span>
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="max-h-[420px] overflow-y-auto p-3 sm:p-4" aria-label="Selected PDF files">
-              <ol className="space-y-2" aria-label="Merge order">
-                {state.sources.map((source, index) => (
-                  <li key={source.id} className={`rounded-xl border bg-card p-3 shadow-sm ${preview?.key === source.id ? "border-foreground/35" : "border-border"}`}>
-                    <div className="flex items-center gap-2 sm:gap-3">
-                      <button type="button" aria-label={`Preview file ${index + 1}: ${source.file.name}`} aria-pressed={preview?.key === source.id} disabled={source.pageCount === null} onClick={() => selectPreview(source.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 disabled:cursor-default">
-                        <SourceThumbnail blob={source.file} label={`First page of file ${index + 1}`} enabled={!busy && source.pageCount !== null} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12px]/[16px] font-medium" title={source.file.name}>{source.file.name}</span>
-                          <span className="mt-1 block text-[11px] text-muted-foreground">{source.pageCount === null ? (source.error ? "Needs attention" : "Not read yet") : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · {formatBytes(source.file.size)}</span>
-                          {source.pageCount !== null && <span className="mt-2 block text-[11px] font-medium text-muted-foreground">{preview?.key === source.id ? "Viewing original" : "Open preview"}</span>}
-                        </span>
-                      </button>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <FileAction label={`Move file ${index + 1} up`} disabled={busy || index === 0} onClick={() => moveSource(source.id, -1)}><PiArrowUp /></FileAction>
-                        <FileAction label={`Move file ${index + 1} down`} disabled={busy || index === state.sources.length - 1} onClick={() => moveSource(source.id, 1)}><PiArrowDown /></FileAction>
-                        <FileAction label={`Remove file ${index + 1}: ${source.file.name}`} disabled={busy} onClick={() => removeSource(source.id)}><PiTrash /></FileAction>
-                      </div>
-                    </div>
-                    {source.error && <p className="mt-3 flex items-start gap-2 text-[12px] leading-5 text-foreground [overflow-wrap:anywhere]"><PiWarningCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{source.error.message}</p>}
-                  </li>
-                ))}
-              </ol>
-              {state.sources.length < 2 && !busy && <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-[12px]/[16px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary"><PiPlus className="size-4" aria-hidden="true" /> Add one more PDF</button>}
-            </div>
-          )}
-        </section>
-
-        <InspectorPanel>
-          <InspectorHeader icon={<PiFiles aria-hidden="true" />} eyebrow="Combine documents" title={hasFiles ? `${totalPages} pages · ${formatBytes(totalSize)}` : "Output settings"} description="Files merge from top to bottom. Changing the list clears the old result and its preview." />
-
-          {busy && <div className="mt-5" role="status" aria-live="polite">
-            <p className="flex items-center gap-2 text-[12px]/[16px] text-foreground"><PiSpinnerGap className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progressText}</p>
-            {progressPercent !== null && <progress value={progressPercent} max={100} aria-label={progressText} className="mt-3 h-1.5 w-full overflow-hidden rounded-full accent-current" />}
-            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">The file list is locked until this job finishes or you cancel.</p>
-          </div>}
-
-          <ActionButton disabled={!canMerge} onClick={merge} className="mt-6 w-full"><PiDownloadSimple className="size-4" aria-hidden="true" />{state.job?.operation === "pdf.merge" ? "Merging…" : "Merge & download"}</ActionButton>
-          {busy && <SoftPillButton type="button" roundedClassName="rounded-xl" className="mt-2 w-full text-[13px]/[18px] font-medium" contentClassName="flex h-11 items-center justify-center gap-2 px-4" onClick={cancel}><PiX className="size-4" aria-hidden="true" />Cancel</SoftPillButton>}
-          {!busy && unreadCount > 0 && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</ActionButton>}
-
-          {state.error && <p role="alert" className="mt-3 rounded-xl border border-foreground/20 bg-foreground/[0.04] px-3 py-2.5 text-[12px] leading-5 text-foreground [overflow-wrap:anywhere]">{state.error}</p>}
-          {state.notice && !state.error && <p role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-5 text-muted-foreground">{state.output ? <PiCheckCircle className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" /> : <PiInfo className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}{state.notice}</p>}
-          {state.output && <button type="button" className="mt-3 flex items-center gap-1.5 text-[12px]/[16px] font-semibold text-foreground hover:underline" onClick={downloadAgain}><PiDownloadSimple className="size-4" aria-hidden="true" />Download again · {formatBytes(state.output.blob.size)}</button>}
-
-          {state.output && <button type="button" aria-pressed={preview?.kind === "result"} onClick={() => selectPreview(state.output!.jobId)} className="mt-3 block text-[12px]/[16px] font-medium text-foreground underline underline-offset-4">Preview merged PDF</button>}
-
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground"><PiShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" /><p>PDF reading and merging run in a local worker. Originals stay unchanged. Forms, bookmarks and digital signatures are not guaranteed to be preserved.</p></div>
-        </InspectorPanel>
-        </div>
-        {hasFiles && <PdfPreview source={preview} paused={busy} controls={previewSources.length > 0 ? (
-          <select aria-label="Preview document" value={preview?.key ?? ""} onChange={(event) => selectPreview(event.target.value)} className="h-8 max-w-[200px] min-w-0 rounded-lg border border-border bg-background px-2 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/25">
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple disabled={busy} className="sr-only" tabIndex={-1} aria-label="Choose PDFs to merge" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = "" }} />
+      <ToolColumns wide={hasFiles} inspector={hasFiles ? (
+        <PdfPreview source={preview} paused={busy} controls={previewSources.length > 0 ? (
+          <select aria-label="Preview document" value={preview?.key ?? ""} onChange={(event) => selectPreview(event.target.value)} className="h-8 max-w-[200px] min-w-0 rounded-lg border border-border bg-background px-2 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {previewSources.map((source) => <option key={source.key} value={source.key}>{source.title} · {source.expectedPageCount} {source.expectedPageCount === 1 ? "page" : "pages"}</option>)}
           </select>
-        ) : undefined} />}
-      </div>
+        ) : undefined} />
+      ) : inspector}>
+        <div className={hasFiles ? "min-w-0 space-y-4" : "contents"}>
+          <ToolPanel
+            id="merge-files-heading"
+            title="Your PDFs"
+            busy={busy}
+            bodyClassName={hasFiles ? "max-h-[420px] overflow-y-auto p-3 sm:p-4" : undefined}
+            description={state.sources.length
+              ? `${state.sources.length} ${state.sources.length === 1 ? "file" : "files"} · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
+              : "Add two or more PDFs, then arrange them in the exact order you want."}
+            actions={hasFiles && <ActionButton tone="secondary" size="md" disabled={busy} onClick={choose}><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</ActionButton>}
+          >
+            {!hasFiles ? (
+              <DropZone title="Drop PDFs here" hint="or choose up to 30 files from this device" action="Choose PDFs" limits="250 MB per file · 500 MB combined" onChoose={choose} onFiles={(list) => addFiles(list)} />
+            ) : (
+              <>
+                <FileList aria-label="Merge order">
+                  {state.sources.map((source, index) => (
+                    <FileRow
+                      key={source.id}
+                      name={source.file.name}
+                      selected={preview?.key === source.id}
+                      error={source.error?.message}
+                      actions={<>
+                        <RowAction label={`Move file ${index + 1} up`} disabled={busy || index === 0} onClick={() => moveSource(source.id, -1)}><PiArrowUp aria-hidden="true" /></RowAction>
+                        <RowAction label={`Move file ${index + 1} down`} disabled={busy || index === state.sources.length - 1} onClick={() => moveSource(source.id, 1)}><PiArrowDown aria-hidden="true" /></RowAction>
+                        <RowAction label={`Remove file ${index + 1}: ${source.file.name}`} tone="danger" disabled={busy} onClick={() => removeSource(source.id)}><PiTrash aria-hidden="true" /></RowAction>
+                      </>}
+                    >
+                      <button type="button" aria-label={`Preview file ${index + 1}: ${source.file.name}`} aria-pressed={preview?.key === source.id} disabled={source.pageCount === null} onClick={() => selectPreview(source.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+                        <SourceThumbnail blob={source.file} label={`First page of file ${index + 1}`} enabled={!busy && source.pageCount !== null} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px]/[18px] font-medium" title={source.file.name}>{source.file.name}</span>
+                          <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount === null ? (source.error ? "Needs attention" : "Not read yet") : `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`} · {formatBytes(source.file.size)}</span>
+                          {source.pageCount !== null && <span className="mt-1.5 block text-[11px] font-medium text-muted-foreground">{preview?.key === source.id ? "Viewing original" : "Open preview"}</span>}
+                        </span>
+                      </button>
+                    </FileRow>
+                  ))}
+                </FileList>
+                {state.sources.length < 2 && !busy && <AddMoreButton onClick={choose}><PiPlus aria-hidden="true" /> Add one more PDF</AddMoreButton>}
+              </>
+            )}
+          </ToolPanel>
+          {hasFiles && inspector}
+        </div>
+      </ToolColumns>
     </ToolPage>
   )
-}
-
-function FileAction({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-20 [&_svg]:size-3.5 [&_svg]:shrink-0">{children}</button>
 }

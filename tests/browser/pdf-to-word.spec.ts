@@ -41,5 +41,5 @@ test("a scanned PDF without text is explained instead of producing an empty file
   await page.goto("/tools/pdf-to-word")
   await page.getByLabel("Choose a PDF to convert").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
   await page.getByRole("button", { name: "Convert to Word" }).click()
-  await expect(page.locator('p[role="alert"]')).toContainText("no selectable text (it looks scanned)")
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("no selectable text (it looks scanned)")
 })

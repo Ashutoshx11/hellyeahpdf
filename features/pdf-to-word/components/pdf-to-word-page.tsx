@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, FileText, LoaderCircle, ShieldCheck, Square, Trash2, Upload } from "lucide-react"
+import { FileText, Trash2 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -15,7 +15,8 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone, FieldHint, FileRow, InspectorNote, RowAction, RowButton, SegmentedField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 function stem(name: string) {
@@ -30,7 +31,6 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
   const [progress, setProgress] = React.useState({ done: 0, total: 0 })
   const [error, setError] = React.useState<string | null>(null)
   const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; paragraphs: number } | null>(`${memory}:output`, null)
-  const [isDragging, setIsDragging] = React.useState(false)
   // Set when a PDF turns out to be a scan, so OCR can be offered instead of a dead end.
   const [scanned, setScanned] = React.useState(false)
   const [ocrLanguages, setOcrLanguages] = useToolMemory<OcrLanguage[]>(`${memory}:ocr-languages`, ["eng"])
@@ -114,46 +114,17 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
     }
   }
 
+  const choose = () => inputRef.current?.click()
+  const clear = () => { setSource(null); setOutput(null); setScanned(false); setError(null) }
+
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {dialog}
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="word-source-heading">
-          <h2 id="word-source-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF to convert" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
-          {source ? (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
-                <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
-              </span>
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setOutput(null); setScanned(false) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFile(event.dataTransfer.files) }}
-              className={`group mt-4 flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
-          )}
-        </section>
-
+      <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="Choose a PDF to convert" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
         <InspectorPanel>
           <InspectorHeader icon={<FileText aria-hidden="true" />} eyebrow="Output" title="What you get" />
-          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-[12px] leading-5 text-muted-foreground">
+          <ul className="mt-4 list-disc space-y-1.5 border-t border-border pt-4 pl-4 text-[12px] leading-5 text-muted-foreground">
             {format === "txt" ? <>
               <li>A UTF-8 .txt file with the text in reading order, one paragraph per block.</li>
               <li>Pages are separated by a page break (form feed).</li>
@@ -164,45 +135,49 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
               <li>Exact layout, tables, columns and pictures aren’t reproduced. For an exact copy, use PDF to Images.</li>
             </>}
           </ul>
-          {busy === "converting" && (
-            <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Reading page {Math.min(progress.done + 1, Math.max(progress.total, 1))} of {progress.total || "…"}</span><span>{Math.round((progress.done / Math.max(1, progress.total)) * 100)}%</span></div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} /></div>
-            </div>
-          )}
           {busy === "converting" ? (
-            <ActionButton tone="secondary" onClick={() => { cancelledRef.current = true; abortRef.current?.abort() }} className="mt-6 w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
+            <ToolProgress
+              label={`Reading page ${Math.min(progress.done + 1, Math.max(progress.total, 1))} of ${progress.total || "…"}`}
+              percent={(progress.done / Math.max(1, progress.total)) * 100}
+              onCancel={() => { cancelledRef.current = true; abortRef.current?.abort() }}
+            />
           ) : (
-            <ActionButton onClick={() => void convert()} disabled={!source || Boolean(busy)} className="mt-6 w-full">
-              <Download className="size-4" aria-hidden="true" /> {format === "txt" ? "Save as text" : "Convert to Word"}
-            </ActionButton>
+            <ToolAction onClick={() => void convert()} disabled={!source || Boolean(busy)}>{format === "txt" ? "Save as text" : "Convert to Word"}</ToolAction>
           )}
-          {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
+          {error && <ToolAlert>{error}</ToolAlert>}
           {scanned && !busy && (
-            <div className="mt-3 space-y-2 rounded-xl border border-border bg-background/30 p-3">
-              <p className="text-[11px] font-medium">Read the scan with OCR</p>
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="OCR language">
-                {OCR_LANGUAGES.map((option) => {
-                  const key = option.value.join("+")
-                  return <button key={key} type="button" aria-pressed={ocrLanguages.join("+") === key} onClick={() => setOcrLanguages(option.value)} className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${ocrLanguages.join("+") === key ? "border-primary/40 bg-primary/10" : "border-border text-muted-foreground"}`}>{option.label}</button>
-                })}
+            <div className="mt-3 space-y-3 rounded-2xl border border-border bg-background/30 p-3.5">
+              <p className="text-[12px] font-medium text-foreground">Read the scan with OCR</p>
+              <div role="group" aria-label="OCR language">
+                <SegmentedField label="Language" value={ocrLanguages.join("+")} options={OCR_LANGUAGES.map((option) => ({ value: option.value.join("+"), label: option.label }))} onChange={(value) => setOcrLanguages(value.split("+") as OcrLanguage[])} />
               </div>
               <ActionButton size="md" onClick={() => void convert(true)} className="w-full">Read with OCR</ActionButton>
-              <p className="text-[11px] leading-4 text-muted-foreground">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</p>
+              <FieldHint className="mt-0">The first run downloads the OCR engine (about 6 MB) and keeps it for next time.</FieldHint>
             </div>
           )}
           {output && !error && (
-            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {output.paragraphs} paragraph{output.paragraphs === 1 ? "" : "s"} written to {output.fileName}</p>
-              <button type="button" onClick={() => downloadPdfArtifact(output.blob, output.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
-            </div>
+            <ToolResult title={`${output.paragraphs} paragraph${output.paragraphs === 1 ? "" : "s"} written to ${output.fileName}`} size={output.blob.size} onDownload={() => downloadPdfArtifact(output.blob, output.fileName)} onStartOver={clear} />
           )}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Text is read by pdf.js in this tab. Nothing is uploaded.
-          </div>
+          <InspectorNote>Text is read by pdf.js in this tab. Nothing is uploaded.</InspectorNote>
         </InspectorPanel>
-      </div>
+      }>
+        <ToolPanel id="word-source-heading" title="Your PDF" description="Text PDFs convert straight away; scans can be read with OCR." busy={Boolean(busy)}>
+          {source ? (
+            <FileRow
+              as="div"
+              icon={<FileText aria-hidden="true" />}
+              name={source.file.name}
+              detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}
+              actions={<>
+                <RowButton onClick={choose} disabled={Boolean(busy)}>Replace</RowButton>
+                <RowAction label={`Remove ${source.file.name}`} tone="danger" disabled={Boolean(busy)} onClick={clear}><Trash2 aria-hidden="true" /></RowAction>
+              </>}
+            />
+          ) : (
+            <DropZone title="Drop a PDF here" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={busy === "reading"} busyTitle="Reading your PDF…" onChoose={choose} onFiles={(list) => void addFile(list)} />
+          )}
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }
