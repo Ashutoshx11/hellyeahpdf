@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
+import { dirname } from "node:path"
 import { deflateSync } from "node:zlib"
 import { test } from "node:test"
-import { PDFDocument, PDFName, PDFNumber, PDFRawStream, type PDFRef } from "pdf-lib"
+import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, type PDFRef } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
 import { COMPRESSION_PRESETS, LADDER, compressPdf, fitToBytes, measureImages, stripExif, unpredictPng, type DecodedImage, type ImageCodec, type ImageLadder } from "../../lib/document-runtime/engines/pdf-lib-compress.ts"
@@ -342,4 +344,51 @@ test("size targets are validated, and need a browser that can re-encode", async 
   assert.throws(() => validatePdfJobRequest(request("small")), /compression level/)
   await assert.rejects(executePdfJob(request({ maxBytes: 1_000_000 }), () => {}),
     (error: unknown) => error instanceof DocumentJobError && error.code === "WORKER_UNAVAILABLE" && /target size/.test(error.message))
+})
+
+test("soft masks keep their exact bytes, so transparent pictures keep their see-through parts", async () => {
+  const document = await PDFDocument.create()
+  const mask = document.context.register(PDFRawStream.of(document.context.obj({ Type: "XObject", Subtype: "Image", Width: 300, Height: 200, BitsPerComponent: 8, ColorSpace: "DeviceGray", Filter: "FlateDecode" }), deflateSync(noise(300 * 200, 3))))
+  const photo = addImage(document, { Width: 300, Height: 200, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "FlateDecode", SMask: mask }, deflateSync(noise(300 * 200 * 3)))
+  const before = streamAt(document, mask).contents
+  const stats = await recompressImages(document, "strong", await stubCodec())
+  assert.deepEqual([stats.images, stats.recompressed], [2, 1])
+  assert.equal(streamAt(document, mask).contents, before)
+  assert.equal(streamAt(document, mask).dict.lookup(PDFName.of("ColorSpace")), PDFName.of("DeviceGray"))
+  assert.equal(streamAt(document, photo).dict.get(PDFName.of("SMask")), mask, "the re-encoded picture still points at its mask")
+})
+
+test("lossless drops unused objects, stores repeated streams once and compresses uncompressed ones", async () => {
+  const document = await PDFDocument.create()
+  const logo = deflateSync(noise(120 * 120 * 3, 11))
+  const text = `BT /F1 12 Tf 10 200 Td (${"Quarterly figures ".repeat(40)}) Tj ET\n`.repeat(20)
+  for (let index = 0; index < 4; index += 1) {
+    // Each page has its own copy of the same logo, as merged files do.
+    addImage(document, { Width: 120, Height: 120, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "FlateDecode" }, logo)
+  }
+  const font = await document.embedFont(StandardFonts.Helvetica)
+  document.getPages().forEach((page) => {
+    page.node.setFontDictionary(PDFName.of("F1"), font.ref)
+    const raw = document.context.register(PDFRawStream.of(document.context.obj({}), new TextEncoder().encode(`q 120 0 0 120 0 0 cm /Im0 Do Q\n${text}`)))
+    page.node.set(PDFName.of("Contents"), raw)
+  })
+  document.context.register(PDFRawStream.of(document.context.obj({}), noise(50_000)))
+  const file = new File([new Uint8Array(await document.save({ useObjectStreams: false }))], "merged.pdf", { type: "application/pdf" })
+
+  const result = await compressPdf({ id: "A", file }, "lossless", () => {}, null)
+  const output = await PDFDocument.load(await result.blob.arrayBuffer())
+  const streams = output.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFRawStream) as Array<[PDFRef, PDFRawStream]>
+  assert.equal(streams.filter(([, stream]) => stream.dict.lookup(PDFName.of("Subtype")) === PDFName.of("Image")).length, 1, "one logo for four pages")
+  assert.ok(streams.every(([, stream]) => stream.dict.has(PDFName.of("Filter"))), "every stream is compressed")
+  assert.ok(result.blob.size < file.size * 0.3, `${result.blob.size} should be well under ${file.size}`)
+  assert.equal(output.getPageCount(), 4)
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const fonts = `${dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"))}/standard_fonts/`
+  const loading = getDocument({ data: new Uint8Array(await result.blob.arrayBuffer()), standardFontDataUrl: fonts })
+  const pdf = await loading.promise
+  for (let number = 1; number <= 4; number += 1) {
+    const content = await (await pdf.getPage(number)).getTextContent()
+    assert.match(content.items.map((item) => ("str" in item ? item.str : "")).join(""), /Quarterly figures/)
+  }
+  await loading.destroy()
 })

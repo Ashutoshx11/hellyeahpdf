@@ -2,6 +2,7 @@ import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, P
 
 import { DocumentJobError, type PdfArtifact, type PdfRotation, type PdfSource } from "../contracts.ts"
 import { countSignatures } from "./pdf-lib-signatures.ts"
+import { detachStructure, restoreStructure, type CopiedPart } from "./pdf-lib-structure.ts"
 
 // The engines run in the PDF worker, where nothing else waits for the thread. By default pdf-lib pauses on a
 // timer every 100 objects it reads and every 50 it writes (at least 4 ms each in a browser), which only adds waiting.
@@ -75,14 +76,21 @@ export async function mergePdfSources(
 ): Promise<PdfArtifact> {
   const output = await PDFDocument.create()
   let expectedPages = 0
+  const parts: CopiedPart[] = []
   onProgress("merging", 0, sources.length)
   for (let index = 0; index < sources.length; index += 1) {
     const source = await openSource(sources[index])
-    const pages = await output.copyPages(source, source.getPageIndices())
+    // Bookmarks, links and form fields of every file follow their pages into the merged file.
+    const structure = detachStructure(source)
+    const indices = source.getPageIndices()
+    const pages = await output.copyPages(source, indices)
     for (const page of pages) output.addPage(page)
+    parts.push({ structure, indices, pages })
     expectedPages += source.getPageCount()
     onProgress("merging", index + 1, sources.length)
   }
+  restoreStructure(output, parts)
+  dropUnreachable(output)
   const bytes = await saveVerified(output, expectedPages, "The merged PDF could not be verified. Your source files are unchanged; please try again.", onProgress)
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
@@ -90,6 +98,15 @@ export async function mergePdfSources(
     pageCount: expectedPages,
     sourceIds: sources.map((source) => source.id),
   }
+}
+
+/**
+ * How far a page is turned for display: 0, 90, 180 or 270, whatever form its /Rotate takes (inherited,
+ * negative, or past 360). A value that isn't a multiple of 90 is ignored, as PDF viewers ignore it.
+ */
+export function pageTurn(page: PDFPage) {
+  const angle = page.getRotation().angle
+  return Number.isFinite(angle) && angle % 90 === 0 ? ((angle % 360) + 360) % 360 : 0
 }
 
 export async function rotatePdfSource(
@@ -100,7 +117,7 @@ export async function rotatePdfSource(
   const document = await openSource(source)
   const pages = document.getPages()
   // Add to the existing rotation so already-rotated scans turn by the requested amount.
-  const expectedAngles = pages.map((page) => (page.getRotation().angle + rotation) % 360)
+  const expectedAngles = pages.map((page) => (pageTurn(page) + rotation) % 360)
   onProgress("transforming", 0, pages.length)
   pages.forEach((page, index) => {
     page.setRotation(degrees(expectedAngles[index]))
@@ -118,13 +135,40 @@ export async function rotatePdfSource(
   }
 }
 
+type Box = { x: number; y: number; width: number; height: number }
+
+/** A box with its corners in either order (some files write [0 792 612 0]), as lower-left plus size. */
+function normalizedBox({ x, y, width, height }: Box): Box {
+  return { x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height) }
+}
+
+/**
+ * The part of the page a viewer shows: the crop box clipped to the media box, with either corner order
+ * accepted. This is what pdf.js and PDFium draw, so placements measured on a preview land in the same place.
+ */
+export function visibleBox(page: PDFPage): Box {
+  const media = normalizedBox(page.getMediaBox())
+  const crop = normalizedBox(page.getCropBox())
+  const left = Math.max(media.x, crop.x)
+  const bottom = Math.max(media.y, crop.y)
+  const right = Math.min(media.x + media.width, crop.x + crop.width)
+  const top = Math.min(media.y + media.height, crop.y + crop.height)
+  // A crop box outside the media box is ignored, as viewers do.
+  return right > left && top > bottom ? { x: left, y: bottom, width: right - left, height: top - bottom } : media
+}
+
+/** The page's /Rotate as 0, 90, 180 or 270; viewers ignore a value that isn't a multiple of 90. */
+export function displayedTurn(page: PDFPage) {
+  return pageTurn(page)
+}
+
 /**
  * The page as it is displayed (after /Rotate, within the crop box): its size, and a function that maps a
  * point and angle on that displayed page back into the page's own coordinates.
  */
 export function displayedPage(page: PDFPage) {
-  const box = page.getCropBox()
-  const turn = ((page.getRotation().angle % 360) + 360) % 360
+  const box = visibleBox(page)
+  const turn = pageTurn(page)
   const [width, height] = turn === 90 || turn === 270 ? [box.height, box.width] : [box.width, box.height]
   const toPage = (vx: number, vy: number, angle = 0) => {
     const [x, y] = turn === 90 ? [box.width - vy, vx] : turn === 180 ? [box.width - vx, box.height - vy] : turn === 270 ? [vy, box.height - vx] : [vx, vy]

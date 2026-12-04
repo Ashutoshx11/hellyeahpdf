@@ -191,6 +191,15 @@ test("page labels: roman numerals for the front matter, then numbers from 1, as 
   await rejects([book], { operation: "pdf.page-labels", rules: [{ fromPage: 2, style: "decimal", prefix: "", start: 1 }, { fromPage: 2, style: "roman-upper", prefix: "", start: 1 }] }, /same page/)
 })
 
+test("page label prefixes in any language read back as typed", async () => {
+  const report = await source("report", ["a", "b", "c"])
+  const artifact = await run([report], { operation: "pdf.page-labels", rules: [
+    { fromPage: 1, style: "roman-upper", prefix: "Приложение ", start: 1 },
+    { fromPage: 3, style: "decimal", prefix: "परिशिष्ट-", start: 7 },
+  ] })
+  assert.deepEqual((await layout(artifact.blob)).labels, ["Приложение I", "Приложение II", "परिशिष्ट-7"])
+})
+
 test("new tools reject bad options before touching the file", async () => {
   const doc = await source("x", ["X", "Y"])
   await rejects([doc], { operation: "pdf.background", color: "red", pages: "all" }, /colour/)

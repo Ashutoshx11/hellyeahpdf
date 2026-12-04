@@ -1,7 +1,7 @@
 import pdfjsPackage from "pdfjs-dist/package.json"
 import type { PDFDocumentLoadingTask, PDFWorker, RenderTask } from "pdfjs-dist"
 
-import { runWords } from "../compare/words.ts"
+import { pageWordsFromRuns, type PageRun } from "../compare/words.ts"
 import type { PageText, PageWords, PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
 import { canvasSize } from "../preview/preview-math.ts"
 import { PreviewTaskQueue, previewCancelled, withPreviewAbort } from "../preview/task-queue.ts"
@@ -154,12 +154,12 @@ export function createPdfJsPreview(blob: Blob): PreviewLoadTask {
           // Measuring in the run's font family (sans-serif, serif or monospace, as pdf.js reports it) places
           // words far better than counting characters.
           const measurer = new OffscreenCanvas(1, 1).getContext("2d")
-          const words = content.items.flatMap((item) => {
-            if (!("str" in item)) return []
-            if (!measurer) return runWords(item, pageNumber, toShown)
-            measurer.font = `100px ${content.styles[item.fontName]?.fontFamily ?? "sans-serif"}`
-            return runWords(item, pageNumber, toShown, (text) => measurer.measureText(text).width)
-          })
+          const runs = content.items.flatMap((item) => "str" in item ? [item] : [])
+          const fonts = new Map<PageRun, string>(runs.map((item) => [item, content.styles[item.fontName]?.fontFamily ?? "sans-serif"]))
+          const words = pageWordsFromRuns(runs, pageNumber, toShown, (run) => measurer ? (text) => {
+            measurer.font = `100px ${fonts.get(run)}`
+            return measurer.measureText(text).width
+          } : undefined)
           return { width: viewport.width, height: viewport.height, words }
         } finally {
           page.cleanup()

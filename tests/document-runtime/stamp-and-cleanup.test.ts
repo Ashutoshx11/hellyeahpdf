@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type PdfJobRequest, type PdfOperationOptions, type TextStamp } from "../../lib/document-runtime/contracts.ts"
-import { DEJAVU_VERSION, fillStampText, stampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
+import { DEJAVU_VERSION, fillStampText, flattenPdf, stampText } from "../../lib/document-runtime/engines/pdf-lib-annotate.ts"
 import { nodeFonts } from "./node-fonts.ts"
 import { repairPdf } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
@@ -204,4 +204,143 @@ test("repair rebuilds a PDF whose cross-reference table is broken", async () => 
   const clean = await repairPdf({ id: "A", file: new File([healthy], "fine.pdf", { type: "application/pdf" }) }, nodeQpdf)
   assert.equal(clean.problemsFound, false)
   await assert.rejects(repairPdf({ id: "A", file: new File([new Uint8Array(Buffer.from("not a pdf at all"))], "junk.pdf") }, nodeQpdf), /too damaged/)
+})
+
+/** Each stamp's start point and angle on the page as a viewer shows it (top-left origin), read by pdf.js. */
+async function shownStamps(blob: Blob) {
+  const { getDocument, Util } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const loading = getDocument({ data: new Uint8Array(await blob.arrayBuffer()), standardFontDataUrl: `${dirname(require.resolve("pdfjs-dist/package.json"))}/standard_fonts/` })
+  const document = await loading.promise
+  const pages = []
+  for (let number = 1; number <= document.numPages; number += 1) {
+    const page = await document.getPage(number)
+    const viewport = page.getViewport({ scale: 1 })
+    const items = (await page.getTextContent()).items.flatMap((item) => "str" in item && item.str.trim() ? [item] : [])
+    pages.push({
+      width: viewport.width, height: viewport.height,
+      stamps: items.map((item) => {
+        const [a, b, , , x, y] = Util.transform(viewport.transform, item.transform)
+        return { text: item.str, x, y, angle: Math.round((Math.atan2(-b, a) * 180) / Math.PI) || 0, size: Math.hypot(a, b), width: item.width }
+      }),
+    })
+  }
+  await loading.destroy()
+  return pages
+}
+
+test("edge stamps land along the visible edges on reversed, offset, cropped and turned pages", async () => {
+  const file = await pdf(5, (document) => {
+    const [reversed, offset, cropped, turned, both] = document.getPages()
+    reversed.node.set(PDFName.of("MediaBox"), document.context.obj([0, 600, 400, 0]))
+    offset.node.set(PDFName.of("MediaBox"), document.context.obj([-100, -100, 301, 500]))
+    cropped.node.set(PDFName.of("CropBox"), document.context.obj([50, 60, 350, 500]))
+    turned.setRotation(degrees(270))
+    both.node.set(PDFName.of("CropBox"), document.context.obj([50, 60, 350, 500]))
+    both.setRotation(degrees(90))
+  })
+  const { artifact } = await run(file, { operation: "pdf.stamp-text", stamps: [stamp({ text: "HEAD", position: "top-left" }), stamp({ text: "FOOT", position: "bottom-right" })], pages: "all", startNumber: 1 })
+  for (const [index, page] of (await shownStamps(artifact.blob)).entries()) {
+    const head = page.stamps.find((item) => item.text === "HEAD")!
+    const foot = page.stamps.find((item) => item.text === "FOOT")!
+    assert.ok(head && foot, `page ${index + 1} has both stamps`)
+    assert.equal(head.angle, 0, `page ${index + 1} header reads level`)
+    assert.ok(Math.abs(head.x - 28) < 1 && head.y > 28 && head.y < 45, `page ${index + 1} header at top-left, got ${head.x},${head.y}`)
+    assert.ok(Math.abs(foot.x + foot.width - (page.width - 28)) < 1 && Math.abs(foot.y - (page.height - 28)) < 1, `page ${index + 1} footer at bottom-right, got ${foot.x},${foot.y}`)
+  }
+})
+
+test("on small pages the margin shrinks and text too long for the page is drawn smaller to fit", async () => {
+  const file = await pdf(0, (document) => { document.addPage([200, 120]); document.addPage([595, 842]) })
+  const long = "Confidential — internal review copy"
+  const { artifact } = await run(file, { operation: "pdf.stamp-text", stamps: [stamp({ text: long, position: "bottom-center", fontSize: 14 }), stamp({ text: "DRAFT COPY", position: "center", fontSize: 80, rotation: 45, bold: true })], pages: "all", startNumber: 1 })
+  const [small, a4] = await shownStamps(artifact.blob)
+  const footer = small.stamps.find((item) => item.text === long)!
+  // 10% of the short side (12 pt) instead of 28 pt, and the whole line between the margins.
+  assert.ok(footer.size < 14, `footer shrunk, got ${footer.size}`)
+  assert.ok(footer.x >= 12 - 1 && footer.x + footer.width <= 200 - 12 + 1, `footer inside the page: ${footer.x}..${footer.x + footer.width}`)
+  assert.ok(Math.abs(footer.y - (120 - 12)) < 1)
+  const watermark = small.stamps.find((item) => item.text === "DRAFT COPY")!
+  assert.ok(watermark.size < 80 && watermark.angle === 45)
+  // A4 pages are unchanged: 28 pt margin and the size asked for.
+  const a4Footer = a4.stamps.find((item) => item.text === long)!
+  assert.ok(Math.abs(a4Footer.size - 14) < 0.01 && Math.abs(a4Footer.y - (842 - 28)) < 1)
+  assert.ok(Math.abs(a4.stamps.find((item) => item.text === "DRAFT COPY")!.size - 80) < 0.01)
+})
+
+
+/** What pdf.js reads on page 1 once flattened: each text item and where it starts on the page as shown. */
+async function flattenedText(file: File) {
+  const result = await flattenPdf({ id: "A", file }, () => {}, nodeFonts)
+  const [page] = await shownStamps(result.blob)
+  const document = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()))
+  return { items: page.stamps, height: page.height, document, changed: result.changed }
+}
+
+/** Saves without pdf-lib redrawing any field, the way a viewer that relies on NeedAppearances leaves a file. */
+async function asFilled(build: (document: PDFDocument) => void | Promise<void>) {
+  const document = await PDFDocument.create()
+  document.addPage([400, 600])
+  await build(document)
+  return new File([new Uint8Array(await document.save({ updateFieldAppearances: false }))], "form.pdf", { type: "application/pdf" })
+}
+
+test("flatten draws the value a form holds, not a stale picture, when the form asks viewers to redraw fields", async () => {
+  const file = await asFilled((document) => {
+    const field = document.getForm().createTextField("name")
+    field.setText("Old value")
+    field.addToPage(document.getPage(0), { x: 40, y: 500, width: 220, height: 24 })
+    document.getForm().updateFieldAppearances()
+    // Another app changed the value and set NeedAppearances instead of redrawing the field.
+    field.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("Asha Rao"))
+    document.catalog.lookup(PDFName.of("AcroForm"), PDFDict).set(PDFName.of("NeedAppearances"), PDFBool.True)
+  })
+  const { items, document } = await flattenedText(file)
+  assert.deepEqual(items.map((item) => item.text), ["Asha Rao"])
+  assert.equal(document.catalog.lookup(PDFName.of("AcroForm")), undefined)
+  assert.equal(document.getPage(0).node.lookup(PDFName.of("Annots")), undefined)
+})
+
+test("flatten draws a field value in Cyrillic or with ₹ that has no picture yet", async () => {
+  const file = await asFilled((document) => {
+    const field = document.getForm().createTextField("payee")
+    field.addToPage(document.getPage(0), { x: 40, y: 500, width: 260, height: 24 })
+    field.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("Жизнь ₹ 500"))
+    document.catalog.lookup(PDFName.of("AcroForm"), PDFDict).set(PDFName.of("NeedAppearances"), PDFBool.True)
+  })
+  const { items } = await flattenedText(file)
+  assert.equal(items.map((item) => item.text).join(""), "Жизнь ₹ 500")
+})
+
+test("flatten puts a field where it was shown even when its picture has an offset box, and a ticked box without /AS stays ticked", async () => {
+  const file = await asFilled((document) => {
+    const { context } = document
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" })
+    // The picture is drawn in a box that starts at (100, 100), not at the origin.
+    const picture = context.register(context.flateStream("BT /F1 12 Tf 104 106 Td (Shown here) Tj ET", { Type: "XObject", Subtype: "Form", BBox: [100, 100, 300, 124], Resources: { Font: { F1: font } } }))
+    const widget = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Tx", T: PDFHexString.fromText("place"), V: PDFHexString.fromText("Shown here"), Rect: [40, 400, 240, 424], F: 4, AP: { N: picture } }))
+    const tick = context.register(context.flateStream("BT /F1 12 Tf 2 4 Td (TICKED) Tj ET", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 60, 20], Resources: { Font: { F1: font } } }))
+    const off = context.register(context.flateStream("", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 60, 20] }))
+    const box = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Btn", T: PDFHexString.fromText("agree"), V: PDFName.of("Yes"), Rect: [40, 300, 100, 320], F: 4, AP: { N: { Yes: tick, Off: off } } }))
+    document.getPage(0).node.set(PDFName.of("Annots"), context.obj([widget, box]))
+    document.catalog.set(PDFName.of("AcroForm"), context.obj({ Fields: [widget, box] }))
+  })
+  const { items, height, changed } = await flattenedText(file)
+  assert.equal(changed, 2)
+  const shown = items.find((item) => item.text === "Shown here")!
+  // The picture's box is mapped onto the field's rectangle: 4 pt in and 6 pt up from (40, 400).
+  assert.ok(Math.abs(shown.x - 44) < 0.5 && Math.abs(shown.y - (height - 406)) < 0.5, `field text at ${shown.x},${shown.y}`)
+  assert.ok(items.some((item) => item.text === "TICKED"), "the ticked state is drawn")
+})
+
+test("annotations written inline in the page's list are kept or flattened like referenced ones", async () => {
+  const file = await pdf(1, (document) => {
+    const { context } = document
+    const note = context.register(context.obj({ Type: "Annot", Subtype: "Text", Rect: [10, 10, 30, 30], Contents: PDFHexString.fromText("hi") }))
+    // Some files write annotations straight into /Annots instead of as separate objects.
+    const link = context.obj({ Type: "Annot", Subtype: "Link", Rect: [40, 40, 90, 60], A: { S: "URI", URI: PDFHexString.fromText("https://example.com") } })
+    document.getPage(0).node.set(PDFName.of("Annots"), context.obj([note, link]))
+  })
+  const cleaned = (await run(file, { operation: "pdf.remove-annotations", keepLinks: true })).document.getPage(0).node.lookup(PDFName.of("Annots"), PDFArray)
+  assert.equal(cleaned.size(), 1)
+  assert.equal(cleaned.lookup(0, PDFDict).lookup(PDFName.of("Subtype")), PDFName.of("Link"))
 })

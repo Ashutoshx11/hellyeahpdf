@@ -101,6 +101,59 @@ test("removed metadata is really gone from the file, not just unlinked", async (
   }
 })
 
+const xmpPacket = (body: string) => `<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">${body}</rdf:RDF></x:xmpmeta><?xpacket end="w"?>`
+
+test("fields only kept in XMP metadata are read, in element and attribute form and under any prefix", async () => {
+  const document = await PDFDocument.create({ updateMetadata: false })
+  document.addPage()
+  {
+    const xmp = xmpPacket(`<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:p="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" p:Producer="Scanner &amp; Co" xmp:CreatorTool="ScanApp 4">
+      <dc:title><rdf:Alt><rdf:li xml:lang="ru">Отчёт</rdf:li><rdf:li xml:lang="x-default">Отчёт 2026</rdf:li></rdf:Alt></dc:title>
+      <dc:creator><rdf:Seq><rdf:li>राम</rdf:li><rdf:li>Asha</rdf:li></rdf:Seq></dc:creator>
+      <dc:description><rdf:Alt><rdf:li xml:lang="x-default">Q3 &lt;draft&gt;</rdf:li></rdf:Alt></dc:description>
+      <p:Keywords>tax, 2026</p:Keywords></rdf:Description>`)
+    document.catalog.set(PDFName.of("Metadata"), document.context.register(document.context.flateStream(new TextEncoder().encode(xmp), { Type: "Metadata", Subtype: "XML" })))
+    // The information dictionary has only a title, which wins over the XMP one.
+    document.setTitle("Info title")
+  }
+  const file = new File([new Uint8Array(await document.save())], "scan.pdf", { type: "application/pdf" })
+  const read = await job(file, { operation: "pdf.read-metadata" })
+  assert.ok("metadata" in read)
+  assert.deepEqual(read.metadata, { title: "Info title", author: "राम; Asha", subject: "Q3 <draft>", keywords: "tax, 2026", creator: "ScanApp 4", producer: "Scanner & Co" })
+})
+
+test("saved details are written to the XMP metadata too, in any language, and read the same in pdf.js", async () => {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const file = await sample((document) => {
+    // A PDF/A file: its conformance claim must survive the rewrite.
+    const xmp = xmpPacket(`<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:dc="http://purl.org/dc/elements/1.1/"><pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Old</rdf:li></rdf:Alt></dc:title></rdf:Description>`)
+    document.catalog.set(PDFName.of("Metadata"), document.context.register(document.context.stream(xmp, { Type: "Metadata", Subtype: "XML" })))
+  })
+  const metadata = { title: "अनुबंध <2026> & \"final\"", author: "Ада Лавлейс", subject: "Lease", keywords: "lease, signed", creator: "Writer", producer: "HellYeah" }
+  const written = await job(file, { operation: "pdf.set-metadata", clear: false, metadata })
+  assert.ok("artifact" in written)
+  const bytes = new Uint8Array(await written.artifact.blob.arrayBuffer())
+
+  // Read back through this tool: what was typed, field for field.
+  const again = await job(new File([bytes], "contract.pdf"), { operation: "pdf.read-metadata" })
+  assert.ok("metadata" in again)
+  assert.deepEqual(again.metadata, metadata)
+
+  // pdf.js reads the XMP packet itself.
+  const loading = getDocument({ data: bytes.slice() })
+  const { info, metadata: xmp } = await (await loading.promise).getMetadata()
+  assert.equal((info as Record<string, unknown>).Title, metadata.title)
+  assert.ok(xmp, "an XMP packet is present")
+  assert.equal(xmp.get("dc:title"), metadata.title)
+  assert.deepEqual(xmp.get("dc:creator"), ["Ада Лавлейс"])
+  assert.equal(xmp.get("dc:description"), "Lease")
+  assert.equal(xmp.get("pdf:keywords"), "lease, signed")
+  assert.equal(xmp.get("xmp:creatortool"), "Writer")
+  assert.equal(xmp.get("pdfaid:part"), "2")
+  assert.equal(xmp.get("pdfaid:conformance"), "B")
+  await loading.destroy()
+})
+
 test("Markdown: headings are larger, list markers become bullets, markup isn't printed", async () => {
   const { markdownRows, stripInline } = await import("../../lib/document-runtime/engines/pdf-lib-text.ts")
   const rows = markdownRows("# Title\n\nSome **bold** and `code` with a [link](https://x.y).\n- first\n  - nested\n1. one\n> quoted\n---\n```\n# not a heading\n```", { font: "sans", size: 11 })
