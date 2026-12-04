@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { changesBetween, compareKey, diffSequences, pixelDifference, type Edit } from "../../lib/document-runtime/compare/diff.ts"
-import { runWords, type PageWord } from "../../lib/document-runtime/compare/words.ts"
+import { pageWordsFromRuns, runWords, type PageRun, type PageWord } from "../../lib/document-runtime/compare/words.ts"
 
 const words = (text: string, page = 1): PageWord[] => text.split(" ").map((word) => ({ text: word, page, box: [0, 0, 1, 1], pdf: [0, 0, 1, 1] }))
 const apply = (a: string[], b: string[], edits: Edit[]) => edits.flatMap((edit) => edit.kind === "removed" ? [] : edit.kind === "added" ? b.slice(edit.from, edit.to) : a.slice(edit.from, edit.to))
@@ -94,4 +94,70 @@ test("measured text places words by their real widths", () => {
   const measure = (text: string) => [...text].reduce((sum, letter) => sum + widths[letter], 0)
   const [, narrow] = runWords({ str: "WW ii", transform: [10, 0, 0, 10, 0, 0], width: 27, height: 10 }, 1, (x, y) => [x, y], measure)
   assert.deepEqual([narrow.pdf[0], narrow.pdf[2]], [23, 27])
+})
+
+/** The words pdf.js reads from page 1 of a PDF, as Compare PDFs reads them. */
+async function pdfWords(build: (page: import("pdf-lib").PDFPage, fonts: { regular: import("pdf-lib").PDFFont; bold: import("pdf-lib").PDFFont }) => void) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib")
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const { createRequire } = await import("node:module")
+  const { dirname } = await import("node:path")
+  const document = await PDFDocument.create()
+  const fonts = { regular: await document.embedFont(StandardFonts.Helvetica), bold: await document.embedFont(StandardFonts.HelveticaBold) }
+  build(document.addPage([500, 300]), fonts)
+  const standardFontDataUrl = `${dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"))}/standard_fonts/`
+  const loading = getDocument({ data: await document.save(), standardFontDataUrl })
+  const page = await (await loading.promise).getPage(1)
+  const viewport = page.getViewport({ scale: 1 })
+  const runs = (await page.getTextContent()).items.flatMap((item) => "str" in item ? [item as PageRun] : [])
+  const words = pageWordsFromRuns(runs, 1, (x, y) => viewport.convertToViewportPoint(x, y) as [number, number])
+  await loading.destroy()
+  return words
+}
+
+/** Draws pieces of text one after another on a line, each in its own font. */
+function line(page: import("pdf-lib").PDFPage, pieces: Array<[string, import("pdf-lib").PDFFont]>, y = 200) {
+  let x = 20
+  for (const [text, font] of pieces) {
+    page.drawText(text, { x, y, size: 14, font })
+    x += font.widthOfTextAtSize(text, 14)
+  }
+}
+
+test("a word set partly in bold is one word, so formatting alone isn't reported as a change", async () => {
+  const plain = await pdfWords((page, { regular }) => line(page, [["The quick brown fox jumps.", regular]]))
+  const styled = await pdfWords((page, { regular, bold }) => line(page, [["The qu", regular], ["ick", bold], [" brown ", regular], ["fox", bold], [" leaps.", regular]]))
+  assert.deepEqual(styled.map((word) => word.text), ["The", "quick", "brown", "fox", "leaps."])
+  // The joined word's box covers both parts.
+  const quick = styled[1]
+  assert.ok(quick.box[2] - quick.box[0] > 30, `"quick" spans both runs: ${quick.box}`)
+  const changes = changesBetween(plain, styled)!
+  assert.deepEqual(changes.map((change) => [change.removed.map((word) => word.text), change.added.map((word) => word.text)]), [[["jumps."], ["leaps."]]])
+})
+
+test("runs apart on a line, or on separate lines, stay separate words", async () => {
+  const columns = await pdfWords((page, { regular, bold }) => {
+    page.drawText("Name", { x: 20, y: 200, size: 14, font: bold })
+    page.drawText("Total", { x: 300, y: 200, size: 14, font: regular })
+    page.drawText("next", { x: 20, y: 180, size: 14, font: bold })
+    page.drawText("line", { x: 20 + bold.widthOfTextAtSize("next", 14), y: 160, size: 14, font: regular })
+  })
+  assert.deepEqual(columns.map((word) => word.text), ["Name", "Total", "next", "line"])
+})
+
+test("on a page whose words changed, masking the words leaves only pictures and drawings to compare", async () => {
+  const { maskWords } = await import("../../lib/document-runtime/compare/diff.ts")
+  // 100 × 100 px renderings of a 200 × 200 pt page: a word at (20–80, 20–40) pt, a picture at (120–180, 120–180) pt.
+  const blank = () => ({ pixels: new Uint8ClampedArray(100 * 100 * 4).fill(255), width: 100, height: 100 })
+  const paint = (rendering: ReturnType<typeof blank>, [x0, y0, x1, y1]: number[], value: number) => {
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) rendering.pixels.fill(value, (y * 100 + x) * 4, (y * 100 + x) * 4 + 3)
+  }
+  const word = (text: string): PageWord => ({ text, page: 1, box: [20, 20, 80, 40], pdf: [0, 0, 0, 0] })
+  const [before, after] = [blank(), blank()]
+  paint(before, [10, 10, 40, 20], 0)
+  paint(after, [10, 10, 35, 20], 0)
+  maskWords([before, after], [word("30"), word("45")], 200)
+  assert.equal(pixelDifference(before.pixels, after.pixels), 0, "a changed word alone doesn't count")
+  paint(after, [60, 60, 90, 90], 40)
+  assert.ok(pixelDifference(before.pixels, after.pixels) > 0.05, "a changed picture does")
 })
