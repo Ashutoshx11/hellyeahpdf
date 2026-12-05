@@ -3,12 +3,12 @@ import { test } from "node:test"
 
 import { canvasSize, cellRects, cellRadius, COLLAGE_LAYOUTS, fillCells, getLayout, styleInPixels, swapCells } from "../../../features/image-tools/model/collage.ts"
 import {
-  adjustFilter, adjustPixels, adjustTable, clampCustom, customPreset, formatSize, headGuide, lengthToPixels, mmToPixels, mmToPoints,
-  PASSPORT_PRESETS, presetMillimetres, presetPixels, readJpegDpi, setJpegDpi, SHEETS, tileSheet,
+  adjustFilter, adjustPixels, adjustTable, clampCustom, customPreset, enlargement, formatSize, headGuide, lengthToPixels, mmToPixels, mmToPoints,
+  PASSPORT_MAX_ENLARGE, PASSPORT_PRESETS, presetMillimetres, presetPixels, readJpegDpi, setJpegDpi, SHEETS, tileSheet,
 } from "../../../features/image-tools/model/passport.ts"
 import { clampPlacement, CENTERED, COVER_LIMITS, panPlacement, placedRect, zoomPlacement } from "../../../features/image-tools/model/placement.ts"
 import {
-  backgroundIndex, buildPalette, BW_PALETTE, colorCount, finishSvg, preparePixels, TRACE_DEFAULTS, TRACE_MAX_PIXELS, traceSize, tracerOptions,
+  backgroundIndex, buildPalette, BW_PALETTE, colorCount, finishSvg, preparePixels, tooSmallMessage, TRACE_DEFAULTS, TRACE_MAX_PIXELS, traceSize, tracerOptions,
 } from "../../../features/image-tools/model/trace.ts"
 
 const preset = (id: string) => PASSPORT_PRESETS.find((item) => item.id === id)!
@@ -27,6 +27,16 @@ test("passport presets print at their exact size at 300 dpi", () => {
   assert.deepEqual(presetMillimetres(preset("us")), { width: 50.8, height: 50.8 })
   assert.equal(formatSize(preset("canada")), "50 × 70 mm")
   assert.equal(formatSize(preset("us")), "2 × 2 in")
+})
+
+test("a small photo enlarged to fill a passport frame is noticed", () => {
+  const frame = presetPixels(preset("india"))
+  // 120 × 160 fills 413 × 531 only by being enlarged about 3.4×.
+  assert.ok(Math.abs(enlargement({ width: 120, height: 160 }, frame, CENTERED) - 3.44) < 0.01)
+  assert.ok(enlargement({ width: 120, height: 160 }, frame, CENTERED) > PASSPORT_MAX_ENLARGE)
+  // A phone photo isn't enlarged at zoom 1, and zooming in on its face enlarges it by the zoom.
+  assert.ok(enlargement({ width: 3000, height: 4000 }, frame, CENTERED) < 1)
+  assert.ok(Math.abs(enlargement({ width: 3000, height: 4000 }, frame, { zoom: 6 }) - 6 * 413 / 3000) < 1e-9)
 })
 
 test("custom passport sizes stay within sensible bounds in either unit", () => {
@@ -212,6 +222,13 @@ test("big images are traced at a capped size and huge ones are refused", () => {
   assert.equal(traceSize({ width: 20_000, height: 100 }), null)
   assert.equal(traceSize({ width: 12_000, height: 12_000 }), null)
   assert.equal(traceSize({ width: 0, height: 10 }), null)
+})
+
+test("images too small to trace are turned down with their size", () => {
+  assert.equal(tooSmallMessage({ width: 8, height: 8 }), null)
+  assert.equal(tooSmallMessage({ width: 800, height: 600 }), null)
+  assert.equal(tooSmallMessage({ width: 1, height: 1 }), "1 × 1 px is too small to trace. Use an image at least 8 px on each side.")
+  assert.match(tooSmallMessage({ width: 400, height: 7 })!, /^400 × 7 px is too small/)
 })
 
 test("palettes: greys, black and white, and median cut finds small distinct colours", () => {
