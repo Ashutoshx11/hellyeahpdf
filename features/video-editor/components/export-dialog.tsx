@@ -80,7 +80,7 @@ export function ExportDialog({ doc, media, onClose }: { doc: VideoProject; media
         <div className="space-y-2" aria-live="polite">
           <p className="flex justify-between text-[12px] text-muted-foreground">{busy}<span className="tabular-nums" data-testid="export-progress">{Math.round(progress * 100)}%</span></p>
           <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-            <div className="h-full rounded-full bg-foreground transition-[width] duration-200" style={{ width: `${Math.round(progress * 100)}%` }} />
+            <div className="progress-dither h-full bg-foreground transition-[width] duration-200" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
           <ActionButton tone="secondary" className="w-full" onClick={() => abort.current?.abort()}><Square className="size-3.5" aria-hidden="true" /> Cancel export</ActionButton>
         </div>

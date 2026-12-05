@@ -4,6 +4,8 @@ import * as React from "react"
 import { Code2, Plus, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useDevelopOnNew } from "@/components/ui/develop"
+import { HalftoneField } from "@/components/ui/halftone"
 
 import { arrowControl, isEmptyDesign, moveLayer, removeLayer, updateLayer, type ArrowLayer, type DesignDocument, type Layer, type Point, type Rect, type TextLayer } from "../model/document"
 import { HANDLES, heroBounds, hitsLayer, resizeBox, snapToCanvas, type Handle } from "../model/layout"
@@ -49,6 +51,9 @@ export const Stage = React.forwardRef<StageHandle, {
   const [dropping, setDropping] = React.useState(false)
   const { resources, selection, select, commit, preview, cancelPreview } = editor
 
+  const artboard = React.useRef<HTMLDivElement>(null)
+  // A screenshot that has just been added develops in.
+  useDevelopOnNew(artboard, doc.shots.map((shot) => shot.id))
   React.useImperativeHandle(ref, () => ({ editText: (id) => { select(id); setEditing(id) } }), [select])
 
   React.useLayoutEffect(() => {
@@ -208,7 +213,7 @@ export const Stage = React.forwardRef<StageHandle, {
         onFiles(files)
       }}
     >
-      <div className={cn("relative shrink-0 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_32px_-8px_rgb(0_0_0/0.25)]", doc.background.kind === "transparent" && styles.checker)} style={{ width: cssWidth, height: cssHeight }}>
+      <div ref={artboard} className={cn("relative shrink-0 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_32px_-8px_rgb(0_0_0/0.25)]", doc.background.kind === "transparent" && styles.checker)} style={{ width: cssWidth, height: cssHeight }}>
         <canvas ref={canvas} className="absolute inset-0 size-full" style={{ width: cssWidth, height: cssHeight }} data-testid="design-canvas" aria-label={`Preview of ${doc.name}, ${doc.width} × ${doc.height}`} role="img" />
         <div
           className="absolute inset-0 touch-none select-none"
@@ -269,7 +274,10 @@ export const Stage = React.forwardRef<StageHandle, {
         </div>
       )}
       {dropping && (
-        <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--de-accent)] bg-background/40 text-[13px] font-medium text-foreground backdrop-blur-[1px]">Drop to add</div>
+        <div className="pointer-events-none absolute inset-3 isolate flex items-center justify-center overflow-hidden rounded-2xl border border-dashed border-foreground/50 bg-background/55 text-[13px] font-medium text-foreground backdrop-blur-[2px]">
+          <HalftoneField dragging />
+          <span className="relative rounded-full bg-foreground px-3 py-1.5 text-[12px] font-medium text-background shadow-sm">Drop to add</span>
+        </div>
       )}
       <span className="sr-only" aria-live="polite">{selected ? `${selected.name} selected` : selection === "hero" ? `${doc.hero === "code" ? "Code card" : "Screenshot"} selected` : ""}</span>
       <span className="hidden" data-testid="stage-fit" data-fit={fit} />

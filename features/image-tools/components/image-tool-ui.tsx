@@ -6,6 +6,7 @@ import { Check, CircleAlert, Download, ImageIcon, LoaderCircle, ShieldCheck, Squ
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { HalftoneField } from "@/components/ui/halftone"
 
 import type { ImageBatch, ImageItem } from "../hooks/use-image-batch"
 import { formatBytes, IMAGE_ACCEPT } from "../model/formats"
@@ -46,11 +47,12 @@ export function useBlobImage(blob: Blob | undefined) {
 function Thumb({ file }: { file: Blob }) {
   const ref = useBlobImage(file)
   const [broken, setBroken] = React.useState(false)
+  const [loaded, setLoaded] = React.useState(false)
   return (
     <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-[length:10px_10px] text-muted-foreground">
       {broken && <ImageIcon className="size-[18px]" aria-hidden="true" />}
       {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, not something next/image can optimise */}
-      <img ref={ref} alt="" decoding="async" onError={() => setBroken(true)} className={cn("size-full object-cover", broken && "hidden")} />
+      <img ref={ref} alt="" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)} className={cn("size-full object-cover", broken && "hidden", loaded ? "develop-in" : "opacity-0")} />
     </span>
   )
 }
@@ -59,7 +61,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <div className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      <div className="progress-dither h-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -81,11 +83,13 @@ export function DropZone({ title, hint, action, onChoose, onFiles, className }: 
       onClick={onChoose}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
       onDragOver={(event) => event.preventDefault()}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
-      className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]", className)}
+      className={cn("group relative isolate flex overflow-hidden [&>:not(canvas)]:relative min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-foreground/50 bg-foreground/[0.02]" : "border-border bg-background/20 hover:border-foreground/30 hover:bg-foreground/[0.015]", className)}
+      data-dragging={dragging || undefined}
     >
-      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><ImageIcon className="size-6" aria-hidden="true" /></span>
+      <HalftoneField dragging={dragging} />
+      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform] duration-300 group-hover:text-foreground"><ImageIcon className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">{title}</span>
       <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">{hint}</span>
       <ActionLabel className="mt-5">{action}</ActionLabel>

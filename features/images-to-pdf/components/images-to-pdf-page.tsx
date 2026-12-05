@@ -152,7 +152,7 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
                 <li key={image.id} className="flex h-fit flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                   <span className="relative block aspect-[3/4] overflow-hidden bg-muted/40">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.previewUrl} alt={`Page ${index + 1}: ${image.file.name}`} className="absolute inset-0 h-full w-full object-contain p-2" />
+                    <img src={image.previewUrl} alt={`Page ${index + 1}: ${image.file.name}`} className="develop-in absolute inset-0 h-full w-full object-contain p-2" />
                     <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[11px] font-medium text-foreground tabular-nums">{index + 1}</span>
                   </span>
                   <span className="flex items-center gap-0.5 border-t border-border px-2 py-1">
