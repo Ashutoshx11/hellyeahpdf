@@ -7,6 +7,7 @@ import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu
 import { BarDivider, CanvasArea, CanvasPill, EditorFrame, EditorTopBar, barButton } from "@/components/studio-editor/kit"
 import { DESIGN_INTENT_EVENT, readDesignIntent } from "@/lib/design/catalog"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { overlayOpen } from "@/lib/editing/overlay"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
@@ -238,7 +239,8 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (exporting || shortcuts || cutout || !doc) return
-      if (isTyping(event.target)) return
+      // Not behind Templates, Canvas size or any other dialog, popover or menu.
+      if (isTyping(event.target) || overlayOpen(event.target)) return
       const mod = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
       if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) editor.redo(); else editor.undo(); return }

@@ -412,3 +412,29 @@ test("the editor fits a 390 px phone with nothing clipped and no sideways scroll
   await page.getByTestId("more-menu").click()
   await expect(page.getByRole("menuitem", { name: "New design" })).toBeVisible()
 })
+
+test("shortcuts don't act behind Templates or Canvas size", async ({ page }) => {
+  await openEditor(page)
+  const layersTab = page.getByRole("tab", { name: /Layers/ })
+  await page.getByRole("button", { name: "Highlight", exact: true }).click()
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  // With the highlight selected, Delete and the add-a-layer keys do nothing while a dialog or popover is open.
+  await page.getByTestId("open-templates").click()
+  await expect(page.getByTestId("templates-dialog")).toBeVisible()
+  for (const key of ["Delete", "r", "a", "h", "b", "t"]) await page.keyboard.press(key)
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("templates-dialog")).toHaveCount(0)
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  await page.getByTestId("canvas-size-button").click()
+  await expect(page.getByRole("dialog", { name: "Canvas size" })).toBeVisible()
+  for (const key of ["Delete", "r", "a"]) await page.keyboard.press(key)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog", { name: "Canvas size" })).toHaveCount(0)
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  // Closed again, the shortcuts work.
+  await page.keyboard.press("r")
+  await expect(layersTab).toHaveText("Layers · 2")
+})
