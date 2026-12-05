@@ -247,6 +247,19 @@ test("crop: a preset crops every image from the centre; a box placed by hand cro
   expect(await decode(page, out.bytes)).toMatchObject({ width, height })
 })
 
+test("resize and crop say that a GIF is saved as a still image", async ({ page }) => {
+  // A 1 × 1 GIF is enough: browsers can't write GIFs, so any GIF loses its animation.
+  const gif = new Uint8Array(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"))
+  for (const path of ["/tools/resize-image", "/tools/crop-image"]) {
+    await open(page, path)
+    const photo = await canvasImage(page, { width: 320, height: 240, type: "image/jpeg" })
+    await add(page, [file("photo.jpg", photo, "image/jpeg")])
+    await expect(page.getByTestId("gif-note")).toHaveCount(0)
+    await page.locator('input[aria-label="Choose images"]').setInputFiles([file("dance.gif", gif, "image/gif")])
+    await expect(page.getByTestId("gif-note")).toHaveText("GIFs are saved as a still PNG of their first frame; animation isn’t kept.")
+  }
+})
+
 test("remove metadata: GPS and camera details are listed, then removed without touching the picture", async ({ page }) => {
   await open(page, "/tools/remove-image-metadata")
   const jpeg = await canvasImage(page, { width: 400, height: 300, type: "image/jpeg" })
