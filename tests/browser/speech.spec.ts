@@ -116,9 +116,21 @@ test("nothing is downloaded until the model download is accepted", async ({ page
   await expect(dialog).toContainText("never uploaded")
   expect([...traffic.hf, ...traffic.probes]).toEqual([])
 
+  // Focus starts on the download button and Tab stays inside the dialog.
+  await expect(dialog.getByRole("button", { name: /^Download/ })).toBeFocused()
+  for (let press = 0; press < 4; press++) {
+    await page.keyboard.press(press % 2 ? "Shift+Tab" : "Tab")
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  }
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Tab")
+  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+
   await dialog.getByRole("button", { name: "Not now" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator("main").getByRole("status")).toContainText("Nothing was downloaded")
+  // Focus goes back to the button that asked.
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toBeFocused()
   // The bigger model asks for its own size.
   await page.getByRole("button", { name: "Base", exact: true }).click()
   await expect(page.getByTestId("model-status")).toContainText("79.7 MB")
@@ -126,6 +138,7 @@ test("nothing is downloaded until the model download is accepted", async ({ page
   await expect(consent(page).getByTestId("consent-size")).toHaveText("79.7 MB")
   await page.keyboard.press("Escape")
   await expect(consent(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toBeFocused()
   expect([...traffic.hf, ...traffic.probes]).toEqual([])
   expect(traffic.requests.filter((request) => /\/ort\//.test(request.url()))).toEqual([])
 })
