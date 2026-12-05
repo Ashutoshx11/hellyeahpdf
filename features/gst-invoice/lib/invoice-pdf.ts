@@ -34,7 +34,8 @@ export async function buildInvoicePdf(data: GstInvoiceData) {
   const line = (offset = 0) => page.drawLine({ start: { x: margin, y: y + offset }, end: { x: pageSize[0] - margin, y: y + offset }, thickness: 0.6, color: rule })
   const address = (party: GstSeller | GstBuyer) => [party.address1, party.address2, party.city, stateName(party.stateCode), party.pin].filter(Boolean).join(", ")
 
-  draw(data.seller.tradeName || data.seller.legalName || "TAX INVOICE", margin, 20, true)
+  // The invoice type is printed on the right; it is never a stand-in for a missing business name.
+  draw(data.seller.tradeName || data.seller.legalName, margin, 20, true)
   draw(data.invoice.invoiceType.toUpperCase(), 430, 11, true)
   y -= 22
   for (const text of wrapText(address(data.seller), 78).slice(0, 2)) { draw(text, margin, 8, false, muted); y -= 11 }

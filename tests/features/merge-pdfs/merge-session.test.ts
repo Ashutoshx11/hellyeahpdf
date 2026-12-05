@@ -107,3 +107,13 @@ test("an unlocked source keeps its place and identity, and stale output is clear
   assert.equal(mergeSessionReducer(running, { type: "unlocked", id: "C", file: opened, pageCount: 4 }), running, "ignored while a job runs")
   assert.equal(mergeSessionReducer(state, { type: "unlocked", id: "missing", file: opened, pageCount: 1 }), state)
 })
+
+test("files left out of a selection are reported until the list changes or a merge starts", () => {
+  const added = mergeSessionReducer(createMergeState(), { type: "add", sources: [{ id: "A", file: new File(["A"], "a.pdf"), pageCount: null }], rejected: "“empty.pdf” is empty." })
+  assert.deepEqual(added.sources.map((source) => source.id), ["A"])
+  assert.equal(added.rejected, "“empty.pdf” is empty.")
+  // Reading the files that were added keeps the message.
+  assert.equal(mergeSessionReducer(added, { type: "start", request: request(added, "pdf.inspect") }).rejected, "“empty.pdf” is empty.")
+  assert.equal(mergeSessionReducer(added, { type: "start", request: request(added) }).rejected, null)
+  assert.equal(mergeSessionReducer(added, { type: "remove", id: "A" }).rejected, null)
+})

@@ -19,6 +19,7 @@ import { TranslationSection } from "./caption-translation"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
 import { PlayerContext } from "./player-context"
 import { Choice, ProgressBar, Section, softButton, SwitchRow } from "./ui"
+import { plural } from "@/lib/text/count"
 
 /**
  * Captions with Whisper, on this device (the speech tools' engine, model cache and download consent). The
@@ -100,7 +101,7 @@ export function CaptionsPanel({ editor, doc, onNotice }: { editor: ScreenEditor;
       </Section>
 
       {transcript && (
-        <Section id="transcript-words" title={`${transcript.words.length} words`} action={
+        <Section id="transcript-words" title={plural(transcript.words.length, "word")} action={
           <button type="button" className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:size-7" aria-label="Remove transcript" title="Remove transcript" onClick={() => editor.commit((value) => ({ ...value, transcript: null }))}><Trash2 className="size-3.5" aria-hidden="true" /></button>
         }>
           <Words doc={doc} anchor={anchor} focus={focus} onSelect={(index, extend) => { if (extend && anchor !== null) setFocus(index); else { setAnchor(index); setFocus(index) } }} onCut={cutSelection} />

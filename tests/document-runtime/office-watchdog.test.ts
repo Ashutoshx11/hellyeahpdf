@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { conversionTimeoutMs, withWatchdog } from "../../lib/document-runtime/convert/office-to-pdf.ts"
+import { conversionTimeoutMs, engineDocumentName, withWatchdog } from "../../lib/document-runtime/convert/office-to-pdf.ts"
 
 test("a stuck conversion is restarted once and then succeeds", async () => {
   let attempts = 0
@@ -42,4 +42,12 @@ test("a crash restarts straight away instead of waiting for the deadline", async
   )
   assert.deepEqual([result, attempts, restarts], ["pdf", 2, 1])
   assert.ok(Date.now() - started < 1_000)
+})
+
+test("the engine saves each input under the user's file name, made safe as one path segment", () => {
+  assert.equal(engineDocumentName("sales.csv"), "sales")
+  assert.equal(engineDocumentName("Q3 report.final.xlsx"), "Q3 report.final")
+  assert.equal(engineDocumentName("../a/b\\c.csv"), ".._a_b_c")
+  assert.equal(engineDocumentName(".csv"), "document")
+  assert.equal(engineDocumentName("..csv"), "document")
 })

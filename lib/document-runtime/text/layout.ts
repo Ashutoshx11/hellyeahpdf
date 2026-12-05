@@ -230,6 +230,14 @@ export function blocksOf(page: PageText, bodySize?: number): Block[] {
   })
 }
 
+/**
+ * Whether any page has selectable text. A scanned PDF has none; a real document with only a word or two
+ * (a signature page, a short label) still counts, so it's converted rather than sent to OCR.
+ */
+export function hasSelectableText(pages: PageText[]) {
+  return pages.some((page) => page.items.some((item) => item.text.trim().length > 0))
+}
+
 /** The most common line size across the document, so headings are judged consistently on every page. */
 export function bodyFontSize(pages: PageText[]) {
   return median(pages.flatMap((page) => linesOf(page.items).map((line) => line.fontSize)))

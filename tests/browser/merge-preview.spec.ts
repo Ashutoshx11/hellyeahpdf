@@ -143,6 +143,27 @@ test("preview switches to the downloaded artifact and never retains a stale merg
   await renderedPage(page)
 })
 
+test("an empty file is named and left out while the other PDFs are added and merged", async ({ page }) => {
+  await page.getByLabel("Choose PDFs to merge").setInputFiles([
+    { name: "normal.pdf", mimeType: "application/pdf", buffer: await fixture(2, 400) },
+    { name: "empty.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) },
+    { name: "normal2.pdf", mimeType: "application/pdf", buffer: await fixture(1, 300) },
+  ])
+  await expect(page.getByRole("alert").filter({ hasText: "“empty.pdf” is empty." })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Remove file 1: normal.pdf", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Remove file 2: normal2.pdf", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Remove file \d+: empty\.pdf$/ })).toHaveCount(0)
+  // Reading the good files doesn't hide why the empty one is missing.
+  await expect(page.getByText("2 files · 3 pages")).toBeVisible()
+  await expect(page.getByRole("alert").filter({ hasText: "“empty.pdf” is empty." })).toBeVisible()
+
+  const downloaded = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Merge & download", exact: true }).click()
+  const pdf = await PDFDocument.load(await readFile((await (await downloaded).path())!))
+  expect(pdf.getPages().map((item) => item.getWidth())).toEqual([400, 400, 300])
+  await expect(page.getByRole("alert").filter({ hasText: "empty.pdf" })).toHaveCount(0)
+})
+
 test("a blocked preview worker has a retry path and never blocks merging", async ({ page, context }) => {
   const previewAlert = page.getByRole("region", { name: "PDF preview", exact: true }).getByRole("alert")
   const worker = "**/pdfjs/*/pdf.worker.min.mjs"

@@ -86,6 +86,23 @@ test("the editor opens a PDF with PDFium from this site only, and downloads it",
   expect(external).toEqual([])
 })
 
+test("one extremely wide page doesn't push the normal pages off screen", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const document = await PDFDocument.create()
+  const font = await document.embedFont(StandardFonts.Helvetica)
+  document.addPage([595, 842]).drawText("First page", { x: 60, y: 760, size: 18, font })
+  document.addPage([14400, 3000])
+  document.addPage([595, 842])
+  await openEditor(page, baseURL!, { name: "banner.pdf", mimeType: "application/pdf", buffer: Buffer.from(await document.save()) })
+  const viewer = (await page.locator("embedpdf-container").boundingBox())!
+  const firstPage = page.locator("embedpdf-container img").first()
+  // Page 1 opens readable (not held at the 20% minimum zoom) and centred in the viewer, not off to the right.
+  await expect.poll(async () => {
+    const box = await firstPage.boundingBox()
+    return box && box.width > 300 && Math.abs(box.x + box.width / 2 - (viewer.x + viewer.width / 2)) < 40 && box.y >= viewer.y && box.y < viewer.y + viewer.height / 2
+  }, { timeout: 15_000 }).toBe(true)
+})
+
 test("download applies pending redactions and scrubs the words from the rest of the file", async ({ page, baseURL }) => {
   await openEditor(page, baseURL!)
   // Same path as the Redact tool: select the words, then redact the selection.

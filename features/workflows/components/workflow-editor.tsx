@@ -16,7 +16,7 @@ import { usePasswordPrompt } from "@/components/document-preview/password-prompt
 import { BarDivider, barButton, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ActionButton } from "@/components/ui/action-button"
-import { documentError, validateImageSources, validatePdfSources } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, validateImageSources, validatePdfSources } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { BUILDER_INTENT_EVENT, NODE_CATALOG, isNodeKind, type NodeCategoryId, type NodeKind } from "@/lib/workflow/catalog"
@@ -436,8 +436,10 @@ function Editor() {
     const keep = (added: File[]) => setFiles((current) => ({ ...current, [node.id]: [...(current[node.id] ?? []), ...added] }))
     try {
       if (node.kind === "input-images") {
-        validateImageSources([...existing, ...incoming].map((file, index) => ({ id: String(index), file })))
-        return keep(incoming)
+        // A bad image is named and left out; the others are kept.
+        const { accepted, rejected } = acceptSources(existing.map((file, index) => ({ id: `kept-${index}`, file })), incoming.map((file, index) => ({ id: String(index), file })), validateImageSources)
+        if (rejected) setMessage({ tone: "error", text: rejected })
+        return keep(accepted.map((item) => item.file))
       }
       if (node.kind === "input-files") {
         const all = [...existing, ...incoming]
@@ -445,8 +447,8 @@ function Editor() {
         if (all.reduce((sum, file) => sum + file.size, 0) > 500 * 1024 * 1024) throw new Error("Keep the files at or below 500 MB together.")
         return keep(incoming)
       }
-      const sources = incoming.map((file) => ({ id: crypto.randomUUID(), file }))
-      validatePdfSources([...existing.map((file, index) => ({ id: `kept-${index}`, file })), ...sources])
+      // A bad PDF is named and left out; the others are read.
+      const { accepted: sources, rejected } = acceptSources(existing.map((file, index) => ({ id: `kept-${index}`, file })), incoming.map((file) => ({ id: crypto.randomUUID(), file })), validatePdfSources)
       setReading(true)
       // Locked PDFs are unlocked as they're added, asking for a password only when one is needed.
       const client = (await engines()).pdfClient()
@@ -456,7 +458,8 @@ function Editor() {
         outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
         outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
       ].filter(Boolean)
-      if (outcome.failed.length) setMessage({ tone: "error", text: outcome.failed.map((item) => item.error.message).join(" ") })
+      const problems = [rejected, ...outcome.failed.map((item) => item.error.message)].filter(Boolean)
+      if (problems.length) setMessage({ tone: "error", text: problems.join(" ") })
       else if (notes.length) setMessage({ tone: "info", text: notes.join(" ") })
     } catch (caught) {
       setMessage({ tone: "error", text: caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message })

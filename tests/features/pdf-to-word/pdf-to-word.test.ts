@@ -4,7 +4,7 @@ import JSZip from "jszip"
 
 import type { PageTextItem } from "../../../lib/document-runtime/preview/contracts.ts"
 import { writeDocx } from "../../../features/pdf-to-word/model/docx-writer.ts"
-import { blocksOf, bodyFontSize, linesOf } from "../../../lib/document-runtime/text/layout.ts"
+import { blocksOf, bodyFontSize, hasSelectableText, linesOf } from "../../../lib/document-runtime/text/layout.ts"
 
 const run = (text: string, x: number, y: number, fontSize = 11, width = text.length * fontSize * 0.5): PageTextItem => ({ text, x, y, width, fontSize, endsLine: false })
 const page = (items: PageTextItem[]) => ({ width: 595, height: 842, items })
@@ -144,4 +144,10 @@ test("pdf.js space runs that fill a gap don't glue table cells together", () => 
     run("Pens", 50, 584, 10, 22.8), space(72.8, 584, 137.2), run("10", 210, 584, 10, 11.1), space(221.1, 584, 148.9), run("50.00", 370, 584, 10, 25),
   ]))
   assert.deepEqual(blocks.map((block) => block.rows), [[["Item", "Qty", "Price"], ["Pens", "10", "50.00"]]])
+})
+
+test("a PDF with only a word or two of real text isn't treated as scanned", () => {
+  assert.equal(hasSelectableText([page([]), page([run("OK", 72, 700)])]), true)
+  assert.equal(hasSelectableText([page([]), page([run("  ", 72, 700)])]), false)
+  assert.equal(hasSelectableText([]), false)
 })

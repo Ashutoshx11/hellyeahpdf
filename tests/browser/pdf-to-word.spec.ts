@@ -43,3 +43,18 @@ test("a scanned PDF without text is explained instead of producing an empty file
   await page.getByRole("button", { name: "Convert to Word" }).click()
   await expect(page.getByRole("main").getByRole("alert")).toContainText("no selectable text (it looks scanned)")
 })
+
+test("PDF to Text saves a real PDF with only a word on it instead of calling it scanned", async ({ page }) => {
+  const pdf = await PDFDocument.create()
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  pdf.addPage([595, 842])
+  pdf.addPage([595, 842]).drawText("Approved", { x: 60, y: 780, size: 11, font })
+  await page.goto("/tools/pdf-to-text")
+  await page.getByLabel("Choose a PDF to convert").setInputFiles({ name: "stamp.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) })
+  await expect(page.getByText("2 pages", { exact: true })).toBeVisible()
+  const pending = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Save as text" }).click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe("stamp.txt")
+  expect(await readFile((await file.path())!, "utf8")).toContain("Approved")
+})

@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { PDFDocument } from "pdf-lib"
 
 import { buildInvoicePdf, indianDate } from "../../../features/gst-invoice/lib/invoice-pdf.ts"
-import { calculateGstInvoice, createDefaultGstInvoice, createGstLineItem, type GstInvoiceData } from "../../../features/gst-invoice/model/gst-invoice.ts"
+import { calculateGstInvoice, createDefaultGstInvoice, createGstLineItem, missingInvoiceDetails, type GstInvoiceData } from "../../../features/gst-invoice/model/gst-invoice.ts"
 import { pageOperators } from "../../document-runtime/fixtures.ts"
 
 const hex = (text: string) => Buffer.from(text).toString("hex").toUpperCase()
@@ -70,4 +70,20 @@ test("invoice dates print day first, the way Indian invoices show them", async (
   data.invoice.invoiceDate = "2026-04-09"
   const { operators } = await pdfText(await buildInvoicePdf(data))
   assert.ok(operators.includes(hex("Date: 09/04/2026")), "the PDF shows 09/04/2026")
+})
+
+test("a blank invoice lists every missing detail, and the business name is never printed as TAX INVOICE", async () => {
+  const blank = createDefaultGstInvoice()
+  assert.deepEqual(missingInvoiceDetails(blank).map((item) => item.field), ["Business name", "Seller GSTIN", "Business address line 1", "Place of supply", "Item 1 description"])
+  const filled = invoice("Acme One", 1)
+  filled.seller.gstin = "27AAPFU0939F1ZV"
+  filled.seller.address1 = "12 MG Road"
+  filled.invoice.placeOfSupply = "27"
+  assert.deepEqual(missingInvoiceDetails(filled), [])
+  filled.seller.gstin = "27AAPFU"
+  assert.deepEqual(missingInvoiceDetails(filled).map((item) => item.label), ["a valid GSTIN"])
+
+  const { operators } = await pdfText(await buildInvoicePdf(blank))
+  // "TAX INVOICE" appears once, as the invoice type on the right.
+  assert.equal(operators.split(hex("TAX INVOICE")).length - 1, 1)
 })

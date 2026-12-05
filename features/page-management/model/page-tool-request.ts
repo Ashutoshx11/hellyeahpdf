@@ -1,3 +1,4 @@
+import { plural } from "../../../lib/text/count.ts"
 import type { CompressionLevel, DocumentArtifact, PageLabelRule, PagesPerSheet, PaperSize, PdfOperationOptions, PdfSource, SheetSize, StampPosition, TextStamp } from "../../../lib/document-runtime/contracts.ts"
 
 export type PageToolSlug =
@@ -235,10 +236,6 @@ export function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(bytes > 10 * 1024 * 1024 ? 0 : 1)} MB`
 }
 
-function plural(count: number, word: string) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`
-}
-
 /** A short, honest summary of what the downloaded file contains. */
 export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artifact: DocumentArtifact, files: SelectedPdf[]) {
   if ("fileCount" in artifact) {
@@ -268,15 +265,15 @@ export function outputDetail(tool: PageToolSlug, options: PageToolOptions, artif
         : "No smaller version found — your original is unchanged"
     }
     case "split-pdf": return `${plural(pages, "page")} extracted`
-    case "alternate-mix": return `${pages} pages interleaved`
+    case "alternate-mix": return `${plural(pages, "page")} interleaved`
     case "pages-per-sheet": return `${plural(pages, "sheet")} created`
     case "booklet": return `${plural(pages / 2, "sheet")} to print on both sides (${plural(pages, "side")})`
     case "add-blank-pages": return `${plural(pages - (files[0]?.pageCount ?? pages), "blank page")} added · ${plural(pages, "page")} in all`
     case "split-pages-in-half": return `${plural(pages / 2, "page")} cut into ${pages}`
     case "grayscale-pdf": return `${plural(pages, "page")} in greyscale`
     case "invert-colors": return `${plural(pages, "page")} inverted`
-    case "flip-mirror": return `${pages} pages flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
-    case "organize-pages": return `${pages} pages arranged`
+    case "flip-mirror": return `${plural(pages, "page")} flipped ${options.flipDirection === "horizontal" ? "horizontally" : "vertically"}`
+    case "organize-pages": return `${plural(pages, "page")} arranged`
     case "crop-resize": return options.pageSize === "original" ? `${plural(pages, "page")} cropped` : `${plural(pages, "page")} cropped and fitted to ${options.pageSize === "a4" ? "A4" : "US Letter"}`
     case "pdf-to-zip": return `${plural(pages, "PDF")} packaged`
     case "extract-images": return `${plural(pages, "picture")} saved`
