@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { EASINGS, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH } from "@/lib/media/model/motion"
 
 import {
-  addMotionKey, adjacentBefore, applyKenBurns, FPS_CHOICES, MAX_FADE, maxTransition, removeMotionKey, removeZoom, setMotion, SIZE_PRESETS, TRANSITION_KINDS,
+  addMotionKey, adjacentBefore, applyKenBurns, detachAudio, FPS_CHOICES, MAX_FADE, maxTransition, removeMotionKey, removeZoom, setMotion, SIZE_PRESETS, TRANSITION_KINDS,
   updateClip, updateMotionKey, updateProject, updateZoom, zoomLimits,
   type Clip, type ClipChange, type Easing, type KenBurns, type MediaClip, type Track, type VideoProject, type ZoomChange, type ZoomRegion,
 } from "../model/document"
@@ -306,6 +306,11 @@ function ClipSettings({ editor, doc, clip, track, index, player }: { editor: Vid
           {hasSound
             ? <Range name="Volume" value={clip.volume} min={0} max={2} step={0.05} disabled={locked} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => set({ volume: value }, "volume")} />
             : <Hint>This video has no sound.</Hint>}
+          {clip.kind === "video" && hasSound && clip.volume > 0 && (
+            <button type="button" className={cn(softButton, "w-full")} disabled={locked} onClick={() => editor.commit((current) => detachAudio(current, clip.id)?.doc ?? current)} title="Move this video's sound onto an audio track, so it can be trimmed, moved and mixed on its own">
+              Separate audio
+            </button>
+          )}
         </Section>
       )}
 

@@ -240,7 +240,8 @@ function parseClip(raw: unknown, what: string, trackKind: Track["kind"], assets:
   if ((kind === "audio") !== (trackKind === "audio")) throw new ProjectError(`${what} is on the wrong kind of track.`)
   if (typeof raw.assetId !== "string" || !assets[raw.assetId]) throw new ProjectError(`${what} uses media that isn’t in the project.`)
   const asset = assets[raw.assetId]
-  if (asset.kind !== kind) throw new ProjectError(`${what} doesn’t match its media’s kind.`)
+  // An audio clip may play the sound of a video (a video's sound separated onto its own track).
+  if (asset.kind !== kind && !(kind === "audio" && asset.kind === "video" && asset.hasAudio)) throw new ProjectError(`${what} doesn’t match its media’s kind.`)
   const speed = number(raw.speed, MIN_SPEED, MAX_SPEED, `${what}’s speed`)
   const offset = number(raw.offset, 0, 48 * 3600, `${what}’s source start`)
   if (kind === "image") {

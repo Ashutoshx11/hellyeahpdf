@@ -174,11 +174,10 @@ The same check runs on what autosave restores, so a damaged saved project is rep
 - **Shuttling backwards** (J) is silent, and is a series of seeks rather than smooth playback.
 - **Preview size.** The preview is drawn at no more than 960 px on its longer side. The export is always drawn at the export size.
 - **Text** uses the system sans, serif and monospace fonts, so the same project can look slightly different on another computer.
-- **Selection.** One clip is selected at a time. There is no multi-select, grouping or linked audio and video: a video's sound plays with its clip and can be muted with its volume, but not separated onto its own track.
+- **Selection.** One clip is selected at a time. There is no multi-select, grouping or linked audio and video: a video's sound plays with its clip, and **Separate audio** in the inspector moves it onto its own audio track (the video is then silent). There is no linking: after that, moving the video doesn't move its sound.
 - **Thumbnails** aren't saved. They are made again on import, on restore and on opening a project.
 - **Autosave** keeps one project, the one that's open. Use project files to keep several. Large media can fill the browser's storage quota; the save status then says “Couldn’t autosave”.
 
 ## Planned
 
-- Separating a video's sound onto its own audio track.
 - An ffmpeg.wasm export path for browsers without WebCodecs.
