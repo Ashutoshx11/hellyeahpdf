@@ -14,6 +14,7 @@ import { takeHandedOffFile } from "@/lib/workspace/open-file"
 
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
+import { typicalPageZoom } from "../model/opening-view"
 import { createRedactionTracker } from "../model/redaction-tracker"
 import { ActionButton } from "@/components/ui/action-button"
 import { DropZone } from "@/components/workspace/tool-kit"
@@ -29,6 +30,16 @@ type RedactionPlugin = {
   onPendingChange(listener: (event: { documentId: string; pending: Record<number, Array<{ id: string; text?: string }>> }) => void): Unsubscribe
   onRedactionEvent(listener: (event: { type: string; documentId: string; id?: string }) => void): Unsubscribe
 }
+type ScrollPlugin = {
+  getPageGap(): number
+  onLayoutReady(listener: (event: { documentId: string; isInitial: boolean }) => void): Unsubscribe
+  forDocument(documentId: string): {
+    getSpreadPagesWithRotatedSize(): Array<Array<{ rotatedSize: { width: number } }>>
+    scrollToPage(options: { pageNumber: number; alignX?: number; alignY?: number; behavior?: ScrollBehavior }): void
+  }
+}
+type ViewportPlugin = { getViewportGap(): number; forDocument(documentId: string): { getMetrics(): { clientWidth: number } } }
+type ZoomPlugin = { forDocument(documentId: string): { requestZoom(level: number): void } }
 type Registry = { getPlugin(name: string): { provides(): unknown } | null }
 type Viewer = HTMLElement & { registry: Promise<Registry>; setTheme(theme: { preference: "light" | "dark" } & typeof editorTheme): void }
 
@@ -120,6 +131,22 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           unsubscribers.push(redaction.onRedactionEvent((event) => {
             if (event.type === "remove" && event.id) trackerRef.current.record({ kind: "removed", documentId: event.documentId, id: event.id })
             if (event.type === "clear") trackerRef.current.record({ kind: "cleared", documentId: event.documentId })
+          }))
+        }
+
+        // A PDF with one extremely wide page opens at a zoom that suits its other pages, on page 1.
+        const scroll = registry.getPlugin("scroll")?.provides() as ScrollPlugin | undefined
+        const viewport = registry.getPlugin("viewport")?.provides() as ViewportPlugin | undefined
+        const zoom = registry.getPlugin("zoom")?.provides() as ZoomPlugin | undefined
+        if (scroll && viewport && zoom) {
+          unsubscribers.push(scroll.onLayoutReady((event) => {
+            if (!event.isInitial) return
+            const pages = scroll.forDocument(event.documentId)
+            const widths = pages.getSpreadPagesWithRotatedSize().map((spread) => spread.reduce((sum, page, index) => sum + page.rotatedSize.width + (index ? scroll.getPageGap() : 0), 0))
+            const level = typicalPageZoom(widths, viewport.forDocument(event.documentId).getMetrics().clientWidth - 2 * viewport.getViewportGap())
+            if (level === null) return
+            zoom.forDocument(event.documentId).requestZoom(level)
+            requestAnimationFrame(() => pages.scrollToPage({ pageNumber: 1, alignX: 50, alignY: 0, behavior: "instant" }))
           }))
         }
 
