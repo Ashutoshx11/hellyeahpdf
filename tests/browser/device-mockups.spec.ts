@@ -219,3 +219,22 @@ test("a chosen screenshot starts on a wallpaper, and the export matches the prev
   // And it is a wallpaper, not a flat placeholder: plenty of colours along the edges.
   expect(new Set(exported.slice(0, 64 * 3).map((value) => value >> 4)).size).toBeGreaterThan(4)
 })
+
+test("a file that only looks like an image is turned away, not kept as a broken screenshot", async ({ page }) => {
+  await page.goto("/tools/device-mockups")
+  const input = page.locator('input[aria-label="Choose screenshots"]')
+  const fake = { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("This is a text file, renamed.") }
+  await input.setInputFiles([fake, { name: "app.png", mimeType: "image/png", buffer: await appScreenshot(page, 1440, 900, "#6d5dfc") }])
+  // The real screenshot is added; the fake one takes no slot.
+  await expect(page.getByTestId("device-mockups").getByRole("alert")).toHaveText("This browser can’t open “fake.png”, so it wasn’t added. Try a PNG, JPG or WebP.")
+  await expect(page.locator("[data-shot]")).toHaveCount(1)
+  await expect(page.getByRole("button", { name: "Add screenshots" })).toBeEnabled()
+
+  await input.setInputFiles(fake)
+  await expect(page.getByTestId("device-mockups").getByRole("alert")).toContainText("“fake.png”")
+  await expect(page.locator("[data-shot]")).toHaveCount(1)
+  // Nothing broken comes back after a reload either.
+  await page.reload()
+  await expect(page.locator("[data-shot]")).toHaveCount(1)
+  await expect(page.getByTestId("device-mockups").getByRole("alert")).toHaveCount(0)
+})
