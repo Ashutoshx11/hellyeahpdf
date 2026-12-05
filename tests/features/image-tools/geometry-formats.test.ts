@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { formatBytes, keepFormat, outputName, sizeChange, sniffFormat, stemOf, uniqueNames } from "../../../features/image-tools/model/formats.ts"
+import { formatBytes, gifNote, isGif, keepFormat, outputName, sizeChange, sniffFormat, stemOf, uniqueNames } from "../../../features/image-tools/model/formats.ts"
 import { canvasLimitError, centeredCrop, clampRect, moveRect, planResize, resizeRect, toPixels, toRelative } from "../../../features/image-tools/model/geometry.ts"
 import { outputFormatFor, planJob, suffixFor } from "../../../features/image-tools/model/jobs.ts"
 
@@ -84,6 +84,14 @@ test("canvas limits are explained before the browser fails", () => {
   assert.equal(canvasLimitError({ width: 8000, height: 6000 }), null)
   assert.match(canvasLimitError({ width: 40000, height: 100 })!, /larger than a browser/)
   assert.match(canvasLimitError({ width: 20000, height: 20000 })!, /larger than a browser/)
+})
+
+test("a GIF in the list gets a note that it's saved as a still image", () => {
+  assert.equal(isGif({ name: "dance.gif", type: "" }), true)
+  assert.equal(isGif({ name: "dance", type: "image/gif" }), true)
+  assert.equal(isGif({ name: "photo.png", type: "image/png" }), false)
+  assert.equal(gifNote("keep"), "GIFs are saved as a still PNG of their first frame; animation isn’t kept.")
+  assert.match(gifNote("webp"), /still WebP/)
 })
 
 test("formats are read from the bytes, not the name", () => {

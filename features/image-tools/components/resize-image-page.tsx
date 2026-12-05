@@ -7,7 +7,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { useImageBatch, type ImageItem } from "../hooks/use-image-batch"
-import { formatBytes, isLossy } from "../model/formats"
+import { formatBytes, gifNote, isGif, isLossy } from "../model/formats"
 import type { ResizeOptions } from "../model/geometry"
 import type { FormatChoice } from "../model/jobs"
 import { FormatField, Note, NumberField, Segmented, Slider, Toggle } from "./controls"
@@ -102,6 +102,7 @@ export function ResizeImagePage({ route }: { route: WorkspaceRoute }) {
           )}
           <Toggle label="Allow enlarging" description="Off: images already smaller than the new size keep their size." checked={options.allowUpscale} onChange={(allowUpscale) => setOptions({ allowUpscale })} />
           <FormatField label="Save as" value={options.format} keep="Same" encodable={batch.encodable} onChange={(format) => setOptions({ format })} />
+          {batch.items.some((item) => isGif(item.file)) && <Note><span data-testid="gif-note">{gifNote(options.format)}</span></Note>}
           {lossyOutput && <Slider label="Quality" value={options.quality} min={10} max={100} suffix="%" onChange={(quality) => setOptions({ quality })} hint={options.format === "keep" ? "For JPG, WebP and AVIF images." : undefined} />}
           <BatchActions
             batch={batch}
