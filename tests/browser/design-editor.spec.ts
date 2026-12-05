@@ -438,3 +438,30 @@ test("shortcuts don't act behind Templates or Canvas size", async ({ page }) => 
   await page.keyboard.press("r")
   await expect(layersTab).toHaveText("Layers · 2")
 })
+
+test("Escape while typing keeps the text, and a text layer left empty is removed", async ({ page }) => {
+  await openEditor(page)
+  const layers = page.getByTestId("layers")
+  await page.getByRole("button", { name: "Text", exact: true }).click()
+  const editor = page.getByTestId("text-editor")
+  await expect(editor).toBeFocused()
+  await page.keyboard.type("Launch day")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await page.getByRole("tab", { name: /Layers/ }).click()
+  await expect(layers.getByRole("button", { name: "Launch day", exact: true })).toBeVisible()
+  await expect(layers.getByRole("button", { name: "Your headline", exact: true })).toHaveCount(0)
+
+  // Editing it again starts from what was typed; clearing it and pressing Escape removes the layer.
+  await layers.getByRole("button", { name: "Launch day", exact: true }).click()
+  await page.keyboard.press("Enter")
+  await expect(editor).toHaveValue("Launch day")
+  await page.keyboard.press("Control+a")
+  await page.keyboard.press("Backspace")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers")
+  // Undo brings it back.
+  await page.keyboard.press("Control+z")
+  await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers · 1")
+})

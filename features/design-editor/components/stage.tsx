@@ -5,7 +5,7 @@ import { Code2, Plus, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { arrowControl, isEmptyDesign, moveLayer, updateLayer, type ArrowLayer, type DesignDocument, type Layer, type Point, type Rect, type TextLayer } from "../model/document"
+import { arrowControl, isEmptyDesign, moveLayer, removeLayer, updateLayer, type ArrowLayer, type DesignDocument, type Layer, type Point, type Rect, type TextLayer } from "../model/document"
 import { HANDLES, heroBounds, hitsLayer, resizeBox, snapToCanvas, type Handle } from "../model/layout"
 import { canvasFont, fillPadding } from "../model/text"
 import type { DesignEditor } from "../hooks/use-design-editor"
@@ -301,8 +301,14 @@ function TextEditor({ layer, fit, editor, onDone }: { layer: TextLayer; fit: num
     element.select()
   }, [])
   const pad = fillPadding(layer) * fit
-  const finish = (keep: boolean) => {
-    if (keep && editor.doc && editor.doc !== original.current) editor.commit(editor.doc)
+  const done = React.useRef(false)
+  /** Keeps what was typed (Escape too, like clicking away); a text layer left empty is removed. */
+  const finish = () => {
+    if (done.current) return
+    done.current = true
+    const text = area.current?.value ?? layer.text
+    if (!text.trim()) { editor.commit(removeLayer(original.current, layer.id)); editor.select(null) }
+    else if (editor.doc && editor.doc !== original.current) editor.commit(editor.doc)
     else editor.cancelPreview()
     onDone()
   }
@@ -314,11 +320,10 @@ function TextEditor({ layer, fit, editor, onDone }: { layer: TextLayer; fit: num
       defaultValue={layer.text}
       spellCheck={false}
       onChange={(event) => editor.preview(updateLayer(original.current, layer.id, { text: event.target.value }))}
-      onBlur={() => finish(true)}
+      onBlur={finish}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === "Escape") { event.preventDefault(); finish(false) }
-        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); finish(true) }
+        if (event.key === "Escape" || (event.key === "Enter" && (event.metaKey || event.ctrlKey))) { event.preventDefault(); finish() }
       }}
       className="absolute resize-none overflow-hidden border-0 bg-transparent outline-[1.5px] outline-dashed outline-[var(--de-accent)]"
       style={{
