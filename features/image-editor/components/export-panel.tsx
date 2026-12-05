@@ -70,7 +70,11 @@ export function ExportPanel({ doc, blobs, onClose }: { doc: EditorDocument; blob
       <p className="font-mono text-[11px] text-muted-foreground" data-testid="export-size">{size.width} × {size.height} px</p>
       {options.format !== "png" && <Slider label="Quality" value={options.quality} min={10} max={100} suffix="%" onChange={(quality) => setOptions({ ...options, quality })} />}
       {needsFlatten(doc, options.format) && <p className="text-[11px] leading-4 text-muted-foreground">JPG has no transparency, so transparent areas become white.</p>}
-      {!size.fits && <p className="text-[11px] leading-4 text-destructive">That’s larger than browsers can draw. Choose 1×.</p>}
+      {!size.fits && (
+        <p className="text-[11px] leading-4 text-destructive" data-testid="export-too-big">
+          {options.scale === 2 && exportSize(doc, 1).fits ? "That’s larger than browsers can draw. Choose 1×." : "That’s larger than browsers can draw. Make the canvas smaller: click an empty spot, then change its width or height under Document."}
+        </p>
+      )}
       <button type="button" className={cn(barButton("primary"), "w-full")} onClick={() => void run()} disabled={status.busy || !size.fits}>
         {status.busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
         {status.busy ? "Exporting…" : `Download ${FORMATS.find((format) => format.value === options.format)?.label ?? name.split(".").pop()!.toUpperCase()}`}

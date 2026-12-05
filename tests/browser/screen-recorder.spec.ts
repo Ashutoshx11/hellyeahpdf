@@ -462,3 +462,23 @@ test("full screen, and the side panels hide, swap sides and resize", async ({ pa
   const reset = { look: (await look.boundingBox())!, stage: (await stage.boundingBox())! }
   expect(reset.look.x + reset.look.width).toBeLessThanOrEqual(reset.stage.x + 1)
 })
+
+test("shortcuts don't add zooms or text behind the Recordings dialog", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await importFile(page, await screenVideo(page, 2))
+  const items = page.locator('[data-lane="zoom"], [data-lane="annotation"]')
+  await expect(items).toHaveCount(0)
+
+  await page.getByTestId("open-recordings").click()
+  await expect(page.getByTestId("recordings")).toBeVisible()
+  for (const key of ["z", "t", "a"]) await page.keyboard.press(key)
+  await page.getByRole("button", { name: "Close recordings" }).click()
+  await expect(page.getByTestId("recordings")).toHaveCount(0)
+  await expect(items).toHaveCount(0)
+
+  // Closed again, Z adds a zoom.
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("z")
+  await expect(page.locator('[data-lane="zoom"]')).toHaveCount(1)
+})

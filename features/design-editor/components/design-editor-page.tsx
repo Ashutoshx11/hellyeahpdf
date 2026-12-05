@@ -7,11 +7,12 @@ import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu
 import { BarDivider, CanvasArea, CanvasPill, EditorFrame, EditorTopBar, barButton } from "@/components/studio-editor/kit"
 import { DESIGN_INTENT_EVENT, readDesignIntent } from "@/lib/design/catalog"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { overlayOpen } from "@/lib/editing/overlay"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
 import {
-  addLayer, addShot, createDesign, duplicateLayer, makeArrow, makeHighlight, makeImage, makeRedact, makeShape, makeText, MAX_SHOTS, moveLayer, removeLayer, reorderLayer, replaceShot,
+  addLayer, addShot, createDesign, duplicateLayer, isEmptyDesign, makeArrow, makeHighlight, makeImage, makeRedact, makeShape, makeText, MAX_SHOTS, moveLayer, removeLayer, reorderLayer, replaceShot,
   type DesignDocument, type Layer, type Shot,
 } from "../model/document"
 import { clipLength } from "../model/motion"
@@ -176,12 +177,20 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
     setTemplates(false)
   }, [commit, select])
 
+  /** Starts over with a blank design and no undo history, after asking when the open design has something on it. */
+  const newDesign = React.useCallback(() => {
+    if (doc && !isEmptyDesign(doc) && !window.confirm("Start a new design? The open one is replaced (save it as a project file first to keep it).")) return
+    void editor.start(createDesign())
+    setNotice(null)
+    setTime(null)
+  }, [doc, editor])
+
   React.useEffect(() => {
     if (!editor.ready) return
     const follow = () => {
       const intent = readDesignIntent(window.location.hash)
       if (!intent) return
-      if (intent.kind === "new") void editor.start(createDesign())
+      if (intent.kind === "new") newDesign()
       else { const template = templateById(intent.id); if (template) applyTemplateById(template) }
       history.replaceState(null, "", window.location.pathname + window.location.search)
     }
@@ -189,7 +198,7 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
     window.addEventListener("hashchange", follow)
     window.addEventListener(DESIGN_INTENT_EVENT, follow)
     return () => { window.removeEventListener("hashchange", follow); window.removeEventListener(DESIGN_INTENT_EVENT, follow) }
-  }, [editor.ready, editor, applyTemplateById])
+  }, [editor.ready, applyTemplateById, newDesign])
 
   /* --------------------------------------------------------------- layers */
 
@@ -217,7 +226,14 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
 
   /* ------------------------------------------------------------- projects */
 
-  const newDesign = () => { void editor.start(createDesign()); setNotice(null); setTime(null) }
+  /** Templates → Start blank: a blank design as one undo step, so Undo brings the old one back. */
+  const startBlank = () => {
+    commit(createDesign())
+    select(null)
+    setTemplates(false)
+    setTime(null)
+    setNotice({ text: "Started a blank design. Undo brings the old one back." })
+  }
 
   async function saveProject() {
     if (!doc) return
@@ -238,7 +254,8 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (exporting || shortcuts || cutout || !doc) return
-      if (isTyping(event.target)) return
+      // Not behind Templates, Canvas size or any other dialog, popover or menu.
+      if (isTyping(event.target) || overlayOpen(event.target)) return
       const mod = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
       if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) editor.redo(); else editor.undo(); return }
@@ -403,8 +420,8 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
       {templates && (
         <Dialog title="Templates" icon={<Sparkles />} closeLabel="Close templates" width="max-w-4xl" onClose={() => setTemplates(false)} testId="templates-dialog">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[12px] text-muted-foreground">Each template keeps your screenshots and sets the size, background, layout and text. Undo brings your design back.</p>
-            <button type="button" className={softButton} onClick={() => { setTemplates(false); newDesign() }}><FilePlus2 className="size-3.5" aria-hidden="true" /> Start blank</button>
+            <p className="text-[12px] text-muted-foreground">Each template keeps your screenshots and sets the size, background, layout and text. Start blank clears everything. Undo brings your design back either way.</p>
+            <button type="button" className={softButton} onClick={startBlank} data-testid="start-blank"><FilePlus2 className="size-3.5" aria-hidden="true" /> Start blank</button>
           </div>
           <TemplateGrid editor={editor} doc={doc} onTemplate={applyTemplateById} />
         </Dialog>

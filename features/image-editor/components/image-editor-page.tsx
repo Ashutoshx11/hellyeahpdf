@@ -9,13 +9,13 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
 import {
-  MAX_SIDE,
   addAsset,
   addLayer,
   createDocument,
   createImageLayer,
   createShapeLayer,
   createTextLayer,
+  fitScale,
   newId,
   type EditorDocument,
   type ShapeKind,
@@ -83,11 +83,13 @@ export function ImageEditorPage({ route }: { route: WorkspaceRoute }) {
     setBusy(false)
     const image = read[0]
     if (!image) return setNotice({ text: failed[0] ?? "That image couldn’t be opened.", error: true })
-    const fit = Math.min(1, MAX_SIDE / image.width, MAX_SIDE / image.height)
+    // A picture bigger than a browser can draw is scaled down to fit, so the design can still be exported.
+    const fit = fitScale(image.width, image.height)
     let doc = createDocument(image.width * fit, image.height * fit, { name: fileStem(image.name.replace(/\.[a-z0-9]+$/i, "")), background: { kind: "transparent" } })
     doc = addAsset(doc, image.id, { name: image.name, type: image.type, width: image.width, height: image.height })
     const layer = createImageLayer(doc, image.id, doc.assets[image.id], { fill: true })
     editor.start(addLayer(doc, layer), new Map([[image.id, image.blob]]), layer.id)
+    if (fit < 1) setNotice({ text: `“${image.name}” is ${image.width.toLocaleString("en")} × ${image.height.toLocaleString("en")}, more than browsers can draw, so the design is ${doc.width.toLocaleString("en")} × ${doc.height.toLocaleString("en")} with the image scaled to fit.` })
   }
 
   const projectPicker = <input ref={projectInput} type="file" accept={PROJECT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose a project file to open" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void openProject(file) }} />

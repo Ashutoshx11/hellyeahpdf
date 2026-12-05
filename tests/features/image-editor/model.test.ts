@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
+  MAX_PIXELS,
   NO_ADJUSTMENTS,
   addAsset,
   addLayer,
@@ -11,6 +12,8 @@ import {
   createShapeLayer,
   createTextLayer,
   duplicateLayer,
+  fitScale,
+  fitsCanvas,
   moveLayer,
   removeLayer,
   resizeDocument,
@@ -311,6 +314,33 @@ test("export sizes, names and limits", () => {
   assert.equal(needsFlatten(doc, "jpeg"), true)
   assert.equal(needsFlatten(doc, "webp"), false)
   assert.equal(fileStem("  "), "design")
+})
+
+test("every canvas the editor makes can be exported at 1×", () => {
+  // Each side is allowed, but together they're more pixels than a browser draws.
+  assert.equal(fitsCanvas(12_000, 11_000), false)
+  assert.equal(fitsCanvas(10_000, 12_000), true)
+  const huge = createDocument(12_000, 11_000)
+  assert.ok(huge.width * huge.height <= MAX_PIXELS)
+  assert.ok(Math.abs(huge.width / huge.height - 12 / 11) < 0.001, "shrunk in proportion")
+  assert.equal(exportSize(huge, 1).fits, true)
+  assert.equal(exportSize(createDocument(16_384, 16_384), 1).fits, true)
+
+  // Resizing keeps the side you didn't touch and shortens the one you did.
+  const doc = createDocument(10_000, 11_000)
+  const wider = resizeDocument(doc, 12_000, 11_000)
+  assert.deepEqual([wider.width, wider.height], [10_909, 11_000])
+  const taller = resizeDocument(doc, 10_000, 16_000)
+  assert.deepEqual([taller.width, taller.height], [10_000, 12_000])
+  assert.equal(exportSize(wider, 1).fits, true)
+
+  // A picture that big is scaled down to fit when a design starts from it.
+  const scale = fitScale(20_000, 15_000)
+  assert.ok(scale < 1)
+  const fromPhoto = createDocument(20_000 * scale, 15_000 * scale)
+  assert.ok(fitsCanvas(fromPhoto.width, fromPhoto.height) && fromPhoto.width > 12_000, `${fromPhoto.width} × ${fromPhoto.height}`)
+  assert.equal(fitScale(4000, 3000), 1)
+  assert.ok(Math.abs(fitScale(30_000, 1000) - 16_384 / 30_000) < 1e-9, "one side too long")
 })
 
 test("the shipped font files match the installed font packages", () => {

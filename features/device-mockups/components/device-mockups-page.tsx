@@ -88,6 +88,9 @@ function useWallpaper(id: string | null) {
   return loaded && loaded.id === id ? loaded.bitmap : null
 }
 
+/** Whether the browser can decode a file as a picture. */
+const opens = (file: File) => createImageBitmap(file).then((bitmap) => { bitmap.close(); return true }, () => false)
+
 const imageFiles = (list: FileList | File[] | null | undefined) => Array.from(list ?? []).filter((file) => file.size > 0 && (file.type.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp)$/i.test(file.name)))
 
 /** "dashboard.png" → "dashboard", made safe and unique inside a ZIP. */
@@ -121,13 +124,18 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
   const set = (change: Partial<MockupOptions>) => { setStored((value) => ({ ...sanitizeOptions(value), ...change })); setCopied(false) }
   const setTilt = (change: Partial<Tilt>) => set({ tilt: { ...options.tilt, ...change } })
 
-  const add = React.useCallback((list: FileList | File[] | null | undefined) => {
+  const add = React.useCallback(async (list: FileList | File[] | null | undefined) => {
     const files = imageFiles(list)
     if (!files.length) { setMessage({ tone: "error", text: "Those aren’t images. Add PNG, JPG or WebP screenshots." }); return }
-    const taken = files.slice(0, Math.max(0, MAX_SHOTS - shots.length))
-    const left = files.length - taken.length
-    setMessage(left ? { tone: "info", text: `A mockup shows up to ${MAX_SHOTS} screenshots side by side, so ${left} ${left === 1 ? "was" : "were"} left out.` } : null)
-    if (taken.length) setShots([...shots, ...taken.map((file) => ({ id: crypto.randomUUID(), file, address: "" }))])
+    // A file that only looks like an image (a renamed text file) is turned away before it takes a slot.
+    const opened = await Promise.all(files.map(opens))
+    const unreadable = files.filter((_, index) => !opened[index])
+    const good = files.filter((_, index) => opened[index])
+    const taken = good.slice(0, Math.max(0, MAX_SHOTS - shots.length))
+    const left = good.length - taken.length
+    if (unreadable.length) setMessage({ tone: "error", text: `This browser can’t open ${unreadable.map((file) => `“${file.name}”`).join(", ")}, so ${unreadable.length === 1 ? "it wasn’t" : "they weren’t"} added. Try a PNG, JPG or WebP.` })
+    else setMessage(left ? { tone: "info", text: `A mockup shows up to ${MAX_SHOTS} screenshots side by side, so ${left} ${left === 1 ? "was" : "were"} left out.` } : null)
+    if (taken.length) setShots((list) => [...list, ...taken.map((file) => ({ id: crypto.randomUUID(), file, address: "" }))].slice(0, MAX_SHOTS))
     setCopied(false)
   }, [shots, setShots])
 
@@ -139,7 +147,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
       const files = Array.from(event.clipboardData?.files ?? [])
       if (!files.some((file) => file.type.startsWith("image/"))) return
       event.preventDefault()
-      add(files)
+      void add(files)
     }
     window.addEventListener("paste", onPaste)
     return () => window.removeEventListener("paste", onPaste)
@@ -382,12 +390,17 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
     <div className="@container/dm h-full min-h-0 overflow-y-auto" data-testid="device-mockups" style={{ "--dm-stacked-height": stackedHeight } as React.CSSProperties}
       onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); if (!full) setDragging(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
-      onDrop={(event) => { event.preventDefault(); setDragging(false); if (!full) add(event.dataTransfer.files) }}>
-      <input ref={inputRef} className="sr-only" type="file" accept={ACCEPT} multiple aria-label="Choose screenshots" tabIndex={-1} onChange={(event) => { add(event.target.files); event.target.value = "" }} />
+      onDrop={(event) => { event.preventDefault(); setDragging(false); if (!full) void add(event.dataTransfer.files) }}>
+      <input ref={inputRef} className="sr-only" type="file" accept={ACCEPT} multiple aria-label="Choose screenshots" tabIndex={-1} onChange={(event) => { void add(event.target.files); event.target.value = "" }} />
       <input ref={backgroundRef} className="sr-only" type="file" accept={ACCEPT} aria-label="Choose a background image" tabIndex={-1} onChange={(event) => {
         const file = imageFiles(event.target.files)[0]
-        if (file) { setBackgroundFile(file); set({ background: "image" }) }
         event.target.value = ""
+        if (!file) return
+        void opens(file).then((ok) => {
+          if (!ok) { setMessage({ tone: "error", text: `This browser can’t open “${file.name}”. Try a PNG, JPG or WebP.` }); return }
+          setBackgroundFile(file)
+          set({ background: "image" })
+        })
       }} />
       <EditorFrame className="@max-4xl/dm:h-auto @max-4xl/dm:[&>div]:flex-none" topBar={topBar} left={left} right={right} layoutId="device-mockups" leftLabel="Device" rightLabel="Mockup settings">
         <CanvasArea label="Mockup canvas" className="h-[var(--dm-stacked-height)] shrink-0 basis-auto @4xl:h-auto @4xl:shrink @4xl:basis-0"

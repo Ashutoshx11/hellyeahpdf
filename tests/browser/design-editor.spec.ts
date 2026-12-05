@@ -412,3 +412,104 @@ test("the editor fits a 390 px phone with nothing clipped and no sideways scroll
   await page.getByTestId("more-menu").click()
   await expect(page.getByRole("menuitem", { name: "New design" })).toBeVisible()
 })
+
+test("starting over never loses a design: Start blank can be undone, and New design asks first", async ({ page }) => {
+  // At phone width New design lives under ⋯.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openEditor(page)
+  await page.getByTestId("picture-input").setInputFiles({ name: "app.png", mimeType: "image/png", buffer: await appScreenshot(page, 1200, 800) })
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  // Templates → Start blank clears the design as one undo step.
+  await page.getByTestId("open-templates").click()
+  const library = page.getByTestId("templates-dialog")
+  await expect(library).toContainText("Undo brings your design back")
+  await library.getByTestId("start-blank").click()
+  await expect(library).toHaveCount(0)
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  await expect(page.getByTestId("editor-notice")).toContainText("Undo brings the old one back")
+  await page.keyboard.press("Control+z")
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+  await expect(page.getByTestId("empty-state")).toHaveCount(0)
+
+  // The sidebar's New design link (#new) and ⋯ → New design ask first; Cancel keeps the design.
+  const asked: string[] = []
+  let answer = false
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()) })
+  await page.evaluate(() => { window.location.hash = "new" })
+  await expect.poll(() => asked.length).toBe(1)
+  expect(asked[0]).toMatch(/^Start a new design\? The open one is replaced/)
+  await expect(page).not.toHaveURL(/#new/)
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  answer = true
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect.poll(() => asked.length).toBe(3)
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled()
+
+  // An empty design is replaced without asking.
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  expect(asked).toHaveLength(3)
+})
+
+test("shortcuts don't act behind Templates or Canvas size", async ({ page }) => {
+  await openEditor(page)
+  const layersTab = page.getByRole("tab", { name: /Layers/ })
+  await page.getByRole("button", { name: "Highlight", exact: true }).click()
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  // With the highlight selected, Delete and the add-a-layer keys do nothing while a dialog or popover is open.
+  await page.getByTestId("open-templates").click()
+  await expect(page.getByTestId("templates-dialog")).toBeVisible()
+  for (const key of ["Delete", "r", "a", "h", "b", "t"]) await page.keyboard.press(key)
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("templates-dialog")).toHaveCount(0)
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  await page.getByTestId("canvas-size-button").click()
+  await expect(page.getByRole("dialog", { name: "Canvas size" })).toBeVisible()
+  for (const key of ["Delete", "r", "a"]) await page.keyboard.press(key)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog", { name: "Canvas size" })).toHaveCount(0)
+  await expect(layersTab).toHaveText("Layers · 1")
+
+  // Closed again, the shortcuts work.
+  await page.keyboard.press("r")
+  await expect(layersTab).toHaveText("Layers · 2")
+})
+
+test("Escape while typing keeps the text, and a text layer left empty is removed", async ({ page }) => {
+  await openEditor(page)
+  const layers = page.getByTestId("layers")
+  await page.getByRole("button", { name: "Text", exact: true }).click()
+  const editor = page.getByTestId("text-editor")
+  await expect(editor).toBeFocused()
+  await page.keyboard.type("Launch day")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await page.getByRole("tab", { name: /Layers/ }).click()
+  await expect(layers.getByRole("button", { name: "Launch day", exact: true })).toBeVisible()
+  await expect(layers.getByRole("button", { name: "Your headline", exact: true })).toHaveCount(0)
+
+  // Editing it again starts from what was typed; clearing it and pressing Escape removes the layer.
+  await layers.getByRole("button", { name: "Launch day", exact: true }).click()
+  await page.keyboard.press("Enter")
+  await expect(editor).toHaveValue("Launch day")
+  await page.keyboard.press("Control+a")
+  await page.keyboard.press("Backspace")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers")
+  // Undo brings it back.
+  await page.keyboard.press("Control+z")
+  await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers · 1")
+})
