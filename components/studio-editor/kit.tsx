@@ -180,10 +180,22 @@ export function barButton(variant: "ghost" | "outline" | "primary" = "ghost") {
 /** A scrolling panel column. */
 export function Panel({ label, header, children, className }: { label: string; header?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <aside aria-label={label} className={cn("flex h-full min-h-0 flex-col bg-card/30", className)}>
-      {header && <div className="shrink-0 space-y-2 border-b border-border p-3">{header}</div>}
+    <aside aria-label={label} className={cn("flex h-full min-h-0 flex-col bg-card/40 dark:bg-card/25", className)}>
+      {header && <div className="shrink-0 space-y-2.5 border-b border-border/70 p-3">{header}</div>}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">{children}</div>
     </aside>
+  )
+}
+
+/** The house segmented control: a sunken track and a raised thumb on the chosen option. Every fixed choice in the
+ * studio editors uses these two, so a choice looks the same wherever it sits. */
+export const segmentedTrack = "grid gap-0.5 rounded-[10px] bg-foreground/[0.045] p-[3px] ring-1 ring-inset ring-border/60"
+export function segmentedItem(selected: boolean) {
+  return cn(
+    "rounded-[7px] transition-[background-color,color,box-shadow] duration-150",
+    selected
+      ? "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--border)] dark:bg-foreground/[0.11] dark:shadow-[0_1px_2px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.06)]"
+      : "text-muted-foreground hover:text-foreground",
   )
 }
 
@@ -211,11 +223,12 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, idBa
     document.getElementById(`${idBase}-tab-${next.value}`)?.focus()
   }
   const tabsMode = Boolean(panelId)
+  // Two looks, so a panel reads top-down: its pages are quiet pills, a choice inside a page is a segmented control.
   // With no tab selected (a mode switch showing none of its modes), the first one keeps the group reachable by Tab.
   const focusable = tabs.some((tab) => tab.value === value) ? value : enabled[0]?.value
   return (
     <div role={tabsMode ? "tablist" : "radiogroup"} aria-label={label}
-      className="grid gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1"
+      className={tabsMode ? "grid gap-1" : segmentedTrack}
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
       {tabs.map((tab) => {
         const selected = value === tab.value
@@ -232,7 +245,9 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, idBa
             className={cn(
               "flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 font-medium whitespace-nowrap outline-none transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35",
               size === "md" ? "h-11 text-[12px] @4xl:h-8" : "h-11 text-[11px] @4xl:h-7",
-              selected ? "bg-background text-foreground shadow-sm ring-1 ring-border dark:bg-foreground/[0.09] dark:ring-foreground/[0.06]" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+              tabsMode
+                ? selected ? "bg-foreground/[0.08] text-foreground" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+                : segmentedItem(selected),
             )}>
             {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
             <span className="truncate">{tab.label}</span>
@@ -246,7 +261,7 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, idBa
 /** Which sections are folded, kept while panels re-render or switch tabs. */
 const folded = new Map<string, boolean>()
 
-/** A folding group of settings under a small uppercase title with a chevron, as in Screenshot Studio's panels. */
+/** A folding group of settings under a short title with a quiet chevron (after Screenshot Studio's panels). */
 export function PanelSection({ id, title, children, action, defaultOpen = true, className }: {
   id: string
   title: string
@@ -258,18 +273,18 @@ export function PanelSection({ id, title, children, action, defaultOpen = true, 
   const [open, setOpen] = React.useState(() => !(folded.get(id) ?? !defaultOpen))
   const body = React.useId()
   return (
-    <section className={cn("min-w-0 border-b border-border/60 px-4 py-3 last:border-b-0", className)} data-section={id}>
+    <section className={cn("min-w-0 border-b border-border/50 px-4 py-3 last:border-b-0", className)} data-section={id}>
       <div className="flex min-h-8 items-center justify-between gap-2">
         <h3 className="min-w-0">
           <button type="button" aria-expanded={open} aria-controls={body} onClick={() => { folded.set(id, open); setOpen(!open) }}
-            className="-mx-1 flex h-11 min-w-0 items-center gap-1.5 rounded-md px-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
-            <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
+            className="group/section -mx-1 flex h-11 min-w-0 items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold tracking-[-0.005em] text-foreground/90 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
+            <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/section:text-muted-foreground", !open && "-rotate-90")} aria-hidden="true" />
             <span className="truncate">{title}</span>
           </button>
         </h3>
         {action}
       </div>
-      {open && <div id={body} className="space-y-3 pt-1 pb-1">{children}</div>}
+      {open && <div id={body} className="space-y-3.5 pt-1.5 pb-1.5">{children}</div>}
     </section>
   )
 }
@@ -299,9 +314,9 @@ export function PresetTile({ label, selected, onSelect, children, aspect = "squa
     <button type="button" role="radio" aria-checked={selected} onClick={onSelect} disabled={disabled} data-testid={testId} title={title ?? label}
       className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40">
       <span className={cn(
-        "relative flex w-full items-center justify-center overflow-hidden rounded-xl border bg-foreground/[0.04] transition-[border-color,box-shadow,transform] group-hover:border-foreground/25 group-active:scale-[0.97]",
+        "relative flex w-full items-center justify-center overflow-hidden rounded-[10px] border bg-foreground/[0.035] transition-[border-color,box-shadow,transform] duration-150 group-active:scale-[0.97]",
         aspect === "square" ? "aspect-square" : aspect === "wide" ? "aspect-[16/10]" : "aspect-[3/4]",
-        selected ? "border-foreground/70 shadow-[0_0_0_1px_var(--foreground)] dark:border-foreground/80" : "border-border",
+        selected ? "border-transparent shadow-[0_0_0_2px_var(--background),0_0_0_3.5px_var(--foreground)]" : "border-border/70 group-hover:border-foreground/25 group-hover:shadow-sm",
       )} aria-hidden="true">
         {children}
       </span>
@@ -328,7 +343,7 @@ export function SliderField({ label, name, value, min, max, step = 1, format = S
   return (
     <div className={cn("space-y-1.5", disabled && "opacity-50")}>
       <div className="flex items-center justify-between gap-2 text-[12px]">
-        <label htmlFor={id} className="text-foreground/85">{label}</label>
+        <label htmlFor={id} className="text-foreground/80">{label}</label>
         <span className="text-muted-foreground tabular-nums">{format(value)}</span>
       </div>
       <input id={id} name={name} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
@@ -341,7 +356,7 @@ export function SliderField({ label, name, value, min, max, step = 1, format = S
   )
 }
 
-/** The canvas column: a dark well with the stage on a rounded, bordered card, and an optional pill above it. */
+/** The canvas column: the stage on a dotted workspace card (a design tool's artboard), with an optional pill above it and a floating dock under it. */
 export function CanvasArea({ children, pill, footer, className, cardClassName, label = "Canvas" }: {
   children: React.ReactNode
   pill?: React.ReactNode
@@ -351,9 +366,9 @@ export function CanvasArea({ children, pill, footer, className, cardClassName, l
   label?: string
 }) {
   return (
-    <section aria-label={label} className={cn("flex min-h-[260px] min-w-0 flex-1 flex-col gap-3 bg-muted/30 p-3 dark:bg-black/20 @4xl:p-5", className)}>
+    <section aria-label={label} className={cn("flex min-h-[260px] min-w-0 flex-1 flex-col gap-3 bg-muted/25 p-3 dark:bg-black/25 @4xl:p-5", className)}>
       {pill && <div className="flex shrink-0 justify-center">{pill}</div>}
-      <div className={cn("relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background/60 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]", cardClassName)}>
+      <div className={cn("studio-canvas relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-border/60 shadow-[inset_0_1px_0_rgb(255_255_255/0.03),0_1px_2px_rgb(0_0_0/0.04)]", cardClassName)}>
         {children}
       </div>
       {footer && <div className="flex shrink-0 justify-center">{footer}</div>}
@@ -361,15 +376,18 @@ export function CanvasArea({ children, pill, footer, className, cardClassName, l
   )
 }
 
+/** The floating tool dock under the canvas (Text, Image, Arrow…): one rounded glass bar. */
+export const canvasDock = "flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-border/70 bg-popover/85 p-1 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.25),0_1px_2px_rgb(0_0_0/0.08)] backdrop-blur-md dark:shadow-[0_10px_30px_-10px_rgb(0_0_0/0.7),inset_0_1px_0_rgb(255_255_255/0.05)]"
+
 /** The small rounded pill above the canvas ("Create App Store screenshots →"). */
 export function CanvasPill({ icon: Icon, children, badge, onClick, href }: { icon?: IconType; children: React.ReactNode; badge?: string; onClick?: () => void; href?: string }) {
-  const className = "inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card/80 px-3.5 text-[12px] font-medium text-foreground/90 shadow-sm outline-none backdrop-blur transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9"
+  const className = "group inline-flex h-11 items-center gap-2 rounded-full border border-border/70 bg-card/70 pr-2.5 pl-3 text-[12px] font-medium text-foreground/85 shadow-[0_1px_2px_rgb(0_0_0/0.06)] outline-none backdrop-blur transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9"
   const content = (
     <>
       {Icon && <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />}
       <span>{children}</span>
-      {badge && <span className="rounded-md bg-foreground px-1.5 py-0.5 text-[10px] leading-3 font-semibold tracking-wide text-background">{badge}</span>}
-      <ChevronDown className="size-3.5 -rotate-90 text-muted-foreground" aria-hidden="true" />
+      {badge && <span className="rounded-full bg-foreground/[0.08] px-1.5 py-0.5 text-[10px] leading-3 font-semibold tracking-wide text-foreground/80 ring-1 ring-inset ring-foreground/10">{badge}</span>}
+      <ChevronDown className="size-3.5 -rotate-90 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
     </>
   )
   return href ? <a href={href} className={className}>{content}</a> : <button type="button" onClick={onClick} className={className}>{content}</button>

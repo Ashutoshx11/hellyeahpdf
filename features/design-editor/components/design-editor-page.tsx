@@ -4,7 +4,7 @@ import * as React from "react"
 import { ArrowUpRight, Check, ClipboardCopy, Download, Ellipsis, FilePlus2, FolderOpen, Highlighter, ImagePlus, Keyboard, LoaderCircle, Palette, RectangleHorizontal, Redo2, Save, ScanLine, Smartphone, Sparkles, Square, Type, Undo2, X } from "lucide-react"
 
 import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu"
-import { BarDivider, CanvasArea, CanvasPill, EditorFrame, EditorTopBar, barButton } from "@/components/studio-editor/kit"
+import { BarDivider, CanvasArea, CanvasPill, EditorFrame, EditorTopBar, barButton, canvasDock } from "@/components/studio-editor/kit"
 import { DESIGN_INTENT_EVENT, readDesignIntent } from "@/lib/design/catalog"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { overlayOpen } from "@/lib/editing/overlay"
@@ -360,7 +360,7 @@ export function DesignEditorPage({ route, Cutout }: { route: WorkspaceRoute; Cut
   )
 
   const toolbar = (
-    <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card/80 p-1 shadow-sm backdrop-blur" role="toolbar" aria-label="Add to the design">
+    <div className={canvasDock} role="toolbar" aria-label="Add to the design">
       <AddButton icon={<Type />} label="Text" title="Add text (T)" shortcut="T" onClick={addText} />
       <AddButton icon={<ImagePlus />} label="Image" title="Add an image layer (I)" shortcut="I" onClick={chooseLayerImage} />
       <AddButton icon={<ArrowUpRight />} label="Arrow" title="Add an arrow (A)" shortcut="A" onClick={addArrow} />

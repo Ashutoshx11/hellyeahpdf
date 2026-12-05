@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { PanelSection, SliderField } from "@/components/studio-editor/kit"
+import { PanelSection, SliderField, segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 
 /**
  * The panels' building blocks, on the studio editor kit: folding sections under small uppercase titles, a fixed
@@ -45,8 +45,8 @@ export function Choice<T extends string | number>({ label, value, options, onCha
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className={cn("mb-1.5 text-[12px] text-foreground/85", hideLabel && "sr-only")}>{label}</legend>
-      <div className="grid gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <legend className={cn("mb-1.5 text-[12px] text-foreground/80", hideLabel && "sr-only")}>{label}</legend>
+      <div className={segmentedTrack} style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={String(option.value)}
@@ -56,8 +56,8 @@ export function Choice<T extends string | number>({ label, value, options, onCha
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-medium whitespace-nowrap tabular-nums outline-none transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-7",
-              value === option.value ? "bg-background text-foreground shadow-sm ring-1 ring-border dark:bg-foreground/[0.09] dark:ring-foreground/[0.06]" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+              "flex h-11 min-w-0 items-center justify-center gap-1 px-1.5 text-[11px] font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-7",
+              segmentedItem(value === option.value),
             )}
           >
             {option.label}

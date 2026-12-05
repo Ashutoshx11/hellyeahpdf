@@ -624,6 +624,15 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-fail) 40%, transparent);
 }
 
+/* The studio editors' canvas (components/studio-editor/kit.tsx CanvasArea): a faint dot grid, like a design tool's
+   workspace, centred so the dots stay put while the panels resize. */
+.studio-canvas {
+  background-color: color-mix(in oklab, var(--foreground) 2%, var(--background));
+  background-image: radial-gradient(circle at center, color-mix(in oklab, var(--foreground) 12%, transparent) 0.9px, transparent 1.3px);
+  background-size: 16px 16px;
+  background-position: center;
+}
+
 /* Studio editor sliders (components/studio-editor/kit.tsx): a thin track filled to the value and a white knob,
    as in Screenshot Studio's panels. --fill is set inline from the value. */
 .studio-range::-webkit-slider-runnable-track {

@@ -67,10 +67,9 @@
 
 /* ------------------------------------------------------------------ stage */
 
+/* A soft light over the kit's dotted canvas (.studio-canvas), which shows through. */
 .stage {
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
-    color-mix(in oklab, var(--muted) 35%, var(--background));
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 4%, transparent), transparent 70%);
 }
 
 /* A transparent background shows as a soft checkerboard behind the canvas. */
