@@ -174,3 +174,14 @@ test("separating audio moves a video's sound onto its own track and silences the
   assert.equal(detachAudio(doc, "clip-a"), null, "nothing left to separate")
   assert.deepEqual(clipOf(parseProject(serializeProject(doc)), result.id), sound)
 })
+
+test("separated audio keeps the video's volume keys, and the picture keeps its move", () => {
+  let doc = oneClip()
+  doc = updateMotionKey(addMotionKey(addMotionKey(doc, "clip-a", 0), "clip-a", 4), "clip-a", 1, { scale: 2, opacity: 0.5, volume: 0, easing: "linear" })
+  const result = detachAudio(doc, "clip-a")!
+  const sound = clipOf(result.doc, result.id)
+  assert.deepEqual(sound.motion.map((key) => [key.time, key.volume, key.scale, key.opacity]), [[0, 1, 1, undefined], [4, 0, 1, undefined]])
+  const audioTrack = findClip(result.doc, result.id)!.track
+  assert.ok(Math.abs(activeOnTrack(audioTrack, 2)[0].gain - 0.5) < 1e-6, "the volume ramp still plays")
+  assert.deepEqual(clipOf(result.doc, "clip-a").motion, clipOf(doc, "clip-a").motion)
+})

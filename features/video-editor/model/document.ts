@@ -514,7 +514,8 @@ export function detachAudio(doc: VideoProject, clipId: string): { doc: VideoProj
   }
   const sound: MediaClip = {
     ...structuredCloneClip(video) as MediaClip, id: newId("clip"), kind: "audio", transition: null, transform: { ...IDENTITY }, crop: { ...NO_CROP },
-    motion: [],
+    // Volume keys go with the sound; the move and opacity stay with the picture.
+    motion: video.motion.filter((key) => key.volume !== undefined).map((key) => ({ time: key.time, x: 0, y: 0, scale: 1, volume: key.volume, easing: key.easing })),
   }
   const silenced: MediaClip = { ...video, volume: 0 }
   next = replaceTrack(next, { ...found.track, clips: found.track.clips.map((item) => (item.id === clipId ? silenced : item)) })
