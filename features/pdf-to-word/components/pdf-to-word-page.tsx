@@ -14,7 +14,7 @@ import { OCR_LANGUAGES, ocrPageText, recognizePdf, type OcrLanguage } from "@/li
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
-import { blocksOf, bodyFontSize, plainText } from "@/lib/document-runtime/text/layout"
+import { blocksOf, bodyFontSize, hasSelectableText, plainText } from "@/lib/document-runtime/text/layout"
 import { ActionButton } from "@/components/ui/action-button"
 import { DropZone, FieldHint, FileRow, InspectorNote, RowAction, RowButton, SegmentedField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
@@ -88,8 +88,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
     cancelledRef.current = false
     try {
       const pages = await readPages(source.file, withOcr)
-      const characters = pages.reduce((sum, page) => sum + page.items.reduce((count, item) => count + item.text.trim().length, 0), 0)
-      if (characters < 20) {
+      if (!hasSelectableText(pages)) {
         if (withOcr) throw new Error("No text could be recognised in this PDF. Try the other language, or check that the scan is clear.")
         setScanned(true)
         throw new Error("This PDF has no selectable text (it looks scanned). Read it with OCR below; each page takes a few seconds.")
