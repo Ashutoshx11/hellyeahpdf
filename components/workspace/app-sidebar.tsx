@@ -137,8 +137,9 @@ export function AppSidebar({ isOpen, isMobile = false, onClose, sidebarWidth }: 
           </div>
         </div>
 
-        <div className="mx-0.5 shrink-0 border-b border-border px-2">
-          <div className="flex items-center">
+        <div className="mx-0.5 shrink-0 border-b border-border px-1">
+          {/* The input itself draws no outline, so the row shows where focus is. */}
+          <div className="flex items-center rounded-md px-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
             <Search className="mr-3 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               type="search"

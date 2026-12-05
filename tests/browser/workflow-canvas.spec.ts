@@ -196,6 +196,15 @@ test("a graph is built from the node list; a connection of the wrong type is ref
   await expect(node(page, "merge")).toHaveCount(2)
 })
 
+test("the blank-workflow tip goes away once the first node is added", async ({ page }) => {
+  await blankCanvas(page)
+  const tip = page.getByText("A blank workflow. Add an input, the steps you want, and a Download.")
+  await expect(tip).toBeVisible()
+  await add(page, "PDF input")
+  await expect(node(page, "input-pdf")).toBeVisible()
+  await expect(tip).toHaveCount(0)
+})
+
 test("merge → compress → download keeps every page and makes the file smaller", async ({ page }) => {
   await select(node(page, "input-pdf"))
   const sources = [await photoPdf(page, "a.pdf"), await photoPdf(page, "b.pdf"), await pdf("c.pdf", 2)]

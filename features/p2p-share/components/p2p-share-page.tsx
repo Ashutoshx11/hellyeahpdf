@@ -10,7 +10,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
 import { formatRate, formatSize, uniqueNames, type IncomingFile } from "../model/protocol"
-import { createShareCode, parseShareCode, shareLink } from "../model/share-code"
+import { createShareCode, linkedJoinText, parseShareCode, shareLink } from "../model/share-code"
 import { Receiver, Sender, type OpenSession, type ReceiverState, type ReceiverView, type SenderState } from "../model/transfer"
 import { ToolPage, PrivacyNote } from "@/components/workspace/page-layout"
 
@@ -279,10 +279,10 @@ async function saveAll(files: IncomingFile[]) {
   downloadPdfArtifact(await zip.generateAsync({ type: "blob", compression: "STORE" }), "shared-files.zip")
 }
 
-function ReceivePanel({ initialCode }: { initialCode: string | null }) {
+function ReceivePanel({ initialCode, brokenLink }: { initialCode: string | null; brokenLink: string | null }) {
   const state = useReceiver()
-  const [typed, setTyped] = React.useState(initialCode ?? "")
-  const [invalid, setInvalid] = React.useState(false)
+  const [typed, setTyped] = React.useState(initialCode ?? brokenLink ?? "")
+  const [invalid, setInvalid] = React.useState(brokenLink !== null)
   const [slow, setSlow] = React.useState(false)
   const [zipping, setZipping] = React.useState(false)
   useKeepAlive(state.phase === "receiving")
@@ -420,16 +420,25 @@ type Mode = "send" | "receive"
 export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
   const [mode, setMode] = React.useState<Mode>("send")
   const [linkCode, setLinkCode] = React.useState<string | null>(null)
+  // What came after #join= when it wasn't a code, so the receiver can see and fix it.
+  const [brokenLink, setBrokenLink] = React.useState<string | null>(null)
 
   // Opening a share link joins it straight away; otherwise come back to whatever this tab was doing.
   React.useEffect(() => {
     const readHash = () => {
-      const code = window.location.hash.includes("join=") ? parseShareCode(window.location.hash) : null
+      const joining = linkedJoinText(window.location.hash)
+      const code = joining !== null ? parseShareCode(window.location.hash) : null
       if (code) {
         setMode("receive")
         setLinkCode(code)
+        setBrokenLink(null)
         const current = getReceiver().getSnapshot()
         if (current.code !== code) void getReceiver().leave().then(() => getReceiver().join(code))
+      } else if (joining !== null) {
+        // A cut-off or mistyped link: say so on the Receive side instead of quietly opening Send.
+        setMode("receive")
+        setLinkCode(null)
+        setBrokenLink(joining)
       } else if (getReceiver().getSnapshot().phase !== "idle" && getSender().getSnapshot().phase !== "sharing") {
         setMode("receive")
       }
@@ -458,7 +467,7 @@ export function P2pSharePage({ route }: { route: WorkspaceRoute }) {
         </div>
       </div>
 
-      {mode === "send" ? <SendPanel /> : <ReceivePanel key={linkCode ?? "typed"} initialCode={linkCode} />}
+      {mode === "send" ? <SendPanel /> : <ReceivePanel key={linkCode ?? (brokenLink !== null ? `broken:${brokenLink}` : "typed")} initialCode={linkCode} brokenLink={brokenLink} />}
 
       <p className="mx-auto mt-8 flex max-w-2xl items-start gap-2 text-[11px] leading-4 text-muted-foreground">
         <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />

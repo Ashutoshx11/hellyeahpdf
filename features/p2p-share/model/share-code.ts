@@ -18,9 +18,24 @@ export function createShareCode(random: (bytes: Uint8Array) => Uint8Array = (byt
  */
 export function parseShareCode(input: string) {
   const fromLink = /[#&?]join=([^&\s]+)/i.exec(input)
-  const raw = (fromLink ? decodeURIComponent(fromLink[1]) : input).toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1")
+  const raw = (fromLink ? decode(fromLink[1]) : input).toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1")
   if (raw.length !== CODE_LENGTH || [...raw].some((char) => !ALPHABET.includes(char))) return null
   return formatShareCode(raw)
+}
+
+/** What a link's #join= holds, as written (even when it isn't a code), or null when the link has no #join=. */
+export function linkedJoinText(hash: string) {
+  const match = /[#&?]join=([^&]*)/i.exec(hash)
+  return match ? decode(match[1]) : null
+}
+
+/** A cut-off link can end inside a %-escape; read that as plain text instead of throwing. */
+function decode(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
 }
 
 export function formatShareCode(code: string) {

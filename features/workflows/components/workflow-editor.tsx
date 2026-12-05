@@ -47,6 +47,8 @@ const READABLE_ZOOM = 11 / 13
 // A node's height before the canvas has measured it.
 const NODE_HEIGHT = 100
 const HISTORY_LIMIT = 100
+/** Shown on a new, empty canvas; it goes away once the first node is added. */
+const BLANK_NOTE = "A blank workflow. Add an input, the steps you want, and a Download."
 
 // The open workflow stays in memory while moving between tools, and as a draft (passwords blanked) for reloads.
 // Its files, results and run state are kept like any other tool's (useToolMemory).
@@ -95,6 +97,8 @@ function Editor() {
   const [reading, setReading] = React.useState(false)
   const [showProblems, setShowProblems] = React.useState(false)
   const [message, setMessage] = React.useState<Message | null>(null)
+  // The blank-canvas tip is done once there's something on the canvas.
+  if (message?.text === BLANK_NOTE && graph.nodes.length > 0) setMessage(null)
   const [hint, setHint] = React.useState<string | null>(null)
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const [panelOpen, setPanelOpen] = React.useState(false)
@@ -296,7 +300,7 @@ function Editor() {
       const action = split < 0 ? hash : hash.slice(0, split)
       const value = split < 0 ? "" : hash.slice(split + 1)
       if (action === "new") {
-        replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")
+        replaceGraph(emptyGraph(), BLANK_NOTE)
         setPaletteOpen(true)
       } else if (action === "template") {
         const next = templateGraph(value)
@@ -736,14 +740,14 @@ function Editor() {
               <button type="button" className={cn(iconButton, "@4xl:hidden")} aria-label="More" title="New, open, export or save"><Ellipsis className="size-4" aria-hidden="true" /></button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={6} className="w-56 rounded-xl p-1.5">
-              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")}><FilePlus2 aria-hidden="true" /> New workflow</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={running} onSelect={() => replaceGraph(emptyGraph(), BLANK_NOTE)}><FilePlus2 aria-hidden="true" /> New workflow</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={running} onSelect={() => importInput.current?.click()}><FolderOpen aria-hidden="true" /> Import a workflow file</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={running} onSelect={exportGraph}><FileDown aria-hidden="true" /> Export as a file</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={running} onSelect={save}><Save aria-hidden="true" /> Save on this device</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <span className="hidden items-center gap-0.5 @4xl:flex">
-            <button type="button" className={iconButton} onClick={() => replaceGraph(emptyGraph(), "A blank workflow. Add an input, the steps you want, and a Download.")} disabled={running} aria-label="New" title="New workflow"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={iconButton} onClick={() => replaceGraph(emptyGraph(), BLANK_NOTE)} disabled={running} aria-label="New" title="New workflow"><FilePlus2 className="size-3.5" aria-hidden="true" /></button>
             <button type="button" className={iconButton} onClick={() => importInput.current?.click()} disabled={running} aria-label="Import" title="Import a workflow file (.json)"><FolderOpen className="size-3.5" aria-hidden="true" /></button>
             <button type="button" className={iconButton} onClick={exportGraph} disabled={running} aria-label="Export" title="Export as a workflow file (.json)"><FileDown className="size-3.5" aria-hidden="true" /></button>
             <button type="button" className={iconButton} onClick={save} disabled={running} aria-label="Save" title="Save on this device (Ctrl S)" aria-keyshortcuts="Control+S"><Save className="size-3.5" aria-hidden="true" /></button>

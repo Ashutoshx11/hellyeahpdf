@@ -170,6 +170,14 @@ test("a code that isn't one is explained, and an unused code keeps looking with 
   await expect(receiver.getByLabel("Share code or link")).toBeVisible()
 })
 
+test("a broken share link opens Receive and says it isn't a share code", async ({ browser, baseURL }) => {
+  const receiver = await device(browser, baseURL!)
+  await receiver.goto("/tools/p2p-share#join=abcd")
+  await expect(receiver.getByRole("button", { name: "Receive" })).toHaveAttribute("aria-pressed", "true")
+  await expect(receiver.getByRole("main").getByRole("alert")).toHaveText(/That isn’t a share code/)
+  await expect(receiver.getByLabel("Share code or link")).toHaveValue("abcd")
+})
+
 test("stopping the share mid-transfer tells the receiver, and nothing half-done is offered", async ({ browser, baseURL }) => {
   const sender = await device(browser, baseURL!)
   await sender.goto("/tools/p2p-share")
