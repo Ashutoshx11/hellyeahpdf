@@ -54,12 +54,14 @@ test("wallpapers: every photograph credits its photographer and licence", () => 
   }
 })
 
-test("wallpapers: every current one has a 2560×1600 picture under 250 KB and a 320×200 thumbnail", () => {
+test("wallpapers: every current one has a 2560×1600 picture (under 250 KB, 480 KB for a photograph) and a 320×200 thumbnail", () => {
   for (const paper of CURRENT_WALLPAPERS) {
     const full = join(PUBLIC, wallpaperUrl(paper)!)
     const thumb = join(PUBLIC, wallpaperUrl(paper, "thumb")!)
     assert.deepEqual(webpSize(readFileSync(full)), { width: 2560, height: 1600 }, paper.id)
-    assert.ok(statSync(full).size < 250 * 1024, `${paper.id} is ${statSync(full).size} bytes`)
+    // Drawn ones stay small; photographs get more room (scripts/prepare-place-wallpapers.mjs keeps them under 480 KB).
+    const limit = paper.kind === "image" && paper.collection === "places" ? 480 : 250
+    assert.ok(statSync(full).size < limit * 1024, `${paper.id} is ${statSync(full).size} bytes`)
     assert.deepEqual(webpSize(readFileSync(thumb)), { width: 320, height: 200 }, `${paper.id} thumbnail`)
     assert.match(paper.base, /^#[0-9a-f]{6}$/)
   }

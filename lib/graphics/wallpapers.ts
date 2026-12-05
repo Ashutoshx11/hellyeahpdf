@@ -18,6 +18,8 @@ export type Wallpaper =
 
 const image = (id: string, name: string, tone: WallpaperTone, base: string, collection: WallpaperCollection = "layers"): Wallpaper => ({ id, name, tone, kind: "image", base, collection })
 const fluid = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "fluid")
+/** A public-domain photograph; `credit` names the photographer and licence (sources in NOTICE.md). */
+const place = (id: string, name: string, tone: WallpaperTone, base: string, credit: string): Wallpaper => ({ ...image(id, name, tone, base, "places"), credit } as Wallpaper)
 const glow = (id: string, name: string, tone: WallpaperTone, base: string, glows: Glow[]): Wallpaper => ({ id, name, tone, kind: "glow", base, glows, older: true })
 
 /** `base` is the picture's average colour, shown for the moment before it has loaded. */
@@ -54,7 +56,16 @@ export const WALLPAPERS: Wallpaper[] = [
   fluid("valley", "Valley", "light", "#a1c8ad"),
   fluid("magma", "Magma", "dark", "#843d30"),
   fluid("twilight", "Twilight", "dark", "#513668"),
-  // PLACES
+  place("yosemite", "Yosemite Valley", "dark", "#536458", "Carol M. Highsmith · Public domain"),
+  place("el-capitan", "El Capitan", "dark", "#54626f", "Carol M. Highsmith · Public domain"),
+  place("sierra", "Sierra Nevada", "dark", "#865673", "Romain Guy · CC0"),
+  place("alabama-hills", "Alabama Hills", "dark", "#8b6176", "Jesse Pluim, BLM · Public domain"),
+  place("tenaya", "Tenaya Lake", "dark", "#546d7a", "Romain Guy · CC0"),
+  place("kelso", "Kelso Dunes", "light", "#889299", "Kelsey Graczyk, NPS · Public domain"),
+  place("catalina", "Catalina Island", "light", "#748fa7", "Carol M. Highsmith · Public domain"),
+  place("big-sur", "Big Sur", "dark", "#4a6485", "Carol M. Highsmith · Public domain"),
+  place("monterey", "Monterey Bay", "dark", "#4b7794", "Joe Milmoe, USFWS · Public domain"),
+  place("sequoia", "Giant Sequoias", "dark", "#636764", "Guywelch2000 · CC0"),
   glow("dusk", "Dusk", "dark", "#1e1b4b", [{ x: 0.15, y: 0.1, r: 0.9, color: "#7c3aed" }, { x: 0.9, y: 0.25, r: 0.8, color: "#db2777" }, { x: 0.6, y: 1, r: 0.9, color: "#f59e0b" }]),
   glow("lagoon", "Lagoon", "dark", "#042f2e", [{ x: 0.1, y: 0.9, r: 0.9, color: "#0d9488" }, { x: 0.85, y: 0.1, r: 0.8, color: "#2563eb" }, { x: 0.55, y: 0.55, r: 0.5, color: "#34d399" }]),
   glow("peach", "Peach", "light", "#fde2e4", [{ x: 0.1, y: 0.1, r: 0.8, color: "#fb923c" }, { x: 0.95, y: 0.85, r: 0.9, color: "#f472b6" }, { x: 0.7, y: 0.15, r: 0.5, color: "#fde68a" }]),
