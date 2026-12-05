@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { expect, test, type Page } from "./support/test"
 
+import { makeWav } from "./support/audio"
 import { audioStats, colourName, makeVideo, pixelsAt, probe, serveMediabunny, type VideoSpec } from "./support/media"
 
 // The editing tools (Trim & Crop, Change Speed, Social Formats, Merge) on real files: clips are made in the page by
@@ -319,6 +320,33 @@ test("cancel stops an edit or a merge at once and frees the worker", async ({ pa
   await expect(page.getByRole("status").filter({ hasText: "Stopped. Nothing was saved" })).toBeVisible()
   await expect.poll(() => workers(page)).toBe(0)
   await expect(page.getByRole("button", { name: "Merge 2 videos" })).toBeEnabled()
+})
+
+test("merge: an empty file and a sound-only file are turned down where you can see them", async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page, "/tools/merge-videos")
+  const clip = await video(page, "clip.webm", { container: "webm", video: "vp9", audio: "opus", width: 320, height: 240, seconds: 1, fps: 24 })
+  await page.locator('input[aria-label="Choose videos"]').setInputFiles([
+    { ...clip, name: "a.webm" },
+    { ...clip, name: "b.webm" },
+    { name: "song.wav", buffer: makeWav([{ seconds: 1, amplitude: 0.3 }]), mimeType: "audio/wav" },
+    { name: "blank.mp4", buffer: Buffer.alloc(0), mimeType: "video/mp4" },
+  ])
+  // The empty file is skipped with a message, not dropped silently.
+  await expect(page.getByRole("alert").filter({ hasText: "1 empty file was skipped." })).toBeVisible()
+  await expect(page.locator("li[data-video-status]")).toHaveCount(3)
+  await expect(row(page, "blank.mp4")).toHaveCount(0)
+  // The sound-only file says why it can't be a clip, and every count agrees it isn't one.
+  await expect(row(page, "song.wav")).toHaveAttribute("data-video-status", "failed")
+  await expect(row(page, "song.wav")).toContainText("This file has no video track.")
+  await expect(page.locator('li[data-video-status="ready"]')).toHaveCount(2)
+  await expect(page.getByTestId("merge-count")).toContainText("2 videos")
+  await expect(page.getByTestId("merge-count")).toContainText("1 can’t be merged")
+  await expect(page.getByTestId("merge-summary")).toContainText("2 clips")
+  await expect(page.getByRole("button", { name: "Merge 2 videos" })).toBeEnabled()
+  // Without it, the header has nothing to explain.
+  await page.getByRole("button", { name: "Remove song.wav" }).click()
+  await expect(page.getByTestId("merge-count")).not.toContainText("can’t be merged")
 })
 
 test("a file that isn't a video gets a clear message, without downloading ffmpeg", async ({ page }) => {

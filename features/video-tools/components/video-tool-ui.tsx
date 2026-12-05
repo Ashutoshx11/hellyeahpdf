@@ -297,13 +297,18 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
         </ActionButton>
       )}
       {!items.length && <p className="text-[11px] leading-5 text-muted-foreground">Add videos to start.</p>}
-      {notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
+      {notice && <BatchNotice notice={notice} />}
       <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
         Everything happens in this browser tab. Nothing is uploaded.
       </div>
     </div>
   )
+}
+
+/** A message under the actions: what was skipped, stopped or went wrong. */
+export function BatchNotice({ notice }: { notice: { tone: "info" | "error"; text: string } }) {
+  return <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>
 }
 
 /** The settings card on the right. */
