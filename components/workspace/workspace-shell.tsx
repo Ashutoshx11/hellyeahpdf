@@ -149,6 +149,18 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex h-svh w-full overflow-hidden">
+      {/* The first Tab stop: keyboard users can jump past the rail and sidebar. Focus moves without touching the
+          URL's #, which some pages use (a P2P share link's #join=). */}
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById("main-content")?.focus()
+        }}
+        className="fixed top-3 left-3 z-[100] -translate-y-20 rounded-lg border border-border bg-background px-3.5 py-2 text-[13px] font-medium text-foreground shadow-md outline-none focus-visible:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Skip to content
+      </a>
       <BackgroundGradient />
 
       {floatingVisible && (
@@ -269,7 +281,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           />
 
           {/* When the floating button sits over this corner, push the page down to clear it. */}
-          <div className={`no-scrollbar absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}
+          <div
+            id="main-content"
+            tabIndex={-1}
+            className={`no-scrollbar absolute inset-0 overflow-y-auto outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}
             onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
           >
             {children}

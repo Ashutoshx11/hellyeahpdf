@@ -120,3 +120,37 @@ test("business tools fit at small-laptop width, where navigation is a drawer", a
     expect(overflow, path).toBe(0)
   }
 })
+
+test("Skip to content is the first Tab stop and moves focus to the page", async ({ page }) => {
+  await page.goto("/tools/merge-pdfs")
+  const skip = page.getByRole("link", { name: "Skip to content" })
+  await expect(skip).not.toBeInViewport()
+  await expect(async () => {
+    await page.locator("body").focus()
+    await page.keyboard.press("Tab")
+    await expect(skip).toBeFocused({ timeout: 500 })
+  }).toPass()
+  await expect(skip).toBeInViewport()
+  await page.keyboard.press("Enter")
+  await expect(page.locator("#main-content")).toBeFocused()
+  await expect(page.locator("main #main-content")).toHaveCount(1)
+  expect(new URL(page.url()).hash).toBe("")
+})
+
+test("the sidebar's tool search shows where focus is", async ({ page }) => {
+  await page.goto("/tools/merge-pdfs")
+  const search = page.getByRole("complementary", { name: "PDF Studio tools" }).getByRole("searchbox", { name: "Search tools" })
+  const ring = () => search.evaluate((input) => getComputedStyle(input.parentElement!).boxShadow)
+  expect(await ring()).toBe("none")
+  await search.focus()
+  await expect.poll(ring).not.toBe("none")
+})
+
+test("the home page lists every working tool and nothing planned", async ({ page }) => {
+  await page.goto("/dashboard")
+  const toolkit = page.getByRole("region", { name: "Every tool" })
+  for (const name of ["POS Billing", "GST Filing Prep", "Alternate & Mix", "Flip / Mirror", "Crop & Resize", "PDF to ZIP", "Screen Recorder", "Device Mockups", "Design Editor"]) {
+    await expect(toolkit.getByRole("link").filter({ hasText: name }).first()).toBeVisible()
+  }
+  await expect(toolkit.getByText("Planned", { exact: true })).toHaveCount(0)
+})
