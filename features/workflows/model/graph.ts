@@ -198,10 +198,20 @@ const FOLDER_EXTENSIONS: Partial<Record<WorkflowNode["kind"], string[]>> = {
   "input-images": ["jpg", "jpeg", "png", "webp", "gif", "bmp", "avif"],
 }
 
-/** The files in a chosen folder that an input node can take, in natural name order. Hidden files are left out. */
+/** Where a file sits in the chosen folder ("scans/b2.pdf"), or just its name. */
+const folderPath = (file: File) => file.webkitRelativePath || file.name
+
+/**
+ * The files in a chosen folder that an input node can take, in natural path order. Hidden files and anything in a
+ * hidden folder (.git, .Trash) or a macOS __MACOSX folder are left out.
+ */
 export function filesFromFolder(kind: WorkflowNode["kind"], files: File[]): File[] {
   const extensions = FOLDER_EXTENSIONS[kind]
   return files
-    .filter((file) => !file.name.startsWith(".") && (!extensions || extensions.includes(file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "")))
-    .sort((first, second) => first.name.localeCompare(second.name, undefined, { numeric: true }))
+    .filter((file) => {
+      const parts = folderPath(file).split("/")
+      if (parts.some((part) => part.startsWith(".") || part === "__MACOSX")) return false
+      return !extensions || extensions.includes(file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "")
+    })
+    .sort((first, second) => folderPath(first).localeCompare(folderPath(second), undefined, { numeric: true }))
 }

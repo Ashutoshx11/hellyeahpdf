@@ -384,3 +384,13 @@ test("a chosen folder gives an input node only the files it takes, in natural na
   assert.deepEqual(filesFromFolder("input-images", folder).map((file) => file.name), ["photo.png"])
   assert.deepEqual(filesFromFolder("input-files", folder).map((file) => file.name), ["b2.PDF", "b10.pdf", "notes.txt", "photo.png"])
 })
+
+test("a chosen folder skips hidden folders and keeps subfolders in path order", () => {
+  const at = (path: string) => {
+    const file = new File(["x"], path.split("/").pop()!)
+    Object.defineProperty(file, "webkitRelativePath", { value: path })
+    return file
+  }
+  const folder = ["scans/b/1.pdf", "scans/a/2.pdf", "scans/a/10.pdf", "scans/.git/x.pdf", "scans/__MACOSX/a/._2.pdf", "scans/__MACOSX/c.pdf"].map(at)
+  assert.deepEqual(filesFromFolder("input-pdf", folder).map((file) => file.webkitRelativePath), ["scans/a/2.pdf", "scans/a/10.pdf", "scans/b/1.pdf"])
+})
