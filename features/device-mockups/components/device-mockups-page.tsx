@@ -10,7 +10,8 @@ import { BarDivider, barButton, CanvasArea, EditorFrame, EditorTopBar, Panel, Pa
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
-import { CURRENT_WALLPAPERS, loadWallpaper, OLDER_WALLPAPERS, wallpaper } from "@/lib/graphics/wallpapers"
+import { collectionLabel } from "@/components/graphics/wallpaper-picker"
+import { loadWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS } from "@/lib/graphics/wallpapers"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { exportMockup, renderMockup, type RenderInput, type ShotSource } from "../lib/render"
@@ -648,15 +649,17 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
       </div>
       {kind === "wallpaper" && (
         <>
-          <PanelSection id="dm-wallpapers" title="Wallpapers">
-            <PresetGrid label="Wallpaper" columns={3} className={WIDE3}>
-              {CURRENT_WALLPAPERS.map((paper) => (
-                <PresetTile key={paper.id} label={paper.name} aspect="wide" selected={options.wallpaper === paper.id} onSelect={() => set({ wallpaper: paper.id })}>
-                  <WallpaperThumb paper={paper} />
-                </PresetTile>
-              ))}
-            </PresetGrid>
-          </PanelSection>
+          {WALLPAPER_COLLECTIONS.map((group) => (
+            <PanelSection key={group.id} id={group.id === "layers" ? "dm-wallpapers" : `dm-wallpapers-${group.id}`} title={group.name}>
+              <PresetGrid label={collectionLabel(group.id, group.name)} columns={3} className={WIDE3}>
+                {group.papers.map((paper) => (
+                  <PresetTile key={paper.id} label={paper.name} aspect="wide" selected={options.wallpaper === paper.id} onSelect={() => set({ wallpaper: paper.id })}>
+                    <WallpaperThumb paper={paper} />
+                  </PresetTile>
+                ))}
+              </PresetGrid>
+            </PanelSection>
+          ))}
           <PanelSection id="dm-older" title="Older" defaultOpen={olderChosen}>
             <PresetGrid label="Older wallpapers" columns={3} className={WIDE3}>
               {OLDER_WALLPAPERS.map((paper) => (

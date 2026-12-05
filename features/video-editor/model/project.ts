@@ -13,6 +13,7 @@ import {
 } from "./document.ts"
 import { EASINGS, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH, type Easing } from "../../../lib/media/model/motion.ts"
 import { MAX_SPEED, MIN_SPEED } from "../../../lib/media/model/video-edit.ts"
+import { isWallpaperId } from "../../../lib/graphics/wallpapers.ts"
 
 export const PROJECT_FORMAT = "hellyeah-video-editor"
 export const PROJECT_EXTENSION = ".hyvideo"
@@ -99,6 +100,8 @@ export function parseDocument(value: unknown): VideoProject {
     name: string(value.name, 120, "The project name") || "Untitled video",
     width, height, fps,
     background: color(value.background, "The background"),
+    // Older projects have no wallpaper; an id this version doesn't know falls back to the colour.
+    wallpaper: typeof value.wallpaper === "string" && isWallpaperId(value.wallpaper) ? value.wallpaper : null,
     assets,
     tracks,
     zooms,

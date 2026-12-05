@@ -17,6 +17,7 @@ import { audioSpans, planFrame, type AudioSpan, type MediaLayer } from "../model
 import { projectDuration, type VideoProject } from "../model/document.ts"
 import { exportSize, FORMATS, frameCount, videoBitrate, type ExportSettings } from "../model/export.ts"
 import { drawFrame, imageSource, type PictureSource } from "../render/draw.ts"
+import { loadWallpaper, wallpaper } from "../../../lib/graphics/wallpapers.ts"
 import type { ExportReply, ExportRequest } from "./protocol.ts"
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<ExportRequest>) => void) | null; postMessage: (message: ExportReply) => void }
@@ -250,6 +251,8 @@ async function render(doc: VideoProject, media: Record<string, Blob>, settings: 
       }
     }
 
+    // The wallpaper's full picture, decoded once; the export never draws its placeholder colour.
+    const backdrop = doc.wallpaper ? await loadWallpaper(wallpaper(doc.wallpaper)).catch(() => { throw new ExportError(`The wallpaper “${wallpaper(doc.wallpaper!).name}” couldn’t load. Check the connection and try again.`) }) : null
     for (let frame = 0; frame < frames; frame++) {
       const time = frame / fps
       const plan = planFrame(doc, time)
@@ -280,7 +283,7 @@ async function render(doc: VideoProject, media: Record<string, Blob>, settings: 
         const sample = await reader.next()
         if (sample) sources.set(layer.clipId, { draw: (target, sx, sy, sw, sh, dx, dy, dw, dh) => sample.draw(target, sx, sy, sw, sh, dx, dy, dw, dh) })
       }
-      drawFrame(context, plan, (layer: MediaLayer) => sources.get(layer.clipId) ?? null, scale)
+      drawFrame(context, plan, (layer: MediaLayer) => sources.get(layer.clipId) ?? null, scale, backdrop)
       for (const [clipId, reader] of readers) if (reader.finished) { reader.close(); readers.delete(clipId) }
       const out = new VideoSample(canvas, { timestamp: time, duration: 1 / fps })
       try { await videoSource.add(out) } finally { out.close() }

@@ -6,7 +6,8 @@ import * as React from "react"
 import { ChevronRight, ImagePlus } from "lucide-react"
 
 import { PresetGrid, PresetTile } from "@/components/studio-editor/kit"
-import { CURRENT_WALLPAPERS, drawWallpaper, OLDER_WALLPAPERS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
+import { collectionLabel } from "@/components/graphics/wallpaper-picker"
+import { drawWallpaper, OLDER_WALLPAPERS, WALLPAPER_COLLECTIONS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
 import { cn } from "@/lib/utils"
 
 import type { Background, ScreenProject, Style } from "../model/project"
@@ -88,11 +89,16 @@ export function BackgroundPanel({ editor, doc, onNotice, live, set }: {
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseImage(file) }} />
 
       <Section id="wallpaper" title="Wallpaper">
-        <PresetGrid label="Wallpaper">
-          {CURRENT_WALLPAPERS.map((paper) => (
-            <WallpaperTile key={paper.id} paper={paper} selected={background.kind === "wallpaper" && background.id === paper.id} onSelect={() => setBackground({ kind: "wallpaper", id: paper.id })} />
-          ))}
-        </PresetGrid>
+        {WALLPAPER_COLLECTIONS.map((group, index) => (
+          <React.Fragment key={group.id}>
+            <p className={cn("text-[11px] font-medium text-muted-foreground", index > 0 && "pt-2")} aria-hidden="true">{group.name}</p>
+            <PresetGrid label={collectionLabel(group.id, group.name)}>
+              {group.papers.map((paper) => (
+                <WallpaperTile key={paper.id} paper={paper} selected={background.kind === "wallpaper" && background.id === paper.id} onSelect={() => setBackground({ kind: "wallpaper", id: paper.id })} />
+              ))}
+            </PresetGrid>
+          </React.Fragment>
+        ))}
         <button type="button" aria-expanded={older} onClick={() => setOlderOpen(!older)}
           className="-mx-1 flex h-11 items-center gap-1 rounded-md px-1 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">
           <ChevronRight className={cn("size-3.5 transition-transform", older && "rotate-90")} aria-hidden="true" /> Older

@@ -12,7 +12,8 @@
 
 import { clipsBetween, planFrame, voicesAt, type FramePlan, type MediaLayer } from "../model/compose"
 import { findClip, projectDuration, type VideoProject } from "../model/document"
-import { drawFrame, imageSource, type PictureSource } from "../render/draw"
+import { drawFrame, imageSource, type Backdrop, type PictureSource } from "../render/draw"
+import { loadWallpaper, wallpaper } from "@/lib/graphics/wallpapers"
 import type { MediaStore } from "./media-store"
 
 type Element = {
@@ -35,6 +36,8 @@ export class PreviewPlayer {
   private context: CanvasRenderingContext2D
   private elements = new Map<string, Element>()
   private images = new Map<string, ImageEntry>()
+  /** The project's wallpaper picture, once decoded (keyed by wallpaper id). */
+  private backdrop: { id: string; picture: Backdrop | null } | null = null
   private audio: AudioContext | null = null
   private listeners = new Set<() => void>()
   private frame = 0
@@ -177,8 +180,21 @@ export class PreviewPlayer {
     return this.canvas.width / this.doc.width
   }
 
+  /** The wallpaper's picture when it's decoded; starts decoding it (and redraws when it lands) when not. */
+  private wallpaperPicture(id: string | null): Backdrop | null {
+    if (!id) return null
+    if (this.backdrop?.id === id) return this.backdrop.picture
+    this.backdrop = { id, picture: null }
+    void loadWallpaper(wallpaper(id)).then((picture) => {
+      if (this.disposed || this.backdrop?.id !== id) return
+      this.backdrop = { id, picture }
+      if (!this.playing) this.requestRender(this.time)
+    }, () => undefined)
+    return null
+  }
+
   private draw(plan: FramePlan) {
-    drawFrame(this.context, plan, this.sourceFor, this.scale)
+    drawFrame(this.context, plan, this.sourceFor, this.scale, this.wallpaperPicture(plan.wallpaper))
     this.canvas.dataset.time = plan.time.toFixed(3)
   }
 

@@ -1,12 +1,15 @@
 "use client"
 
-/** A grid of real wallpaper thumbnails (the current set, with the older drawn ones under "Older"). */
+/** Real wallpaper thumbnails in their collections (Silk, Glow, Aura, Layers), with the older drawn ones under "Older". */
 
 import * as React from "react"
 import { ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { CURRENT_WALLPAPERS, drawWallpaper, OLDER_WALLPAPERS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
+import { drawWallpaper, OLDER_WALLPAPERS, WALLPAPER_COLLECTIONS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
+
+/** Each collection's radio group; Layers keeps the plain "Wallpaper" name it had before there were collections. */
+export const collectionLabel = (id: string, name: string) => (id === "layers" ? "Wallpaper" : `${name} wallpapers`)
 
 /** A drawn wallpaper's thumbnail: the same drawing the frame uses, on a small canvas. */
 function DrawnThumb({ paper }: { paper: Wallpaper }) {
@@ -39,9 +42,14 @@ export function WallpaperPicker({ value, onChange, className }: { value: string 
   const open = expanded || older
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Wallpaper">
-        {CURRENT_WALLPAPERS.map((paper) => <Swatch key={paper.id} paper={paper} selected={value === paper.id} onSelect={onChange} />)}
-      </div>
+      {WALLPAPER_COLLECTIONS.map((group) => (
+        <div key={group.id} className="space-y-1.5">
+          <p className="text-[11px] font-medium text-muted-foreground" aria-hidden="true">{group.name}</p>
+          <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={collectionLabel(group.id, group.name)}>
+            {group.papers.map((paper) => <Swatch key={paper.id} paper={paper} selected={value === paper.id} onSelect={onChange} />)}
+          </div>
+        </div>
+      ))}
       <button type="button" aria-expanded={open} onClick={() => setExpanded(!open)}
         className="flex items-center gap-1 rounded text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} aria-hidden="true" /> Older

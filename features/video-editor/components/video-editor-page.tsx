@@ -178,7 +178,7 @@ function Workspace({ editor, doc, route }: { editor: VideoEditor; doc: VideoProj
     const hasWork = Object.keys(doc.assets).length > 0 || projectDuration(doc) > 0
     if (hasWork && !window.confirm("Start a new project? The open one is replaced (save it as a project file first to keep it).")) return
     player?.pause()
-    editor.start(createProject({ width: doc.width, height: doc.height, fps: doc.fps, background: doc.background }))
+    editor.start(createProject({ width: doc.width, height: doc.height, fps: doc.fps, background: doc.background, wallpaper: doc.wallpaper }))
     player?.seek(0)
     setNotice(null)
   }

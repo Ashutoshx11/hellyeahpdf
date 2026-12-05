@@ -34,9 +34,9 @@ comment.
   `computeCompositeLayout`: the screen keeps its aspect, the camera shares its edge and stays near square, the block
   is contain-fitted into the padded frame).
 
-None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the Screen Recorder's
-wallpapers are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code; no
-third-party images are used or traced).
+None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the wallpapers (Silk,
+Glow, Aura and Layers) are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code;
+no third-party images are used or traced).
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 > documentation files (the "Software"), to deal in the Software without restriction, including without limitation the

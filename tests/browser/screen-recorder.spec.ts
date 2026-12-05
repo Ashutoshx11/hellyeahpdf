@@ -388,7 +388,7 @@ for (const [width, height, sideBySide] of [[1024, 768, true], [768, 1024, false]
       expect(timeline.y).toBeGreaterThan(look.y + look.height - 1)
       expect(stage.height).toBeGreaterThan(220)
       await expect(page.getByRole("tab", { name: "Fill" })).toBeInViewport()
-      await expect(page.getByRole("radiogroup", { name: "Wallpaper", exact: true })).toBeInViewport()
+      await expect(page.getByRole("radiogroup", { name: "Silk wallpapers" })).toBeInViewport()
     } else {
       expect(timeline.y).toBeGreaterThan(stage.y + stage.height - 1)
       expect(look.y).toBeGreaterThan(timeline.y)

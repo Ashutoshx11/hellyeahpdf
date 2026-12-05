@@ -3,7 +3,7 @@ import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPERS, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
+import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS, WALLPAPERS, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
 import { DEFAULTS, sanitizeOptions } from "../../../features/device-mockups/model/settings.ts"
 import { LOOK_PRESETS } from "../../../features/screen-recorder/model/look-presets.ts"
 import { parseProject, serializeProject } from "../../../features/screen-recorder/model/parse.ts"
@@ -25,13 +25,18 @@ function webpSize(bytes: Buffer) {
   return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) }
 }
 
-test("wallpapers: 24 current ones with distinct ids and names, light and dark, none named after an OS release", () => {
-  assert.equal(CURRENT_WALLPAPERS.length, 24)
+test("wallpapers: the current ones in four collections, distinct ids and names, light and dark, none named after an OS release", () => {
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["silk", "glow", "aura", "layers"])
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.papers.length), [12, 6, 8, 24])
+  assert.equal(WALLPAPER_COLLECTIONS.reduce((sum, group) => sum + group.papers.length, 0), CURRENT_WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.id)).size, WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.name)).size, WALLPAPERS.length)
-  assert.ok(CURRENT_WALLPAPERS.filter((paper) => paper.tone === "light").length >= 4)
-  assert.ok(CURRENT_WALLPAPERS.filter((paper) => paper.tone === "dark").length >= 4)
-  const releases = /sonoma|ventura|monterey|big ?sur|catalina|mojave|sequoia|tahoe|sierra|yosemite|el capitan|mavericks/i
+  // Light trails need the dark, so Glow is all dark; every other collection has both.
+  for (const group of WALLPAPER_COLLECTIONS) {
+    if (group.id !== "glow") assert.ok(group.papers.some((paper) => paper.tone === "light"), `${group.id} has a light one`)
+    assert.ok(group.papers.some((paper) => paper.tone === "dark"), `${group.id} has a dark one`)
+  }
+  const releases = /sonoma|ventura|monterey|big ?sur|catalina|mojave|sequoia|tahoe|sierra|yosemite|el capitan|mavericks|apple|mac ?os/i
   for (const paper of WALLPAPERS) assert.doesNotMatch(`${paper.id} ${paper.name}`, releases)
   assert.equal(wallpaper(DEFAULT_WALLPAPER).kind, "image")
 })
