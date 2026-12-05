@@ -413,6 +413,54 @@ test("the editor fits a 390 px phone with nothing clipped and no sideways scroll
   await expect(page.getByRole("menuitem", { name: "New design" })).toBeVisible()
 })
 
+test("starting over never loses a design: Start blank can be undone, and New design asks first", async ({ page }) => {
+  // At phone width New design lives under ⋯.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openEditor(page)
+  await page.getByTestId("picture-input").setInputFiles({ name: "app.png", mimeType: "image/png", buffer: await appScreenshot(page, 1200, 800) })
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  // Templates → Start blank clears the design as one undo step.
+  await page.getByTestId("open-templates").click()
+  const library = page.getByTestId("templates-dialog")
+  await expect(library).toContainText("Undo brings your design back")
+  await library.getByTestId("start-blank").click()
+  await expect(library).toHaveCount(0)
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  await expect(page.getByTestId("editor-notice")).toContainText("Undo brings the old one back")
+  await page.keyboard.press("Control+z")
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+  await expect(page.getByTestId("empty-state")).toHaveCount(0)
+
+  // The sidebar's New design link (#new) and ⋯ → New design ask first; Cancel keeps the design.
+  const asked: string[] = []
+  let answer = false
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()) })
+  await page.evaluate(() => { window.location.hash = "new" })
+  await expect.poll(() => asked.length).toBe(1)
+  expect(asked[0]).toMatch(/^Start a new design\? The open one is replaced/)
+  await expect(page).not.toHaveURL(/#new/)
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  await expect(page.getByTestId("shot-row")).toHaveCount(1)
+
+  answer = true
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect.poll(() => asked.length).toBe(3)
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled()
+
+  // An empty design is replaced without asking.
+  await page.getByTestId("more-menu").click()
+  await page.getByRole("menuitem", { name: "New design" }).click()
+  await expect(page.getByTestId("empty-state")).toBeVisible()
+  expect(asked).toHaveLength(3)
+})
+
 test("shortcuts don't act behind Templates or Canvas size", async ({ page }) => {
   await openEditor(page)
   const layersTab = page.getByRole("tab", { name: /Layers/ })
