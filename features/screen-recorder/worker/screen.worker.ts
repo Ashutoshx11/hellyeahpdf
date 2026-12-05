@@ -207,6 +207,8 @@ class SegmentVoice {
   private converter: PcmConverter | null = null
   private stretcher: TimeStretcher | null
   private ended = false
+  /** Where the sound queued so far ends, in source frames from the start of the range. */
+  private cursor = 0
 
   /** `toSpeed`: the segment is a speed ramp from `speed` to `toSpeed` (model/ramps.ts). */
   constructor(private track: InputAudioTrack, private from: number, private to: number, private speed: number, private gain: number, toSpeed?: number) {
@@ -260,9 +262,16 @@ class SegmentVoice {
       }
       const sample = step.value
       try {
-        const first = Math.max(0, Math.round((from - sample.timestamp) * sample.sampleRate))
+        // Sound that starts late or has gaps keeps them as silence, so it stays in sync with the picture.
+        const at = Math.round((sample.timestamp - from) * sample.sampleRate)
+        const first = Math.max(0, -at, this.cursor - at)
         const last = Math.min(sample.numberOfFrames, Math.round((this.to - sample.timestamp) * sample.sampleRate))
         if (last <= first) continue
+        for (let gap = at + first - this.cursor; gap > 0; gap -= sample.sampleRate) {
+          const count = Math.min(gap, sample.sampleRate)
+          this.push(this.stretch(this.converter.push(Array.from({ length: sample.numberOfChannels }, () => new Float32Array(count)))))
+        }
+        this.cursor = at + last
         const planes = Array.from({ length: sample.numberOfChannels }, (_, channel) => {
           const plane = new Float32Array(last - first)
           sample.copyTo(plane, { planeIndex: channel, format: "f32-planar", frameOffset: first, frameCount: last - first })

@@ -33,6 +33,8 @@ export type VideoSpec = {
   color?: string
   /** Pitch of the test tone, 440 Hz by default. */
   tone?: number
+  /** Seconds of no audio track at the start (the sound starts later than the picture), 0 by default. */
+  audioStart?: number
 }
 
 /** Makes a video in the page: moving shapes and noise (so it doesn't compress to nothing) and a 440 Hz tone. */
@@ -109,13 +111,15 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
     }
     if (audio) {
       const rate = 48_000
-      const data = new Float32Array(rate * spec.seconds * 2)
-      for (let i = 0; i < rate * spec.seconds; i++) {
+      const start = spec.audioStart ?? 0
+      const length = Math.round(rate * (spec.seconds - start))
+      const data = new Float32Array(length * 2)
+      for (let i = 0; i < length; i++) {
         const value = Math.sin((2 * Math.PI * (spec.tone ?? 440) * i) / rate) * 0.3
         data[i] = value
-        data[rate * spec.seconds + i] = value
+        data[length + i] = value
       }
-      const sample = new M.AudioSample({ data, format: "f32-planar", numberOfChannels: 2, sampleRate: rate, timestamp: 0 })
+      const sample = new M.AudioSample({ data, format: "f32-planar", numberOfChannels: 2, sampleRate: rate, timestamp: start })
       await audio.add(sample)
       sample.close()
     }

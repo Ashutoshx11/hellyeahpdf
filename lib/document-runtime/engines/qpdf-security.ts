@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFParser, PDFRawStream, PDFRef, PDFStream, PDFWriter, ParseSpeeds, decodePDFRawStream } from "pdf-lib"
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFParser, PDFRawStream, PDFRef, PDFStream, PDFWriter, ParseSpeeds, decodePDFRawStream, pdfDocEncodingDecode } from "pdf-lib"
 
 import { DocumentJobError, type PdfArtifact, type PdfSource } from "../contracts.ts"
 import { declaresEncryption, noPauses, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
@@ -54,6 +54,27 @@ function run(qpdf: QpdfInstance, args: string[]) {
   }
 }
 
+let pdfDocTable: Map<string, number> | undefined
+
+/** The password in PDFDocEncoding, when it has non-ASCII characters that all exist there; otherwise null. */
+export function pdfDocBytes(password: string) {
+  if (!/[^\x20-\x7e]/.test(password) || /[\r\n]/.test(password)) return null
+  if (!pdfDocTable) {
+    pdfDocTable = new Map()
+    for (let byte = 1; byte < 256; byte += 1) {
+      const char = pdfDocEncodingDecode(Uint8Array.of(byte))
+      if (char !== "\ufffd" && !pdfDocTable.has(char)) pdfDocTable.set(char, byte)
+    }
+  }
+  const bytes: number[] = []
+  for (const char of password) {
+    const byte = pdfDocTable.get(char)
+    if (byte === undefined) return null
+    bytes.push(byte)
+  }
+  return Uint8Array.from(bytes)
+}
+
 /**
  * Removes encryption with qpdf. An empty password opens PDFs that only restrict printing/editing.
  * The password is passed to qpdf once and never stored or returned.
@@ -75,19 +96,28 @@ export async function unlockPdf(source: PdfSource, password: string, createQpdf:
   }
   const input = "/input.pdf"
   const output = "/output.pdf"
+  const passwordFile = "/password"
   let unlocked: Uint8Array
   try {
     qpdf.FS.writeFile(input, bytes)
     // 0 = success, 3 = success with warnings; anything else means the password didn't open it.
-    const code = run(qpdf, [...(password ? [`--password=${password}`] : []), "--decrypt", input, output])
-    if (code !== 0 && code !== 3) {
+    const opened = (code: number) => code === 0 || code === 3
+    let code = run(qpdf, [...(password ? [`--password=${password}`] : []), "--decrypt", input, output])
+    // Older (40/128-bit) PDFs store accented passwords in PDFDocEncoding. This qpdf build passes them on as
+    // UTF-8, so "café" fails; retry with the PDFDocEncoding bytes, read from a file so they arrive unchanged.
+    const legacy = opened(code) ? null : pdfDocBytes(password)
+    if (legacy) {
+      qpdf.FS.writeFile(passwordFile, legacy)
+      code = run(qpdf, ["--password-mode=bytes", `--password-file=${passwordFile}`, "--decrypt", input, output])
+    }
+    if (!opened(code)) {
       throw new DocumentJobError("PASSWORD_PROTECTED", password
         ? `That password didn’t open “${name}”. Check it and try again.`
         : `“${name}” needs a password to open.`)
     }
     unlocked = qpdf.FS.readFile(output)
   } finally {
-    for (const path of [input, output]) { try { qpdf.FS.unlink(path) } catch { /* not created */ } }
+    for (const path of [input, output, passwordFile]) { try { qpdf.FS.unlink(path) } catch { /* not created */ } }
   }
 
   let pageCount: number

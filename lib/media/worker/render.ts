@@ -139,12 +139,21 @@ async function pumpSegmentAudio(input: Input | null, segment: Segment, emit: (pl
     const rate = await track.getSampleRate()
     const converter = new PcmConverter(rate, EDIT_SAMPLE_RATE, EDIT_CHANNELS)
     const stretcher = new TimeStretcher(EDIT_CHANNELS, EDIT_SAMPLE_RATE, segment.speed)
+    // Where the sound written so far ends, in source frames from segment.start. Samples are placed by their
+    // timestamps, so audio that starts late (or has gaps) stays in sync with the picture instead of sliding earlier.
+    let cursor = 0
     for await (const sample of new AudioSampleSink(track).samples(segment.start, segment.end)) {
       try {
-        // Only the part inside the range.
-        const from = Math.max(0, Math.round((segment.start - sample.timestamp) * sample.sampleRate))
+        const at = Math.round((sample.timestamp - segment.start) * sample.sampleRate)
+        // Only the part inside the range, and not what overlaps sound already written.
+        const from = Math.max(0, -at, cursor - at)
         const to = Math.min(sample.numberOfFrames, Math.round((segment.end - sample.timestamp) * sample.sampleRate))
         if (to <= from) continue
+        for (let gap = at + from - cursor; gap > 0; gap -= sample.sampleRate) {
+          const count = Math.min(gap, sample.sampleRate)
+          await send(stretcher.push(converter.push(Array.from({ length: sample.numberOfChannels }, () => new Float32Array(count)))))
+        }
+        cursor = at + to
         const planes = Array.from({ length: sample.numberOfChannels }, (_, channel) => {
           const plane = new Float32Array(to - from)
           sample.copyTo(plane, { planeIndex: channel, format: "f32-planar", frameOffset: from, frameCount: to - from })

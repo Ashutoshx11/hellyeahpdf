@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest } from "../../lib/document-runtime/contracts.ts"
-import { QPDF_WASM_VERSION, unlockPdf, type QpdfFactory } from "../../lib/document-runtime/engines/qpdf-security.ts"
+import { QPDF_WASM_VERSION, pdfDocBytes, unlockPdf, type QpdfFactory } from "../../lib/document-runtime/engines/qpdf-security.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 import { pageOperators, pdfFixture } from "./fixtures.ts"
 import { lockedPdf, nodeQpdf } from "./qpdf-node.ts"
@@ -32,6 +32,27 @@ test("AES-256, AES-128 and RC4 PDFs unlock with the right password and keep thei
     const document = await PDFDocument.load(await result.blob.arrayBuffer())
     assert.ok(pageOperators(document.getPage(1)).includes(hex("SECRET-2")), `content readable after ${args.join(" ")}`)
   }
+})
+
+test("older PDFs with an accented password unlock (PDFDocEncoding, made by desktop qpdf)", async () => {
+  for (const fixture of ["latin1-password-aes128.pdf", "latin1-password-rc4.pdf"]) {
+    const file = new File([await readFile(`tests/fixtures/pdf/${fixture}`)], fixture, { type: "application/pdf" })
+    const result = await unlockPdf({ id: "A", file }, "café", nodeQpdf)
+    assert.deepEqual([result.wasLocked, result.pageCount], [true, 2], fixture)
+    const document = await PDFDocument.load(await result.blob.arrayBuffer())
+    assert.ok(pageOperators(document.getPage(1)).includes(hex("SECRET-2")), fixture)
+    await assert.rejects(unlockPdf({ id: "A", file }, "cafe", nodeQpdf), (error: unknown) => error instanceof DocumentJobError && error.code === "PASSWORD_PROTECTED")
+  }
+})
+
+test("accented passwords still unlock AES-256 PDFs, and non-Latin passwords are passed as typed", async () => {
+  for (const password of ["café", "पासवर्ड123"]) {
+    const result = await unlockPdf({ id: "A", file: await locked("doc.pdf", password) }, password, nodeQpdf)
+    assert.equal(result.pageCount, 2, password)
+  }
+  assert.deepEqual([...pdfDocBytes("café €") ?? []], [0x63, 0x61, 0x66, 0xe9, 0x20, 0xa0])
+  assert.equal(pdfDocBytes("plain ascii"), null)
+  assert.equal(pdfDocBytes("पासवर्ड"), null)
 })
 
 test("restriction-only PDFs open without asking for a password", async () => {
