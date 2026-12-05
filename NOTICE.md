@@ -35,7 +35,7 @@ comment.
   is contain-fitted into the padded frame).
 
 None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the wallpapers (Silk,
-Glow and Layers) are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code;
+Glow, Aura and Layers) are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code;
 no third-party images are used or traced).
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

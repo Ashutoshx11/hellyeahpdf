@@ -2,15 +2,15 @@
  * Desktop wallpapers shared by Design Studio, the Screen Recorder, Device Mockups and the Video Editor.
  *
  * The current set is original artwork rendered by scripts/generate-wallpapers.mjs into public/wallpapers/
- * (2560×1600 WebP, plus 320×200 thumbnails), in three collections: Silk (lit satin folds), Glow (light trails and
- * colour auras) and Layers (sheets, ribbons, dunes and colour fields). The service worker precaches everything in
+ * (2560×1600 WebP, plus 320×200 thumbnails), in four collections: Silk (lit satin folds), Glow (light trails), Aura
+ * (soft colour glows, iridescent rings, a starfield) and Layers (sheets, ribbons, dunes and colour fields). The service worker precaches everything in
  * public/, so they work offline after the first visit. The older set is drawn here from a few soft colour glows; it
  * stays so saved projects that name one still look the same, but the pickers tuck it away under "Older".
  */
 
 export type WallpaperTone = "light" | "dark"
 export type Glow = { x: number; y: number; r: number; color: string }
-export type WallpaperCollection = "silk" | "glow" | "layers"
+export type WallpaperCollection = "silk" | "glow" | "aura" | "layers"
 export type Wallpaper =
   | { id: string; name: string; tone: WallpaperTone; kind: "image"; base: string; collection: WallpaperCollection }
   | { id: string; name: string; tone: WallpaperTone; kind: "glow"; base: string; glows: Glow[]; older: true }
@@ -18,6 +18,7 @@ export type Wallpaper =
 const image = (id: string, name: string, tone: WallpaperTone, base: string, collection: WallpaperCollection = "layers"): Wallpaper => ({ id, name, tone, kind: "image", base, collection })
 const silk = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "silk")
 const light = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "glow")
+const aura = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "aura")
 const glow = (id: string, name: string, tone: WallpaperTone, base: string, glows: Glow[]): Wallpaper => ({ id, name, tone, kind: "glow", base, glows, older: true })
 
 /** `base` is the picture's average colour, shown for the moment before it has loaded. */
@@ -55,9 +56,23 @@ export const WALLPAPERS: Wallpaper[] = [
   light("neon", "Neon", "dark", "#754577"),
   light("comet", "Comet", "dark", "#355b89"),
   light("afterglow", "Afterglow", "dark", "#863e50"),
-  light("halo", "Halo", "light", "#e7d8f1"),
-  light("prism", "Prism", "dark", "#7c3887"),
-  light("midnight", "Midnight", "dark", "#1b1862"),
+  silk("champagne", "Champagne", "light", "#c69886"),
+  silk("pearl", "Pearl", "light", "#cfcde5"),
+  silk("plum", "Plum", "dark", "#511f47"),
+  silk("aqua", "Aqua", "dark", "#1e8688"),
+  silk("cherry", "Cherry", "dark", "#871e34"),
+  silk("mint", "Mint", "light", "#a5d0ce"),
+  light("borealis", "Borealis", "dark", "#2f807d"),
+  light("vapor", "Vapor", "dark", "#675d91"),
+  light("solstice", "Solstice", "dark", "#774944"),
+  aura("iris", "Iris", "dark", "#2f2f38"),
+  aura("opal", "Opal", "light", "#e5e8ef"),
+  aura("cosmos", "Cosmos", "dark", "#17164d"),
+  aura("prism", "Prism", "dark", "#7c3887"),
+  aura("midnight", "Midnight", "dark", "#1b1862"),
+  aura("halo", "Halo", "light", "#e7d8f1"),
+  aura("lavender", "Lavender", "light", "#e2d6fc"),
+  aura("peony", "Peony", "light", "#feddd1"),
   glow("dusk", "Dusk", "dark", "#1e1b4b", [{ x: 0.15, y: 0.1, r: 0.9, color: "#7c3aed" }, { x: 0.9, y: 0.25, r: 0.8, color: "#db2777" }, { x: 0.6, y: 1, r: 0.9, color: "#f59e0b" }]),
   glow("lagoon", "Lagoon", "dark", "#042f2e", [{ x: 0.1, y: 0.9, r: 0.9, color: "#0d9488" }, { x: 0.85, y: 0.1, r: 0.8, color: "#2563eb" }, { x: 0.55, y: 0.55, r: 0.5, color: "#34d399" }]),
   glow("peach", "Peach", "light", "#fde2e4", [{ x: 0.1, y: 0.1, r: 0.8, color: "#fb923c" }, { x: 0.95, y: 0.85, r: 0.9, color: "#f472b6" }, { x: 0.7, y: 0.15, r: 0.5, color: "#fde68a" }]),
@@ -78,7 +93,7 @@ export const OLDER_WALLPAPERS = WALLPAPERS.filter((paper) => paper.kind === "glo
 
 /** The current wallpapers in the groups the pickers show, in order. */
 export const WALLPAPER_COLLECTIONS: { id: WallpaperCollection; name: string; papers: Wallpaper[] }[] = (
-  [["silk", "Silk"], ["glow", "Glow"], ["layers", "Layers"]] as const
+  [["silk", "Silk"], ["glow", "Glow"], ["aura", "Aura"], ["layers", "Layers"]] as const
 ).map(([id, name]) => ({ id, name, papers: CURRENT_WALLPAPERS.filter((paper) => paper.kind === "image" && paper.collection === id) }))
   .filter((group) => group.papers.length > 0)
 

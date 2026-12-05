@@ -1,8 +1,8 @@
 // Renders the desktop wallpapers (Design Studio, Screen Recorder, Device Mockups, Video Editor) into public/wallpapers/.
 //
 // Original artwork, made only from the maths below: soft colour fields, layered wave sheets with a lit rim and
-// a soft shadow, translucent silk ribbons and dune ridges (Layers), lit satin folds (Silk), and glowing light
-// trails and colour auras (Glow), finished with fine grain. Each wallpaper is a list
+// a soft shadow, translucent silk ribbons and dune ridges (Layers), lit satin folds (Silk), glowing light trails
+// (Glow), and colour auras, iridescent rings and a starfield (Aura), finished with fine grain. Each wallpaper is a list
 // of layers drawn back to front in linear light; colours are mixed in Oklab so gradients stay clean.
 // Deterministic: the same script always writes the same pixels.
 //
@@ -317,7 +317,52 @@ function tonemap(buf, { exposure = 1 } = {}) {
   }
 }
 
-const LAYERS = { field, sheet, ribbon, glow, satin, trails, tonemap, vignette: (buf, layer) => vignette(buf, layer.strength) }
+/**
+ * Holo: an iridescent ring, colour sweeping round a centre (a conic ramp over `stops`) and fading softly in and out
+ * across `radius`, like light caught in a soap film. Added over the base with `strength`.
+ */
+function holo(buf, { x: cx, y: cy, radius = 0.4, width = 0.22, stops, turn = 0, strength = 1, inner = 0.15 }) {
+  const color = ramp(stops)
+  const c = [0, 0, 0]
+  for (let y = 0; y < H; y++) {
+    const v = y / H
+    for (let x = 0; x < W; x++) {
+      const dx = (x / W - cx) * ASPECT, dy = v - cy
+      const r = Math.hypot(dx, dy)
+      const ring = Math.exp(-(((r - radius) / width) ** 2)) + inner * Math.exp(-((r / radius) ** 2) * 2)
+      if (ring < 0.002) continue
+      const a = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1 + turn) % 1)
+      // Wrap the ramp round the circle without a seam: out and back.
+      color(a < 0.5 ? a * 2 : 2 - a * 2, c)
+      const k = Math.min(1, ring * strength)
+      const i = (y * W + x) * 3
+      mixInto(buf, i, c, k)
+    }
+  }
+}
+
+/** Stars: a deterministic scatter of small points, a few of them brighter with a soft glow. */
+function stars(buf, { count = 900, seed = 3, bright = 0.9 }) {
+  for (let n = 0; n < count; n++) {
+    const sx = hash(n, 1, seed) * W, sy = hash(n, 2, seed) * H
+    const size = (0.6 + hash(n, 3, seed) ** 6 * 2.4) * (H / 1600)
+    const level = bright * (0.25 + 0.75 * hash(n, 4, seed) ** 2)
+    const tint = hash(n, 5, seed)
+    const rgb = tint < 0.2 ? [0.75, 0.85, 1] : tint > 0.9 ? [1, 0.85, 0.7] : [1, 1, 1]
+    const reach = Math.ceil(size * 4)
+    for (let y = Math.max(0, Math.floor(sy - reach)); y < Math.min(H, sy + reach); y++) {
+      for (let x = Math.max(0, Math.floor(sx - reach)); x < Math.min(W, sx + reach); x++) {
+        const d2 = ((x - sx) ** 2 + (y - sy) ** 2) / (size * size)
+        const a = level * (Math.exp(-d2 * 1.5) + 0.12 * Math.exp(-d2 * 0.15))
+        if (a < 0.002) continue
+        const i = (y * W + x) * 3
+        buf[i] += rgb[0] * a; buf[i + 1] += rgb[1] * a; buf[i + 2] += rgb[2] * a
+      }
+    }
+  }
+}
+
+const LAYERS = { field, sheet, ribbon, glow, satin, trails, holo, stars, tonemap, vignette: (buf, layer) => vignette(buf, layer.strength) }
 
 /* ------------------------------------------------------------------ wallpapers */
 
@@ -618,6 +663,109 @@ export const ART = {
       { x: 0.55, y: 0.6, r: 0.3, color: "#1f6bff", alpha: 0.55 },
     ] },
     { type: "vignette", strength: 0.2 },
+  ],
+  // More silk.
+  // Champagne and rose gold, softly lit.
+  champagne: [
+    { type: "satin", stops: ["#f7e6d4", "#efc9a8", "#e2a58a", "#c9837c", "#a86a78"], angle: 120, folds: [[0.12, 0.45, 30, 0.2], [0.05, 1.0, 38, 0.55], [0.015, 2.0, 24, 0.3]], ambient: 0.5, gloss: 0.55, seed: 61 },
+  ],
+  // Pearl: near white with lilac and ice-blue shadows.
+  pearl: [
+    { type: "satin", stops: ["#f4f2fb", "#e4e2f5", "#cfd4f2", "#d9c9ef", "#f3eefc"], angle: 135, folds: [[0.12, 0.45, 150, 0.4], [0.05, 1.0, 142, 0.1], [0.015, 2.0, 158, 0.7]], light: [0.5, -0.6, 0.62], ambient: 0.62, gloss: 0.5, seed: 67 },
+  ],
+  // Plum: aubergine and wine, almost black in the folds.
+  plum: [
+    { type: "satin", stops: ["#0d0410", "#2a0a2e", "#56124f", "#8d1f6b", "#c2407f"], angle: 125, folds: [[0.12, 0.45, 36, 0.85], [0.05, 1.0, 44, 0.45], [0.015, 2.0, 30, 0.1]], gloss: 0.6, seed: 71 },
+  ],
+  // Aqua: turquoise into cyan with white light on the crests.
+  aqua: [
+    { type: "satin", stops: ["#013440", "#03707f", "#08aeb8", "#3fe0d0", "#bffcf1"], angle: 115, folds: [[0.12, 0.45, 150, 0.65], [0.05, 1.0, 140, 0.15], [0.015, 2.0, 160, 0.4]], light: [0.5, -0.6, 0.62], seed: 73 },
+  ],
+  // Cherry: deep red into hot pink.
+  cherry: [
+    { type: "satin", stops: ["#1f0208", "#5c0716", "#a3102e", "#e8285a", "#ff7ca3"], angle: 110, folds: [[0.12, 0.45, 26, 0.3], [0.05, 1.0, 34, 0.7], [0.015, 2.0, 20, 0.5]], seed: 79 },
+  ],
+  // Mint: pale mint and sky, very light.
+  mint: [
+    { type: "satin", stops: ["#eefcf5", "#c9f3e2", "#a2e6d6", "#9fd3f0", "#d6e8ff"], angle: 100, folds: [[0.12, 0.45, 32, 0.15], [0.05, 1.0, 40, 0.6], [0.015, 2.0, 26, 0.85]], ambient: 0.6, gloss: 0.45, seed: 83 },
+  ],
+  // More light.
+  // Green and teal curtains of light over a night sky.
+  borealis: [
+    { type: "field", stops: ["#010a0d", "#03161c", "#052028"], angle: 0 },
+    { type: "trails", paths: [
+      { line: { y: 0.42, tilt: -0.3, terms: [[0.14, 0.5, 0.3], [0.04, 1.3, 0.1]] }, width: 0.09, color: "#16d98a", glow: 5 },
+      { line: { y: 0.36, tilt: -0.28, terms: [[0.13, 0.52, 0.35], [0.04, 1.2, 0.6]] }, width: 0.05, color: "#2be0d0", glow: 5 },
+      { line: { y: 0.5, tilt: -0.32, terms: [[0.15, 0.48, 0.25]] }, width: 0.04, color: "#7c4dff", glow: 6, strength: 0.7 },
+    ] },
+    { type: "stars", count: 500, seed: 9, bright: 0.6 },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Pink and cyan ribbons crossing over deep violet.
+  vapor: [
+    { type: "field", stops: ["#0b0320", "#1a0640", "#2a0a52"], angle: 180 },
+    { type: "trails", paths: [
+      { line: { y: 0.35, tilt: 0.5, terms: [[0.12, 0.45, 0.2]] }, width: 0.06, color: "#ff3fd1", glow: 4 },
+      { line: { y: 0.62, tilt: -0.5, terms: [[0.12, 0.45, 0.7]] }, width: 0.06, color: "#2ee6ff", glow: 4 },
+      { line: { y: 0.48, tilt: 0.05, terms: [[0.1, 0.6, 0.45]] }, width: 0.03, color: "#b08cff", glow: 5, strength: 0.8 },
+    ] },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // A dawn sky: gold and coral ribbons rising from the bottom.
+  solstice: [
+    { type: "field", stops: ["#0c0718", "#2a1030", "#5a1a3a"], angle: 0 },
+    { type: "trails", paths: [
+      { line: { y: 0.9, tilt: -0.1, terms: [[0.12, 0.4, 0.6], [0.03, 1.5, 0.2]] }, width: 0.08, color: "#ff5a3c", glow: 4 },
+      { line: { y: 0.84, tilt: -0.12, terms: [[0.11, 0.42, 0.65]] }, width: 0.05, color: "#ffb03a", glow: 4 },
+      { line: { y: 0.78, tilt: -0.14, terms: [[0.1, 0.45, 0.7]] }, width: 0.03, color: "#ffe28a", glow: 5, strength: 0.8 },
+    ] },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.28 },
+  ],
+  // Aura.
+  // Soft lavender, periwinkle and pink.
+  lavender: [
+    { type: "field", stops: ["#f3efff", "#ebe4ff"], angle: 0, warp: 0.06, seed: 18, clouds: [
+      { x: 0.1, y: 0.05, r: 0.6, color: "#c4a8ff", alpha: 1 },
+      { x: 0.95, y: 0.3, r: 0.55, color: "#a6b8ff", alpha: 1 },
+      { x: 0.5, y: 1.05, r: 0.6, color: "#f6b5e6", alpha: 1 },
+    ] },
+  ],
+  // Peach, coral and butter yellow.
+  peony: [
+    { type: "field", stops: ["#fff3ea", "#ffe9dc"], angle: 0, warp: 0.06, seed: 22, clouds: [
+      { x: 0.0, y: 0.0, r: 0.6, color: "#ffb199", alpha: 1 },
+      { x: 1.0, y: 0.0, r: 0.5, color: "#ffd98a", alpha: 1 },
+      { x: 0.8, y: 1.0, r: 0.6, color: "#ff8fab", alpha: 1 },
+      { x: 0.15, y: 1.0, r: 0.45, color: "#ffc3a0", alpha: 1 },
+    ] },
+  ],
+  // Deep space: violet and blue nebula glow and a field of stars.
+  cosmos: [
+    { type: "field", stops: ["#02020a", "#050418"], angle: 0, warp: 0.1, seed: 25, clouds: [
+      { x: 0.75, y: 0.35, r: 0.45, color: "#3a1c8f", alpha: 0.75 },
+      { x: 0.3, y: 0.7, r: 0.4, color: "#0f3a8f", alpha: 0.6 },
+      { x: 0.6, y: 0.55, r: 0.2, color: "#a33cc9", alpha: 0.45 },
+    ] },
+    { type: "stars", count: 1400, seed: 4, bright: 0.9 },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.25 },
+  ],
+  // Iris: an iridescent ring glowing on black.
+  iris: [
+    { type: "field", stops: ["#040407", "#08080f"], angle: 0 },
+    { type: "holo", x: 0.5, y: 0.5, radius: 0.36, width: 0.08, stops: ["#ff4fa3", "#ffb54d", "#5cffc8", "#3d8bff", "#b04dff"], strength: 0.4, inner: 0 },
+    { type: "holo", x: 0.5, y: 0.5, radius: 0.33, width: 0.045, stops: ["#ff4fa3", "#ffb54d", "#5cffc8", "#3d8bff", "#b04dff"], strength: 1, inner: 0 },
+    { type: "holo", x: 0.5, y: 0.5, radius: 0.33, width: 0.012, stops: ["#ffd1e8", "#fff0c9", "#d4fff0", "#cfe0ff", "#ecd4ff"], strength: 0.8, inner: 0 },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Opal: the same iridescence, pale, on white.
+  opal: [
+    { type: "field", stops: ["#fbfbfe", "#f3f3fa"], angle: 0 },
+    { type: "holo", x: 0.66, y: 0.45, radius: 0.4, width: 0.25, stops: ["#ffb3d6", "#ffd9a0", "#aef5d6", "#a9c8ff", "#d6b3ff"], strength: 0.45, inner: 0, turn: 0.2 },
+    { type: "holo", x: 0.66, y: 0.45, radius: 0.4, width: 0.07, stops: ["#ff9cc9", "#ffc97a", "#86eec0", "#86adff", "#c495ff"], strength: 0.9, inner: 0, turn: 0.2 },
   ],
 }
 
