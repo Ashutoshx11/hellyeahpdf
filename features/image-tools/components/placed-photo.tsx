@@ -150,7 +150,7 @@ export function ZoomControls({ placement, limits, natural, frame, onChange, disa
   const id = React.useId()
   const off = disabled || !natural
   const zoomTo = (zoom: number) => natural && onChange(zoomPlacement(placement, zoom / placement.zoom, natural, frame, limits))
-  const button = "flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background/30 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+  const button = "flex size-11 @4xl:size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background/30 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
   return (
     <div className="flex min-w-0 items-center gap-2">
       <button type="button" className={button} disabled={off || placement.zoom <= limits.minZoom + 1e-6} onClick={() => zoomTo(placement.zoom / ZOOM_STEP)} aria-label="Zoom out"><Minus className="size-3.5" aria-hidden="true" /></button>
@@ -163,7 +163,8 @@ export function ZoomControls({ placement, limits, natural, frame, onChange, disa
         value={Math.round(placement.zoom * 100)}
         disabled={off}
         onChange={(event) => zoomTo(Number(event.target.value) / 100)}
-        className="min-w-0 flex-1 accent-foreground"
+        className="studio-range h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent outline-none @4xl:h-8"
+        style={{ "--fill": `${limits.maxZoom === limits.minZoom ? 0 : ((placement.zoom - limits.minZoom) / (limits.maxZoom - limits.minZoom)) * 100}%` } as React.CSSProperties}
         aria-valuetext={`${Math.round(placement.zoom * 100)}%`}
       />
       <button type="button" className={button} disabled={off || placement.zoom >= limits.maxZoom - 1e-6} onClick={() => zoomTo(placement.zoom * ZOOM_STEP)} aria-label="Zoom in"><Plus className="size-3.5" aria-hidden="true" /></button>

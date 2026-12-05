@@ -65,9 +65,11 @@ export async function buildReceiptPdf(receipt: PosReceipt) {
     draw(value.toFixed(2), 194, strong ? 9 : 7, strong)
     y -= strong ? 18 : 13
   }
+  // The discount is already inside the taxable value, so it's shown first, then rows that add up to the total.
+  if (totals.discount > 0.004) totalRow("Discount incl.", -totals.discount)
   totalRow("Taxable", totals.taxable)
-  totalRow("GST", totals.tax)
-  if (totals.discount > 0.004) totalRow("Discount", -totals.discount)
+  totalRow("CGST", totals.cgst)
+  totalRow("SGST", totals.sgst)
   totalRow("TOTAL", totals.total, true)
   draw(`Paid via ${receipt.draft.paymentMethod}`, 16, 7, false, muted)
   y -= 20

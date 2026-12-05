@@ -24,7 +24,7 @@ import { encodeWav } from "@/lib/speech/model/wav"
 import { decodeChannels } from "@/lib/speech/runtime/decode"
 import { Denoiser } from "@/lib/speech/runtime/denoiser"
 import { CancelledError } from "@/lib/speech/runtime/transcriber"
-import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, ProgressBar, SelectField, SettingsPanel, Slider, SpeechToolLayout, useBlobSource, useFilePicker } from "./speech-ui"
+import { AUDIO_ACCEPT, DropZone, FileActions, formatBytes, Note, Panel, PrivacyNote, ProgressBar, RecordingPreview, SelectField, SettingsPanel, Slider, SpeechToolLayout, useBlobSource, useFilePicker } from "./speech-ui"
 
 /** The original and the cleaned audio, one 48 kHz array per kept channel; `channels` is how many the file had. */
 type Result = { source: string; dry: Float32Array[]; wet: Float32Array[]; channels: number }
@@ -180,10 +180,7 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
             )}
           </div>
         ) : (
-          <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center">
-            <AudioLines className="size-5 text-muted-foreground" aria-hidden="true" />
-            <p className="max-w-xs text-[11px] leading-5 text-muted-foreground">{running ? "Working…" : "Press Reduce noise. Then listen to the original and the cleaned version side by side."}</p>
-          </div>
+          <RecordingPreview file={file} icon={<AudioLines />} hint={running ? "Working…" : "Press Reduce noise. Then listen to the original and the cleaned version side by side."} />
         )}
       </Panel>
     </SpeechToolLayout>

@@ -9,8 +9,9 @@ type ImageKind = "jpeg" | "png" | "heic" | "other"
 
 const pageSizes = { a4: [595.28, 841.89], letter: [612, 792] } as const
 const margins = { none: 0, small: 18, large: 36 } as const
-// Pixels become points at 96 DPI, and no page may exceed the 200-inch PDF limit.
-const pointsPerPixel = 72 / 96
+// Pixels become points at 96 DPI unless the file declares a finer resolution (a scan at 300 DPI keeps its
+// paper size); no page may exceed the 200-inch PDF limit.
+const screenDpi = 96
 const maximumPagePoints = 14_400
 
 export function sniffImage(bytes: Uint8Array): ImageKind {
@@ -19,6 +20,35 @@ export function sniffImage(bytes: Uint8Array): ImageKind {
   const brand = String.fromCharCode(...bytes.slice(8, 12))
   if (String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" && /^(heic|heix|hevc|heim|heis|mif1|msf1)$/.test(brand)) return "heic"
   return "other"
+}
+
+/**
+ * The resolution an image file declares: a JPEG's JFIF density or a PNG's pHYs chunk. Cameras and screenshots
+ * usually say 72, which isn't a real paper size, so anything at or below 96 DPI is treated as "not stated".
+ */
+export function declaredDpi(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let dpi: number | null = null
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length > 18 && bytes[2] === 0xff && bytes[3] === 0xe0 && String.fromCharCode(...bytes.subarray(6, 11)) === "JFIF\0") {
+    const units = bytes[13]
+    const x = view.getUint16(14)
+    const y = view.getUint16(16)
+    if (x === y && units === 1) dpi = x
+    if (x === y && units === 2) dpi = x * 2.54
+  } else if (bytes[0] === 0x89 && bytes[1] === 0x50) {
+    for (let offset = 8; offset + 8 <= bytes.length;) {
+      const length = view.getUint32(offset)
+      const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8))
+      if (type === "pHYs" && length === 9 && offset + 17 <= bytes.length) {
+        const x = view.getUint32(offset + 8)
+        if (x === view.getUint32(offset + 12) && bytes[offset + 16] === 1) dpi = Math.round(x * 0.254) / 10
+        break
+      }
+      if (type === "IDAT") break
+      offset += 12 + length
+    }
+  }
+  return dpi && dpi > screenDpi + 0.5 && dpi <= 2400 ? dpi : null
 }
 
 /** Reads the EXIF orientation (1–8) from a JPEG; 1 means "already upright". */
@@ -78,9 +108,13 @@ async function decodeToPng(bytes: Uint8Array, name: string) {
   }
 }
 
-async function embed(output: PDFDocument, source: PdfSource): Promise<{ image: PDFImage; quarterTurns: 0 | 90 | 180 | 270 }> {
+async function embed(output: PDFDocument, source: PdfSource): Promise<{ image: PDFImage; quarterTurns: 0 | 90 | 180 | 270; dpi: number }> {
   const name = source.file.name
   const bytes = new Uint8Array(await source.file.arrayBuffer())
+  return { ...await embedBytes(output, bytes, name, source), dpi: declaredDpi(bytes) ?? screenDpi }
+}
+
+async function embedBytes(output: PDFDocument, bytes: Uint8Array, name: string, source: PdfSource): Promise<{ image: PDFImage; quarterTurns: 0 | 90 | 180 | 270 }> {
   const kind = sniffImage(bytes)
   if (kind === "heic") throw new DocumentJobError("INVALID_IMAGE", `“${name}” is a HEIC photo, which browsers can’t read. Export it as JPG first.`)
   try {
@@ -111,12 +145,12 @@ export async function imagesToPdf(request: ImagesRequest, report: Report): Promi
   const { sources } = request
 
   for (let index = 0; index < sources.length; index += 1) {
-    const { image, quarterTurns } = await embed(output, sources[index])
+    const { image, quarterTurns, dpi } = await embed(output, sources[index])
     const sideways = quarterTurns === 90 || quarterTurns === 270
     // Lay the page out unrotated, then set /Rotate so viewers show it upright.
     let raw: [number, number]
     if (request.pageSize === "image") {
-      const scale = Math.min(pointsPerPixel, (maximumPagePoints - margin * 2) / Math.max(image.width, image.height))
+      const scale = Math.min(72 / dpi, (maximumPagePoints - margin * 2) / Math.max(image.width, image.height))
       raw = [image.width * scale + margin * 2, image.height * scale + margin * 2]
     } else {
       const [short, long] = pageSizes[request.pageSize]

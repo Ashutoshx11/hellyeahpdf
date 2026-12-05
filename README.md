@@ -57,7 +57,7 @@
 
 ### Workflow Studio
 
-**Workflow Builder** is a node canvas built on React Flow. You chain PDF and image steps (53 nodes: merge, organize, edit, OCR, compress, repair, protect, image resize/compress/strip and more) from inputs to a download, starting blank or from a template. Workflows run on your device and produce files or a ZIP; they save, export and import as JSON.
+**Workflow Builder** is a node canvas built on React Flow. You chain PDF and image steps (53 nodes: merge, organize, edit, OCR, compress, repair, protect, image resize/compress/strip and more) from inputs to a download, starting blank or from a template. Workflows run on your device and produce files or a ZIP; an input node can also take a whole folder, and each PDF or image in it goes through the steps in turn; they save, export and import as JSON.
 
 ### Product Studio (2 tools)
 

@@ -44,7 +44,8 @@ test("pages become PNGs at the chosen DPI, zipped when there are several", async
   expect(Object.keys(files)).toEqual(["slides-page-1.png", "slides-page-2.png", "slides-page-3.png"])
   const sizes = await Promise.all(Object.values(files).map(async (file) => imageSize(await file.async("uint8array"))))
   expect(sizes).toEqual([[200, 300], [400, 250], [144, 144]])
-  await expect(page.getByText(/3 PNGs · first page 200 × 300 px/)).toBeVisible()
+  await expect(page.getByText("3 PNGs ready", { exact: true })).toBeVisible()
+  await expect(page.getByText(/First page 200 × 300 px/)).toBeVisible()
   expect(errors).toEqual([])
 })
 

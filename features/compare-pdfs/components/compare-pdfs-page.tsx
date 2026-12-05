@@ -17,6 +17,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
 import { ToolPage } from "@/components/workspace/page-layout"
+import { FileRow, RowAction, RowButton, ToolAlert } from "@/components/workspace/tool-kit"
 
 type Side = "original" | "revised"
 type Rect = [number, number, number, number]
@@ -161,8 +162,8 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
     <ToolPage eyebrow={route.section} title={route.title} description={route.description} wide className="flex flex-1 flex-col">
       {dialog}
 
-      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm lg:sticky lg:top-4">
+      <div className="mt-8 grid flex-1 gap-5 @4xl:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-4 shadow-sm @4xl:sticky @4xl:top-4">
           <FileSlot label="Original" source={original} busy={adding.original} disabled={adding.original} onFiles={(files) => void addFile("original", files)} onRemove={() => setOriginal(null)} />
           <div className="flex justify-center">
             <button type="button" aria-label="Swap original and revised" disabled={!original || !revised || adding.original || adding.revised} onClick={() => { setOriginal(revised); setRevised(original) }} className="flex size-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30">
@@ -177,8 +178,8 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
               {current?.progress?.stage === "looking" ? `Looking at page ${current.progress.done} of ${current.progress.total}…` : `Reading the words${current?.progress ? ` · ${current.progress.done} of ${current.progress.total} pages` : ""}…`}
             </p>
           )}
-          {current?.error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{current.error}</p>}
-          {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
+          {current?.error && <ToolAlert>{current.error}</ToolAlert>}
+          {error && <ToolAlert>{error}</ToolAlert>}
 
           {result && (
             <div className="space-y-3 border-t border-border pt-4">
@@ -217,7 +218,7 @@ export function ComparePdfsPage({ route }: { route: WorkspaceRoute }) {
 
         <section ref={pagesRef} aria-label="Pages side by side" className="min-w-0">
           {!result ? (
-            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-dashed border-border px-6 text-center text-[13px]/[18px] text-muted-foreground">
+            <div className="placeholder-panel flex min-h-[420px] flex-col items-center justify-center rounded-3xl px-6 text-center text-[13px]/[20px] text-muted-foreground">
               <Replace className="mb-4 size-8 text-muted-foreground/60" aria-hidden="true" />
               {key ? "Comparing…" : "Add the original and the revised PDF. Their words are compared in reading order, and each pair of pages is checked for changed pictures and layout."}
             </div>
@@ -297,20 +298,16 @@ function FileSlot({ label, source, busy, disabled, onFiles, onRemove }: { label:
       <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
       <input ref={input} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label={`Choose the ${label.toLowerCase()} PDF`} onChange={(event) => { if (event.target.files) onFiles(event.target.files); event.target.value = "" }} />
       {source ? (
-        <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-border bg-background/40 p-2.5">
-          <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12px]/[16px] font-medium">{source.file.name}</span>
-            <span className="block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
-          </span>
-          <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="h-7 rounded-lg border border-border px-2 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-          <button type="button" aria-label={`Remove ${source.file.name}`} disabled={disabled} onClick={onRemove} className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-        </div>
+        <FileRow as="div" className="mt-2" icon={<FileText aria-hidden="true" />} name={source.file.name} detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}
+          actions={<>
+            <RowButton disabled={disabled} onClick={() => input.current?.click()}>Replace</RowButton>
+            <RowAction label={`Remove ${source.file.name}`} tone="danger" disabled={disabled} onClick={onRemove}><Trash2 aria-hidden="true" /></RowAction>
+          </>} />
       ) : (
         <button type="button" disabled={disabled} onClick={() => input.current?.click()}
           onDragEnter={(event) => { event.preventDefault(); setDragging(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragging(false)}
           onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
-          className={`mt-2 flex h-20 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-[12px]/[16px] text-muted-foreground disabled:opacity-50 ${dragging ? "border-primary bg-primary/[0.07]" : "border-border hover:border-primary/50 hover:text-foreground"}`}>
+          className={`mt-2 flex h-24 w-full items-center justify-center gap-2 rounded-2xl border border-dashed text-[12px]/[16px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${dragging ? "border-foreground/40 bg-accent/60 text-foreground" : "border-border hover:border-foreground/30 hover:bg-accent/30 hover:text-foreground"}`}>
           {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />} {busy ? "Reading…" : `Add the ${label.toLowerCase()} PDF`}
         </button>
       )}

@@ -19,7 +19,6 @@ import {
   SunMoon,
   Columns2,
   FilePlus2,
-  Check,
   Droplets,
   Eraser,
   FileMinus2,
@@ -30,20 +29,16 @@ import {
   Stamp,
   Wrench,
   Crop,
-  Download,
   ImageDown,
   FileText,
   FlipHorizontal2,
   Grid2X2,
   Layers3,
   LayoutGrid,
-  LoaderCircle,
   Minimize2,
   Plus,
   Scissors,
-  ShieldCheck,
   Trash2,
-  Upload,
 } from "lucide-react"
 
 import { DEFAULT_PAGE_TOOL_OPTIONS as defaultOptions, EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
@@ -55,7 +50,9 @@ import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { AddMoreButton, ColorField, DropZone, FileList, FileRow, InspectorNote, InspectorSection, RowAction, SegmentedField, SelectField, SettingNote, TextField, ToggleField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult, fieldControlClassName } from "@/components/workspace/tool-kit"
+import { cn } from "@/lib/utils"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 const toolConfigs: Record<PageToolSlug, {
@@ -137,7 +134,6 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
   const [options, setOptions] = useToolMemory<PageToolOptions>(`${route.path}:options`, defaultOptions, { revive: (kept) => ({ ...defaultOptions, ...kept }) })
   const [isReading, setIsReading] = React.useState(false)
   const [isProcessing, setIsProcessing] = React.useState(false)
-  const [isDragging, setIsDragging] = React.useState(false)
   const [progress, setProgress] = React.useState(0)
   const [message, setMessage] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -184,11 +180,15 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
       const client = clientRef.current
       // Locked PDFs are unlocked here (asking for a password only if needed), so every tool accepts them.
       const outcome = await inspectAndUnlock((job) => client.run(job), request.sources, askPassword)
-      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
-      const inspected: SelectedPdf[] = outcome.ready
+      // A file that won't open is what Repair is for: take it as it is (page count unknown) instead of refusing it.
+      const damaged = tool === "repair-pdf" ? outcome.failed.filter((item) => item.error.code === "INVALID_PDF") : []
+      const failed = outcome.failed.filter((item) => !damaged.includes(item))
+      if (failed.length) throw new Error(failed[0].error.message)
+      const inspected: SelectedPdf[] = [...outcome.ready, ...damaged.map((item) => ({ ...item.source, pageCount: 0 }))]
       const notes = [
         outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
         outcome.skipped.length ? `Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password).` : "",
+        damaged.length ? `“${damaged[0].source.file.name}” can’t be opened as it is. Repair will look for the pages that are still in it.` : "",
       ].filter(Boolean)
       if (notes.length) setMessage(notes.join(" "))
 
@@ -246,123 +246,104 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     }
   }
 
+  const choose = () => inputRef.current?.click()
+  function startOver() {
+    setFiles([])
+    setLastOutput(null)
+    setMessage(null)
+    setError(null)
+    setProgress(0)
+  }
+
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
       {passwordDialog}
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="selected-files-heading">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <div>
-              <h2 id="selected-files-heading" className="text-[13px]/[18px] font-medium">Your PDFs</h2>
-              <p className="mt-1 text-[12px]/[16px] text-muted-foreground">
-                {files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages} pages · ${formatBytes(totalSize)}` : config.helper}
-              </p>
-            </div>
-            {files.length > 0 && (
-              <ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()}>
-                <Plus className="size-4" aria-hidden="true" /> {acceptsMultiple ? "Add PDFs" : "Replace PDF"}
-              </ActionButton>
-            )}
-          </div>
-
-          <input
-            ref={inputRef}
-            className="sr-only"
-            type="file"
-            accept="application/pdf,.pdf"
-            multiple={acceptsMultiple}
-            onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }}
-          />
-
-          {files.length === 0 ? (
-            <div className="p-5">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-                onDragOver={(event) => event.preventDefault()}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFiles(event.dataTransfer.files) }}
-                className={`group flex min-h-[430px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-              >
-                <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                  {isReading ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-                </span>
-                <span className="mt-5 text-base font-medium text-foreground">{isReading ? "Reading your PDF…" : `Drop ${acceptsMultiple ? "PDFs" : "a PDF"} here`}</span>
-                <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose {acceptsMultiple ? `up to ${config.maximumFiles} files` : "one file"} from this device</span>
-                <ActionLabel className="mt-5">Choose {acceptsMultiple ? "PDFs" : "PDF"}</ActionLabel>
-                <span className="mt-4 text-[11px] text-muted-foreground">Maximum 250 MB per file</span>
-              </button>
-            </div>
-          ) : (
-            <div className="p-4 sm:p-5">
-              <ol className="space-y-2">
-                {files.map((item, index) => (
-                  <li key={`${item.file.name}-${item.file.lastModified}-${index}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px]/[18px] font-medium">{item.file.name}</span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">{item.pageCount} page{item.pageCount === 1 ? "" : "s"} · {formatBytes(item.file.size)}</span>
-                    </span>
-                    {acceptsMultiple && (
-                      <span className="hidden items-center gap-0.5 sm:flex">
-                        <FileAction label="Move up" icon={ArrowUp} disabled={index === 0} onClick={() => moveFile(index, -1)} />
-                        <FileAction label="Move down" icon={ArrowDown} disabled={index === files.length - 1} onClick={() => moveFile(index, 1)} />
-                      </span>
-                    )}
-                    <FileAction label={`Remove ${item.file.name}`} icon={Trash2} onClick={() => removeFile(index)} destructive />
-                  </li>
-                ))}
-              </ol>
-              {files.length === 1 && !acceptsMultiple && (
-                <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
-              )}
-              {files.length < config.minimumFiles && (
-                <button type="button" onClick={() => inputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-5 text-[12px]/[16px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
-                  <Plus className="size-4" aria-hidden="true" /> Add {config.minimumFiles - files.length} more PDF{config.minimumFiles - files.length === 1 ? "" : "s"}
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-
+      <input
+        ref={inputRef}
+        className="sr-only"
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple={acceptsMultiple}
+        tabIndex={-1}
+        aria-label={acceptsMultiple ? "Choose PDFs" : "Choose a PDF"}
+        onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = "" }}
+      />
+      <ToolColumns inspector={
         <InspectorPanel>
           <InspectorHeader icon={<Icon aria-hidden="true" />} eyebrow={config.eyebrow} title="Output settings" description={config.helper} />
 
-          <div className="mt-6 border-t border-border pt-5">
+          <InspectorSection>
             <ToolOptions tool={tool} options={options} pageCount={files[0]?.pageCount ?? 0} onChange={updateOptions} />
-          </div>
+          </InspectorSection>
 
-          {isProcessing && (
-            <div className="mt-5" aria-live="polite">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>Processing locally</span><span>{progress}%</span></div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>
-            </div>
+          {isProcessing && <ToolProgress label="Processing locally" percent={progress} />}
+
+          <ToolAction onClick={processFiles} disabled={!canProcess} busy={isProcessing} busyLabel="Working…">{config.action}</ToolAction>
+
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {message && !error && !lastOutput && <ToolAlert tone="info">{message}</ToolAlert>}
+          {lastOutput && !error && (
+            <ToolResult title={message ?? "Done"} fileName={lastOutput.fileName} size={lastOutput.blob.size} onDownload={() => downloadOutput(lastOutput)} onStartOver={startOver} />
           )}
 
-          <ActionButton
-            onClick={processFiles}
-            disabled={!canProcess}
-            className="mt-6 w-full"
-          >
-            {isProcessing ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-            {isProcessing ? "Working…" : config.action}
-          </ActionButton>
-
-          {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          {message && !error && (
-            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {message}</p>
-              {lastOutput && <button type="button" onClick={() => downloadOutput(lastOutput)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>}
-            </div>
-          )}
-
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Processing happens in this tab. Files are never uploaded or retained.
-          </div>
+          <InspectorNote>Processing happens in this tab. Files are never uploaded or retained.</InspectorNote>
         </InspectorPanel>
-      </div>
+      }>
+        <ToolPanel
+          id="selected-files-heading"
+          title="Your PDFs"
+          busy={isReading || isProcessing}
+          description={files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages || files.every((item) => item.pageCount) ? `${totalPages} pages` : "damaged"} · ${formatBytes(totalSize)}` : config.minimumFiles === 2 ? "Add the two PDFs to combine." : acceptsMultiple ? `Add up to ${config.maximumFiles} PDFs.` : "Add the PDF to work on."}
+          actions={files.length > 0 && (
+            <ActionButton tone="secondary" size="md" onClick={choose} disabled={isReading || isProcessing}>
+              <Plus className="size-4" aria-hidden="true" /> {acceptsMultiple ? "Add PDFs" : "Replace PDF"}
+            </ActionButton>
+          )}
+        >
+          {files.length === 0 ? (
+            <DropZone
+              title={`Drop ${acceptsMultiple ? "PDFs" : "a PDF"} here`}
+              hint={`or choose ${acceptsMultiple ? `up to ${config.maximumFiles} files` : "one file"} from this device`}
+              action={`Choose ${acceptsMultiple ? "PDFs" : "PDF"}`}
+              limits="Maximum 250 MB per file"
+              busy={isReading}
+              busyTitle="Reading your PDF…"
+              onChoose={choose}
+              onFiles={(list) => void addFiles(list)}
+            />
+          ) : (
+            <>
+              <FileList>
+                {files.map((item, index) => (
+                  <FileRow
+                    key={`${item.file.name}-${item.file.lastModified}-${index}`}
+                    icon={<FileText aria-hidden="true" />}
+                    name={item.file.name}
+                    detail={`${item.pageCount ? `${item.pageCount} page${item.pageCount === 1 ? "" : "s"}` : "Damaged"} · ${formatBytes(item.file.size)}`}
+                    actions={<>
+                      {acceptsMultiple && (
+                        <span className="hidden items-center gap-0.5 sm:flex">
+                          <RowAction label="Move up" disabled={index === 0 || isProcessing} onClick={() => moveFile(index, -1)}><ArrowUp aria-hidden="true" /></RowAction>
+                          <RowAction label="Move down" disabled={index === files.length - 1 || isProcessing} onClick={() => moveFile(index, 1)}><ArrowDown aria-hidden="true" /></RowAction>
+                        </span>
+                      )}
+                      <RowAction label={`Remove ${item.file.name}`} tone="danger" disabled={isProcessing} onClick={() => removeFile(index)}><Trash2 aria-hidden="true" /></RowAction>
+                    </>}
+                  />
+                ))}
+              </FileList>
+              {files.length === 1 && !acceptsMultiple && files[0].pageCount > 0 && (
+                <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: files[0].id, blob: files[0].file, title: files[0].file.name, expectedPageCount: files[0].pageCount }} paused={isProcessing} /></div>
+              )}
+              {files.length < config.minimumFiles && (
+                <AddMoreButton onClick={choose} disabled={isReading}>
+                  <Plus aria-hidden="true" /> Add {config.minimumFiles - files.length} more PDF{config.minimumFiles - files.length === 1 ? "" : "s"}
+                </AddMoreButton>
+              )}
+            </>
+          )}
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }
@@ -377,13 +358,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
     <div className="space-y-4">
       <SegmentedControl label="Compression" value={options.compression} options={[{ value: "lossless", label: "Lossless" }, { value: "balanced", label: "Balanced" }, { value: "strong", label: "Strong" }, { value: "target", label: "Target size" }]} columns={2} onChange={(value) => onChange({ compression: value as PageToolOptions["compression"] })} />
       {options.compression === "target" && (
-        <label className="block">
-          <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Target size (MB)</span>
-          <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
-            <input type="number" min={0.01} step={0.1} defaultValue={options.compressionTargetMb} onChange={(event) => onChange({ compressionTargetMb: Number(event.target.value) })} className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none" />
-            <span className="text-[11px] text-muted-foreground">MB</span>
-          </span>
-        </label>
+        <TextField label="Target size (MB)" type="number" min={0.01} step={0.1} defaultValue={options.compressionTargetMb} suffix="MB" onChange={(event) => onChange({ compressionTargetMb: Number(event.target.value) })} />
       )}
       <SettingNote>{{
         target: "Photos and scans shrink only as far as needed to get under this size, never below a readable quality. If the text, fonts and drawings alone are bigger, you get the smallest readable file and a note that says so.",
@@ -492,7 +467,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
         {EDGE_POSITIONS.map((position) => (
           <label key={position} className="block min-w-0">
             <span className="text-[11px] font-medium tracking-[0.04em] text-muted-foreground">{positionLabels[position]}</span>
-            <input value={options.headerFooter[position]} onChange={(event) => onChange({ headerFooter: { ...options.headerFooter, [position]: event.target.value } })} className="mt-1 h-9 w-full rounded-lg border border-border bg-background/30 px-2 text-[11px] text-foreground outline-none focus:border-primary" />
+            <input value={options.headerFooter[position]} onChange={(event) => onChange({ headerFooter: { ...options.headerFooter, [position]: event.target.value } })} className={cn(fieldControlClassName, "mt-1 px-2 text-[11px]")} />
           </label>
         ))}
       </div>
@@ -613,7 +588,7 @@ function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]
         <fieldset key={index} className="space-y-2 rounded-xl border border-border bg-background/30 p-3" aria-label={`Rule ${index + 1}`}>
           <div className="flex items-center justify-between">
             <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Rule {index + 1}</legend>
-            {rules.length > 1 && <FileAction label={`Remove rule ${index + 1}`} icon={Trash2} onClick={() => onChange(rules.filter((_, at) => at !== index))} destructive />}
+            {rules.length > 1 && <RowAction label={`Remove rule ${index + 1}`} tone="danger" onClick={() => onChange(rules.filter((_, at) => at !== index))}><Trash2 aria-hidden="true" /></RowAction>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <NumberSetting label="From page" value={rule.fromPage} suffix="" min={1} max={100000} onChange={(fromPage) => update(index, { fromPage })} />
@@ -624,7 +599,7 @@ function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]
         </fieldset>
       ))}
       {rules.length < 100 && (
-        <button type="button" onClick={() => onChange([...rules, { fromPage: Math.min(Math.max(1, pageCount), Math.max(...rules.map((rule) => rule.fromPage)) + 1), style: "decimal", prefix: "", start: 1 }])} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">
+        <button type="button" onClick={() => onChange([...rules, { fromPage: Math.min(Math.max(1, pageCount), Math.max(...rules.map((rule) => rule.fromPage)) + 1), style: "decimal", prefix: "", start: 1 }])} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-[11px] font-medium text-muted-foreground outline-none hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <Plus className="size-3.5" aria-hidden="true" /> Add a rule
         </button>
       )}
@@ -640,81 +615,30 @@ function PagesSetting({ options, hint, onChange }: { options: PageToolOptions; h
 }
 
 function ColorSetting({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="block">
-      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <span className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-border bg-background/30 px-2 focus-within:border-primary">
-        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
-        <span className="font-mono text-[11px] text-muted-foreground">{value}</span>
-      </span>
-    </label>
-  )
+  return <ColorField label={label} value={value} onChange={onChange} />
 }
 
-function SettingNote({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl border border-border bg-background/30 px-3 py-3 text-[11px] leading-5 text-muted-foreground">{children}</p>
-}
 
 function SegmentedControl({ label, value, options, onChange, columns }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; columns?: number }) {
-  return (
-    <fieldset>
-      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
-        {options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium ${value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{option.label}</button>)}
-      </div>
-    </fieldset>
-  )
+  return <SegmentedField label={label} value={value} options={options} onChange={onChange} columns={columns} />
 }
 
 function TextSetting({ label, value, placeholder, hint, onChange }: { label: string; value: string; placeholder: string; hint: string; onChange: (value: string) => void }) {
-  return (
-    <label className="block">
-      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary" />
-      <span className="mt-1.5 block text-[11px] leading-4 text-muted-foreground">{hint}</span>
-    </label>
-  )
+  return <TextField label={label} value={value} placeholder={placeholder} hint={hint} onChange={(event) => onChange(event.target.value)} />
 }
 
 function SelectSetting({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
-  return (
-    <label className="block">
-      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-[12px]/[16px] text-foreground outline-none focus:border-primary">
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    </label>
-  )
+  return <SelectField label={label} value={value} options={options} onChange={(event) => onChange(event.target.value)} />
 }
 
 function NumberSetting({ label, value, suffix, min = 0, max = 50, onChange }: { label: string; value: number; suffix: string; min?: number; max?: number; onChange: (value: number) => void }) {
-  return (
-    <label className="block">
-      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
-        <input type="number" min={min} max={max} step={1} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value))))} className="min-w-0 flex-1 bg-transparent text-[12px]/[16px] text-foreground outline-none" />
-        <span className="text-[11px] text-muted-foreground">{suffix}</span>
-      </span>
-    </label>
-  )
+  return <TextField label={label} type="number" min={min} max={max} step={1} value={value} suffix={suffix} onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value))))} />
 }
 
 function ToggleSetting({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/30 p-3 text-left">
-      <span className="min-w-0 flex-1"><span className="block text-[12px]/[16px] font-medium">{label}</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{description}</span></span>
-      <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} /></span>
-    </button>
-  )
+  return <ToggleField label={label} description={description} checked={checked} onChange={onChange} />
 }
 
-function FileAction({ label, icon: Icon, onClick, disabled = false, destructive = false }: { label: string; icon: typeof ArrowUp; onClick: () => void; disabled?: boolean; destructive?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className={`flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-20 ${destructive ? "hover:bg-destructive/10 hover:text-destructive" : ""}`}>
-      <Icon className="size-3.5" aria-hidden="true" />
-    </button>
-  )
-}
 
 function SheetSizeSetting({ options, onChange }: { options: PageToolOptions; onChange: (patch: Partial<PageToolOptions>) => void }) {
   return <SegmentedControl label="Paper" value={options.sheetSize} options={[{ value: "a4", label: "A4" }, { value: "letter", label: "US Letter" }]} onChange={(value) => onChange({ sheetSize: value as PageToolOptions["sheetSize"] })} />

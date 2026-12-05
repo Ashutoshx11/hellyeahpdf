@@ -69,13 +69,6 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ve-accent) 45%, transparent);
 }
 
-/* ------------------------------------------------------------------ stage */
-
-.stage {
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 70%),
-    color-mix(in oklab, var(--muted) 35%, var(--background));
-}
 
 /* ------------------------------------------------------------------ timeline */
 

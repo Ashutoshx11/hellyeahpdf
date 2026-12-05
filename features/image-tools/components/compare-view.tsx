@@ -30,7 +30,7 @@ export function CompareView({ before, after, width, height, label }: { before: B
       </div>
       <figcaption className="mt-3 flex items-center gap-3">
         <label htmlFor="compare-split" className="shrink-0 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</label>
-        <input id="compare-split" type="range" min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} aria-valuetext={`${split}% after`} className="min-w-0 flex-1 accent-foreground" />
+        <input id="compare-split" type="range" min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} aria-valuetext={`${split}% after`} style={{ "--fill": `${split}%` } as React.CSSProperties} className="studio-range h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent outline-none @4xl:h-6" />
       </figcaption>
     </figure>
   )

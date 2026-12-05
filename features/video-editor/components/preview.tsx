@@ -2,13 +2,11 @@
 
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
 
 import { zoomEnd, type FocusPoint, type VideoProject, type ZoomRegion } from "../model/document"
 import { PreviewPlayer } from "../lib/preview-player"
 import type { MediaStore } from "../lib/media-store"
 import { usePlaying } from "./timeline"
-import styles from "./video-editor.module.css"
 
 /** The longest side the preview draws at; the export draws at full size. */
 const PREVIEW_SIDE = 960
@@ -73,7 +71,7 @@ export function Preview({ doc, media, onPlayer, aiming, onAim }: {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className={cn(styles.stage, "relative flex min-h-0 flex-1 items-center justify-center p-3 @4xl:p-6")}>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center p-3 @4xl:p-6">
         {showAim && aiming && onAim && <AimOverlay canvas={canvas} region={aiming} onAim={onAim} />}
         <canvas
           ref={canvas}

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Eye, EyeOff, FileText, LoaderCircle, LockKeyhole, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { Eye, EyeOff, FileText, LockKeyhole, Trash2 } from "lucide-react"
 
 import { PdfPreview } from "@/components/document-preview/pdf-preview"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
@@ -11,7 +11,7 @@ import { inspectAndUnlock, type InspectedSource } from "@/lib/document-runtime/j
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { DropZone, FieldHint, FileRow, InspectorNote, InspectorSection, RowAction, RowButton, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
 
 type Permissions = { allowPrinting: boolean; allowCopying: boolean; allowEditing: boolean }
@@ -38,7 +38,6 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
   const [busy, setBusy] = React.useState<"reading" | "protecting" | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [done, setDone] = useToolMemory<{ blob: Blob; fileName: string } | null>("protect-pdf:done", null)
-  const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const clientRef = React.useRef<PdfWorkerClient | null>(null)
   const { ask, dialog } = usePasswordPrompt()
@@ -96,61 +95,33 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
   }
 
   const passwordInput = (label: string, value: string, onChange: (value: string) => void, autoComplete = "new-password") => (
-    <label className="block">
-      <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-      <input type={visible ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(event) => { onChange(event.target.value); setDone(null) }} className="mt-1.5 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[13px]/[18px] outline-none focus:border-primary" />
-    </label>
+    <TextField label={label} type={visible ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(event) => { onChange(event.target.value); setDone(null) }} />
   )
+  const choose = () => inputRef.current?.click()
+  function startOver() {
+    setSource(null)
+    setDone(null)
+    setError(null)
+    setPassword("")
+    setConfirm("")
+    setOwnerPassword("")
+  }
 
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description} privacy="Files and passwords stay on this device">
       {dialog}
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="protect-file-heading">
-          <h2 id="protect-file-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
-          <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
-          {source ? (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="size-[18px]" aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px]/[18px] font-medium">{source.file.name}</span>
-                <span className="mt-0.5 block text-[11px] text-muted-foreground">{source.pageCount} page{source.pageCount === 1 ? "" : "s"}</span>
-              </span>
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)} className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-medium hover:bg-accent disabled:opacity-40">Replace</button>
-              <button type="button" aria-label={`Remove ${source.file.name}`} disabled={Boolean(busy)} onClick={() => { setSource(null); setDone(null) }} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-25"><Trash2 className="size-3.5" aria-hidden="true" /></button>
-            </div>
-          ) : null}
-          {source && <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: source.id, blob: source.file, title: source.file.name, expectedPageCount: source.pageCount }} paused={busy === "protecting"} /></div>}
-          {source ? null : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void addFile(event.dataTransfer.files) }}
-              className={`group mt-4 flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {busy === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{busy === "reading" ? "Reading your PDF…" : "Drop a PDF here"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
-          )}
-        </section>
-
+      <input ref={inputRef} className="sr-only" type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-label="Choose a PDF" onChange={(event) => { if (event.target.files) void addFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
         <InspectorPanel>
           <InspectorHeader icon={<LockKeyhole aria-hidden="true" />} eyebrow="AES-256 encryption" title="Password" />
-          <div className="mt-6 space-y-3 border-t border-border pt-5">
+          <InspectorSection>
             {passwordInput("Password to open", password, setPassword)}
             {passwordInput("Type it again", confirm, setConfirm)}
-            <button type="button" onClick={() => setVisible((current) => !current)} className="flex min-h-8 items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => setVisible((current) => !current)} className="-mt-1 flex min-h-8 items-center gap-1.5 rounded-md text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               {visible ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />} {visible ? "Hide passwords" : "Show passwords"}
             </button>
-            {password && password.length < 8 && <p className="text-[11px] leading-4 text-amber-700 dark:text-amber-300">Short passwords are easy to guess. 8+ characters is safer.</p>}
-          </div>
+            {password && password.length < 8 && <FieldHint className="mt-0 text-foreground">Short passwords are easy to guess. 8+ characters is safer.</FieldHint>}
+          </InspectorSection>
 
           <fieldset className="mt-5 space-y-1 border-t border-border pt-4">
             <legend className="sr-only">Permissions</legend>
@@ -164,28 +135,37 @@ export function ProtectPdfPage({ route }: { route: WorkspaceRoute }) {
           {limited && (
             <div className="mt-3 space-y-2">
               {passwordInput("Owner password (to change limits)", ownerPassword, setOwnerPassword)}
-              <p className="text-[11px] leading-4 text-muted-foreground">Most PDF apps respect these limits, but they can’t force every app to. The open password is what keeps the file private.</p>
+              <FieldHint>Most PDF apps respect these limits, but they can’t force every app to. The open password is what keeps the file private.</FieldHint>
             </div>
           )}
 
-          {source && problems.length > 0 && (password || confirm) && <p className="mt-4 text-[11px] leading-4 text-amber-700 dark:text-amber-300">{problems[0]}</p>}
-          <ActionButton onClick={() => void protect()} disabled={!canProtect} className="mt-5 w-full">
-            {busy === "protecting" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <LockKeyhole className="size-4" aria-hidden="true" />}
-            {busy === "protecting" ? "Protecting…" : "Protect & download"}
-          </ActionButton>
-          {error && <p className="mt-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          {done && !error && (
-            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> Protected with AES-256 and checked.</p>
-              <button type="button" onClick={() => downloadPdfArtifact(done.blob, done.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
-            </div>
-          )}
-          <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            HellYeah never keeps your password. If you forget it, the protected file can’t be opened.
-          </div>
+          {source && problems.length > 0 && (password || confirm) && <ToolAlert tone="warning">{problems[0]}</ToolAlert>}
+          <ToolAction onClick={() => void protect()} disabled={!canProtect} busy={busy === "protecting"} busyLabel="Protecting…" icon={<LockKeyhole className="size-4" aria-hidden="true" />} className="mt-5">Protect & download</ToolAction>
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {done && !error && <ToolResult title="Protected with AES-256 and checked." fileName={done.fileName} size={done.blob.size} onDownload={() => downloadPdfArtifact(done.blob, done.fileName)} onStartOver={startOver} />}
+          <InspectorNote>HellYeah never keeps your password. If you forget it, the protected file can’t be opened.</InspectorNote>
         </InspectorPanel>
-      </div>
+      }>
+        <ToolPanel id="protect-file-heading" title="Your PDF" description="Locked PDFs are unlocked first, then protected with your new password." busy={Boolean(busy)}>
+          {source ? (
+            <>
+              <FileRow
+                as="div"
+                icon={<FileText aria-hidden="true" />}
+                name={source.file.name}
+                detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}
+                actions={<>
+                  <RowButton onClick={choose} disabled={Boolean(busy)}>Replace</RowButton>
+                  <RowAction label={`Remove ${source.file.name}`} tone="danger" disabled={Boolean(busy)} onClick={() => { setSource(null); setDone(null) }}><Trash2 aria-hidden="true" /></RowAction>
+                </>}
+              />
+              <div className="mt-4"><PdfPreview description="Check the pages before you go on." source={{ key: source.id, blob: source.file, title: source.file.name, expectedPageCount: source.pageCount }} paused={busy === "protecting"} /></div>
+            </>
+          ) : (
+            <DropZone title="Drop a PDF here" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={busy === "reading"} busyTitle="Reading your PDF…" onChoose={choose} onFiles={(list) => void addFile(list)} />
+          )}
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }

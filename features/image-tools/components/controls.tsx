@@ -1,10 +1,14 @@
 "use client"
 
 import * as React from "react"
+import { ChevronDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-/** Small settings controls for the image tools' side panels, matching the PDF tools' settings. */
+/**
+ * Small settings controls for the image tools' side panels, matching the PDF tools' settings. Controls are 32 px tall
+ * when the settings sit beside the files and 44 px when the page stacks (`@4xl` is ToolPage's own width).
+ */
 
 const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
 
@@ -19,7 +23,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   return (
     <fieldset>
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -29,8 +33,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              "min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-              value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+              "min-h-11 rounded-lg border px-2 text-[11px] font-medium outline-none @4xl:min-h-8 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
               columns === "fit" && "whitespace-nowrap",
             )}
           >
@@ -59,7 +63,9 @@ export function Slider({ label, value, min, max, step = 1, suffix = "", hint, on
         <label htmlFor={id} className={labelClass}>{label}</label>
         <span className="font-mono text-[11px] text-foreground tabular-nums">{value}{suffix}</span>
       </div>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-2.5 w-full accent-foreground" />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))}
+        style={{ "--fill": `${max === min ? 0 : ((value - min) / (max - min)) * 100}%` } as React.CSSProperties}
+        className="studio-range mt-1 block h-11 w-full cursor-pointer appearance-none bg-transparent outline-none @4xl:h-6" />
       {hint && <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   )
@@ -88,7 +94,7 @@ export function NumberField({ label, value, placeholder, suffix, min = 1, max = 
   return (
     <label className="block min-w-0">
       <span className={labelClass}>{label}</span>
-      <span className="mt-2 flex h-10 items-center rounded-xl border border-border bg-background/30 px-3 focus-within:border-primary">
+      <span className="mt-2 flex h-11 items-center rounded-lg border border-border bg-background/30 px-3 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring @4xl:h-8">
         <input
           type="number"
           inputMode={step < 1 ? "decimal" : "numeric"}
@@ -124,8 +130,8 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
   return (
     <label className="block">
       <span className={labelClass}>{label}</span>
-      <span className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-border bg-background/30 px-2 focus-within:border-primary">
-        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
+      <span className="mt-2 flex h-11 items-center gap-2 rounded-lg border border-border bg-background/30 px-2 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring @4xl:h-8">
+        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="size-5 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
         <span className="font-mono text-[11px] text-muted-foreground uppercase">{value}</span>
       </span>
     </label>
@@ -157,4 +163,24 @@ export function FormatField<T extends string>({ label, value, encodable, keep, o
     ...FORMAT_OPTIONS.map((option) => ({ ...option, disabled: !encodable.has(option.value), title: encodable.has(option.value) ? undefined : `This browser can’t save ${option.label} images` })),
   ] as { value: T; label: string; disabled?: boolean; title?: string }[]
   return <Segmented label={label} value={value} options={options} onChange={onChange} columns={keep ? 3 : 4} />
+}
+
+/**
+ * Rarely used settings, folded under "More". It opens by itself when one of them is already changed (`changed`), so
+ * a setting that affects the result is never hidden without a hint.
+ */
+export function MoreSettings({ children, changed = false, label = "More settings" }: { children: React.ReactNode; changed?: boolean; label?: string }) {
+  const [open, setOpen] = React.useState(changed)
+  const id = React.useId()
+  return (
+    <div className="border-t border-border/60 pt-2">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
+        className="-mx-1 flex h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
+        <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
+        {label}
+        {changed && !open && <span className="ml-auto size-1.5 rounded-full bg-foreground/60" aria-label="Some are changed" role="img" />}
+      </button>
+      {open && <div id={id} className="mt-3 space-y-5">{children}</div>}
+    </div>
+  )
 }

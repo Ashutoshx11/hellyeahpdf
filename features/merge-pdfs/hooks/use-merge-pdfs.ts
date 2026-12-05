@@ -132,6 +132,11 @@ export function useMergePdfs() {
     update({ type: "remove", id })
   }
 
+  /** "Start over": every file goes, along with the result made from them. */
+  function clearAll() {
+    for (const source of stateRef.current.sources) update({ type: "remove", id: source.id })
+  }
+
   function downloadAgain() {
     const output = stateRef.current.output
     if (!output) return
@@ -154,6 +159,6 @@ export function useMergePdfs() {
 
   return {
     state, busy, passwordDialog, unreadCount, totalPages, totalSize, canMerge, progressText, progressPercent,
-    addFiles, cancel, merge, retryReading, moveSource, removeSource, downloadAgain,
+    addFiles, cancel, merge, retryReading, moveSource, removeSource, clearAll, downloadAgain,
   }
 }

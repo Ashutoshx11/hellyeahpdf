@@ -53,3 +53,6 @@ export async function encodePng(width: number, height: number, channels: PngChan
   for (const part of parts) { png.set(part, offset); offset += part.length }
   return png
 }
+
+/** One PNG chunk (length, type, data, CRC), for writers that add metadata to an existing PNG. */
+export { chunk as pngChunk }

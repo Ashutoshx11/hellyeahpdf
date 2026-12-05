@@ -94,3 +94,40 @@ test("pages that share one content array each get one layer, not one per page", 
     assert.equal(parts.filter((part) => part.startsWith("q 1 g ")).length, 1)
   }
 })
+
+/** A 300 × 400 page of paper `shade` with scanner noise, a shadow down the left edge and a few specks of dust. */
+function scannedPage(shade: number, draw: (x: number, y: number) => number[] | undefined = () => undefined) {
+  const width = 300, height = 400
+  const pixels = new Uint8ClampedArray(width * height * 4)
+  let seed = 9
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      const noise = ((seed >> 16) % 25) - 12
+      const speck = (x * 7 + y * 13) % 997 === 0
+      const value = x < 7 ? 60 : speck ? 90 : shade + noise
+      const [r, g, b] = draw(x, y) ?? [value, value, value - 12]
+      pixels.set([r, g, b, 255], (y * width + x) * 4)
+    }
+  }
+  return { pixels, width }
+}
+
+test("a near-blank scan on grey, yellowed paper counts as blank; a page of faint text or a highlight does not", () => {
+  const blank = scannedPage(205)
+  let belowWhite = 0
+  for (let index = 0; index < blank.pixels.length; index += 4) if (0.299 * blank.pixels[index] + 0.587 * blank.pixels[index + 1] + 0.114 * blank.pixels[index + 2] < 225) belowWhite += 1
+  assert.ok(belowWhite / (blank.pixels.length / 4) > 0.9, "measured against white paper, all of the grey paper would look like ink")
+  const coverage = inkCoverage(blank.pixels, blank.width)
+  assert.ok(coverage <= BLANK_SENSITIVITY.normal.limit, `coverage ${coverage}`)
+
+  const text = scannedPage(205, (x, y) => y % 40 < 6 && x > 30 && x < 270 && x % 4 < 2 ? [120, 120, 110] : undefined)
+  assert.ok(inkCoverage(text.pixels, text.width) > BLANK_SENSITIVITY.scans.limit, "lines of grey pencil-like text are ink")
+
+  const highlight = scannedPage(250, (x, y) => y > 100 && y < 112 && x > 40 && x < 200 ? [255, 250, 70] : undefined)
+  assert.ok(inkCoverage(highlight.pixels, highlight.width) > BLANK_SENSITIVITY.normal.limit, "a yellow highlight is ink")
+
+  const dark = scannedPage(20)
+  assert.ok(inkCoverage(dark.pixels, dark.width) > 0.9, "a dark page (a slide or photo) is never blank")
+  assert.deepEqual(blankPages([inkCoverage(blank.pixels, blank.width), inkCoverage(text.pixels, text.width)], "scans"), [0])
+})

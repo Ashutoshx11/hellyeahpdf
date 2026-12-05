@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream, type PDFDocument } from "pdf-lib"
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, decodePDFRawStream, type PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, type PdfProgress, type PdfSource, type ZipArtifact } from "../contracts.ts"
 import { openSource, outputBaseName } from "./pdf-lib-adapter.ts"
@@ -29,14 +29,37 @@ function imagesByPage(document: PDFDocument) {
   return found
 }
 
-/** Flate/unfiltered 8-bit samples, with PNG predictors undone. */
-function rawSamples(stream: PDFRawStream, width: number, height: number, colors: number) {
+/**
+ * Flate/unfiltered samples, one byte per sample, with PNG predictors undone. 1, 2 and 4-bit samples (common in
+ * scans and palette images) are unpacked as their raw values; rows are padded to whole bytes in the PDF.
+ */
+function rawSamples(stream: PDFRawStream, width: number, height: number, colors: number, bits = 8) {
   let data = decodePDFRawStream(stream).decode()
+  const rowBytes = Math.ceil((width * colors * bits) / 8)
   const params = stream.dict.lookup(PDFName.of("DecodeParms"))
   const predictor = params instanceof PDFDict ? number(params, "Predictor") ?? 1 : 1
-  if (predictor >= 10) data = unpredictPng(data, width, height, colors) ?? new Uint8Array()
+  // PNG predictors work on whole bytes; below 8 bits a pixel counts as one byte.
+  if (predictor >= 10) data = (bits === 8 ? unpredictPng(data, width, height, colors) : unpredictPng(data, rowBytes, height, 1)) ?? new Uint8Array()
   else if (predictor !== 1) return null
-  return data.length >= width * height * colors ? data : null
+  if (data.length < rowBytes * height) return null
+  if (bits === 8) return data
+  const samples = new Uint8Array(width * height * colors)
+  const perRow = width * colors
+  const mask = (1 << bits) - 1
+  for (let row = 0; row < height; row += 1) {
+    for (let index = 0; index < perRow; index += 1) {
+      const bit = index * bits
+      samples[row * perRow + index] = (data[row * rowBytes + (bit >> 3)] >> (8 - bits - (bit & 7))) & mask
+    }
+  }
+  return samples
+}
+
+/** True for a /Decode array that just inverts one channel ([1 0]), as many 1-bit scans use. */
+function invertedGray(dict: PDFDict) {
+  const decode = dict.lookup(PDFName.of("Decode"))
+  return decode instanceof PDFArray && decode.size() === 2 && decode.lookup(0) instanceof PDFNumber && (decode.lookup(0) as PDFNumber).asNumber() === 1
+    && decode.lookup(1) instanceof PDFNumber && (decode.lookup(1) as PDFNumber).asNumber() === 0
 }
 
 /** An indexed (palette) colour space over RGB or gray, as [base channels, palette bytes]. */
@@ -68,14 +91,16 @@ async function toFile(stream: PDFRawStream): Promise<{ extension: string; bytes:
   if (filter === "/JPXDecode") return { extension: "jp2", bytes: stream.contents }
   const width = number(dict, "Width")
   const height = number(dict, "Height")
-  if (!width || !height || (filter !== "" && filter !== "/FlateDecode") || number(dict, "BitsPerComponent") !== 8 || dict.has(PDFName.of("Decode"))) return null
+  const bits = number(dict, "BitsPerComponent") ?? 0
+  if (!width || !height || (filter !== "" && filter !== "/FlateDecode") || ![1, 2, 4, 8].includes(bits)) return null
 
   let colors: 1 | 3
   let samples: Uint8Array | null
   const indexed = palette(stream)
   if (indexed) {
+    if (dict.has(PDFName.of("Decode"))) return null
     const [base, lookup] = indexed
-    const indices = rawSamples(stream, width, height, 1)
+    const indices = rawSamples(stream, width, height, 1, bits)
     if (!indices) return null
     samples = new Uint8Array(width * height * base)
     for (let pixel = 0; pixel < width * height; pixel += 1) samples.set(lookup.subarray(indices[pixel] * base, indices[pixel] * base + base), pixel * base)
@@ -84,7 +109,14 @@ async function toFile(stream: PDFRawStream): Promise<{ extension: string; bytes:
     const space = channels(dict)
     if (!space) return null
     colors = space.colors
-    samples = rawSamples(stream, width, height, colors)
+    const invert = colors === 1 && invertedGray(dict)
+    if (dict.has(PDFName.of("Decode")) && !invert) return null
+    samples = rawSamples(stream, width, height, colors, bits)
+    if (samples && (bits !== 8 || invert)) {
+      // Spread low-bit values over 0–255 exactly (1-bit: 0/255, 4-bit: steps of 17).
+      const scale = 255 / ((1 << bits) - 1)
+      for (let index = 0; index < samples.length; index += 1) samples[index] = invert ? 255 - samples[index] * scale : samples[index] * scale
+    }
   }
   if (!samples) return null
 
@@ -99,8 +131,8 @@ async function toFile(stream: PDFRawStream): Promise<{ extension: string; bytes:
 }
 
 /**
- * Saves the pictures embedded in a PDF. Images that can't be written exactly (CMYK samples, 1-bit masks,
- * unusual encodings) are counted as skipped rather than converted lossily.
+ * Saves the pictures embedded in a PDF. Images that can't be written exactly (CMYK samples, stencil masks,
+ * CCITT/JBIG2 scans, unusual encodings) are counted as skipped rather than converted lossily.
  */
 export async function extractImages(source: PdfSource, minimumSize: number, report: Report): Promise<ZipArtifact & { skipped: number }> {
   const document = await openSource(source)

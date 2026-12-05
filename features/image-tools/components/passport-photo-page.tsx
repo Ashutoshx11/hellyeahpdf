@@ -18,7 +18,7 @@ import {
   type CustomSize, type PassportPreset, type SheetId, type Unit,
 } from "../model/passport"
 import { CENTERED, type Placement, type PlacementLimits } from "../model/placement"
-import { ColorField, Note, NumberField, Segmented, Slider, Toggle } from "./controls"
+import { ColorField, MoreSettings, Note, NumberField, Segmented, Slider, Toggle } from "./controls"
 import { DropZone, ImageToolLayout, ProgressBar, SettingsPanel, useBlobImage } from "./image-tool-ui"
 import { PlacedPhoto, ZoomControls } from "./placed-photo"
 
@@ -123,13 +123,11 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
             <span className="text-foreground">{formatSize(preset)}</span> is {pixels.width} × {pixels.height} px at 300 dpi. Keep the head (chin to crown) between {preset.head[0]} and {preset.head[1]} {preset.unit} tall, inside the oval. Rules differ by office and change, so check the current ones before you print.
           </Note>
           <Toggle label="Head guide" description="Shows where the head should sit for this size." checked={options.guide} onChange={(on) => setOptionsState((current) => ({ ...current, guide: on }))} />
-          <Slider label="Brightness" value={options.brightness} min={-50} max={50} suffix="%" onChange={(brightness) => setOptions({ brightness })} />
-          <Slider label="Contrast" value={options.contrast} min={-50} max={50} suffix="%" onChange={(contrast) => setOptions({ contrast })} />
           <div>
             <ColorField label="Background" value={options.background} onChange={(background) => setOptions({ background })} />
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Common backgrounds">
               {BACKGROUNDS.map((swatch) => (
-                <button key={swatch.value} type="button" aria-pressed={options.background === swatch.value} onClick={() => setOptions({ background: swatch.value })} className={cn("flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", options.background === swatch.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
+                <button key={swatch.value} type="button" aria-pressed={options.background === swatch.value} onClick={() => setOptions({ background: swatch.value })} className={cn("flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", options.background === swatch.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
                   <span className="size-3 rounded-sm border border-border" style={{ background: swatch.value }} aria-hidden="true" /> {swatch.label}
                 </button>
               ))}
@@ -142,6 +140,10 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
               ? `${sheetLayout.cells.length} cop${sheetLayout.cells.length === 1 ? "y" : "ies"} on ${SHEETS[options.sheet].label}${sheetLayout.landscape ? " (landscape)" : ""}, with cut lines.`
               : `This size doesn’t fit on ${SHEETS[options.sheet].label}. Choose A4.`}
           </p>
+          <MoreSettings label="Adjust photo" changed={options.brightness !== 0 || options.contrast !== 0}>
+            <Slider label="Brightness" value={options.brightness} min={-50} max={50} suffix="%" onChange={(brightness) => setOptions({ brightness })} />
+            <Slider label="Contrast" value={options.contrast} min={-50} max={50} suffix="%" onChange={(contrast) => setOptions({ contrast })} />
+          </MoreSettings>
 
           <div className="mt-6 space-y-3 border-t border-border pt-5">
             {running ? (
@@ -235,7 +237,7 @@ function PresetPicker({ value, onChange, disabled }: { value: string; onChange: 
             aria-pressed={value === choice.id}
             disabled={disabled}
             onClick={() => onChange(choice.id)}
-            className={cn("flex min-h-9 items-center justify-between gap-3 rounded-xl border px-3 text-left text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", value === choice.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}
+            className={cn("flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 @4xl:min-h-8 text-left text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", value === choice.id ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}
           >
             <span className="min-w-0 truncate">{choice.label}</span>
             <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{choice.size}</span>

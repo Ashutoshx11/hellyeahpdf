@@ -26,7 +26,7 @@ import { alignLayers, distributeLayers, duplicateLayers, groupBox, removeLayers,
 import { isNeutral } from "../model/filters"
 import { FONTS } from "../model/text"
 import type { Editor } from "../hooks/use-editor"
-import { Check, ColorInput, IconButton, NumberInput, Section, Segmented, Select, Slider } from "./controls"
+import { Check, ColorInput, IconButton, labelClass, NumberInput, Section, Segmented, Select, Slider } from "./controls"
 
 const ADJUSTMENT_FIELDS: { key: keyof Adjustments; label: string; suffix: string }[] = [
   { key: "brightness", label: "Brightness", suffix: "%" },
@@ -48,7 +48,7 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
 
   return (
     <div data-testid="layer-properties">
-      <Section title={layer.name}>
+      <Section id="layer" title="Layer" action={<span className="max-w-36 truncate text-[11px] text-muted-foreground" title={layer.name}>{layer.name}</span>}>
         <Slider label="Opacity" value={Math.round(layer.opacity * 100)} min={0} max={100} suffix="%" onChange={(value) => set({ opacity: value / 100 }, "opacity")} />
         <Select<BlendMode> label="Blend mode" value={layer.blend} options={BLEND_MODES} onChange={(blend) => set({ blend })} />
       </Section>
@@ -67,12 +67,12 @@ export function PropertiesPanel({ editor, textRef }: { editor: Editor; textRef: 
               <NumberInput className="flex-1" label="Rotation" value={layer.rotation} min={-180} max={180} onChange={(rotation) => set({ rotation }, "rotation")} suffix="°" />
             )}
             <div className="ml-auto flex gap-1">
-              <IconButton label="Flip horizontally" pressed={layer.flipX} className="border border-border aria-pressed:bg-primary/10 aria-pressed:text-foreground" onClick={() => set({ flipX: !layer.flipX })}><FlipHorizontal2 className="size-3.5" aria-hidden="true" /></IconButton>
-              <IconButton label="Flip vertically" pressed={layer.flipY} className="border border-border aria-pressed:bg-primary/10 aria-pressed:text-foreground" onClick={() => set({ flipY: !layer.flipY })}><FlipVertical2 className="size-3.5" aria-hidden="true" /></IconButton>
+              <IconButton label="Flip horizontally" pressed={layer.flipX} className="border border-border aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground" onClick={() => set({ flipX: !layer.flipX })}><FlipHorizontal2 className="size-3.5" aria-hidden="true" /></IconButton>
+              <IconButton label="Flip vertically" pressed={layer.flipY} className="border border-border aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground" onClick={() => set({ flipY: !layer.flipY })}><FlipVertical2 className="size-3.5" aria-hidden="true" /></IconButton>
             </div>
           </div>
         </fieldset>
-        {layer.locked && <p className="text-[10px] leading-4 text-muted-foreground">Locked: unlock it in the layer list to move or resize it.</p>}
+        {layer.locked && <p className="text-[11px] leading-4 text-muted-foreground">Locked: unlock it in the layer list to move or resize it.</p>}
       </Section>
       <AlignSection editor={editor} />
       {layer.type === "image" && doc.assets[layer.assetId] && <CropProperties layer={layer} editor={editor} set={set} />}
@@ -100,7 +100,7 @@ function AlignSection({ editor }: { editor: Editor }) {
   const single = ids.length === 1
   const movable = editor.selection.some((layer) => !layer.locked)
   return (
-    <Section title={single ? "Align to canvas" : "Align"}>
+    <Section id="align" title={single ? "Align to canvas" : "Align"}>
       <div className="flex flex-wrap gap-1" role="group" aria-label={single ? "Align to canvas" : "Align layers"}>
         {ALIGNMENTS.map(({ value, group, canvas, icon: Icon }) => (
           <IconButton key={value} label={single ? canvas : group}
@@ -113,7 +113,7 @@ function AlignSection({ editor }: { editor: Editor }) {
         <div className="flex gap-1" role="group" aria-label="Distribute layers">
           <IconButton label="Distribute across" disabled={ids.length < 3 || !movable} className="border border-border" onClick={() => editor.commit((current) => distributeLayers(current, ids, "x"))}><AlignHorizontalSpaceAround className="size-3.5" aria-hidden="true" /></IconButton>
           <IconButton label="Distribute down" disabled={ids.length < 3 || !movable} className="border border-border" onClick={() => editor.commit((current) => distributeLayers(current, ids, "y"))}><AlignVerticalSpaceAround className="size-3.5" aria-hidden="true" /></IconButton>
-          {ids.length < 3 && <span className="self-center text-[10px] text-muted-foreground">Distribute needs three or more layers.</span>}
+          {ids.length < 3 && <span className="self-center text-[11px] text-muted-foreground">Distribute needs three or more layers.</span>}
         </div>
       )}
     </Section>
@@ -128,21 +128,21 @@ function SelectionProperties({ editor }: { editor: Editor }) {
   const locked = layers.filter((layer) => layer.locked).length
   return (
     <div data-testid="selection-properties">
-      <Section title={`${layers.length} layers selected`}>
+      <Section id="selection" title={`${layers.length} layers selected`}>
         <p className="text-[11px] leading-5 text-muted-foreground" data-testid="selection-box">
           {Math.round(box.width)} × {Math.round(box.height)} px at {Math.round(box.x)}, {Math.round(box.y)}{locked ? ` · ${locked} locked (they stay put)` : ""}
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={() => { const result = duplicateLayers(editor.doc!, ids); editor.commit(result.doc); editor.select(result.ids) }}
-            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg @4xl:h-8 border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
             <Copy className="size-3.5" aria-hidden="true" /> Duplicate
           </button>
           <button type="button" disabled={locked === layers.length} onClick={() => { editor.commit((current) => removeLayers(current, ids)); editor.select(layers.filter((layer) => layer.locked).map((layer) => layer.id)) }}
-            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg @4xl:h-8 border border-border bg-background/40 text-[11px] font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
             <Trash2 className="size-3.5" aria-hidden="true" /> Delete
           </button>
         </div>
-        <p className="text-[10px] leading-4 text-muted-foreground">Drag any of them to move them together, or a corner of the box to scale them together. Shift-click adds or removes a layer.</p>
+        <p className="text-[11px] leading-4 text-muted-foreground">Drag any of them to move them together, or a corner of the box to scale them together. Shift-click adds or removes a layer.</p>
       </Section>
       <AlignSection editor={editor} />
     </div>
@@ -164,11 +164,11 @@ function CropProperties({ layer, editor, set }: { layer: ImageLayer; editor: Edi
   return (
     <Section
       title="Crop"
-      action={<IconButton label="Reset crop" disabled={!layer.crop || layer.locked} className="size-7" onClick={() => set(cropLayer(layer, asset, { x: 0, y: 0, width: asset.width, height: asset.height }))}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
+      action={<IconButton label="Reset crop" disabled={!layer.crop || layer.locked} className="@4xl:size-7" onClick={() => set(cropLayer(layer, asset, { x: 0, y: 0, width: asset.width, height: asset.height }))}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
     >
       <fieldset disabled={layer.locked || !layer.visible} className="space-y-3 disabled:opacity-50">
         <button type="button" aria-pressed={active} onClick={() => (active ? editor.endCrop() : editor.startCrop(layer.id))}
-          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary/50 aria-pressed:bg-primary/10">
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 text-[11px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground/30 aria-pressed:bg-foreground/[0.08] @4xl:h-8">
           <CropIcon className="size-3.5" aria-hidden="true" /> {active ? "Done cropping" : "Crop on canvas"}
         </button>
         <div className="grid grid-cols-2 gap-2">
@@ -179,7 +179,7 @@ function CropProperties({ layer, editor, set }: { layer: ImageLayer; editor: Edi
           ))}
         </div>
       </fieldset>
-      <p className="text-[10px] leading-4 text-muted-foreground">In the image’s own pixels ({asset.width} × {asset.height}). The whole image is kept, so a crop can be widened again. Double-click an image to crop it.</p>
+      <p className="text-[11px] leading-4 text-muted-foreground">In the image’s own pixels ({asset.width} × {asset.height}). The whole image is kept, so a crop can be widened again. Double-click an image to crop it.</p>
     </Section>
   )
 }
@@ -189,7 +189,7 @@ function ImageProperties({ layer, set }: { layer: ImageLayer; set: Setter }) {
   return (
     <Section
       title="Adjustments"
-      action={<IconButton label="Reset adjustments" disabled={isNeutral(layer.adjustments)} className="size-7" onClick={() => set({ adjustments: { ...NO_ADJUSTMENTS } })}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
+      action={<IconButton label="Reset adjustments" disabled={isNeutral(layer.adjustments)} className="@4xl:size-7" onClick={() => set({ adjustments: { ...NO_ADJUSTMENTS } })}><RotateCcw className="size-3.5" aria-hidden="true" /></IconButton>}
     >
       {ADJUSTMENT_FIELDS.map((field) => (
         <Slider key={field.key} label={field.label} value={layer.adjustments[field.key]} min={ADJUSTMENT_LIMITS[field.key].min} max={ADJUSTMENT_LIMITS[field.key].max} step={field.key === "blur" ? 0.5 : 1} suffix={field.suffix} onChange={(value) => adjust(field.key, value)} />
@@ -203,14 +203,14 @@ function TextProperties({ layer, set, textRef }: { layer: TextLayer; set: Setter
   return (
     <Section title="Text">
       <div>
-        <label htmlFor={id} className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Text</label>
+        <label htmlFor={id} className={labelClass}>Text</label>
         <textarea
           id={id}
           ref={textRef}
           value={layer.text}
           rows={3}
           onChange={(event) => set({ text: event.target.value }, "text")}
-          className="mt-1 block w-full resize-y rounded-lg border border-border bg-background/40 px-2 py-1.5 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
+          className="mt-1.5 block w-full resize-y rounded-lg border border-transparent bg-foreground/[0.05] px-2.5 py-1.5 text-[12px] outline-none hover:bg-foreground/[0.07] focus:border-ring focus:ring-1 focus:ring-ring"
         />
       </div>
       <Select label="Font" value={layer.font} options={FONTS.map((font) => ({ value: font.id, label: font.label }))} onChange={(font) => set({ font })} />
@@ -237,7 +237,7 @@ function TextProperties({ layer, set, textRef }: { layer: TextLayer; set: Setter
 function ShapeProperties({ layer, set }: { layer: ShapeLayer; set: Setter }) {
   const line = layer.shape === "line"
   return (
-    <Section title={line ? "Line" : "Shape"}>
+    <Section id="shape" title={line ? "Line" : "Shape"}>
       {!line && (
         <div className="space-y-2">
           <Check label="Fill" checked={layer.fill !== null} onChange={(on) => set({ fill: on ? "#3b82f6" : null })} />
@@ -265,12 +265,12 @@ function DocumentProperties({ doc, editor }: { doc: EditorDocument; editor: Edit
     <div data-testid="document-properties">
       <Section title="Document">
         <label className="block">
-          <span className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Name</span>
+          <span className={labelClass}>Name</span>
           <input
             value={doc.name}
             maxLength={120}
             onChange={(event) => editor.commit((current) => ({ ...current, name: event.target.value }), "doc-name")}
-            className="mt-1 block h-8 w-full rounded-lg border border-border bg-background/40 px-2 text-[11px] outline-none focus:border-primary focus:ring-1 focus:ring-ring"
+            className="mt-1.5 block h-11 w-full rounded-lg border border-transparent bg-foreground/[0.05] px-2.5 text-[12px] outline-none hover:bg-foreground/[0.07] focus:border-ring focus:ring-1 focus:ring-ring @4xl:h-8"
           />
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -287,7 +287,7 @@ function DocumentProperties({ doc, editor }: { doc: EditorDocument; editor: Edit
         />
         <ColorInput label="Background colour" value={color} disabled={transparent} onChange={(next) => editor.commit((current) => setBackground(current, { kind: "color", color: next }), "background")} />
       </Section>
-      <p className="px-4 py-3 text-[10px] leading-4 text-muted-foreground">Select a layer on the canvas or in the list to edit it.</p>
+      <p className="px-4 py-3 text-[11px] leading-4 text-muted-foreground">Select a layer on the canvas or in the list to edit it.</p>
     </div>
   )
 }

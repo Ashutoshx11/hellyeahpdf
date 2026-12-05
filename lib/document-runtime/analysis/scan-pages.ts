@@ -22,7 +22,7 @@ export async function scanPages(file: Blob, options: { signal: AbortSignal; onPa
       await document.renderPage({ canvas, pageNumber, width: 300, maximumHeight: 300, pixelRatio: 1, signal: options.signal })
       const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data
       const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
-      scans.push({ coverage: inkCoverage(pixels), thumbnail: thumbnail ? URL.createObjectURL(thumbnail) : "" })
+      scans.push({ coverage: inkCoverage(pixels, canvas.width), thumbnail: thumbnail ? URL.createObjectURL(thumbnail) : "" })
       canvas.width = 0
       canvas.height = 0
       options.onPage?.(pageNumber, document.pageCount)

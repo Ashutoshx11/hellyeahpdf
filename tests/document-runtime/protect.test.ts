@@ -63,3 +63,39 @@ test("already-locked files and bad options are refused clearly", async () => {
   assert.throws(() => validatePdfJobRequest(request({ allowCopying: false, ownerPassword: "open me" })), /different from the open password/)
   assert.doesNotThrow(() => validatePdfJobRequest(request({ allowEditing: false, ownerPassword: "owner" })))
 })
+
+test("any password works, including ones that start with a dash or use other scripts, and other readers open the file with it", async () => {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const file = await pdfFixture("notes.pdf", ["NOTE-ONE", "NOTE-TWO"])
+  for (const password of ["-x", "--help", "with space", "पासवर्ड", "Пароль€", "a\"b'c\\d"]) {
+    const result = await protectPdf({ id: "A", file }, { ...open, password, ownerPassword: password === "-x" ? "--owner" : "" }, nodeQpdf)
+    const bytes = new Uint8Array(await result.blob.arrayBuffer())
+    // pdf.js (Firefox's reader and this app's preview) needs the password and opens with it.
+    const locked = getDocument({ data: bytes.slice() })
+    await assert.rejects(locked.promise, /password/i, `${password}: opened without the password`)
+    await locked.destroy()
+    const opened = getDocument({ data: bytes.slice(), password })
+    assert.equal((await opened.promise).numPages, 2, password)
+    await opened.destroy()
+    const unlocked = await unlockPdf({ id: "B", file: new File([bytes], "notes-protected.pdf") }, password, nodeQpdf)
+    assert.equal(unlocked.pageCount, 2, password)
+  }
+})
+
+test("permissions read the same in pdf.js as they were set", async () => {
+  const { getDocument, PermissionFlag } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const file = await pdfFixture("contract.pdf", ["A"])
+  const cases: Array<[Partial<ProtectOptions>, number[], number[]]> = [
+    [{ allowPrinting: false }, [PermissionFlag.COPY, PermissionFlag.MODIFY_CONTENTS], [PermissionFlag.PRINT, PermissionFlag.PRINT_HIGH_QUALITY]],
+    [{ allowCopying: false }, [PermissionFlag.PRINT, PermissionFlag.MODIFY_CONTENTS], [PermissionFlag.COPY]],
+    [{ allowEditing: false }, [PermissionFlag.PRINT, PermissionFlag.COPY], [PermissionFlag.MODIFY_CONTENTS, PermissionFlag.MODIFY_ANNOTATIONS, PermissionFlag.FILL_INTERACTIVE_FORMS, PermissionFlag.ASSEMBLE]],
+  ]
+  for (const [limits, allowed, denied] of cases) {
+    const result = await protectPdf({ id: "A", file }, { ...open, ownerPassword: "owner", ...limits }, nodeQpdf)
+    const loading = getDocument({ data: new Uint8Array(await result.blob.arrayBuffer()), password: "open me" })
+    const permissions = new Set(await (await loading.promise).getPermissions())
+    await loading.destroy()
+    for (const flag of allowed) assert.ok(permissions.has(flag), `${JSON.stringify(limits)} should allow ${flag}`)
+    for (const flag of denied) assert.ok(!permissions.has(flag), `${JSON.stringify(limits)} should deny ${flag}`)
+  }
+})

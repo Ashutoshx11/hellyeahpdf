@@ -85,6 +85,8 @@ async function drag(page: Page, clip: Locator, dx: number, edge?: "start" | "end
 }
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click()
+/** The open tab's panel: the left panel edits (Clip, Episode, Chapters), the right one publishes (Transcript, Audiogram, Export). */
+const panel = (page: Page, name: string) => page.getByRole("tabpanel", { name, exact: true })
 
 async function download(page: Page, click: () => Promise<void>, timeout = 60_000) {
   const [file] = await Promise.all([page.waitForEvent("download", { timeout }), click()])
@@ -94,7 +96,7 @@ async function download(page: Page, click: () => Promise<void>, timeout = 60_000
 async function exportAs(page: Page, format: "WAV" | "MP3" | "M4A" | "OGG" | "FLAC", channels: "Stereo" | "Mono" = "Stereo", timeout = 60_000) {
   await tab(page, "Export")
   await page.getByRole("button", { name: format, exact: true }).click()
-  await page.getByRole("tabpanel").getByRole("button", { name: channels, exact: true }).click()
+  await panel(page, "Export").getByRole("button", { name: channels, exact: true }).click()
   return download(page, () => page.getByRole("button", { name: `Export ${format}` }).click(), timeout)
 }
 
@@ -233,7 +235,7 @@ test("ducking lowers the music by the set amount under the voice, loudness hits 
 
   // Normalise to the podcast target in stereo: -16 LUFS, measured on the export with BS.1770.
   await tab(page, "Episode")
-  await page.getByRole("tabpanel").getByRole("button", { name: "Stereo", exact: true }).click()
+  await panel(page, "Episode").getByRole("button", { name: "Stereo", exact: true }).click()
   await page.getByRole("button", { name: "Normalise to -16 LUFS" }).click()
   await expect(page.getByTestId("notice")).toContainText("Measured", { timeout: 60_000 })
   await expect(page.getByTestId("master-gain")).not.toHaveText("+0.00 dB")
@@ -241,7 +243,7 @@ test("ducking lowers the music by the set amount under the voice, loudness hits 
   expect(Math.abs(lufs(wav) - -16)).toBeLessThan(1)
   // Mono: -19 LUFS.
   await tab(page, "Episode")
-  await page.getByRole("tabpanel").getByRole("button", { name: "Mono", exact: true }).click()
+  await panel(page, "Episode").getByRole("button", { name: "Mono", exact: true }).click()
   await page.getByRole("button", { name: "Normalise to -19 LUFS" }).click()
   await expect(page.getByTestId("loudness-status")).toContainText("normalised to -19 LUFS", { timeout: 60_000 })
   wav = await exportWav(page, "Mono")
@@ -299,7 +301,7 @@ test("remove silence cuts a clip's pauses and noise reduction lowers its noise f
   expect(await starts(page, "Host")).toEqual([0, 4])
   await clipsOn(page, "Host").first().click()
   await tab(page, "Clip")
-  await expect(page.getByRole("tabpanel")).toContainText("1 pause found, 1.8 s in all")
+  await expect(panel(page, "Clip")).toContainText("1 pause found, 1.8 s in all")
   await page.getByRole("button", { name: "Remove pauses" }).click()
   await expect(page.getByTestId("notice")).toContainText("Removed 1 pause: 1.8 s shorter")
   const lengths = await durations(page, "Host")
@@ -493,7 +495,7 @@ test("transcribes the episode after consent, lines phrases up with the timeline,
   await page.getByRole("button", { name: "Mute Guest" }).click()
   await page.getByRole("button", { name: "Mute Guest" }).click()
   await drag(page, clipsOn(page, "Host").first(), 20)
-  await expect(page.getByRole("tabpanel")).toContainText("changed since this was transcribed")
+  await expect(panel(page, "Transcript")).toContainText("changed since this was transcribed")
 })
 
 /* ------------------------------------------------------------ layout */
@@ -546,19 +548,24 @@ test("keyboard: arrow keys move between panel tabs, the ruler is a playhead slid
   await ready(page)
   const playhead = () => page.getByTestId("playhead").getAttribute("data-time")
 
-  // Tabs: one tab stop; arrows (and Home, End) choose a panel and leave the playhead alone.
+  // Tabs: one tab stop per panel; arrows choose a tab, wrap within their panel, and leave the playhead alone.
   const clipTab = page.getByRole("tab", { name: "Clip", exact: true })
   await clipTab.click()
   await page.keyboard.press("ArrowRight")
   await expect(page.getByRole("tab", { name: "Episode", exact: true })).toBeFocused()
   await expect(page.getByRole("tab", { name: "Episode", exact: true })).toHaveAttribute("aria-selected", "true")
-  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Episode")
-  await page.keyboard.press("End")
-  await expect(page.getByRole("tab", { name: "Audiogram", exact: true })).toBeFocused()
+  await expect(panel(page, "Episode")).toBeVisible()
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowLeft")
+  await expect(page.getByRole("tab", { name: "Chapters", exact: true })).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await expect(clipTab).toBeFocused()
+  await page.getByRole("tab", { name: "Transcript", exact: true }).click()
+  await page.keyboard.press("ArrowLeft")
+  await expect(page.getByRole("tab", { name: "Export", exact: true })).toBeFocused()
+  await expect(panel(page, "Export")).toBeVisible()
   expect(await playhead()).toBe("0.000")
-  expect(await page.getByRole("tab").evaluateAll((tabs) => tabs.filter((item) => item.tabIndex === 0).length)).toBe(1)
+  for (const list of await page.getByRole("tablist").all()) expect(await list.getByRole("tab").evaluateAll((tabs) => tabs.filter((item) => item.tabIndex === 0).length)).toBe(1)
 
   // The ruler: arrows step a second (Shift: 5), Home and End jump.
   const slider = page.getByRole("slider", { name: "Playhead" })

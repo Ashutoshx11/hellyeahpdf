@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { PDFDocument } from "pdf-lib"
 
 import { DocumentJobError, isPdfJobEvent, validatePdfJobRequest, type PdfSource } from "../../lib/document-runtime/contracts.ts"
-import { jpegOrientation, sniffImage } from "../../lib/document-runtime/engines/pdf-lib-images.ts"
+import { declaredDpi, jpegOrientation, sniffImage } from "../../lib/document-runtime/engines/pdf-lib-images.ts"
 import { executePdfJob } from "../../lib/document-runtime/operations/execute-pdf-job.ts"
 
 async function image(name: string, type = "") {
@@ -99,4 +99,33 @@ test("EXIF parsing handles both byte orders and ignores junk", () => {
   assert.equal(jpegOrientation(jpegWithOrientation(false, 42)), 1)
   assert.equal(jpegOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 1])), 1)
   assert.equal(sniffImage(new Uint8Array([1, 2, 3])), "other")
+})
+
+test("a scan that declares 300 DPI keeps its paper size; 72 DPI camera files stay at 96 DPI", async () => {
+  const { encodePng } = await import("../../lib/document-runtime/engines/png-encoder.ts")
+  const { withDpi } = await import("../../lib/document-runtime/convert/image-dpi.ts")
+  // An A4 sheet scanned at 300 DPI is 2480 × 3508 px; a 300 × 300 sample stands in, so 1 inch = 72 pt.
+  const png = await encodePng(300, 300, 1, new Uint8Array(300 * 300).fill(255))
+  const scan = new File([withDpi(png, 300)], "scan.png", { type: "image/png" })
+  const camera = new File([withDpi(png, 72)], "camera.png", { type: "image/png" })
+  const { document } = await convert([{ id: "a", file: scan }, { id: "b", file: camera }])
+  assert.deepEqual(size(document, 0), [72, 72, 0])
+  assert.deepEqual(size(document, 1), [225, 225, 0], "72 DPI isn't a real paper size, so 96 DPI applies")
+  assert.equal(declaredDpi(withDpi(png, 600)), 600)
+  assert.equal(declaredDpi(withDpi(await image("photo.jpg").then(async (file) => new Uint8Array(await file.arrayBuffer())), 200)), 200)
+  assert.equal(declaredDpi(png), null)
+})
+
+test("rendered page images record their DPI for PNG and JPEG, replacing any old value", async () => {
+  const { encodePng } = await import("../../lib/document-runtime/engines/png-encoder.ts")
+  const { withDpi } = await import("../../lib/document-runtime/convert/image-dpi.ts")
+  const png = withDpi(withDpi(await encodePng(2, 2, 3, new Uint8Array(12)), 72), 150)
+  assert.equal(Buffer.from(png).toString("latin1").split("pHYs").length - 1, 1, "one pHYs chunk")
+  assert.equal(declaredDpi(png), 150)
+  const jpeg = new Uint8Array(await (await image("photo.jpg")).arrayBuffer())
+  const marked = withDpi(jpeg, 300)
+  assert.equal(declaredDpi(marked), 300)
+  // A JPEG without JFIF gets one added right after the start marker.
+  const bare = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
+  assert.equal(declaredDpi(withDpi(bare, 220)), 220)
 })

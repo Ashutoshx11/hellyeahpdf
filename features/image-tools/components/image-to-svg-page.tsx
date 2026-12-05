@@ -13,7 +13,7 @@ import { CancelledError, messageFor, Tracer } from "../lib/composer"
 import type { TraceResult } from "../lib/trace"
 import { formatBytes, IMAGE_ACCEPT, stemOf } from "../model/formats"
 import { COLOR_RANGE, TRACE_DEFAULTS, TRACE_MAX_PIXELS, type PaletteMode, type TraceSettings } from "../model/trace"
-import { Note, Segmented, Slider, Toggle } from "./controls"
+import { MoreSettings, Note, Segmented, Slider, Toggle } from "./controls"
 import { DropZone, ImageToolLayout, ProgressBar, SettingsPanel, useBlobImage } from "./image-tool-ui"
 
 type Saved = TraceResult & { name: string; bytes: number }
@@ -82,8 +82,10 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
           <Segmented<PaletteMode> label="Colours" value={settings.palette} options={[{ value: "color", label: "Colour" }, { value: "grayscale", label: "Greys" }, { value: "bw", label: "Black & white" }]} onChange={(palette) => setSettings({ palette })} />
           {settings.palette !== "bw" && <Slider label={settings.palette === "grayscale" ? "Number of greys" : "Number of colours"} value={settings.colors} min={COLOR_RANGE.min} max={COLOR_RANGE.max} onChange={(colors) => setSettings({ colors })} hint="Fewer colours give simpler, smaller SVGs. Logos need 2–8; photos look posterised at any count." />}
           <Slider label={`Detail · ${DETAIL[settings.detail]}`} value={settings.detail} min={1} max={5} onChange={(detail) => setSettings({ detail })} hint="Higher keeps small specks and follows edges more closely, at the cost of size." />
-          <Slider label={`Smoothing · ${SMOOTHING[settings.smoothing]}`} value={settings.smoothing} min={0} max={5} onChange={(smoothing) => setSettings({ smoothing })} hint="Softens noise and jagged edges before tracing, and rounds sharp corners." />
-          <Toggle label="Remove background" description="Leaves out the colour that fills the image’s edges, usually the background, so the shapes sit on transparency." checked={settings.removeBackground} onChange={(removeBackground) => setSettings({ removeBackground })} />
+          <MoreSettings changed={settings.smoothing !== TRACE_DEFAULTS.smoothing || settings.removeBackground !== TRACE_DEFAULTS.removeBackground}>
+            <Slider label={`Smoothing · ${SMOOTHING[settings.smoothing]}`} value={settings.smoothing} min={0} max={5} onChange={(smoothing) => setSettings({ smoothing })} hint="Softens noise and jagged edges before tracing, and rounds sharp corners." />
+            <Toggle label="Remove background" description="Leaves out the colour that fills the image’s edges, usually the background, so the shapes sit on transparency." checked={settings.removeBackground} onChange={(removeBackground) => setSettings({ removeBackground })} />
+          </MoreSettings>
           <Note>Works best on logos, icons, drawings and scans with flat colours. Images over {TRACE_MAX_PIXELS / 1_000_000} megapixel are traced at a smaller size to stay fast; the SVG still opens at the original size.</Note>
 
           <div className="mt-6 space-y-3 border-t border-border pt-5">

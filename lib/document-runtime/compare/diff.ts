@@ -113,3 +113,23 @@ export function pixelDifference(a: Uint8ClampedArray, b: Uint8ClampedArray, tole
   }
   return a.length ? different / (a.length / 4) : 0
 }
+
+/** A page drawn to pixels (RGBA), as compareDocuments renders it. */
+export type Rendering = { pixels: Uint8ClampedArray; width: number; height: number }
+
+/**
+ * Paints white over every word on both renderings, so a page whose words changed can still be checked for
+ * changed pictures and drawings without the text itself (or text that moved) counting. Boxes are in points
+ * on the page as shown and are padded, since word edges are estimated.
+ */
+export function maskWords(renderings: Rendering[], words: PageWord[], pageWidth: number) {
+  for (const { pixels, width, height } of renderings) {
+    const scale = width / pageWidth
+    for (const { box: [x0, y0, x1, y1] } of words) {
+      const pad = (y1 - y0) * 0.3
+      const [left, top] = [Math.max(0, Math.floor((x0 - pad) * scale)), Math.max(0, Math.floor((y0 - pad) * scale))]
+      const [right, bottom] = [Math.min(width, Math.ceil((x1 + pad) * scale)), Math.min(height, Math.ceil((y1 + pad) * scale))]
+      for (let y = top; y < bottom; y += 1) pixels.fill(255, (y * width + left) * 4, (y * width + right) * 4)
+    }
+  }
+}

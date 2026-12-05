@@ -1,7 +1,7 @@
-import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFObject, type PDFRef } from "pdf-lib"
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFObject } from "pdf-lib"
 
 import { DocumentJobError, type CompressionGoal, type CompressionLevel, type CompressionStats, type PdfArtifact, type PdfProgress, type PdfSource } from "../contracts.ts"
-import { noPauses, openSource, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
+import { dropUnreachable, noPauses, openSource, outputBaseName, readOptions } from "./pdf-lib-adapter.ts"
 import { channels, number, singleFilter, unpredictPng } from "./pdf-image-streams.ts"
 
 export { unpredictPng }
@@ -94,8 +94,16 @@ function jpegStream(document: PDFDocument, dict: PDFDict, keepColorSpace: boolea
 /** Decodes each photo-like image once and encodes it at every rung; text, vectors, fonts and anything we can't decode exactly are left untouched. */
 export async function measureImages(document: PDFDocument, rungs: readonly Rung[], codec: ImageCodec, report: Report = () => {}): Promise<ImageLadder> {
   const images: Array<[PDFRef, PDFRawStream]> = []
+  // Soft masks and stencil masks are images too, but they hold transparency: one channel that must stay
+  // exact and DeviceGray. A JPEG of one (re-labelled RGB) would smear or break the picture's see-through parts.
+  const masks = new Set<string>()
   for (const [ref, object] of document.context.enumerateIndirectObjects() as Array<[PDFRef, PDFObject]>) {
-    if (object instanceof PDFRawStream && object.dict.lookup(PDFName.of("Subtype")) === PDFName.of("Image")) images.push([ref, object])
+    if (!(object instanceof PDFRawStream) || object.dict.lookup(PDFName.of("Subtype")) !== PDFName.of("Image")) continue
+    images.push([ref, object])
+    for (const key of ["SMask", "Mask"]) {
+      const mask = object.dict.get(PDFName.of(key))
+      if (mask instanceof PDFRef) masks.add(mask.tag)
+    }
   }
 
   const measured: Array<{ ref: PDFRef; perStep: PDFRawStream[] }> = []
@@ -108,7 +116,7 @@ export async function measureImages(document: PDFDocument, rungs: readonly Rung[
     const filter = singleFilter(dict)
     const space = channels(dict)
     // Masks, unusual bit depths, decode arrays and other colour models keep their exact original bytes.
-    if (!width || !height || filter === null || !space || number(dict, "BitsPerComponent") !== 8
+    if (masks.has(ref.tag) || !width || !height || filter === null || !space || number(dict, "BitsPerComponent") !== 8
       || dict.has(PDFName.of("ImageMask")) || dict.has(PDFName.of("Decode")) || dict.has(PDFName.of("Mask"))
       || width * height < 64 * 64) continue
 
@@ -204,9 +212,89 @@ export function browserImageCodec(): ImageCodec | null {
   }
 }
 
+/** Streams that are better left exactly as they are: XMP metadata is meant to stay readable without a PDF parser. */
+const keepRaw = new Set(["/Metadata", "/XRef", "/ObjStm"])
+
+/**
+ * Lossless savings found in real files: objects nothing uses any more (left behind by editors), streams
+ * stored twice (the same logo or font on every page of a merged file), and streams stored without any
+ * compression. Returns how many objects were dropped, merged and compressed.
+ */
+export function tidyStreams(document: PDFDocument) {
+  const { context } = document
+  const before = context.enumerateIndirectObjects().length
+  dropUnreachable(document)
+  const dropped = before - context.enumerateIndirectObjects().length
+
+  // Same dictionary and bytes: keep one copy and point every user at it.
+  const firsts = new Map<string, Array<[PDFRef, PDFRawStream]>>()
+  const replace = new Map<string, PDFRef>()
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue
+    const key = `${object.contents.length}:${hash(object.contents)}:${object.dict.toString()}`
+    const candidates = firsts.get(key) ?? []
+    const same = candidates.find(([, other]) => equalBytes(other.contents, object.contents))
+    if (same) replace.set(ref.tag, same[0])
+    else firsts.set(key, [...candidates, [ref, object]])
+  }
+  if (replace.size) {
+    const swap = (value: PDFObject | undefined) => value instanceof PDFRef ? replace.get(value.tag) : undefined
+    const visit = (value: PDFObject) => {
+      if (value instanceof PDFDict || value instanceof PDFStream) {
+        const dict = value instanceof PDFStream ? value.dict : value
+        for (const [key, item] of dict.entries()) {
+          const next = swap(item)
+          if (next) dict.set(key, next)
+          else if (!(item instanceof PDFRef)) visit(item)
+        }
+      } else if (value instanceof PDFArray) {
+        for (let index = 0; index < value.size(); index += 1) {
+          const item = value.get(index)
+          const next = swap(item)
+          if (next) value.set(index, next)
+          else if (!(item instanceof PDFRef)) visit(item)
+        }
+      }
+    }
+    for (const [, object] of context.enumerateIndirectObjects()) visit(object)
+    for (const tag of replace.keys()) {
+      const [objectNumber, generation] = tag.split(" ").map(Number)
+      context.delete(PDFRef.of(objectNumber, generation))
+    }
+  }
+
+  let compressed = 0
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream) || object.contents.length < 64) continue
+    const { dict } = object
+    const type = dict.lookup(PDFName.of("Type"))
+    if (dict.has(PDFName.of("Filter")) || dict.has(PDFName.of("DecodeParms")) || (type instanceof PDFName && keepRaw.has(type.asString()))) continue
+    const flated = context.flateStream(object.contents)
+    if (flated.contents.length >= object.contents.length * 0.95) continue
+    for (const [key, value] of dict.entries()) if (key !== PDFName.of("Length") && key !== PDFName.of("Filter")) flated.dict.set(key, value)
+    context.assign(ref, flated)
+    compressed += 1
+  }
+  return { dropped, merged: replace.size, compressed }
+}
+
+function hash(bytes: Uint8Array) {
+  let value = 0x811c9dc5
+  const step = Math.max(1, Math.floor(bytes.length / 4096))
+  for (let index = 0; index < bytes.length; index += step) value = Math.imul(value ^ bytes[index], 0x01000193)
+  return value >>> 0
+}
+
+function equalBytes(first: Uint8Array, second: Uint8Array) {
+  if (first.length !== second.length) return false
+  for (let index = 0; index < first.length; index += 1) if (first[index] !== second[index]) return false
+  return true
+}
+
 export async function compressPdf(source: PdfSource, goal: CompressionGoal, report: Report, codec: ImageCodec | null = browserImageCodec()): Promise<PdfArtifact & { compression: CompressionStats }> {
   const document = await openSource(source)
   document.setProducer("HellYeah")
+  tidyStreams(document)
   const save = () => {
     report("saving")
     return document.save({ useObjectStreams: true, updateFieldAppearances: false, ...noPauses })

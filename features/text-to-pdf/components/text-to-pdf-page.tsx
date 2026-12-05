@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, FileUp, LoaderCircle, ShieldCheck } from "lucide-react"
+import { FileType, FileUp } from "lucide-react"
 
 import { documentError, type StampFont } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
@@ -9,7 +9,8 @@ import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { ActionButton } from "@/components/ui/action-button"
-import { ToolPage } from "@/components/workspace/page-layout"
+import { InspectorHeader, InspectorPanel, ToolPage } from "@/components/workspace/page-layout"
+import { InspectorNote, InspectorSection, SegmentedField, SettingNote, TextField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolResult } from "@/components/workspace/tool-kit"
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 
@@ -19,6 +20,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
   const [font, setFont] = useToolMemory<StampFont>("text-to-pdf:font", "sans")
   const [fontSize, setFontSize] = useToolMemory("text-to-pdf:size", 11)
   const [pageSize, setPageSize] = useToolMemory<"a4" | "letter">("text-to-pdf:page", "a4")
+  const [format, setFormat] = useToolMemory<"plain" | "markdown">("text-to-pdf:format", "plain")
   const [output, setOutput] = useToolMemory<{ blob: Blob; fileName: string; pageCount: number } | null>("text-to-pdf:output", null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -31,9 +33,14 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
     const file = list?.[0]
     if (!file) return
     if (file.size > MAX_FILE_BYTES) return setError("Choose a text file under 5 MB.")
+    // A PDF, picture or Word file would fill the box with gibberish: text files have no NUL bytes.
+    const head = new Uint8Array(await file.slice(0, 8192).arrayBuffer())
+    if (head.includes(0) || /^%PDF-/.test(new TextDecoder().decode(head.slice(0, 5)))) return setError(`“${file.name}” isn’t a plain text file. Open a .txt or .md file, or paste the text.`)
     setError(null)
     setOutput(null)
     setText(await file.text())
+    // A Markdown file is set as Markdown; any other text file as it is.
+    setFormat(/\.(md|markdown)$/i.test(file.name) || file.type === "text/markdown" ? "markdown" : "plain")
     if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, ""))
   }
 
@@ -44,7 +51,7 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
     setOutput(null)
     try {
       const client = (clientRef.current ??= new PdfWorkerClient())
-      const result = await client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, sources: [], operation: "pdf.from-text", text, fontSize, pageSize, font, title: title.trim() || "Text" })
+      const result = await client.run({ version: 1, jobId: crypto.randomUUID(), sessionId: crypto.randomUUID(), revision: 0, sources: [], operation: "pdf.from-text", text, fontSize, pageSize, font, title: title.trim() || "Text", markdown: format === "markdown" })
       if (!("artifact" in result) || !("pageCount" in result.artifact)) throw new Error("Unexpected result")
       const made = { blob: result.artifact.blob, fileName: result.artifact.fileName, pageCount: result.artifact.pageCount }
       setOutput(made)
@@ -57,58 +64,49 @@ export function TextToPdfPage({ route }: { route: WorkspaceRoute }) {
   }
 
   const seg = <T extends string | number>(label: string, value: T, options: Array<[T, string]>, onChange: (value: T) => void) => (
-    <fieldset>
-      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map(([option, text]) => <button key={String(option)} type="button" aria-pressed={value === option} onClick={() => { onChange(option); setOutput(null) }} className={`min-h-9 rounded-xl border px-2 text-[11px] font-medium ${value === option ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}>{text}</button>)}
-      </div>
-    </fieldset>
+    <SegmentedField label={label} value={String(value)} options={options.map(([option, text]) => ({ value: String(option), label: text }))} onChange={(picked) => { onChange(options.find(([option]) => String(option) === picked)![0]); setOutput(null) }} />
   )
 
   return (
     <ToolPage eyebrow={route.section} title={route.title} description={route.description}>
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="text-source-heading">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="text-source-heading" className="text-[13px]/[18px] font-medium">Your text</h2>
-            <input ref={inputRef} type="file" className="sr-only" aria-label="Open a text file" accept=".txt,.md,.csv,.log,.json,.xml,text/plain,text/markdown" onChange={(event) => { void openFile(event.target.files); event.target.value = "" }} />
-            <ActionButton tone="secondary" size="sm" onClick={() => inputRef.current?.click()}><FileUp className="size-3.5" aria-hidden="true" /> Open a file</ActionButton>
-          </div>
+      <input ref={inputRef} type="file" className="sr-only" tabIndex={-1} aria-label="Open a text file" accept=".txt,.md,.csv,.log,.json,.xml,text/plain,text/markdown" onChange={(event) => { void openFile(event.target.files); event.target.value = "" }} />
+      <ToolColumns inspector={
+        <InspectorPanel>
+          <InspectorHeader icon={<FileType aria-hidden="true" />} eyebrow="Plain text to PDF" title="Output settings" />
+          <InspectorSection>
+            <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} placeholder="Text" />
+            {seg("Format", format, [["plain", "Plain text"], ["markdown", "Markdown"]], setFormat)}
+            {seg("Font", font, [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]], setFont)}
+            {seg("Size", fontSize, [[10, "10 pt"], [11, "11 pt"], [12, "12 pt"], [14, "14 pt"]], setFontSize)}
+            {seg("Page", pageSize, [["a4", "A4"], ["letter", "US Letter"]], setPageSize)}
+            <SettingNote>Long lines wrap; blank lines are kept. ₹, Greek and Cyrillic switch to DejaVu Sans automatically, and Hindi to Noto Sans Devanagari, with its letters joined properly. Other Indian scripts aren’t supported yet.</SettingNote>
+          </InspectorSection>
+          <ToolAction onClick={() => void create()} disabled={!text.trim() || busy} busy={busy} busyLabel="Creating…">Create PDF</ToolAction>
+          {error && <ToolAlert>{error}</ToolAlert>}
+          {output && !error && (
+            <ToolResult title={`${output.pageCount} page${output.pageCount === 1 ? "" : "s"} in ${output.fileName}`} size={output.blob.size} onDownload={() => downloadPdfArtifact(output.blob, output.fileName)} onStartOver={() => { setText(""); setTitle(""); setOutput(null); setError(null) }} />
+          )}
+          <InspectorNote>The PDF is made in this tab. Nothing is uploaded.</InspectorNote>
+        </InspectorPanel>
+      }>
+        <ToolPanel
+          id="text-source-heading"
+          title="Your text"
+          description="Type or paste, or open a .txt or .md file. You can also drop one here."
+          actions={<ActionButton tone="secondary" size="md" onClick={() => inputRef.current?.click()}><FileUp className="size-4" aria-hidden="true" /> Open a file</ActionButton>}
+          onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
+          onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); void openFile(event.dataTransfer.files) } }}
+        >
           <textarea
             aria-label="Text to turn into a PDF"
             value={text}
             onChange={(event) => { setText(event.target.value); setOutput(null) }}
             placeholder="Type or paste text here, or open a .txt or .md file."
-            className="mt-4 min-h-[420px] w-full resize-y rounded-2xl border border-border bg-background/40 p-4 font-mono text-[12px] leading-5 text-foreground outline-none focus:border-primary"
+            className="min-h-[360px] w-full resize-y rounded-2xl border border-border bg-background/40 p-4 font-mono text-[12px] leading-5 text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 @4xl:min-h-[420px]"
           />
-          <p className="mt-2 text-[11px] text-muted-foreground">{text.length.toLocaleString()} characters · {text ? text.split("\n").length.toLocaleString() : 0} lines</p>
-        </section>
-
-        <aside className="h-fit space-y-4 rounded-3xl border border-border bg-card/70 p-5 shadow-sm">
-          <label className="block">
-            <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Title</span>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} placeholder="Text" className="mt-2 h-10 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] outline-none focus:border-primary" />
-          </label>
-          {seg("Font", font, [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]], setFont)}
-          {seg("Size", fontSize, [[10, "10 pt"], [11, "11 pt"], [12, "12 pt"], [14, "14 pt"]], setFontSize)}
-          {seg("Page", pageSize, [["a4", "A4"], ["letter", "US Letter"]], setPageSize)}
-          <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground">Long lines wrap; blank lines are kept. ₹, Greek and Cyrillic switch to DejaVu Sans automatically, and Hindi to Noto Sans Devanagari, with its letters joined properly. Other Indian scripts aren’t supported yet.</p>
-          <ActionButton onClick={() => void create()} disabled={!text.trim() || busy} className="w-full">
-            {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />} {busy ? "Creating…" : "Create PDF"}
-          </ActionButton>
-          {error && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert">{error}</p>}
-          {output && !error && (
-            <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5" role="status">
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Check className="size-3.5 shrink-0 text-primary" /> {output.pageCount} page{output.pageCount === 1 ? "" : "s"} in {output.fileName}</p>
-              <button type="button" onClick={() => downloadPdfArtifact(output.blob, output.fileName)} className="mt-2 text-[11px] font-semibold text-primary hover:underline">Download again</button>
-            </div>
-          )}
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-4 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            The PDF is made in this tab. Nothing is uploaded.
-          </div>
-        </aside>
-      </div>
+          <p className="mt-2 text-[11px] text-muted-foreground tabular-nums">{text.length.toLocaleString()} characters · {text ? text.split("\n").length.toLocaleString() : 0} lines</p>
+        </ToolPanel>
+      </ToolColumns>
     </ToolPage>
   )
 }

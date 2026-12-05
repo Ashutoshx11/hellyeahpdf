@@ -40,7 +40,18 @@ export function fileSummary(kind: WorkflowNode["kind"], files: File[]) {
   return files.length ? `${files.length} ${word}${files.length === 1 ? "" : "s"}` : "No files yet"
 }
 
-const handleClass = "!size-2.5 !rounded-full !border-2 !border-card !shadow-[0_0_0_1px_var(--border)]"
+/**
+ * Sockets are quiet grey dots, the same grey as the lines between nodes. Their data type's colour (set as `--socket`)
+ * shows only while it matters: on hover, while a connection is being dragged from or onto one, and in blue while the
+ * node runs. The type is also in each socket's tooltip.
+ */
+const handleClass = (running: boolean) => [
+  "!size-2.5 !rounded-full !border-2 !border-card !shadow-[0_0_0_1px_var(--border)] transition-[background-color,scale] duration-150",
+  running
+    ? "!bg-[var(--wf-run)]"
+    : "!bg-[color-mix(in_srgb,var(--foreground)_30%,var(--card))] hover:!bg-[var(--socket)] hover:scale-125 [&.connectingfrom]:!bg-[var(--socket)] [&.connectingto]:!bg-[var(--socket)] [&.connectingto]:scale-125",
+].join(" ")
+const socketStyle = (type: DataType | "any") => ({ "--socket": typeColor(type) }) as React.CSSProperties
 
 /** A node on the canvas: header with icon, name and status dot, typed sockets, and its main settings inline. */
 export const NodeCard = React.memo(function NodeCard({ data, selected }: NodeProps<CardNode>) {
@@ -71,8 +82,8 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
           type="target"
           position={Position.Left}
           title={`${socket.label}: ${socket.accepts === "any" ? "any files" : socket.accepts.map((type) => DATA_TYPE_LABEL[type]).join(" or ")}${socket.many ? " (several)" : ""}`}
-          className={handleClass}
-          style={{ background: typeColor(socketType(socket)), top: inputs.length > 1 ? 54 + index * 22 : 22 }}
+          className={handleClass(status === "running")}
+          style={{ ...socketStyle(socketType(socket)), top: inputs.length > 1 ? 54 + index * 22 : 22 }}
         />
       ))}
 
@@ -136,7 +147,7 @@ export const NodeCard = React.memo(function NodeCard({ data, selected }: NodePro
       )}
 
       {entry.output && (
-        <Handle id="out" type="source" position={Position.Right} title={`Gives ${DATA_TYPE_LABEL[entry.output]}`} className={handleClass} style={{ background: typeColor(entry.output), top: 22 }} />
+        <Handle id="out" type="source" position={Position.Right} title={`Gives ${DATA_TYPE_LABEL[entry.output]}`} className={handleClass(status === "running")} style={{ ...socketStyle(entry.output), top: 22 }} />
       )}
     </div>
   )

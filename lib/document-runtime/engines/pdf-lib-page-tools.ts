@@ -2,9 +2,11 @@ import type JSZipType from "jszip"
 import { PDFDocument, PDFName, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib"
 
 import { DocumentJobError, type DocumentArtifact, type PagesPerSheet, type PdfArtifact, type PdfJobRequest, type PdfProgress, type PdfSource, type SheetSize } from "../contracts.ts"
-import { displayedPage, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { displayedPage, dropUnreachable, pageTurn, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
+import { detachRemovedPages, detachStructure, restoreStructure, type RestoreOptions, type SourceStructure } from "./pdf-lib-structure.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
 import type { PageExtrasRequest } from "./pdf-lib-page-extras.ts"
+import { parseRangePart } from "../page-ranges.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" | "pdf.recolor" | "pdf.mark-changes" | "pdf.place-images" | PageExtrasRequest["operation"] }>
@@ -16,30 +18,19 @@ function invalid(message: string): never {
   throw new DocumentJobError("INVALID_REQUEST", message)
 }
 
-/** Parses "1-3, 5, 9-7" into zero-based groups; reversed ranges stay reversed. */
+/** Parses "1-3, 5, 9-7, 12-" into zero-based groups; reversed ranges stay reversed and "12-" runs to the end. */
 export function parsePageGroups(value: string, pageCount: number) {
   const input = value.trim()
   if (!input) invalid("Enter a page range, such as 1-3, 5, 8-10.")
 
-  return input.split(",").map((rawGroup) => {
+  return input.split(",").filter((group, index, all) => group.trim() || index < all.length - 1).map((rawGroup) => {
     const group = rawGroup.trim()
-    const range = group.match(/^(\d+)\s*-\s*(\d+)$/)
-    const single = group.match(/^\d+$/)
-    let pages: number[]
-
-    if (range) {
-      const start = Number(range[1])
-      const end = Number(range[2])
-      const step = start <= end ? 1 : -1
-      pages = Array.from({ length: Math.abs(end - start) + 1 }, (_, index) => start + index * step)
-    } else if (single) {
-      pages = [Number(group)]
-    } else {
-      invalid(`“${group}” is not a valid page or range.`)
-    }
-
-    if (pages.some((page) => page < 1 || page > pageCount)) invalid(`Page selection must stay between 1 and ${pageCount}.`)
-    return pages.map((page) => page - 1)
+    const bounds = parseRangePart(group, pageCount)
+    if (!bounds) invalid(`“${group}” is not a valid page or range.`)
+    const [start, end] = bounds
+    if (start < 1 || end < 1 || start > pageCount || end > pageCount) invalid(`Page selection must stay between 1 and ${pageCount}.`)
+    const step = start <= end ? 1 : -1
+    return Array.from({ length: Math.abs(end - start) + 1 }, (_, index) => start + index * step - 1)
   })
 }
 
@@ -52,6 +43,23 @@ function withContents(document: PDFDocument) {
     if (!page.node.Contents()) page.node.set(PDFName.of("Contents"), document.context.register(document.context.flateStream("")))
   }
   return document
+}
+
+/**
+ * Copies pages into `output` with their bookmarks, internal links, form fields and metadata, and nothing
+ * else of the source: pages that weren't asked for don't ride along inside the new file.
+ */
+async function copyWithStructure(output: PDFDocument, structure: SourceStructure, indices: number[]) {
+  const pages = await output.copyPages(structure.document, indices)
+  pages.forEach((page) => output.addPage(page))
+  restoreStructure(output, [{ structure, indices, pages }])
+  dropUnreachable(output)
+  return pages
+}
+
+/** For pages that were redrawn rather than copied: bookmarks go to the page showing them, plus the metadata. */
+function carryOutline(output: PDFDocument, structure: SourceStructure, sheets: PDFPage[], options: RestoreOptions = { outline: "fit" }) {
+  restoreStructure(output, [{ structure, indices: sheets.map((_, index) => index), pages: sheets }], { links: false, forms: false, ...options })
 }
 
 function pdfArtifact(bytes: Uint8Array, fileName: string, pageCount: number, sources: PdfSource[]): PdfArtifact {
@@ -91,13 +99,13 @@ async function zipArtifact(zip: JSZipType, fileName: string, fileCount: number, 
 async function split(source: PdfSource, mode: "every" | "ranges", ranges: string, report: Report) {
   const document = await openSource(source)
   const groups = mode === "every" ? document.getPageIndices().map((index) => [index]) : parsePageGroups(ranges, document.getPageCount())
+  const structure = detachStructure(document)
   const name = outputBaseName(source.file.name)
   const outputs: { fileName: string; bytes: Uint8Array; pages: number }[] = []
 
   for (let index = 0; index < groups.length; index += 1) {
     const output = await PDFDocument.create()
-    const copied = await output.copyPages(document, groups[index])
-    copied.forEach((page) => output.addPage(page))
+    const copied = await copyWithStructure(output, structure, groups[index])
     const label = groups[index].map((page) => page + 1).join("-")
     outputs.push({ fileName: `${name}-pages-${label}.pdf`, bytes: await saveVerified(output, copied.length, verifyFailure("split")), pages: copied.length })
     report("transforming", index + 1, groups.length)
@@ -117,6 +125,8 @@ async function alternate(sources: PdfSource[], reverseSecond: boolean, report: R
   const secondIndices = second.getPageIndices()
   if (reverseSecond) secondIndices.reverse()
 
+  const firstStructure = detachStructure(first)
+  const secondStructure = detachStructure(second)
   const output = await PDFDocument.create()
   // One copy call per document, so fonts and images shared by its pages are copied once.
   const firstPages = await output.copyPages(first, firstIndices)
@@ -127,6 +137,8 @@ async function alternate(sources: PdfSource[], reverseSecond: boolean, report: R
     if (secondPages[index]) output.addPage(secondPages[index])
     report("transforming", index + 1, maxPages)
   }
+  restoreStructure(output, [{ structure: firstStructure, indices: firstIndices, pages: firstPages }, { structure: secondStructure, indices: secondIndices, pages: secondPages }])
+  dropUnreachable(output)
   const pages = output.getPageCount()
   return pdfArtifact(await saveVerified(output, pages, verifyFailure("mixed"), report), "alternated-mix.pdf", pages, sources)
 }
@@ -145,7 +157,7 @@ async function embedShown(output: PDFDocument, pages: PDFPage[]): Promise<Shown[
   const embedded = await output.embedPages(pages, boxes)
   return pages.map((page, index) => {
     const { width, height } = displayedPage(page)
-    return { embedded: embedded[index], width, height, turn: ((page.getRotation().angle % 360) + 360) % 360 }
+    return { embedded: embedded[index], width, height, turn: pageTurn(page) }
   })
 }
 
@@ -194,13 +206,15 @@ async function pagesPerSheet(source: PdfSource, perSheet: PagesPerSheet, sheetSi
   const pages = document.getPages()
   const layout = sheetLayout(perSheet, sheetSizes[sheetSize], displayedPage(pages[0]))
   const shown = await embedShown(output, pages)
+  const sheetOf: PDFPage[] = []
 
   for (let start = 0; start < pages.length; start += perSheet) {
     const sheet = output.addPage(layout.sheet)
     const batch = shown.slice(start, start + perSheet)
-    batch.forEach((page, index) => drawFitted(sheet, page, layout.cells[index], border))
+    batch.forEach((page, index) => { drawFitted(sheet, page, layout.cells[index], border); sheetOf.push(sheet) })
     report("transforming", start + batch.length, pages.length)
   }
+  carryOutline(output, detachStructure(document), sheetOf)
 
   const sheets = output.getPageCount()
   return pdfArtifact(await saveVerified(output, sheets, verifyFailure("combined"), report), `${outputBaseName(source.file.name)}-${perSheet}-up.pdf`, sheets, [source])
@@ -238,6 +252,8 @@ async function booklet(source: PdfSource, sheetSize: SheetSize, binding: "left" 
     report("transforming", index + 1, sides.length)
   }
 
+  // Bookmarks would point into imposed sheets that read out of order; keep just the title and author.
+  carryOutline(output, detachStructure(document), [], { outline: "none" })
   return pdfArtifact(await saveVerified(output, sides.length, verifyFailure("booklet"), report), `${outputBaseName(source.file.name)}-booklet.pdf`, sides.length, [source])
 }
 
@@ -271,12 +287,16 @@ async function splitHalves(source: PdfSource, cut: "vertical" | "horizontal", re
   const document = await openSource(source)
   const output = await PDFDocument.create()
   const total = document.getPageCount()
+  // Geometry is read before the structure is detached; both halves of a page keep its links and fields.
+  const shownPages = document.getPages().map((page) => displayedPage(page))
+  const structure = detachStructure(document)
 
   // One copy call for every page, so resources the pages share are copied once.
-  const copies = await output.copyPages(document, document.getPageIndices().flatMap((index) => [index, index]))
+  const indices = document.getPageIndices().flatMap((index) => [index, index])
+  const copies = await output.copyPages(document, indices)
 
   for (let index = 0; index < total; index += 1) {
-    const { width, height, toPage } = displayedPage(document.getPage(index))
+    const { width, height, toPage } = shownPages[index]
     const halves: Cell[] = cut === "vertical"
       ? [{ x: 0, y: 0, width: width / 2, height }, { x: width / 2, y: 0, width: width / 2, height }]
       : [{ x: 0, y: height / 2, width, height: height / 2 }, { x: 0, y: 0, width, height: height / 2 }]
@@ -292,6 +312,8 @@ async function splitHalves(source: PdfSource, cut: "vertical" | "horizontal", re
     })
     report("transforming", index + 1, total)
   }
+  restoreStructure(output, [{ structure, indices, pages: copies }])
+  dropUnreachable(output)
 
   return pdfArtifact(await saveVerified(output, total * 2, verifyFailure("split"), report), `${outputBaseName(source.file.name)}-halves.pdf`, total * 2, [source])
 }
@@ -316,6 +338,7 @@ async function flip(source: PdfSource, direction: "horizontal" | "vertical", rep
     page.drawPage(embedded, acrossStoredWidth ? { x: width, y: 0, xScale: -1, yScale: 1 } : { x: 0, y: height, xScale: 1, yScale: -1 })
     report("transforming", index + 1, pages.length)
   })
+  carryOutline(output, detachStructure(document), output.getPages())
 
   return pdfArtifact(await saveVerified(output, pages.length, verifyFailure("flipped"), report), `${outputBaseName(source.file.name)}-${direction}-flip.pdf`, pages.length, [source])
 }
@@ -326,19 +349,23 @@ async function organize(source: PdfSource, order: string | ((total: number) => s
   const indices = parsePageGroups(typeof order === "function" ? order(total) : order, total).flat()
   if (!indices.length) invalid("Keep at least one page in the output.")
   const output = await PDFDocument.create()
-  const copied = await output.copyPages(document, indices)
-  copied.forEach((page) => output.addPage(page))
+  await copyWithStructure(output, detachStructure(document), indices)
   report("transforming", indices.length, indices.length)
   return pdfArtifact(await saveVerified(output, indices.length, verifyFailure(suffix), report), `${outputBaseName(source.file.name)}-${suffix}.pdf`, indices.length, [source])
 }
 
-/** Removes pages in place, so forms, links and bookmarks on the remaining pages are kept. */
+/**
+ * Removes pages in place, so forms, links and bookmarks on the remaining pages are kept. Bookmarks, links and
+ * fields that pointed at a removed page go too, and so do the removed pages' contents: nothing of them is left in the file.
+ */
 async function deletePages(source: PdfSource, pages: string, report: Report) {
   const document = await openSource(source)
   const total = document.getPageCount()
   const removed = [...new Set(parsePageGroups(pages, total).flat())].sort((first, second) => second - first)
   if (removed.length >= total) invalid("That would delete every page. Keep at least one.")
+  detachRemovedPages(document, new Set(removed))
   removed.forEach((index) => document.removePage(index))
+  dropUnreachable(document)
   report("transforming", removed.length, removed.length)
   const left = total - removed.length
   return pdfArtifact(await saveVerified(document, left, verifyFailure("trimmed"), report), `${outputBaseName(source.file.name)}-trimmed.pdf`, left, [source])
@@ -381,6 +408,7 @@ async function crop(source: PdfSource, marginMm: number, pageSize: "original" | 
     const size: [number, number] = shown.width > shown.height ? [longSide, shortSide] : [shortSide, longSide]
     drawFitted(output.addPage(size), shown, { x: 0, y: 0, width: size[0], height: size[1] })
   }
+  carryOutline(output, detachStructure(document), output.getPages())
   return pdfArtifact(await saveVerified(output, pages.length, verifyFailure("resized"), report), `${outputBaseName(source.file.name)}-resized.pdf`, pages.length, [source])
 }
 
@@ -398,9 +426,10 @@ async function packageZip(sources: PdfSource[], mode: "originals" | "pages", rep
       fileCount += 1
     } else {
       const document = await openSource(source)
+      const structure = detachStructure(document)
       for (let pageIndex = 0; pageIndex < document.getPageCount(); pageIndex += 1) {
         const output = await PDFDocument.create()
-        output.addPage((await output.copyPages(document, [pageIndex]))[0])
+        await copyWithStructure(output, structure, [pageIndex])
         addUnique(zip, used, `${outputBaseName(source.file.name)}-page-${pageIndex + 1}.pdf`, await saveVerified(output, 1, verifyFailure("extracted")))
         fileCount += 1
       }

@@ -109,7 +109,12 @@ export const GST_STATES = [
   ["38", "Ladakh"], ["97", "Other Territory"], ["99", "Centre Jurisdiction"],
 ] as const
 
-const unionTerritories = new Set(["04", "07", "26", "31", "34", "35", "38"])
+// UTGST applies only in union territories without their own legislature. Delhi (07), Puducherry (34) and
+// Jammu and Kashmir (01) have one, so they levy SGST.
+const unionTerritories = new Set(["04", "26", "31", "35", "38"])
+
+/** Rates offered for items. 40% is the post-September 2025 slab; 12% and 28% stay for older invoices. */
+export const GST_RATES = [0, 0.1, 0.25, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40] as const
 
 export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
@@ -175,38 +180,49 @@ export function derivePan(gstin: string) {
   return normalized.length >= 12 ? normalized.slice(2, 12) : ""
 }
 
+/** Rounds to whole paise, the way each amount is printed, so printed rows always add up to the printed total. */
+export const roundPaise = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
+
+/**
+ * Totals for the invoice. Each line is rounded to paise; CGST and SGST/UTGST are an exact half each (any odd
+ * paisa goes to SGST/UTGST). A Bill of Supply carries no GST, and an export is an inter-state supply (IGST).
+ */
 export function calculateGstInvoice(data: GstInvoiceData): GstInvoiceTotals {
+  const chargesGst = data.invoice.invoiceType !== "Bill of Supply"
   const lines = data.items.map((item) => {
     const base = Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0)
     const discount = item.discountType === "percent"
       ? base * Math.min(100, Math.max(0, Number(item.discount) || 0)) / 100
       : Math.min(base, Math.max(0, Number(item.discount) || 0))
-    const taxable = Math.max(0, base - discount)
-    const tax = taxable * Math.max(0, Number(item.gstRate) || 0) / 100
-    const cess = taxable * Math.max(0, Number(item.cessRate) || 0) / 100
-    return { ...item, taxable, tax, cess, total: taxable + tax + cess }
+    const taxable = roundPaise(Math.max(0, base - discount))
+    const tax = chargesGst ? roundPaise(taxable * Math.max(0, Number(item.gstRate) || 0) / 100) : 0
+    const cess = chargesGst ? roundPaise(taxable * Math.max(0, Number(item.cessRate) || 0) / 100) : 0
+    return { ...item, taxable, tax, cess, total: roundPaise(taxable + tax + cess) }
   })
 
-  const lineTaxable = lines.reduce((sum, line) => sum + line.taxable, 0)
-  const lineTax = lines.reduce((sum, line) => sum + line.tax, 0)
-  const cess = lines.reduce((sum, line) => sum + line.cess, 0)
-  const shipping = Math.max(0, Number(data.other.shipping) || 0)
-  const shippingTax = shipping * Math.max(0, Number(data.other.shippingGstRate) || 0) / 100
-  const otherCharges = Math.max(0, Number(data.other.other) || 0)
-  const taxable = lineTaxable + shipping + otherCharges
-  const totalGst = lineTax + shippingTax
-  const isInterstate = Boolean(data.seller.stateCode && data.invoice.placeOfSupply && data.seller.stateCode !== data.invoice.placeOfSupply)
-  const cgst = isInterstate ? 0 : totalGst / 2
-  const localTax = isInterstate ? 0 : totalGst / 2
+  const sum = (values: number[]) => roundPaise(values.reduce((total, value) => total + value, 0))
+  const lineTaxable = sum(lines.map((line) => line.taxable))
+  const lineTax = sum(lines.map((line) => line.tax))
+  const cess = sum(lines.map((line) => line.cess))
+  const shipping = roundPaise(Math.max(0, Number(data.other.shipping) || 0))
+  const shippingTax = chargesGst ? roundPaise(shipping * Math.max(0, Number(data.other.shippingGstRate) || 0) / 100) : 0
+  // Other charges (reimbursements and the like) are added to the bill but are not part of the taxable value.
+  const otherCharges = roundPaise(Math.max(0, Number(data.other.other) || 0))
+  const taxable = roundPaise(lineTaxable + shipping)
+  const totalGst = roundPaise(lineTax + shippingTax)
+  const isInterstate = data.invoice.invoiceType === "Export Invoice"
+    || Boolean(data.seller.stateCode && data.invoice.placeOfSupply && data.seller.stateCode !== data.invoice.placeOfSupply)
+  const cgst = isInterstate ? 0 : roundPaise(Math.floor(totalGst * 100 / 2) / 100)
+  const localTax = isInterstate ? 0 : roundPaise(totalGst - cgst)
   const utgst = !isInterstate && unionTerritories.has(data.invoice.placeOfSupply) ? localTax : 0
   const sgst = !isInterstate && !unionTerritories.has(data.invoice.placeOfSupply) ? localTax : 0
   const igst = isInterstate ? totalGst : 0
-  const beforeRound = taxable + totalGst + cess
-  const roundOff = data.invoice.roundOff ? Math.round(beforeRound) - beforeRound : 0
+  const beforeRound = roundPaise(taxable + totalGst + cess + otherCharges)
+  const roundOff = data.invoice.roundOff ? roundPaise(Math.round(beforeRound) - beforeRound) : 0
 
   return {
     lines, taxable, cgst, sgst, utgst, igst, cess, shippingTax, otherCharges,
-    beforeRound, roundOff, grandTotal: beforeRound + roundOff, isInterstate,
+    beforeRound, roundOff, grandTotal: roundPaise(beforeRound + roundOff), isInterstate,
   }
 }
 
@@ -236,19 +252,30 @@ function belowThousand(value: number): string {
   return `${smallNumbers[Math.floor(value / 100)]} Hundred${value % 100 ? ` ${belowThousand(value % 100)}` : ""}`
 }
 
-export function amountInWords(value: number) {
-  let amount = Math.max(0, Math.round(value))
-  if (!amount) return "Zero Rupees Only"
+/** Indian grouping: crore, lakh, thousand; above 99 crore the crore count is itself spelt the same way. */
+function indianWords(value: number): string {
   const groups: [number, string][] = [[10_000_000, "Crore"], [100_000, "Lakh"], [1_000, "Thousand"]]
   const words: string[] = []
+  let amount = value
   for (const [size, label] of groups) {
     if (amount >= size) {
-      words.push(`${belowThousand(Math.floor(amount / size))} ${label}`)
+      const count = Math.floor(amount / size)
+      words.push(`${size === 10_000_000 ? indianWords(count) : belowThousand(count)} ${label}`)
       amount %= size
     }
   }
   if (amount) words.push(belowThousand(amount))
-  return `${words.join(" ")} Rupees Only`
+  return words.join(" ")
+}
+
+/** "Rupees" for the whole amount, plus "and N Paise" when the total isn't rounded to a rupee. */
+export function amountInWords(value: number) {
+  const paiseTotal = Math.max(0, Math.round(roundPaise(Number.isFinite(value) ? value : 0) * 100))
+  const rupees = Math.floor(paiseTotal / 100)
+  const paise = paiseTotal % 100
+  if (!rupees && !paise) return "Zero Rupees Only"
+  const parts = [rupees ? `${indianWords(rupees)} Rupees` : "", paise ? `${belowThousand(paise)} Paise` : ""].filter(Boolean)
+  return `${parts.join(" and ")} Only`
 }
 
 export function stateName(code: string) {

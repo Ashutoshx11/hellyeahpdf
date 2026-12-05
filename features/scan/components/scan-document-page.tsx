@@ -5,20 +5,19 @@ import {
   ArrowDown,
   ArrowUp,
   Camera,
-  Check,
-  Download,
   FileImage,
-  LoaderCircle,
   Plus,
+  RotateCcw,
   RotateCw,
   ScanLine,
   Trash2,
-  Upload,
 } from "lucide-react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { adaptiveThreshold, detectPageQuad, estimateSkew, warpPerspective, type Pixels } from "../model/scan-geometry"
 import { ActionButton } from "@/components/ui/action-button"
 import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
+import { DropZone, InspectorNote, InspectorSection, SegmentedField, ToolAction, ToolAlert } from "@/components/workspace/tool-kit"
 
 type ColorMode = "color" | "grayscale" | "black-white"
 
@@ -61,36 +60,76 @@ function parseActiveWorkflow(value: string): ActiveWorkflow | null {
   }
 }
 
-async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) {
+// Plenty for an A4 page at 300+ DPI; bigger photos are scaled down first so clean-up stays quick.
+const MAX_SIDE = 4000
+
+function pixelsCanvas(pixels: Pixels) {
+  const canvas = document.createElement("canvas")
+  canvas.width = pixels.width
+  canvas.height = pixels.height
+  canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height), 0, 0)
+  return canvas
+}
+
+/**
+ * Turns one photo into a clean page: the user's rotation, then (with `autoEdges`) the sheet is found and
+ * flattened, or, when the photo is already just the page, tilted text is straightened. Colour comes last.
+ */
+async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean, autoEdges: boolean) {
   const bitmap = await createImageBitmap(page.file)
   const quarterTurns = ((page.rotation % 360) + 360) % 360
   const sideways = quarterTurns === 90 || quarterTurns === 270
-  const canvas = document.createElement("canvas")
-  canvas.width = sideways ? bitmap.height : bitmap.width
-  canvas.height = sideways ? bitmap.width : bitmap.height
+  const fit = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+  const drawnWidth = Math.round(bitmap.width * fit)
+  const drawnHeight = Math.round(bitmap.height * fit)
+  let canvas = document.createElement("canvas")
+  canvas.width = sideways ? drawnHeight : drawnWidth
+  canvas.height = sideways ? drawnWidth : drawnHeight
 
-  const context = canvas.getContext("2d", { willReadFrequently: mode !== "color" })
+  const context = canvas.getContext("2d", { willReadFrequently: true })
   if (!context) throw new Error("Your browser could not prepare this page.")
 
   context.translate(canvas.width / 2, canvas.height / 2)
   context.rotate((quarterTurns * Math.PI) / 180)
-  context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
+  context.drawImage(bitmap, -drawnWidth / 2, -drawnHeight / 2, drawnWidth, drawnHeight)
   bitmap.close()
 
-  if (mode !== "color") {
+  if (autoEdges) {
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    for (let index = 0; index < pixels.data.length; index += 4) {
-      const gray = Math.round(
-        pixels.data[index] * 0.299 +
-        pixels.data[index + 1] * 0.587 +
-        pixels.data[index + 2] * 0.114
-      )
-      const output = mode === "black-white" ? (gray > 154 ? 255 : 0) : gray
-      pixels.data[index] = output
-      pixels.data[index + 1] = output
-      pixels.data[index + 2] = output
+    const quad = detectPageQuad(pixels)
+    if (quad) canvas = pixelsCanvas(warpPerspective(pixels, quad, MAX_SIDE))
+    else {
+      const skew = estimateSkew(pixels)
+      if (Math.abs(skew) >= 0.3) {
+        // Rotate back by the measured tilt, onto white so the new corners look like paper.
+        const straight = document.createElement("canvas")
+        straight.width = canvas.width
+        straight.height = canvas.height
+        const target = straight.getContext("2d")!
+        target.fillStyle = "#fff"
+        target.fillRect(0, 0, straight.width, straight.height)
+        target.translate(straight.width / 2, straight.height / 2)
+        target.rotate((-skew * Math.PI) / 180)
+        target.drawImage(canvas, -canvas.width / 2, -canvas.height / 2)
+        canvas = straight
+      }
     }
-    context.putImageData(pixels, 0, 0)
+  }
+
+  if (mode !== "color") {
+    const target = canvas.getContext("2d", { willReadFrequently: true })!
+    const pixels = target.getImageData(0, 0, canvas.width, canvas.height)
+    if (mode === "black-white") {
+      target.putImageData(new ImageData(new Uint8ClampedArray(adaptiveThreshold(pixels).data), canvas.width, canvas.height), 0, 0)
+    } else {
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        const gray = Math.round(pixels.data[index] * 0.299 + pixels.data[index + 1] * 0.587 + pixels.data[index + 2] * 0.114)
+        pixels.data[index] = gray
+        pixels.data[index + 1] = gray
+        pixels.data[index + 2] = gray
+      }
+      target.putImageData(pixels, 0, 0)
+    }
   }
 
   const format = optimize ? "image/jpeg" : "image/png"
@@ -104,6 +143,7 @@ async function prepareImage(page: ScanPage, mode: ColorMode, optimize: boolean) 
 export function ScanDocumentPage() {
   const [pages, setPages] = useToolMemory<ScanPage[]>("scan-document:pages", [], { revive: (list) => list.map((page) => ({ ...page, previewUrl: URL.createObjectURL(page.file) })) })
   const [selectedColorMode, setSelectedColorMode] = useToolMemory<ColorMode | null>("scan-document:color-mode", null)
+  const [edges, setEdges] = useToolMemory<"auto" | "off">("scan-document:edges", "auto")
   const [isExporting, setIsExporting] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const uploadInputRef = React.useRef<HTMLInputElement>(null)
@@ -163,8 +203,11 @@ export function ScanDocumentPage() {
       const { PDFDocument } = await import("pdf-lib")
       const pdfDocument = await PDFDocument.create()
 
-      for (const page of pages) {
-        const prepared = await prepareImage(page, colorMode, optimize)
+      for (const [index, page] of pages.entries()) {
+        setMessage(`Cleaning up page ${index + 1} of ${pages.length}…`)
+        // Let the message paint before the pixel work on this page starts.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        const prepared = await prepareImage(page, colorMode, optimize, edges === "auto")
         const image = prepared.format === "image/jpeg"
           ? await pdfDocument.embedJpg(prepared.bytes)
           : await pdfDocument.embedPng(prepared.bytes)
@@ -206,11 +249,11 @@ export function ScanDocumentPage() {
     <ToolPage eyebrow="Scan & Workflow" title="Scan Document" description="Capture or add page photos, arrange them, and export one polished PDF." className="flex flex-1 flex-col" header={
       <div className="flex flex-wrap items-center gap-2">
         {activeWorkflow && <span className="rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 py-1 text-[11px] text-primary">{activeWorkflow.name}</span>}
-        <PrivacyNote>Local processing only</PrivacyNote>
+        <PrivacyNote />
       </div>
     }>
 
-      <div className="mt-8 grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="mt-8 grid flex-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_300px]">
         <section className="placeholder-panel overflow-hidden rounded-3xl" aria-labelledby="scan-pages-heading">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
             <div>
@@ -232,21 +275,10 @@ export function ScanDocumentPage() {
 
           {pages.length === 0 ? (
             <div className="p-4 sm:p-5">
-              <button
-                type="button"
-                onClick={() => uploadInputRef.current?.click()}
-                className="group flex min-h-[430px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/20 px-6 text-center hover:border-primary/50 hover:bg-primary/[0.025]"
-              >
-                <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                  <ScanLine className="size-6" aria-hidden="true" />
-                </span>
-                <span className="mt-5 text-base font-medium text-foreground">Add your first page</span>
-                <span className="mt-2 max-w-xs text-[13px] leading-6 text-muted-foreground">Choose images from this device, or use Capture on your phone.</span>
-                <span className="mt-5 flex items-center gap-2 text-[12px]/[16px] font-medium text-primary"><Upload className="size-3.5" /> Browse images</span>
-              </button>
+              <DropZone icon={<ScanLine aria-hidden="true" />} title="Add your first page" hint="Drop page photos here, choose them from this device, or use Capture on your phone." action="Choose images" limits="JPG, PNG or WebP" onChoose={() => uploadInputRef.current?.click()} onFiles={(list) => addFiles(list)} />
             </div>
           ) : (
-            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+            <div className="grid gap-4 p-4 @xl:grid-cols-2 sm:p-5 @5xl:grid-cols-3">
               {pages.map((page, index) => (
                 <article key={page.id} className="group overflow-hidden rounded-2xl border border-border bg-card">
                   <div className="relative aspect-[4/3] overflow-hidden bg-muted/30">
@@ -277,39 +309,23 @@ export function ScanDocumentPage() {
         <InspectorPanel>
           <InspectorHeader icon={<ScanLine aria-hidden="true" />} eyebrow="Output" title="Finish your scan" description="Choose how the pages should look in the final PDF." />
 
-          <fieldset className="mt-6">
-            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Page color</legend>
-            <div className="mt-2 grid gap-1.5">
-              {colorModes.map((mode) => (
-                <button
-                  key={mode.value}
-                  type="button"
-                  onClick={() => setSelectedColorMode(mode.value)}
-                  aria-pressed={colorMode === mode.value}
-                  className={`flex h-10 items-center justify-between rounded-xl border px-3 text-[12px]/[16px] font-medium ${colorMode === mode.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground"}`}
-                >
-                  {mode.label}
-                  {colorMode === mode.value && <Check className="size-3.5 text-primary" aria-hidden="true" />}
-                </button>
-              ))}
+          <InspectorSection>
+            <SegmentedField label="Page edges" value={edges} options={[{ value: "auto", label: "Auto crop & straighten", title: "Find the sheet, flatten the perspective and straighten tilted text" }, { value: "off", label: "Keep photo" }]} onChange={setEdges} />
+            <SegmentedField label="Page colour" value={colorMode} options={colorModes.map((mode) => ({ value: mode.value, label: mode.label }))} onChange={(value) => setSelectedColorMode(value)} />
+            <div className="space-y-2 text-[12px]/[16px] text-muted-foreground">
+              <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
+              <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground tabular-nums">{pages.length}</span></p>
             </div>
-          </fieldset>
+          </InspectorSection>
 
-          <div className="my-6 border-t border-border" />
-          <div className="space-y-3 text-[12px]/[16px] text-muted-foreground">
-            <p className="flex items-center justify-between"><span>Output</span><span className="font-medium text-foreground">A4 PDF</span></p>
-            <p className="flex items-center justify-between"><span>Pages</span><span className="font-medium text-foreground">{pages.length}</span></p>
-          </div>
-
-          <ActionButton
-            onClick={exportPdf}
-            disabled={!pages.length || isExporting}
-            className="mt-6 w-full"
-          >
-            {isExporting ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-            {isExporting ? "Creating PDF…" : "Download PDF"}
-          </ActionButton>
-          {message && <p className="mt-3 text-center text-[11px] leading-4 text-muted-foreground" role="status">{message}</p>}
+          <ToolAction onClick={exportPdf} disabled={!pages.length || isExporting} busy={isExporting} busyLabel="Creating PDF…">Download PDF</ToolAction>
+          {message && <ToolAlert tone="info">{message}</ToolAlert>}
+          {pages.length > 0 && !isExporting && (
+            <ActionButton tone="secondary" size="md" onClick={() => { pages.forEach((page) => URL.revokeObjectURL(page.previewUrl)); setPages([]); setMessage(null) }} className="mt-2 w-full">
+              <RotateCcw className="size-4" aria-hidden="true" /> Start over
+            </ActionButton>
+          )}
+          <InspectorNote>Pages are cleaned up and joined in this tab. Photos are never uploaded.</InspectorNote>
         </InspectorPanel>
       </div>
     </ToolPage>

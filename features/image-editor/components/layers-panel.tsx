@@ -90,8 +90,8 @@ export function LayersPanel({ editor }: { editor: Editor }) {
 
   return (
     <section aria-labelledby="layers-heading" className="flex min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
-        <h2 id="layers-heading" className="text-xs font-semibold">Layers <span className="font-normal text-muted-foreground">{doc.layers.length}</span></h2>
+      <div className="flex min-h-8 items-center justify-between gap-2 px-4 pt-3 pb-2">
+        <h2 id="layers-heading" className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Layers <span className="font-normal tabular-nums">{doc.layers.length}</span></h2>
         <div className="flex items-center" role="group" aria-label={selectedIds.length > 1 ? "Selected layers" : "Selected layer"}>
           <IconButton label="Bring forward" disabled={!selected || doc.layers.at(-1)?.id === selected.id} onClick={() => selected && move(selected.id, 1)}><ArrowUp className="size-3.5" aria-hidden="true" /></IconButton>
           <IconButton label="Send backward" disabled={!selected || doc.layers[0]?.id === selected.id} onClick={() => selected && move(selected.id, -1)}><ArrowDown className="size-3.5" aria-hidden="true" /></IconButton>
@@ -109,7 +109,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
         </div>
       </div>
       {rows.length === 0 ? (
-        <p className="px-4 pb-4 text-[11px] leading-5 text-muted-foreground">No layers yet.</p>
+        <p className="px-4 pb-4 text-[12px] leading-5 text-muted-foreground">No layers yet. Add an image, text or a shape from the top bar.</p>
       ) : (
         <ol ref={listRef} aria-label="Layers, top first" className="min-h-0 space-y-0.5 overflow-y-auto px-2 pb-3" onPointerMove={moveReorder} onPointerUp={endReorder} onPointerCancel={() => setReorder(null)}>
           {rows.map((layer, index) => {
@@ -126,7 +126,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 data-hidden={!layer.visible || undefined}
                 className={cn(
                   "relative flex items-center gap-1 rounded-lg border pr-1 transition-colors",
-                  isSelected ? "border-primary/40 bg-primary/10" : "border-transparent hover:bg-accent/60",
+                  isSelected ? "border-foreground/20 bg-foreground/[0.07]" : "border-transparent hover:bg-accent/60",
                   dragging && "z-10 border-border bg-card shadow-lg",
                   !layer.visible && "opacity-60",
                 )}
@@ -135,7 +135,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 {dropAbove && <span className="absolute inset-x-1 -top-[2px] h-0.5 rounded bg-primary" aria-hidden="true" />}
                 {dropBelow && <span className="absolute inset-x-1 -bottom-[2px] h-0.5 rounded bg-primary" aria-hidden="true" />}
                 <span
-                  className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/70 active:cursor-grabbing"
+                  className="flex h-11 w-5 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/70 active:cursor-grabbing @4xl:h-8"
                   onPointerDown={(event) => startReorder(event, layer)}
                   data-layer-grip={layer.id}
                   title="Drag to reorder (or Alt + ↑/↓)"
@@ -172,15 +172,15 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                     onClick={(event) => (event.shiftKey || event.ctrlKey || event.metaKey ? editor.toggleSelected(layer.id) : editor.select(layer.id))}
                     onDoubleClick={() => setRenaming(layer.id)}
                     onKeyDown={(event) => onRowKey(event, layer, index)}
-                    className="h-8 min-w-0 flex-1 truncate rounded-md px-1 text-left text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-11 min-w-0 flex-1 truncate rounded-md px-1 text-left text-[12px] outline-none @4xl:h-8 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {layer.name}
                   </button>
                 )}
-                <IconButton label={`${layer.visible ? "Hide" : "Show"} ${layer.name}`} pressed={!layer.visible} className="size-7" onClick={() => editor.commit((current) => updateLayer(current, layer.id, { visible: !layer.visible }))}>
+                <IconButton label={`${layer.visible ? "Hide" : "Show"} ${layer.name}`} pressed={!layer.visible} className="@4xl:size-7" onClick={() => editor.commit((current) => updateLayer(current, layer.id, { visible: !layer.visible }))}>
                   {layer.visible ? <Eye className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}
                 </IconButton>
-                <IconButton label={`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`} pressed={layer.locked} className="size-7" onClick={() => editor.commit((current) => updateLayer(current, layer.id, { locked: !layer.locked }))}>
+                <IconButton label={`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`} pressed={layer.locked} className="@4xl:size-7" onClick={() => editor.commit((current) => updateLayer(current, layer.id, { locked: !layer.locked }))}>
                   {layer.locked ? <Lock className="size-3.5" aria-hidden="true" /> : <LockOpen className="size-3.5 opacity-50" aria-hidden="true" />}
                 </IconButton>
               </li>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Download, FilePen, LoaderCircle, RefreshCw, ShieldCheck, TriangleAlert, Upload } from "lucide-react"
+import { Download, FilePen, LoaderCircle, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
@@ -15,7 +15,8 @@ import { takeHandedOffFile } from "@/lib/workspace/open-file"
 import { EDITOR_ASSETS } from "../model/editor-assets"
 import { editorTheme } from "../model/editor-theme"
 import { createRedactionTracker } from "../model/redaction-tracker"
-import { ActionButton, ActionLabel } from "@/components/ui/action-button"
+import { ActionButton } from "@/components/ui/action-button"
+import { DropZone } from "@/components/workspace/tool-kit"
 import { InspectorHeader, InspectorPanel, ToolPage } from "@/components/workspace/page-layout"
 
 
@@ -49,7 +50,6 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   const [signed, setSigned] = React.useState<{ file: File; count: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
-  const [isDragging, setIsDragging] = React.useState(false)
   const dark = React.useSyncExternalStore(subscribeToTheme, isDark, () => true)
   const hostRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -269,25 +269,10 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           <div ref={hostRef} className="h-full w-full" data-testid="pdf-editor" />
         </div>
       ) : (
-        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mt-8 grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_320px]">
           <section className="placeholder-panel overflow-hidden rounded-3xl p-5" aria-labelledby="edit-file-heading">
             <h2 id="edit-file-heading" className="text-[13px]/[18px] font-medium">Your PDF</h2>
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => { event.preventDefault(); setIsDragging(true) }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void choose(event.dataTransfer.files) }}
-              className={`group mt-4 flex min-h-[380px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors ${isDragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]"}`}
-            >
-              <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary">
-                {status === "reading" ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Upload className="size-6" aria-hidden="true" />}
-              </span>
-              <span className="mt-5 text-base font-medium text-foreground">{status === "reading" ? "Reading your PDF…" : "Drop a PDF to edit"}</span>
-              <span className="mt-2 text-[13px]/[18px] text-muted-foreground">or choose one from this device</span>
-              <ActionLabel className="mt-5">Choose PDF</ActionLabel>
-            </button>
+            <DropZone className="mt-4" title="Drop a PDF to edit" hint="or choose one from this device" action="Choose PDF" limits="Maximum 250 MB" busy={status === "reading"} busyTitle="Reading your PDF…" onChoose={() => inputRef.current?.click()} onFiles={(list) => void choose(list)} />
           </section>
           <InspectorPanel className="text-[12px] leading-5 text-muted-foreground">
             <InspectorHeader icon={<FilePen aria-hidden="true" />} eyebrow="Edit & annotate" title="What you can do" />

@@ -18,7 +18,7 @@
  * renderer applies to every picture.
  */
 
-import { cameraAt, cameraTransform, ease, motionAt, scaleLerp } from "../../../lib/media/model/motion.ts"
+import { cameraAt, cameraTransform, ease, levelsAt, motionAt, scaleLerp } from "../../../lib/media/model/motion.ts"
 import {
   adjacentBefore, clamp, clipEnd, EPSILON,
   type Clip, type Crop, type MediaClip, type TextClip, type Track, type Transition, type VideoProject,
@@ -167,7 +167,7 @@ export function activeOnTrack(track: Track, t: number): ActiveClip[] {
       clip,
       track,
       visibility,
-      gain: track.muted ? 0 : sound * volume,
+      gain: track.muted ? 0 : sound * volume * (clip.kind === "video" || clip.kind === "audio" ? levelsAt(clip.motion, t - start).volume : 1),
       dim,
       sourceTime: media ? (clip as MediaClip).offset + (t - start) * (clip as MediaClip).speed : 0,
       zoom,
@@ -224,7 +224,7 @@ export function planFrame(doc: VideoProject, t: number, options: { camera?: bool
     for (const active of activeOnTrack(track, t)) {
       dim = Math.max(dim, active.dim)
       const clip = active.clip
-      const opacity = active.visibility * clip.transform.opacity
+      const opacity = active.visibility * clip.transform.opacity * (clip.kind === "text" || clip.kind === "audio" ? 1 : levelsAt(clip.motion, t - clip.start).opacity)
       if (clip.kind === "text") {
         if (opacity <= 0 || !clip.text.trim()) continue
         const size = clip.size * clip.transform.scale
