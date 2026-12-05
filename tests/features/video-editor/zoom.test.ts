@@ -147,3 +147,16 @@ test("zoom edits undo and redo as single steps", () => {
   history = redo(redo(history))
   assert.equal(history.present.zooms[0].depth, 3.5)
 })
+
+test("opacity and volume keys change a clip's picture and sound over time, and survive a save", () => {
+  let doc = oneClip()
+  doc = updateMotionKey(addMotionKey(addMotionKey(doc, "clip-a", 0), "clip-a", 4), "clip-a", 1, { opacity: 0, volume: 0, easing: "linear" })
+  const track = doc.tracks[1]
+  assert.equal(media(doc, 0).layers[0].opacity, 1)
+  assert.ok(Math.abs(media(doc, 2).layers[0].opacity - 0.5) < 1e-6)
+  assert.ok(media(doc, 3.999).layers[0].opacity < 0.01)
+  assert.equal(activeOnTrack(track, 0)[0].gain, 1)
+  assert.ok(Math.abs(activeOnTrack(track, 2)[0].gain - 0.5) < 1e-6)
+  assert.deepEqual(clipOf(parseProject(serializeProject(doc)), "clip-a").motion, clipOf(doc, "clip-a").motion)
+  assert.equal(clipOf(applyKenBurns(doc, "clip-a", "zoom-in"), "clip-a").motion[1].volume, 0)
+})

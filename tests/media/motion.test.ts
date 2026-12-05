@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
-  cameraAt, cameraTransform, cubicBezier, ease, EASINGS, kenBurnsKeys, motionAt, NO_ZOOM, scaleLerp,
+  cameraAt, cameraTransform, cubicBezier, ease, EASINGS, kenBurnsKeys, levelsAt, motionAt, NO_ZOOM, scaleLerp,
   type MotionKey, type ZoomRegion,
 } from "../../lib/media/model/motion.ts"
 
@@ -123,4 +123,17 @@ test("Ken Burns presets are plain keyframes over the clip", () => {
   assert.deepEqual(left.map((key) => key.x), [-80, 80])
   near(motionAt(left, 2).x, 0)
   assert.deepEqual(kenBurnsKeys("pan-right", 4, 80).map((key) => key.x), [80, -80])
+})
+
+test("opacity and volume keys ease between their own keys and leave keys without them alone", () => {
+  const keys: MotionKey[] = [
+    { time: 0, x: 0, y: 0, scale: 1, opacity: 1, easing: "linear" },
+    { time: 2, x: 0, y: 0, scale: 1, volume: 0.2, easing: "linear" },
+    { time: 4, x: 0, y: 0, scale: 1, opacity: 0, volume: 1, easing: "linear" },
+  ]
+  assert.deepEqual(levelsAt([], 1), { opacity: 1, volume: 1 })
+  assert.deepEqual(levelsAt(keys, 0), { opacity: 1, volume: 0.2 })
+  near(levelsAt(keys, 2).opacity, 0.5)
+  near(levelsAt(keys, 3).volume, 0.6)
+  assert.deepEqual(levelsAt(keys, 9), { opacity: 0, volume: 1 })
 })

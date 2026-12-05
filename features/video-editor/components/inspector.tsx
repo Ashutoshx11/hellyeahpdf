@@ -108,18 +108,22 @@ function KeyRow({ clip, index, locked, open, current, onToggle, onMoved, onJump,
 }) {
   const key = clip.motion[index]
   const name = `Key ${index + 1}`
+  const moves = clip.kind !== "audio"
+  const percent = (value: number | undefined) => `${Math.round((value ?? 1) * 100)}%`
   const panel = React.useId()
   return (
     <li className={cn("rounded-lg", current && "bg-foreground/[0.05]")} data-keyframe-row={index} data-open={open || undefined} data-current={current || undefined}>
       <div className="flex items-center">
         <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left text-[12px] outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring @4xl:min-h-8"
-          aria-expanded={open} aria-controls={panel} aria-label={`${name}: ${key.time.toFixed(2)} s, ${Math.round(key.scale * 100)}%, x ${formatPx(key.x)}, y ${formatPx(key.y)}`} onClick={onToggle}>
+          aria-expanded={open} aria-controls={panel} aria-label={moves ? `${name}: ${key.time.toFixed(2)} s, ${Math.round(key.scale * 100)}%, x ${formatPx(key.x)}, y ${formatPx(key.y)}, opacity ${percent(key.opacity)}${clip.kind === "video" ? `, volume ${percent(key.volume)}` : ""}` : `${name}: ${key.time.toFixed(2)} s, volume ${percent(key.volume)}`} onClick={onToggle}>
           <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
           <Diamond className={cn("size-3 shrink-0", current ? "fill-current text-foreground" : "text-muted-foreground")} aria-hidden="true" />
           <span className="flex min-w-0 gap-2 overflow-hidden text-[11px] whitespace-nowrap text-muted-foreground tabular-nums" aria-hidden="true">
             <span className="font-medium text-foreground">{formatSeconds(key.time)}</span>
-            <span>{Math.round(key.scale * 100)}%</span>
-            <span className="truncate">{Math.round(key.x)}, {Math.round(key.y)}</span>
+            {moves && <span>{Math.round(key.scale * 100)}%</span>}
+            {moves && <span className="truncate">{Math.round(key.x)}, {Math.round(key.y)}</span>}
+            {(key.opacity !== undefined && moves) && <span>◐ {percent(key.opacity)}</span>}
+            {(key.volume !== undefined && clip.kind !== "image") && <span>♪ {percent(key.volume)}</span>}
           </span>
         </button>
         <button type="button" className={iconButton} aria-label={`Jump to key ${index + 1}`} title="Move the playhead to this key" onClick={onJump}>
@@ -136,9 +140,11 @@ function KeyRow({ clip, index, locked, open, current, onToggle, onMoved, onJump,
               edit((doc) => updateMotionKey(doc, clip.id, index, { time: value }), `${index}-time`)
               onMoved(clip.motion.filter((other, at) => at !== index && other.time < value).length)
             }} />
-            <NumberInput name={`${name} scale`} label="Scale" suffix="%" value={key.scale} scale={100} min={0.05} max={10} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { scale: value }), `${index}-scale`)} />
-            <NumberInput name={`${name} X`} label="X" suffix="px" value={key.x} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { x: value }), `${index}-x`)} />
-            <NumberInput name={`${name} Y`} label="Y" suffix="px" value={key.y} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { y: value }), `${index}-y`)} />
+            {moves && <NumberInput name={`${name} scale`} label="Scale" suffix="%" value={key.scale} scale={100} min={0.05} max={10} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { scale: value }), `${index}-scale`)} />}
+            {moves && <NumberInput name={`${name} X`} label="X" suffix="px" value={key.x} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { x: value }), `${index}-x`)} />}
+            {moves && <NumberInput name={`${name} Y`} label="Y" suffix="px" value={key.y} min={-8192} max={8192} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { y: value }), `${index}-y`)} />}
+            {moves && <NumberInput name={`${name} opacity`} label="Opacity" suffix="%" value={key.opacity ?? 1} scale={100} min={0} max={1} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { opacity: value }), `${index}-opacity`)} />}
+            {clip.kind !== "image" && <NumberInput name={`${name} volume`} label="Volume" suffix="%" value={key.volume ?? 1} scale={100} min={0} max={1} disabled={locked} onChange={(value) => edit((doc) => updateMotionKey(doc, clip.id, index, { volume: value }), `${index}-volume`)} />}
           </div>
           {index > 0 && (
             <Field label="Easing into it">
@@ -161,16 +167,16 @@ function MotionSettings({ editor, clip, locked, player }: { editor: VideoEditor;
   // One key open for editing at a time; the rest stay one line each.
   const [open, setOpen] = React.useState<number | null>(null)
   return (
-    <Section title="Motion" action={clip.motion.length > 0 ? (
+    <Section title={clip.kind === "audio" ? "Volume keys" : "Motion"} action={clip.motion.length > 0 ? (
       <TitleAction label="Clear motion" title="Remove every keyframe" disabled={locked} onClick={() => { setOpen(null); edit((doc) => setMotion(doc, clip.id, [])) }}>Clear</TitleAction>
     ) : undefined}>
-      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Ken Burns presets">
+      {clip.kind !== "audio" && <div className="grid grid-cols-2 gap-1" role="group" aria-label="Ken Burns presets">
         {KEN_BURNS.map(({ preset, label: name, icon: Icon }) => (
           <button key={preset} type="button" className={softButton} disabled={locked} onClick={() => edit((doc) => applyKenBurns(doc, clip.id, preset))} title={`Slow ${name.toLowerCase()} over the whole clip (as keyframes)`}>
             <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> {name}
           </button>
         ))}
-      </div>
+      </div>}
       {clip.motion.length > 0 && (
         <ol className="-mx-1.5 space-y-0.5" aria-label="Keyframes">
           {clip.motion.map((key, index) => (
@@ -185,7 +191,7 @@ function MotionSettings({ editor, clip, locked, player }: { editor: VideoEditor;
       <button type="button" className={cn(softButton, "w-full")} disabled={locked || !atPlayhead} onClick={() => { edit((doc) => addMotionKey(doc, clip.id, local)); setOpen(clip.motion.filter((key) => key.time < local - 1e-3).length) }} title={atPlayhead ? "Add a keyframe at the playhead" : "Move the playhead over this clip to add a keyframe"}>
         <Diamond className="size-3.5 text-muted-foreground" aria-hidden="true" /> Key at playhead
       </button>
-      <Hint>Keyframes add to the position and multiply the scale. Times are from the clip’s start.</Hint>
+      <Hint>{clip.kind === "audio" ? "Volume keys multiply the clip’s volume." : "Keyframes add to the position and multiply the scale, opacity and volume."} Times are from the clip’s start.</Hint>
     </Section>
   )
 }
@@ -288,7 +294,7 @@ function ClipSettings({ editor, doc, clip, track, index, player }: { editor: Vid
         </Section>
       )}
 
-      {(clip.kind === "video" || clip.kind === "image") && <MotionSettings editor={editor} clip={clip} locked={locked} player={player} />}
+      {clip.kind !== "text" && <MotionSettings editor={editor} clip={clip} locked={locked} player={player} />}
 
       {media && (
         <Section title={clip.kind === "audio" ? "Speed and volume" : "Speed and sound"}>

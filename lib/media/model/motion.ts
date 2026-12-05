@@ -177,6 +177,10 @@ export type MotionKey = {
   x: number
   y: number
   scale: number
+  /** Multiplies the clip's opacity (0 to 1); a key without one leaves it alone. */
+  opacity?: number
+  /** Multiplies the clip's volume (0 to 1); a key without one leaves it alone. */
+  volume?: number
   /** How the move eases into this key from the one before. */
   easing: Easing
 }
@@ -198,6 +202,23 @@ export function motionAt(keys: readonly MotionKey[], time: number): { x: number;
   const b = keys[index]
   const p = ease(b.easing, b.time - a.time > 1e-9 ? (time - a.time) / (b.time - a.time) : 1)
   return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), scale: scaleLerp(a.scale, b.scale, p) }
+}
+
+/** Opacity and volume multipliers at `time` seconds into a clip, eased like the move. Keys that set neither give 1. */
+export function levelsAt(keys: readonly MotionKey[], time: number): { opacity: number; volume: number } {
+  const level = (get: (key: MotionKey) => number | undefined) => {
+    const set = keys.filter((key) => get(key) !== undefined)
+    if (!set.length) return 1
+    if (time <= set[0].time) return get(set[0])!
+    const last = set[set.length - 1]
+    if (time >= last.time) return get(last)!
+    let index = 1
+    while (set[index].time <= time) index++
+    const a = set[index - 1]
+    const b = set[index]
+    return lerp(get(a)!, get(b)!, ease(b.easing, b.time - a.time > 1e-9 ? (time - a.time) / (b.time - a.time) : 1))
+  }
+  return { opacity: level((key) => key.opacity), volume: level((key) => key.volume) }
 }
 
 export type KenBurns = "zoom-in" | "zoom-out" | "pan-left" | "pan-right"
