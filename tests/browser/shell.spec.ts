@@ -27,8 +27,9 @@ test("Ctrl+K searches every tool and opens the one you pick with the keyboard", 
     if (!(await palette.isVisible())) await page.keyboard.press("Control+k")
     await expect(palette).toBeVisible({ timeout: 1000 })
   }).toPass()
-  // Empty search offers studios and actions.
-  await expect(palette.getByRole("option", { name: /Image Studio/ })).toBeVisible()
+  // Empty search offers a few suggested tools (nothing is starred or recent yet), studios and actions.
+  await expect(palette.getByRole("group", { name: "Suggested" }).getByRole("option", { name: /^Merge PDFs/ })).toBeVisible()
+  await expect(palette.getByRole("option", { name: /^Image Studio/ })).toBeVisible()
 
   const input = palette.getByRole("combobox")
   await expect(input).toBeFocused()

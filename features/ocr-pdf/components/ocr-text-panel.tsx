@@ -154,7 +154,7 @@ export function OcrTextPanel({ text, edited, onChange, onReset, onDownload }: Pr
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Clean up</span>
+        <span className="mr-1 text-[12px] font-medium text-foreground/80">Clean up</span>
         {TEXT_TOOLS.map((tool) => <PanelButton key={tool.id} title={tool.hint} onClick={() => commit(applyTextTool(text, tool.id as TextTool))}>{tool.label}</PanelButton>)}
         <div className="ml-auto flex gap-1.5">
           <PanelButton onClick={undo} disabled={!history.length} label="Undo the last clean-up or replace"><PiArrowUUpLeft className="size-3.5" aria-hidden="true" /> Undo</PanelButton>

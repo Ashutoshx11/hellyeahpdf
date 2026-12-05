@@ -4,13 +4,14 @@ import * as React from "react"
 import { ChevronDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 
 /**
  * Small settings controls for the image tools' side panels, matching the PDF tools' settings. Controls are 32 px tall
  * when the settings sit beside the files and 44 px when the page stacks (`@4xl` is ToolPage's own width).
  */
 
-const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+const labelClass = "text-[12px] font-medium text-foreground/80"
 
 export function Segmented<T extends string>({ label, value, options, onChange, columns }: {
   label: string
@@ -23,7 +24,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   return (
     <fieldset>
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className={cn("mt-2", segmentedTrack)} style={{ gridTemplateColumns: columns === "fit" ? `repeat(${options.length}, minmax(max-content, 1fr))` : `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -33,8 +34,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              "min-h-11 rounded-lg border px-2 text-[11px] font-medium outline-none @4xl:min-h-8 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-              value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
+              "min-h-11 px-2 text-[12px] font-medium outline-none @4xl:min-h-7 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              segmentedItem(value === option.value),
               columns === "fit" && "whitespace-nowrap",
             )}
           >
@@ -175,7 +176,7 @@ export function MoreSettings({ children, changed = false, label = "More settings
   return (
     <div className="border-t border-border/60 pt-2">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="-mx-1 flex h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
+        className="-mx-1 flex h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-[12px] font-medium text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
         <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
         {label}
         {changed && !open && <span className="ml-auto size-1.5 rounded-full bg-foreground/60" aria-label="Some are changed" role="img" />}

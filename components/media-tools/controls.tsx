@@ -3,10 +3,11 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 
 /** Small settings controls for the media tools' side panels (video now, audio next), matching the image tools. */
 
-export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const labelClass = "text-[12px] font-medium text-foreground/80"
 
 export function Segmented<T extends string>({ label, value, options, onChange, columns }: {
   label: string
@@ -18,7 +19,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   return (
     <fieldset>
       <legend className={labelClass}>{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className={cn("mt-2", segmentedTrack)} style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -28,8 +29,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              "min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-              value === option.value ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground",
+              "min-h-8 px-2 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              segmentedItem(value === option.value),
             )}
           >
             {option.label}
