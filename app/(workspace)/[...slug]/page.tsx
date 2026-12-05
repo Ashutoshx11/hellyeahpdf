@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { WorkspacePage } from "../_components/workspace-page"
+import { shareMetadata } from "@/lib/navigation/site"
 import { getWorkspaceRoute, workspaceRoutes } from "@/lib/navigation/workspace-routes"
 import { BRAND, getTool } from "@/lib/registry"
 
@@ -19,12 +20,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const tool = route.kind === "tool" && route.id ? getTool(route.id) : undefined
   const where = tool?.execution === "local" ? " Free, private, and it runs in your browser." : ""
   const description = `${route.description}${where}`
+  const home = route.path === "/dashboard"
   return {
-    title: route.path === "/dashboard" ? { absolute: `${BRAND.name}: ${BRAND.tagline}` } : route.title,
+    title: home ? { absolute: `${BRAND.name}: ${BRAND.tagline}` } : route.title,
     description,
     keywords: tool?.keywords,
     alternates: { canonical: route.path },
-    openGraph: { title: route.title, description, url: route.path },
+    // The layout's title template doesn't reach these, so they spell out "<Page> · HellYeah" themselves.
+    ...shareMetadata({ title: home ? `${BRAND.name}: ${BRAND.tagline}` : `${route.title} · ${BRAND.name}`, description, path: route.path }),
     // A studio with nothing working yet is a roadmap, not something to send searchers to.
     robots: route.planned ? { index: false, follow: true } : undefined,
   }

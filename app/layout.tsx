@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 
 import { ThemeProvider } from "@/components/theme/theme-provider";
-import { SITE_URL } from "@/lib/navigation/site";
+import { SITE_URL, shareMetadata } from "@/lib/navigation/site";
 import { BRAND } from "@/lib/registry";
 
 import "./globals.css";
@@ -14,13 +14,19 @@ export const metadata: Metadata = {
   applicationName: BRAND.name,
   title: { default: `${BRAND.name}: ${BRAND.tagline}`, template: `%s · ${BRAND.name}` },
   description: BRAND.description,
-  openGraph: { siteName: BRAND.name, type: "website", title: BRAND.name, description: BRAND.description },
-  twitter: { card: "summary", title: BRAND.name, description: BRAND.description },
+  ...shareMetadata({ title: `${BRAND.name}: ${BRAND.tagline}`, description: BRAND.description }),
   icons: {
     icon: [{ url: "/icon.svg?v=brand-mark", type: "image/svg+xml" }],
     shortcut: "/icon.svg?v=brand-mark",
-    apple: "/icon.svg?v=brand-mark",
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0d0d0d" },
+    { media: "(prefers-color-scheme: light)", color: "#f0f0f0" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
