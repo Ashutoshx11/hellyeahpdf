@@ -295,7 +295,7 @@ function FileSlot({ label, source, busy, disabled, onFiles, onRemove }: { label:
   const [dragging, setDragging] = React.useState(false)
   return (
     <div>
-      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
+      <p className="text-[12px] font-medium text-foreground/80">{label}</p>
       <input ref={input} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label={`Choose the ${label.toLowerCase()} PDF`} onChange={(event) => { if (event.target.files) onFiles(event.target.files); event.target.value = "" }} />
       {source ? (
         <FileRow as="div" className="mt-2" icon={<FileText aria-hidden="true" />} name={source.file.name} detail={`${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`}

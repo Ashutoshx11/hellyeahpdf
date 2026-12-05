@@ -5,6 +5,7 @@ import { PiArrowCounterClockwise, PiCaretDown, PiCheckCircle, PiDownloadSimple, 
 
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { cn } from "@/lib/utils"
+import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 import { HalftoneField } from "@/components/ui/halftone"
 
 /*
@@ -186,7 +187,7 @@ export function AddMoreButton({ className, children, ...props }: React.Component
 export function InspectorSection({ title, className, children }: { title?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <div className={cn("mt-5 border-t border-border pt-5", className)}>
-      {title && <p className="mb-3 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{title}</p>}
+      {title && <p className="mb-3 text-[12px] font-semibold text-foreground/90">{title}</p>}
       <div className="space-y-4">{children}</div>
     </div>
   )
@@ -305,10 +306,10 @@ export function ToolAction({ busy = false, icon, busyLabel, children, className,
  * Settings fields: one label style, 36px controls, the same focus ring everywhere.
  * ---------------------------------------------------------------------------------------------------------- */
 
-export const fieldLabelClassName = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const fieldLabelClassName = "text-[12px] font-medium text-foreground/80"
 export const fieldControlClassName = "h-9 w-full rounded-xl border border-border bg-background/30 px-3 text-[12px]/[16px] text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
 
-/** The UPPERCASE label over a setting. */
+/** The short label over a setting. */
 export function FieldLabel({ children, className, ...props }: React.ComponentProps<"span">) {
   return <span className={cn(fieldLabelClassName, className)} {...props}>{children}</span>
 }
@@ -330,9 +331,9 @@ export function SegmentedField<T extends string>({ label, value, options, onChan
   return (
     <fieldset disabled={disabled} className={className}>
       <legend className={fieldLabelClassName}>{label}</legend>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className={cn("mt-2", segmentedTrack)} style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
-          <button key={option.value} type="button" title={option.title} aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={cn("min-h-9 rounded-xl border px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>
+          <button key={option.value} type="button" title={option.title} aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={cn("min-h-8 px-2 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", segmentedItem(value === option.value))}>
             {option.label}
           </button>
         ))}

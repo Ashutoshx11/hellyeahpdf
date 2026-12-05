@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 
 type Item = {
   id: string
-  group: "Starred" | "Recent" | "Tools" | "Studios" | "Pages" | "Actions"
+  group: "Starred" | "Recent" | "Suggested" | "Tools" | "Studios" | "Pages" | "Actions"
   label: string
   detail?: string
   icon: { registry: IconName } | { component: IconType }
@@ -30,7 +30,10 @@ type CommandPaletteProps = {
   onOpenFile: () => void
 }
 
-const GROUP_ORDER: Item["group"][] = ["Starred", "Recent", "Tools", "Studios", "Pages", "Actions"]
+const GROUP_ORDER: Item["group"][] = ["Starred", "Recent", "Suggested", "Tools", "Studios", "Pages", "Actions"]
+
+/** What a first visit is offered before typing: the tools most people come for, one or two per studio. */
+const SUGGESTED = ["/tools/merge-pdfs", "/tools/compress-pdf", "/tools/edit-pdf", "/tools/compress-image", "/tools/remove-background", "/tools/screen-recorder"]
 
 /** Matches every word typed against a label, so "rec fil" finds Recent files. */
 function matches(query: string, ...texts: string[]) {
@@ -98,6 +101,8 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
       return [
         ...starred.slice(0, 5).map((path) => toolItem("Starred", path)),
         ...recentPaths.map((path) => toolItem("Recent", path)),
+        // Nothing of your own yet: a few good places to start.
+        ...(starred.length || recentPaths.length ? [] : SUGGESTED.map((path) => toolItem("Suggested", path))),
         ...studioItems,
         // Only the PDF editor takes a picked file, so inside Image, Video or Audio Studio that action is found by search, not listed.
         ...actions.filter((item) => item.id !== "action:open" || here === null || here === "pdf"),
@@ -132,8 +137,8 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
 
   let index = -1
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
-      <div role="dialog" aria-modal="true" aria-label="Search everything" className="w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" onKeyDown={onKeyDown}>
+    <div className="palette-backdrop fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
+      <div role="dialog" aria-modal="true" aria-label="Search everything" className="palette-panel w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" onKeyDown={onKeyDown}>
         <div className="flex items-center gap-3 border-b border-border px-4">
           <PiMagnifyingGlass className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
@@ -149,16 +154,21 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
             onChange={(event) => { setQuery(event.target.value); setActiveIndex(0) }}
             className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
           />
-          <kbd className="hidden shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">Esc</kbd>
+          <kbd className="hidden shrink-0 rounded-md border border-border bg-background/60 px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground shadow-xs sm:block">Esc</kbd>
         </div>
         <div ref={listRef} id="command-palette-list" role="listbox" aria-label="Results" className="max-h-[min(60vh,440px)] overflow-y-auto p-2">
-          {items.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">Nothing matches “{query}”.</p>}
+          {items.length === 0 && (
+            <div className="px-3 py-10 text-center">
+              <p className="text-sm text-foreground">Nothing matches “{query}”.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Try a task, like “compress”, “merge”, “sign” or “record”.</p>
+            </div>
+          )}
           {GROUP_ORDER.map((group) => {
             const inGroup = items.filter((item) => item.group === group)
             if (!inGroup.length) return null
             return (
               <div key={group} role="group" aria-label={group} className="mb-1">
-                <p className="px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{group}</p>
+                <p className="px-3 pt-2.5 pb-1 text-[11px] font-medium text-muted-foreground">{group}</p>
                 {inGroup.map((item) => {
                   index += 1
                   const isActive = index === active
@@ -172,9 +182,9 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
                       data-index={itemIndex}
                       onMouseMove={() => setActiveIndex(itemIndex)}
                       onClick={() => item.run()}
-                      className={cn("flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm", isActive ? "bg-accent text-accent-foreground" : "text-foreground")}
+                      className={cn("group/option flex h-11 cursor-pointer items-center gap-3 rounded-xl px-2.5 text-sm transition-colors duration-75", isActive ? "bg-accent text-accent-foreground" : "text-foreground")}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
+                      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,box-shadow,color] duration-75", isActive ? "border-border bg-background text-foreground shadow-xs" : "border-transparent text-muted-foreground")}>
                         {"registry" in item.icon ? <RegistryIcon name={item.icon.registry} className="size-4" /> : <item.icon.component className="size-4" aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -188,7 +198,17 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
             )
           })}
         </div>
+        <div className="hidden items-center gap-4 border-t border-border bg-foreground/[0.015] px-4 py-2 text-[11px] text-muted-foreground sm:flex" aria-hidden="true">
+          <span className="flex items-center gap-1.5"><Key>↑</Key><Key>↓</Key> Move</span>
+          <span className="flex items-center gap-1.5"><Key>↵</Key> Open</span>
+          <span className="flex items-center gap-1.5"><Key>Esc</Key> Close</span>
+          <span className="ml-auto tabular-nums">{items.length} {items.length === 1 ? "result" : "results"}</span>
+        </div>
       </div>
     </div>
   )
+}
+
+function Key({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border border-border bg-background/70 px-1 font-sans text-[10px] leading-none text-foreground/80 shadow-xs">{children}</kbd>
 }

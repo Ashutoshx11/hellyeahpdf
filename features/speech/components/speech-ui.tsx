@@ -48,7 +48,7 @@ export function Panel({ id, title, detail, actions, children, className }: { id:
   )
 }
 
-export const labelClass = "text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+export const labelClass = "text-[12px] font-medium text-foreground/80"
 
 export function Segmented<T extends string>({ label, value, options, onChange, disabled }: {
   label: string

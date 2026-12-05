@@ -233,7 +233,7 @@ function Compare({ original, cleaned }: { original: Blob; cleaned: Blob }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Compare">
-        <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">A/B</span>
+        <span className="text-[12px] font-medium text-foreground/80">A/B</span>
         {(["before", "after"] as const).map((side) => (
           <button key={side} type="button" aria-pressed={listening === side} onClick={() => switchTo(side)}
             className={cn("min-h-9 rounded-xl border px-3 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", listening === side ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/30 text-muted-foreground hover:text-foreground")}>

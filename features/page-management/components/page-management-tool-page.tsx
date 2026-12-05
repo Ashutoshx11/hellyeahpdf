@@ -589,7 +589,7 @@ function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]
       {rules.map((rule, index) => (
         <fieldset key={index} className="space-y-2 rounded-xl border border-border bg-background/30 p-3" aria-label={`Rule ${index + 1}`}>
           <div className="flex items-center justify-between">
-            <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Rule {index + 1}</legend>
+            <legend className="text-[12px] font-medium text-foreground/80">Rule {index + 1}</legend>
             {rules.length > 1 && <RowAction label={`Remove rule ${index + 1}`} tone="danger" onClick={() => onChange(rules.filter((_, at) => at !== index))}><Trash2 aria-hidden="true" /></RowAction>}
           </div>
           <div className="grid grid-cols-2 gap-2">

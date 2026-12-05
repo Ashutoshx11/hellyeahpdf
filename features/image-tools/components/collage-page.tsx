@@ -355,7 +355,7 @@ function LayoutIcon({ layout }: { layout: CollageLayout }) {
 function LayoutPicker({ value, count, onChange, disabled }: { value: string; count: number; onChange: (layout: CollageLayout) => void; disabled?: boolean }) {
   return (
     <fieldset>
-      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Layout</legend>
+      <legend className="text-[12px] font-medium text-foreground/80">Layout</legend>
       <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5">
         {COLLAGE_LAYOUTS.map((layout) => {
           const active = layout.id === value
@@ -548,7 +548,7 @@ function TrayThumb({ photo, cellNumber, selectable, disabled, onPick, onRemove }
 function PhotoTray({ photos, cells, selected, disabled, onPick, onRemove, onAdd }: { photos: Photo[]; cells: CollageCell[]; selected: number | null; disabled: boolean; onPick: (id: string) => void; onRemove: (id: string) => void; onAdd: () => void }) {
   return (
     <div>
-      <h3 className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Photos</h3>
+      <h3 className="text-[12px] font-medium text-foreground/80">Photos</h3>
       <ul className="mt-2 flex flex-wrap gap-2.5" aria-label="Photos">
         {photos.map((photo) => {
           const at = cells.findIndex((cell) => cell?.photo === photo.id)

@@ -211,7 +211,7 @@ export function SignPdfPage({ route }: { route: WorkspaceRoute }) {
 
           {signatures.length > 0 && (
             <fieldset>
-              <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Your signatures</legend>
+              <legend className="text-[12px] font-medium text-foreground/80">Your signatures</legend>
               <ul className="mt-2 grid grid-cols-2 gap-2">
                 {signatures.map((signature, index) => (
                   <li key={signature.id} className="relative">
@@ -286,7 +286,7 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
   const tabs = [{ value: "type", label: "Type", icon: Type }, { value: "draw", label: "Draw", icon: PenLine }, { value: "upload", label: "Upload", icon: Upload }] as const
   return (
     <div className="space-y-3">
-      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Create a signature</p>
+      <p className="text-[12px] font-medium text-foreground/80">Create a signature</p>
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-background/30 p-1" role="tablist">
         {tabs.map((tab) => (
           <button key={tab.value} type="button" role="tab" aria-selected={mode === tab.value} onClick={() => setMode(tab.value)} className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-[11px] font-medium ${mode === tab.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>

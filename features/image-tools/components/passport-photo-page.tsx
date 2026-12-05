@@ -236,7 +236,7 @@ function PresetPicker({ value, onChange, disabled }: { value: string; onChange: 
   const choices = [...PASSPORT_PRESETS.map((preset) => ({ id: preset.id, label: preset.label, size: formatSize(preset) })), { id: "custom", label: "Custom size", size: "mm or in" }]
   return (
     <fieldset>
-      <legend className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Size</legend>
+      <legend className="text-[12px] font-medium text-foreground/80">Size</legend>
       <div className="mt-2 grid gap-1.5">
         {choices.map((choice) => (
           <button
