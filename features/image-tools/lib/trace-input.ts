@@ -1,7 +1,7 @@
 /** Reads an image's pixels for tracing: decoded upright, checked against the size limits, scaled to the cap. */
 
 import { sniffFormat } from "../model/formats.ts"
-import { tooLargeMessage, traceSize } from "../model/trace.ts"
+import { tooLargeMessage, tooSmallMessage, traceSize } from "../model/trace.ts"
 import { UserFacingError } from "./one-shot-worker.ts"
 import { decode, type Surface } from "./process.ts"
 
@@ -11,6 +11,8 @@ export async function readPixels(file: Blob, surface: Surface): Promise<TracePix
   const bitmap = await decode(file, sniffFormat(new Uint8Array(await file.slice(0, 512).arrayBuffer())))
   try {
     const source = { width: bitmap.width, height: bitmap.height }
+    const small = tooSmallMessage(source)
+    if (small) throw new UserFacingError(small)
     const size = traceSize(source)
     if (!size) throw new UserFacingError(tooLargeMessage(source))
     const canvas = surface.create(size.width, size.height)

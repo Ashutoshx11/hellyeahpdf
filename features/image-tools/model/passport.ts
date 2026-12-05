@@ -4,6 +4,7 @@
  */
 
 import type { Rect, Size } from "./geometry.ts"
+import { coverScale, type Placement } from "./placement.ts"
 
 export type Unit = "mm" | "in"
 
@@ -65,6 +66,14 @@ export function lengthToPixels(value: number, unit: Unit, dpi = PRINT_DPI) {
 /** The photo's exact pixel size for printing at `dpi`. */
 export function presetPixels(preset: Pick<PassportPreset, "width" | "height" | "unit">, dpi = PRINT_DPI): Size {
   return { width: lengthToPixels(preset.width, preset.unit, dpi), height: lengthToPixels(preset.height, preset.unit, dpi) }
+}
+
+/** Enlarging the photo more than this to fill the frame makes a print that looks soft, so it's pointed out. */
+export const PASSPORT_MAX_ENLARGE = 1.5
+
+/** How many output pixels each photo pixel becomes at this placement; over 1 means the photo is enlarged. */
+export function enlargement(photo: Size, frame: Size, placement: Pick<Placement, "zoom">) {
+  return coverScale(photo, frame) * placement.zoom
 }
 
 export function presetMillimetres(preset: Pick<PassportPreset, "width" | "height" | "unit">): Size {

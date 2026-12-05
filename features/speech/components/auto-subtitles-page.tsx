@@ -110,6 +110,7 @@ export function AutoSubtitlesPage({ route }: { route: WorkspaceRoute }) {
               </ActionButton>
             )}
             {subtitles.input}
+            {picker.rejected && <Note tone="error">{picker.rejected}</Note>}
             {importError && <Note tone="error">{importError}</Note>}
             {info && !speech.run && (
               <div className="grid grid-cols-2 gap-2">

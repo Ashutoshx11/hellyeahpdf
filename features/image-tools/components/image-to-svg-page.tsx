@@ -12,7 +12,8 @@ import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { CancelledError, messageFor, Tracer } from "../lib/composer"
 import type { TraceResult } from "../lib/trace"
 import { formatBytes, IMAGE_ACCEPT, stemOf } from "../model/formats"
-import { COLOR_RANGE, TRACE_DEFAULTS, TRACE_MAX_PIXELS, type PaletteMode, type TraceSettings } from "../model/trace"
+import { readImageInfo } from "../lib/image-info"
+import { COLOR_RANGE, TRACE_DEFAULTS, TRACE_MAX_PIXELS, tooSmallMessage, type PaletteMode, type TraceSettings } from "../model/trace"
 import { MoreSettings, Note, Segmented, Slider, Toggle } from "./controls"
 import { DropZone, ImageToolLayout, ProgressBar, SettingsPanel, useBlobImage } from "./image-tool-ui"
 
@@ -28,6 +29,8 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
   const [run, setRun] = React.useState<{ progress: number; label: string } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  /** Why the last file chosen wasn't taken; the image already here (if any) stays. */
+  const [rejected, setRejected] = React.useState<string | null>(null)
   const tracer = React.useRef<Tracer | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => () => tracer.current?.cancel(), [])
@@ -44,15 +47,23 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
     stale()
   }
   const choose = () => inputRef.current?.click()
-  const take = (list: FileList | null) => {
-    const next = Array.from(list ?? []).find((item) => item.size > 0)
-    if (!next || running) return
+  const take = async (list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (!files.length || running) return
+    const next = files.find((item) => item.size > 0)
+    if (!next) return setRejected("That file is empty.")
+    // A tiny image traces to an empty SVG, so it's turned down here, with the reason.
+    const { size } = await readImageInfo(next)
+    const small = size && tooSmallMessage(size)
+    if (small) return setRejected(small)
+    setRejected(null)
     setFile(next)
     stale()
   }
   const clear = () => {
     if (running) return
     setFile(null)
+    setRejected(null)
     stale()
   }
 
@@ -103,6 +114,7 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
               <ActionButton onClick={() => void trace()} disabled={!file} className="w-full">Trace to SVG</ActionButton>
             )}
             {!file && <p className="text-[11px] leading-5 text-muted-foreground">Add an image to start.</p>}
+            {rejected && <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-[11px] leading-4 text-destructive" role="alert" data-testid="svg-rejected">{rejected}</p>}
             {notice && <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground" role="status">{notice}</p>}
             <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -125,10 +137,10 @@ export function ImageToSvgPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
         </div>
-        <input ref={inputRef} className="sr-only" type="file" accept={IMAGE_ACCEPT} aria-label="Choose an image" tabIndex={-1} onChange={(event) => { take(event.target.files); event.target.value = "" }} />
+        <input ref={inputRef} className="sr-only" type="file" accept={IMAGE_ACCEPT} aria-label="Choose an image" tabIndex={-1} onChange={(event) => { void take(event.target.files); event.target.value = "" }} />
         <div className="p-3 sm:p-5">
           {!file ? (
-            <DropZone title="Drop an image here" hint="or choose one from this device. It’s traced into shapes in this tab, and you can download the SVG." action="Choose an image" onChoose={choose} onFiles={take} />
+            <DropZone title="Drop an image here" hint="or choose one from this device. It’s traced into shapes in this tab, and you can download the SVG." action="Choose an image" onChoose={choose} onFiles={(files) => void take(files)} />
           ) : (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <Pane title="Original">

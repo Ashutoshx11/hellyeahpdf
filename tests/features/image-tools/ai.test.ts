@@ -48,6 +48,11 @@ test("upscale limits: 8192 px a side and 36 megapixels out", () => {
   assert.match(upscaleLimit({ width: 3000, height: 3000 }, 4)!, /choose 2×/)
   assert.equal(upscaleLimit({ width: 3000, height: 3000 }, 2), null)
   assert.match(upscaleLimit({ width: 4000, height: 3000 }, 2)!, /longest side can be up to about 3464 px/)
+  assert.match(upscaleLimit({ width: 4000, height: 3000 }, 2)!, /resize it to 3464 px or less first\.$/)
+  // 2× is only suggested when 2× would fit too.
+  const both = upscaleLimit({ width: 6000, height: 4000 }, 4)!
+  assert.doesNotMatch(both, /2×/)
+  assert.match(both, /resize it to \d+ px or less first\.$/)
   assert.equal(sizeLimit({ width: 6000, height: 4000 }), null)
   assert.match(sizeLimit({ width: 9000, height: 6000 })!, /54 megapixels; the limit is 40/)
 })

@@ -61,7 +61,7 @@ function ModelStatus({ speech }: { speech: Transcription }) {
 
 /** The main button, or progress and Cancel while running. */
 export function RunControls({ speech, verb, disabled, onRun }: { speech: Transcription; verb: string; disabled: boolean; onRun: () => void }) {
-  const { run, consent, cancel } = speech
+  const { run, consent, cancel, runButton: runButtonRef } = speech
   if (run) {
     const { label, value } = describeRun(run)
     return (
@@ -74,7 +74,7 @@ export function RunControls({ speech, verb, disabled, onRun }: { speech: Transcr
       </>
     )
   }
-  return <ActionButton onClick={onRun} disabled={disabled || consent !== null} className="w-full">{verb}</ActionButton>
+  return <ActionButton ref={runButtonRef} onClick={onRun} disabled={disabled || consent !== null} className="w-full">{verb}</ActionButton>
 }
 
 /** Live text while transcribing, so long recordings show they're working. */

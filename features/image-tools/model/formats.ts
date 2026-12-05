@@ -22,6 +22,12 @@ const EXTENSION: Record<OutputFormat, string> = { jpeg: "jpg", png: "png", webp:
 /** Lossy formats take a quality setting; PNG ignores it. */
 export const isLossy = (format: OutputFormat) => format !== "png"
 
+/** Judged by its name and type, as added: browsers can't write GIFs, so an animated one ends up a still image. */
+export const isGif = (file: { name: string; type: string }) => file.type === "image/gif" || /\.gif$/i.test(file.name)
+
+/** Said under "Save as" when a GIF is in the list, so losing its animation isn't a surprise. */
+export const gifNote = (format: OutputFormat | "keep") => `GIFs are saved as a still ${format === "keep" ? "PNG" : FORMAT_LABEL[format]} of their first frame; animation isn’t kept.`
+
 /** File picker filter: every image, plus the extensions some systems don't tag as images. */
 export const IMAGE_ACCEPT = "image/*,.jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.heic,.heif,.tif,.tiff"
 

@@ -172,11 +172,11 @@ sample for sample and has exactly its length.
   layout and painting, and that burned-in captions only run on WebCodecs.
 - `tests/browser/speech.spec.ts` (Playwright) covers:
   - Real Whisper Tiny on [`tests/fixtures/speech/jfk.ogg`](../tests/fixtures/speech) (public domain) and its WebM.
-  - The consent dialog, with no request before acceptance.
+  - The consent dialog, with no request before acceptance; focus stays inside it and goes back to the run button.
   - Pinned-revision downloads.
   - No request with a body.
   - Cancel.
-  - Undecodable files.
+  - Undecodable files, and empty files turned down when they're added.
   - Subtitle editing and exports.
   - Burning captions into a generated video from an SRT file: MP4 and WebM keep the size and length; at a cue's
     time the box and the text colour are where the layout says, and between cues the frame is untouched.

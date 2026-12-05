@@ -56,8 +56,10 @@ export function RemoveObjectPage({ route }: { route: WorkspaceRoute }) {
   const ready = model.state.status === "ready"
 
   async function choose(list: FileList | File[]) {
-    const file = Array.from(list).find((item) => item.size > 0)
-    if (!file || running) return
+    const files = Array.from(list)
+    if (!files.length || running) return
+    const file = files.find((item) => item.size > 0)
+    if (!file) return setNotice({ tone: "error", text: "That file is empty." })
     const info = await readImageInfo(file)
     if (!info.size) return setNotice({ tone: "error", text: "This doesn’t look like an image this browser can open." })
     const limit = sizeLimit(info.size)

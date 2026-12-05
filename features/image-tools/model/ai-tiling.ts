@@ -51,7 +51,9 @@ export function upscaleLimit(size: Size, factor: UpscaleFactor): string | null {
   const out = upscaledSize(size, factor)
   if (out.width > UPSCALE_MAX_SIDE || out.height > UPSCALE_MAX_SIDE || out.width * out.height > UPSCALE_MAX_PIXELS) {
     const maxSide = Math.floor(Math.min(UPSCALE_MAX_SIDE, Math.sqrt(UPSCALE_MAX_PIXELS * Math.max(size.width, size.height) / Math.min(size.width, size.height))) / factor)
-    return `Too large for ${factor}×: the result would be ${out.width} × ${out.height}. At ${factor}× the longest side can be up to about ${maxSide} px; resize it first or choose ${factor === 4 ? "2×" : "a smaller image"}.`
+    // 2× is offered only when it really fits; otherwise the only way is a smaller image.
+    const twoFits = factor === 4 && upscaleLimit(size, 2) === null
+    return `Too large for ${factor}×: the result would be ${out.width} × ${out.height}. At ${factor}× the longest side can be up to about ${maxSide} px; ${twoFits ? "choose 2×, or resize it first." : `resize it to ${maxSide} px or less first.`}`
   }
   return null
 }

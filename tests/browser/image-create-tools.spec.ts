@@ -338,6 +338,37 @@ test("image to SVG: big images are traced at a capped size, huge ones get a clea
   await expect(page.getByRole("button", { name: "Trace to SVG" })).toBeEnabled()
 })
 
+test("empty, tiny and low-resolution images are explained as soon as they're added", async ({ page }) => {
+  // Image to SVG: an empty file, then a 1 × 1 image that would trace to nothing, are both turned down.
+  await open(page, "/tools/image-to-svg", "Choose an image")
+  const svgInput = page.locator('input[aria-label="Choose an image"]')
+  await svgInput.setInputFiles(file("empty.png", Buffer.alloc(0)))
+  await expect(page.getByTestId("svg-rejected")).toHaveText("That file is empty.")
+  await svgInput.setInputFiles(file("dot.png", await makeImage(page, { width: 1, height: 1, background: "#000000" })))
+  await expect(page.getByTestId("svg-rejected")).toHaveText("1 × 1 px is too small to trace. Use an image at least 8 px on each side.")
+  await expect(page.getByRole("button", { name: "Trace to SVG" })).toBeDisabled()
+  await svgInput.setInputFiles(file("logo.png", await makeImage(page, { width: 64, height: 64, shapes: LOGO })))
+  await expect(page.getByTestId("svg-rejected")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Trace to SVG" })).toBeEnabled()
+
+  // Passport Photo: an empty file is named; a small photo is enlarged a lot to fill the frame, and that's said.
+  await open(page, "/tools/passport-photo", "Choose a photo")
+  const photoInput = page.locator('input[aria-label="Choose a photo"]')
+  await photoInput.setInputFiles(file("empty.jpg", Buffer.alloc(0), "image/jpeg"))
+  await expect(page.locator("main").getByRole("alert")).toHaveText("That file is empty.")
+  await photoInput.setInputFiles(file("small.jpg", await makeImage(page, { width: 120, height: 160, type: "image/jpeg", gradient: true }), "image/jpeg"))
+  await expect(page.getByTestId("passport-low-res")).toContainText("enlarged 3.4× to make 413 × 531 px")
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0)
+  await photoInput.setInputFiles(file("big.jpg", await makeImage(page, { width: 1200, height: 1600, type: "image/jpeg", gradient: true }), "image/jpeg"))
+  await expect(page.getByTestId("passport-frame")).toBeVisible()
+  await expect(page.getByTestId("passport-low-res")).toHaveCount(0)
+
+  // Remove Objects: an empty file is named too.
+  await open(page, "/tools/remove-object", "Choose image")
+  await page.locator('input[aria-label="Choose image"]').setInputFiles(file("empty.png", Buffer.alloc(0)))
+  await expect(page.locator("main").getByRole("alert")).toContainText("That file is empty.")
+})
+
 test("the Image Studio lists the create tools as working", async ({ page }) => {
   await page.goto("/image")
   for (const [name, path] of [["Passport Photo", "/tools/passport-photo"], ["Collage Maker", "/tools/collage"], ["Image to SVG", "/tools/image-to-svg"]]) {

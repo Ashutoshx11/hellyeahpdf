@@ -116,9 +116,21 @@ test("nothing is downloaded until the model download is accepted", async ({ page
   await expect(dialog).toContainText("never uploaded")
   expect([...traffic.hf, ...traffic.probes]).toEqual([])
 
+  // Focus starts on the download button and Tab stays inside the dialog.
+  await expect(dialog.getByRole("button", { name: /^Download/ })).toBeFocused()
+  for (let press = 0; press < 4; press++) {
+    await page.keyboard.press(press % 2 ? "Shift+Tab" : "Tab")
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  }
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Tab")
+  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+
   await dialog.getByRole("button", { name: "Not now" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator("main").getByRole("status")).toContainText("Nothing was downloaded")
+  // Focus goes back to the button that asked.
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toBeFocused()
   // The bigger model asks for its own size.
   await page.getByRole("button", { name: "Base", exact: true }).click()
   await expect(page.getByTestId("model-status")).toContainText("79.7 MB")
@@ -126,6 +138,7 @@ test("nothing is downloaded until the model download is accepted", async ({ page
   await expect(consent(page).getByTestId("consent-size")).toHaveText("79.7 MB")
   await page.keyboard.press("Escape")
   await expect(consent(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toBeFocused()
   expect([...traffic.hf, ...traffic.probes]).toEqual([])
   expect(traffic.requests.filter((request) => /\/ort\//.test(request.url()))).toEqual([])
 })
@@ -270,6 +283,25 @@ test("a file the browser can't decode gets a clear error, before anything is dow
   await page.getByLabel("Choose a recording").setInputFiles({ name: "broken.wav", mimeType: "audio/wav", buffer: Buffer.from("RIFF....WAVEnope") })
   await page.getByRole("button", { name: "Reduce noise" }).click()
   await expect(alert(page)).toContainText("This browser can’t read “broken.wav” as audio")
+})
+
+test("an empty file is turned down when it's added, not when it's run", async ({ page, context }) => {
+  const traffic = await watchNetwork(context)
+  const tools = [
+    { path: "/tools/speech-to-text", input: "Choose a recording", name: "empty.mp3", mimeType: "audio/mpeg", start: "Add a recording to start." },
+    { path: "/tools/noise-reduction", input: "Choose a recording", name: "empty.wav", mimeType: "audio/wav", start: null },
+    { path: "/tools/auto-subtitles", input: "Choose a video", name: "empty.mp4", mimeType: "video/mp4", start: null },
+  ]
+  for (const tool of tools) {
+    await page.goto(tool.path)
+    await page.getByLabel(tool.input).setInputFiles({ name: tool.name, mimeType: tool.mimeType, buffer: Buffer.alloc(0) })
+    await expect(alert(page)).toHaveText("That file is empty.")
+    // Nothing was taken: no file name, no player.
+    await expect(page.locator("main")).not.toContainText(tool.name)
+    await expect(page.locator("main audio, main video")).toHaveCount(0)
+    if (tool.start) await expect(page.getByText(tool.start)).toBeVisible()
+  }
+  expect([...traffic.hf, ...traffic.probes]).toEqual([])
 })
 
 test("Automatic Subtitles captions a video, edits cues and saves SRT and WebVTT", async ({ page, context, baseURL }) => {
