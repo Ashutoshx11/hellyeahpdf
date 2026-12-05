@@ -11,7 +11,7 @@ import { executePdfJob } from "../../../lib/document-runtime/operations/execute-
 import { getTool } from "../../../lib/registry/index.ts"
 import { NODE_CATALOG, NODE_CATEGORIES, NODE_KINDS, TEMPLATES, nodesInCategory, type NodeKind } from "../../../lib/workflow/catalog.ts"
 import { summarizeSaved } from "../../../lib/workflow/library.ts"
-import { canConnect, createNode, edgeId, graphProblems, pipeline, starterGraph, type WorkflowGraph } from "../../../features/workflows/model/graph.ts"
+import { canConnect, createNode, edgeId, filesFromFolder, graphProblems, pipeline, starterGraph, type WorkflowGraph } from "../../../features/workflows/model/graph.ts"
 import { NODE_SPECS, optionProblem } from "../../../features/workflows/model/nodes.ts"
 import { packOutput, pageList, runWorkflow, uniqueNames, type Executors, type NodeUpdate } from "../../../features/workflows/model/run.ts"
 import {
@@ -376,4 +376,21 @@ test("the saved library saves, lists, renames, duplicates, deletes and opens eve
   const full = JSON.stringify(Array.from({ length: SAVED_LIMIT }, (_, index) => ({ id: `w${index}`, name: "x", nodes: [] })))
   assert.deepEqual(upsertSaved(full, g), { error: `You can keep up to ${SAVED_LIMIT} workflows. Delete one first.` })
   assert.ok("raw" in upsertSaved(full, { ...g, id: "w3" }), "replacing one that's already saved is fine")
+})
+
+test("a chosen folder gives an input node only the files it takes, in natural name order", () => {
+  const folder = ["b10.pdf", "b2.PDF", ".hidden.pdf", "notes.txt", "photo.png"].map((name) => new File(["x"], name))
+  assert.deepEqual(filesFromFolder("input-pdf", folder).map((file) => file.name), ["b2.PDF", "b10.pdf"])
+  assert.deepEqual(filesFromFolder("input-images", folder).map((file) => file.name), ["photo.png"])
+  assert.deepEqual(filesFromFolder("input-files", folder).map((file) => file.name), ["b2.PDF", "b10.pdf", "notes.txt", "photo.png"])
+})
+
+test("a chosen folder skips hidden folders and keeps subfolders in path order", () => {
+  const at = (path: string) => {
+    const file = new File(["x"], path.split("/").pop()!)
+    Object.defineProperty(file, "webkitRelativePath", { value: path })
+    return file
+  }
+  const folder = ["scans/b/1.pdf", "scans/a/2.pdf", "scans/a/10.pdf", "scans/.git/x.pdf", "scans/__MACOSX/a/._2.pdf", "scans/__MACOSX/c.pdf"].map(at)
+  assert.deepEqual(filesFromFolder("input-pdf", folder).map((file) => file.webkitRelativePath), ["scans/a/2.pdf", "scans/a/10.pdf", "scans/b/1.pdf"])
 })

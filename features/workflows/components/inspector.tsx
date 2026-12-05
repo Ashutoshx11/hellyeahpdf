@@ -1,6 +1,6 @@
 "use client"
 
-import { CircleAlert, Copy, Download, FilePlus2, LoaderCircle, Trash2, X } from "lucide-react"
+import { CircleAlert, Copy, Download, FilePlus2, FolderOpen, LoaderCircle, Trash2, X } from "lucide-react"
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
 import { ActionButton } from "@/components/ui/action-button"
@@ -21,9 +21,9 @@ export function outputLabel(output: WorkflowOutput) {
 }
 
 /** Settings for the selected node: every field, its files, its last run, and its download. */
-export function NodeInspector({ node, files, state, problem, output, disabled, reading, onOption, onPickFiles, onRemoveFile, onDuplicate, onDelete, onDownload, onClose }: {
+export function NodeInspector({ node, files, state, problem, output, disabled, reading, onOption, onPickFiles, onPickFolder, onRemoveFile, onDuplicate, onDelete, onDownload, onClose }: {
   node: WorkflowNode; files: File[]; state?: RunState; problem?: string; output?: WorkflowOutput; disabled: boolean; reading: boolean
-  onOption: (key: string, value: unknown) => void; onPickFiles: () => void; onRemoveFile: (index: number) => void
+  onOption: (key: string, value: unknown) => void; onPickFiles: () => void; onPickFolder: () => void; onRemoveFile: (index: number) => void
   onDuplicate: () => void; onDelete: () => void; onDownload: (output: WorkflowOutput) => void; onClose?: () => void
 }) {
   const entry = NODE_CATALOG[node.kind]
@@ -58,6 +58,9 @@ export function NodeInspector({ node, files, state, problem, output, disabled, r
           <ActionButton tone="secondary" size="md" className="w-full" disabled={disabled || reading} onClick={onPickFiles}>
             {reading ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <FilePlus2 className="size-3.5" aria-hidden="true" />}
             {reading ? "Reading…" : `Choose ${word}`}
+          </ActionButton>
+          <ActionButton tone="secondary" size="md" className="w-full" disabled={disabled || reading} onClick={onPickFolder}>
+            <FolderOpen className="size-3.5" aria-hidden="true" /> Choose a folder
           </ActionButton>
           <p className="text-[11px] text-muted-foreground">{fileSummary(node.kind, files)}</p>
           {files.length > 0 && (
