@@ -14,7 +14,7 @@ import { CancelledError, Composer, messageFor } from "../lib/composer"
 import { formatBytes, IMAGE_ACCEPT, stemOf } from "../model/formats"
 import type { Size } from "../model/geometry"
 import {
-  adjustFilter, CUSTOM_LIMITS, customPreset, formatSize, headGuide, PASSPORT_PRESETS, presetMillimetres, presetPixels, SHEETS, tileSheet,
+  adjustFilter, CUSTOM_LIMITS, customPreset, enlargement, formatSize, headGuide, PASSPORT_MAX_ENLARGE, PASSPORT_PRESETS, presetMillimetres, presetPixels, SHEETS, tileSheet,
   type CustomSize, type PassportPreset, type SheetId, type Unit,
 } from "../model/passport"
 import { CENTERED, type Placement, type PlacementLimits } from "../model/placement"
@@ -61,6 +61,7 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
   const sheetLayout = tileSheet(SHEETS[options.sheet], presetMillimetres(preset))
   const guide = headGuide(preset)
   const running = run !== null
+  const enlarged = natural ? enlargement(natural, pixels, placement) : 0
 
   const stale = () => {
     setResult(null)
@@ -78,8 +79,10 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
   }
   const choose = () => inputRef.current?.click()
   const take = (list: FileList | null) => {
-    const next = Array.from(list ?? []).find((item) => item.size > 0)
-    if (!next || running) return
+    const files = Array.from(list ?? [])
+    if (!files.length || running) return
+    const next = files.find((item) => item.size > 0)
+    if (!next) return setError("That file is empty.")
     setFile(next)
     setNatural(null)
     setPlacementState(CENTERED)
@@ -215,6 +218,11 @@ export function PassportPhotoPage({ route }: { route: WorkspaceRoute }) {
                 <div className="w-full max-w-xs min-w-0"><ZoomControls placement={placement} limits={LIMITS} natural={natural} frame={{ width: aspect, height: 1 }} onChange={setPlacement} disabled={running} /></div>
                 <p className="text-[11px] leading-5 text-muted-foreground">Drag to move, scroll or use the slider to zoom. Focused, the arrow keys move it and + / − zoom.</p>
               </div>
+              {enlarged > PASSPORT_MAX_ENLARGE && (
+                <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-5 text-muted-foreground" role="status" data-testid="passport-low-res">
+                  This photo is enlarged {enlarged.toFixed(1)}× to make {pixels.width} × {pixels.height} px, so the print may look soft. A photo with more pixels will print sharper.
+                </p>
+              )}
               {result && <PassportResults result={result} />}
             </div>
           )}

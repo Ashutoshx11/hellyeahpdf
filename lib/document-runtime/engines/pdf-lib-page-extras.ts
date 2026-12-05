@@ -14,6 +14,7 @@ import { DocumentJobError, type PageLabelRule, type PageLabelStyle, type PaperSi
 import { displayedPage, dropUnreachable, pageTurn, openSource, outputBaseName, saveVerified } from "./pdf-lib-adapter.ts"
 import { detachStructure, restoreStructure } from "./pdf-lib-structure.ts"
 import { parsePageSelection } from "../page-ranges.ts"
+import { plural } from "../../text/count.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 export type PageExtrasRequest = Extract<PdfJobRequest, { operation: "pdf.background" | "pdf.duplex-collate" | "pdf.combine-one-page" | "pdf.fit-page-size" | "pdf.rotate-angle" | "pdf.overlay" | "pdf.posterize" | "pdf.page-labels" }>
@@ -304,7 +305,7 @@ const labelStyles: Record<Exclude<PageLabelStyle, "none">, string> = {
 /** The /PageLabels ranges in page order; page 1 always gets a range (plain numbers unless a rule says otherwise). */
 export function labelRanges(rules: PageLabelRule[], pageCount: number) {
   const sorted = [...rules].sort((a, b) => a.fromPage - b.fromPage)
-  for (const rule of sorted) if (rule.fromPage > pageCount) invalid(`A rule starts on page ${rule.fromPage}, but this PDF has ${pageCount} pages.`)
+  for (const rule of sorted) if (rule.fromPage > pageCount) invalid(`A rule starts on page ${rule.fromPage}, but this PDF has ${plural(pageCount, "page")}.`)
   if (new Set(sorted.map((rule) => rule.fromPage)).size !== sorted.length) invalid("Two rules start on the same page. Keep one rule per starting page.")
   if (sorted[0]?.fromPage !== 1) sorted.unshift({ fromPage: 1, style: "decimal", prefix: "", start: 1 })
   return sorted

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import Image from "next/image"
+import { flushSync } from "react-dom"
 import {
   PiArrowLeft,
   PiArrowCounterClockwise,
@@ -44,7 +45,9 @@ import {
   type GstLineItem,
   type GstOtherCharges,
   type GstSeller,
+  missingInvoiceDetails,
 } from "../model/gst-invoice"
+import { listOf } from "@/lib/text/count"
 import { deliverPdf, openPrintWindow } from "@/lib/document-runtime/exports/download"
 import { pdfFileName } from "@/lib/document-runtime/writers/pdf-text"
 
@@ -312,6 +315,15 @@ export function GstInvoicePage({ route }: { route: WorkspaceRoute }) {
   }
 
   const downloadPdf = async (print = false) => {
+    // An invoice without these isn't valid; say what's missing and take the user to the first one.
+    const missing = missingInvoiceDetails(data)
+    if (missing.length) {
+      toast.error(`Add ${listOf(missing.map((item) => item.label))} before ${print ? "printing" : "downloading"}.`)
+      // Show the live invoice (closing the full preview) before focusing the field in it.
+      flushSync(() => { setPreviewOpen(false); setMobileView("preview") })
+      document.querySelector<HTMLElement>(`[data-live-invoice] [aria-label="${missing[0].field}"]`)?.focus()
+      return
+    }
     // Capture the exact revision being exported; edits made while it renders belong to the next export.
     const snapshot = structuredClone(data)
     const printTarget = print ? openPrintWindow() : undefined
@@ -416,7 +428,7 @@ export function GstInvoicePage({ route }: { route: WorkspaceRoute }) {
               <div className="text-right"><p className="text-[11px] text-muted-foreground">Grand total</p><p className="text-[13px]/[18px] font-bold text-foreground">{formatInr(totals.grandTotal)}</p></div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-color:rgba(128,128,128,0.45)_transparent] [scrollbar-width:thin] md:p-7 md:pb-12">
-              <FitToWidth width={595}><InvoicePaper data={data} totals={totals} compact editor={previewEditor} /></FitToWidth>
+              <div data-live-invoice><FitToWidth width={595}><InvoicePaper data={data} totals={totals} compact editor={previewEditor} /></FitToWidth></div>
             </div>
           </aside>
         </div>

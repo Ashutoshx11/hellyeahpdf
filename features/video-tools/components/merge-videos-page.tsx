@@ -18,12 +18,15 @@ import { useVideoBatch, type VideoBatch } from "../hooks/use-video-batch"
 import { MERGE_DEFAULTS, MERGE_FPS, MERGE_SIZES, mergeJob, mergeName, mergeSize, type MergeOptions, type MergeSize } from "../model/edit-jobs"
 import { formatPath } from "../model/jobs"
 import { ResultVideo } from "./edit-stage"
-import { describeVideo, DropZone, EngineNote, PathTag, ProgressBar, SettingsPanel, unreadable, VideoPlayer, VideoToolLayout } from "./video-tool-ui"
+import { BatchNotice, describeVideo, DropZone, EngineNote, PathTag, ProgressBar, SettingsPanel, VideoPlayer, VideoToolLayout } from "./video-tool-ui"
 
 type MergeResult = { file: File; path: MediaPath; width: number; height: number; duration: number; fps: number; hasAudio: boolean }
 
 /** A merged video is kept after a reload only up to this size, like the other video tools. */
 const PERSIST_LIMIT = 256 * 1024 * 1024
+
+/** A clip needs a picture; a sound-only file is turned down when it's read rather than left out of the merge unseen. */
+const needsVideo = (probe: MediaProbe) => (probe.video ? undefined : "This file has no video track.")
 
 function ClipList({ batch, disabled, onChange }: { batch: VideoBatch; disabled: boolean; onChange: () => void }) {
   const [dragging, setDragging] = React.useState<string | null>(null)
@@ -92,7 +95,7 @@ function ClipList({ batch, disabled, onChange }: { batch: VideoBatch; disabled: 
 }
 
 export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
-  const batch = useVideoBatch("merge")
+  const batch = useVideoBatch("merge", { reject: needsVideo })
   const [options, setOptionsState] = useToolMemory<MergeOptions>("video-merge:options", MERGE_DEFAULTS)
   const [result, setResult] = useToolMemory<MergeResult | null>("video-merge:result", null, { persist: (value) => !value || value.file.size <= PERSIST_LIMIT })
   const [progress, setProgress] = React.useState<MediaProgress | null>(null)
@@ -116,6 +119,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
   const size = mergeSize(options, clips[0]?.probe)
   const total = clips.reduce((sum, clip) => sum + clip.probe.duration, 0)
   const silent = clips.filter((clip) => !clip.probe.audio).length
+  const skipped = batch.items.filter((item) => item.status === "failed").length
   const engineChoice = "job" in planned && batch.caps ? chooseEditPath(planned.job, clips.map((clip) => clip.probe), batch.caps) : batch.caps ? formatPath(options.format, batch.caps) : null
 
   async function merge() {
@@ -176,7 +180,8 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
             {result && !working && (
               <ActionButton tone="primary" onClick={() => batch.download(result.file)} className="w-full"><Download className="size-4" aria-hidden="true" /> Download</ActionButton>
             )}
-            {notice && <p className={cn("rounded-xl border px-3 py-2.5 text-[11px] leading-4", notice.tone === "error" ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-border bg-background/30 text-muted-foreground")} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
+            {batch.notice && <BatchNotice notice={batch.notice} />}
+            {notice && <BatchNotice notice={notice} />}
             <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
               Everything happens in this browser tab. Nothing is uploaded.
@@ -194,7 +199,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <h2 id="merge-clips-heading" className="text-[13px]/[18px] font-medium">Clips to merge, in order</h2>
-            <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{batch.items.length ? `${batch.items.length} video${batch.items.length === 1 ? "" : "s"} · ${formatTime(total, { tenths: true })}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
+            <p className="mt-1 text-[12px]/[16px] text-muted-foreground" data-testid="merge-count">{batch.items.length ? `${clips.length} video${clips.length === 1 ? "" : "s"} · ${formatTime(total, { tenths: true })}${skipped ? ` · ${skipped} can’t be merged` : ""}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
           </div>
           {batch.items.length > 0 && (
             <div className="flex gap-2">
@@ -210,7 +215,7 @@ export function MergeVideosPage({ route }: { route: WorkspaceRoute }) {
           <div className="space-y-4 p-3 sm:p-5">
             {result && !working ? (
               <ResultVideo file={result.file} caption={<span data-testid="merge-result">{result.width}×{result.height} · {formatTime(result.duration, { tenths: true })} · {result.fps} fps{result.hasAudio ? "" : " · no sound"} <PathTag path={result.path} /></span>} />
-            ) : batch.selected && !unreadable(batch.selected) ? (
+            ) : batch.selected && batch.selected.status !== "failed" ? (
               <VideoPlayer key={batch.selected.id} file={batch.selected.file} label={`Preview of ${batch.selected.file.name}`} />
             ) : null}
             <ClipList batch={batch} disabled={working} onChange={changed} />

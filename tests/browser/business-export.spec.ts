@@ -14,6 +14,16 @@ async function downloadText(page: Page, click: () => Promise<void>) {
   return { name: file.suggestedFilename(), text: document.getPages().map(pageOperators).join("\n") }
 }
 
+/** Fills the details an invoice can't be downloaded without, in the live invoice. */
+async function fillRequired(page: Page) {
+  const paper = page.locator("[data-live-invoice]")
+  await paper.getByLabel("Business name").fill("Hell Yeah Traders")
+  await paper.getByLabel("Seller GSTIN").fill("27AAPFU0939F1ZV")
+  await paper.getByLabel("Business address line 1").fill("12 MG Road")
+  await paper.getByLabel("Place of supply").selectOption("27")
+  await paper.getByLabel("Item 1 description").fill("Printer paper")
+}
+
 test("invoice: edit, download, edit, download gives the latest values each time", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
@@ -21,6 +31,7 @@ test("invoice: edit, download, edit, download gives the latest values each time"
   const customer = page.getByLabel("Customer name").first()
   const download = page.getByRole("button", { name: "Download", exact: true })
 
+  await fillRequired(page)
   await customer.fill("Acme One")
   const first = await downloadText(page, () => download.click())
   expect(first.text).toContain(hex("Acme One"))
@@ -37,12 +48,36 @@ test("invoice: edit, download, edit, download gives the latest values each time"
 test("invoice: a blocked print tab falls back to a download instead of losing the PDF", async ({ page }) => {
   await page.addInitScript(() => { window.open = () => null })
   await page.goto("/tools/gst-invoice")
+  await fillRequired(page)
   await page.getByLabel("Customer name").first().fill("Popup Blocked Ltd")
   await page.getByRole("button", { name: "Preview" }).first().click()
   const preview = page.getByRole("dialog", { name: "Invoice preview" })
   const result = await downloadText(page, () => preview.getByRole("button", { name: "Print" }).click())
   expect(result.text).toContain(hex("Popup Blocked Ltd"))
   await expect(page.getByText("Pop-ups are blocked, so the invoice PDF was downloaded instead")).toBeVisible()
+})
+
+test("invoice: a blank invoice isn't downloaded; Download names what's missing and goes to it", async ({ page }) => {
+  let downloads = 0
+  page.on("download", () => { downloads += 1 })
+  await page.goto("/tools/gst-invoice")
+  const paper = page.locator("[data-live-invoice]")
+  await page.getByRole("button", { name: "Download", exact: true }).click()
+  await expect(page.getByText("Add your business name, your GSTIN, your business address, the place of supply and at least one item before downloading.")).toBeVisible()
+  await expect(paper.getByLabel("Business name")).toBeFocused()
+
+  await paper.getByLabel("Business name").fill("Hell Yeah Traders")
+  await paper.getByLabel("Seller GSTIN").fill("27AAPFU0939F1ZV")
+  await paper.getByLabel("Business address line 1").fill("12 MG Road")
+  await page.getByRole("button", { name: "Download", exact: true }).click()
+  await expect(page.getByText("Add the place of supply and at least one item before downloading.")).toBeVisible()
+  await expect(paper.getByLabel("Place of supply")).toBeFocused()
+  expect(downloads).toBe(0)
+
+  await paper.getByLabel("Place of supply").selectOption("27")
+  await paper.getByLabel("Item 1 description").fill("Printer paper")
+  const result = await downloadText(page, () => page.getByRole("button", { name: "Download", exact: true }).click())
+  expect(result.text).toContain(hex("Hell Yeah Traders"))
 })
 
 test("POS: a completed sale downloads its receipt with the charged total", async ({ page }) => {

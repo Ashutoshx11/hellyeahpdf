@@ -77,8 +77,3 @@ export function pageTextsToPlainText(pages: PageText[]) {
   const body = bodyFontSize(pages)
   return plainText(pages.map((page) => blocksOf(page, body)))
 }
-
-/** How many visible characters the pages carry; scanned PDFs have next to none. */
-export function textCharacters(pages: PageText[]) {
-  return pages.reduce((sum, page) => sum + page.items.reduce((count, item) => count + item.text.trim().length, 0), 0)
-}

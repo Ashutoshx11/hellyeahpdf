@@ -239,6 +239,20 @@ export function getComplianceChecks(data: GstInvoiceData) {
   ]
 }
 
+/**
+ * Details an invoice can't go out without, in the order they appear on it. `field` is the accessible name of
+ * the live-invoice field that fills it in, so Download can take the user straight there.
+ */
+export function missingInvoiceDetails(data: GstInvoiceData) {
+  const missing: Array<{ label: string; field: string }> = []
+  if (!data.seller.tradeName.trim() && !data.seller.legalName.trim()) missing.push({ label: "your business name", field: "Business name" })
+  if (!GSTIN_PATTERN.test(data.seller.gstin)) missing.push({ label: data.seller.gstin ? "a valid GSTIN" : "your GSTIN", field: "Seller GSTIN" })
+  if (!data.seller.address1.trim()) missing.push({ label: "your business address", field: "Business address line 1" })
+  if (!data.invoice.placeOfSupply) missing.push({ label: "the place of supply", field: "Place of supply" })
+  if (!data.items.some((item) => item.description.trim())) missing.push({ label: "at least one item", field: "Item 1 description" })
+  return missing
+}
+
 export const formatInr = (value: number, decimals = 2) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", minimumFractionDigits: decimals, maximumFractionDigits: decimals,
 }).format(Number.isFinite(value) ? value : 0)

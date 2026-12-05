@@ -157,6 +157,7 @@ export function NoiseReductionPage({ route }: { route: WorkspaceRoute }) {
               <ActionButton onClick={() => void reduce()} disabled={!file} className="w-full">Reduce noise</ActionButton>
             )}
             {!file && <p className="text-[11px] leading-5 text-muted-foreground">Add a recording to start.</p>}
+            {picker.rejected && <Note tone="error">{picker.rejected}</Note>}
             {error && <Note tone="error">{error}</Note>}
             {notice && <p className="rounded-xl border border-border bg-background/30 px-3 py-2.5 text-[11px] leading-4 text-muted-foreground" role="status">{notice}</p>}
             <PrivacyNote>Everything happens in this browser tab, with nothing to download. Your recording is never uploaded.</PrivacyNote>

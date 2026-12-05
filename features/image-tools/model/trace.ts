@@ -42,6 +42,15 @@ export function traceSize(source: Size): (Size & { scaled: boolean }) | null {
   return { width: Math.max(1, Math.floor(source.width * scale)), height: Math.max(1, Math.floor(source.height * scale)), scaled: true }
 }
 
+/** Below this on either side there are too few pixels to find shapes in, and the SVG comes back empty. */
+export const TRACE_MIN_SIDE = 8
+
+/** Why an image this small can't be traced, or `null` when it's big enough. */
+export function tooSmallMessage(source: Size) {
+  if (source.width >= TRACE_MIN_SIDE && source.height >= TRACE_MIN_SIDE) return null
+  return `${source.width} × ${source.height} px is too small to trace. Use an image at least ${TRACE_MIN_SIDE} px on each side.`
+}
+
 export function tooLargeMessage(source: Size) {
   return `${source.width} × ${source.height} px is too big to trace in a browser (the limit is ${SOURCE_MAX_PIXELS / 1_000_000} megapixels and ${SOURCE_MAX_SIDE.toLocaleString("en-US")} px a side). Make it smaller first with Resize Images.`
 }

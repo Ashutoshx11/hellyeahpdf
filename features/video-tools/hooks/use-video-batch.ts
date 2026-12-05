@@ -54,8 +54,11 @@ const PERSIST_LIMIT = 256 * 1024 * 1024
 
 const itemBytes = (item: VideoItem) => item.file.size + (item.output?.size ?? 0) + (item.frames ?? []).reduce((sum, frame) => sum + frame.file.size, 0)
 
-/** Files, probing, the run over them, cancel and downloads, shared by every video tool. */
-export function useVideoBatch(tool: VideoToolKind) {
+/**
+ * Files, probing, the run over them, cancel and downloads, shared by every video tool. `reject` turns down a file
+ * as soon as it's read (Merge needs a picture in every clip), with the reason shown on its row.
+ */
+export function useVideoBatch(tool: VideoToolKind, { reject }: { reject?: (probe: MediaProbe) => string | undefined } = {}) {
   const [items, setItems] = useToolMemory<VideoItem[]>(`video-${tool}:items`, [], {
     // A file interrupted by leaving the page is ready to run (or be read) again on return.
     keep: (list) => list.map((item) => (item.status === "working" ? { ...item, status: "ready", progress: 0, stage: undefined } : item)),
@@ -73,7 +76,8 @@ export function useVideoBatch(tool: VideoToolKind) {
   const probing = React.useRef(false)
   const cancelled = React.useRef(false)
   const latest = React.useRef(items)
-  React.useEffect(() => { latest.current = items })
+  const rejectRef = React.useRef(reject)
+  React.useEffect(() => { latest.current = items; rejectRef.current = reject })
 
   React.useEffect(() => {
     let live = true
@@ -96,7 +100,8 @@ export function useVideoBatch(tool: VideoToolKind) {
         if (!next) break
         try {
           const { probe } = await worker.run(next.file, { kind: "probe" }, { onProgress: (progress) => patch(next.id, { progress: progress.value, stage: progress.stage }) })
-          patch(next.id, { status: "ready", probe, progress: 0, stage: undefined })
+          const problem = rejectRef.current?.(probe)
+          patch(next.id, problem ? { status: "failed", probe, progress: 0, stage: undefined, error: problem } : { status: "ready", probe, progress: 0, stage: undefined })
         } catch (error) {
           if (error instanceof MediaCancelledError) break
           patch(next.id, { status: "failed", progress: 0, stage: undefined, error: error instanceof Error ? error.message : String(error) })

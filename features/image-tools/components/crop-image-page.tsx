@@ -7,7 +7,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { useImageBatch, type ImageItem } from "../hooks/use-image-batch"
-import { formatBytes, isLossy } from "../model/formats"
+import { formatBytes, gifNote, isGif, isLossy } from "../model/formats"
 import type { FormatChoice } from "../model/jobs"
 import { FormatField, Note, Segmented, Slider } from "./controls"
 import { CropEditor } from "./crop-editor"
@@ -67,6 +67,7 @@ export function CropImagePage({ route }: { route: WorkspaceRoute }) {
             {custom ? ` ${custom} image${custom === 1 ? " has" : "s have"} a box placed by hand.` : ""}
           </Note>
           <FormatField label="Save as" value={options.format} keep="Same" encodable={batch.encodable} onChange={(format) => setOptions({ format })} />
+          {batch.items.some((item) => isGif(item.file)) && <Note><span data-testid="gif-note">{gifNote(options.format)}</span></Note>}
           {(options.format === "keep" || isLossy(options.format)) && <Slider label="Quality" value={options.quality} min={10} max={100} suffix="%" onChange={(quality) => setOptions({ quality })} hint={options.format === "keep" ? "For JPG, WebP and AVIF images." : undefined} />}
           <BatchActions
             batch={batch}

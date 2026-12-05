@@ -4,7 +4,7 @@ import * as React from "react"
 import { Check, CircleAlert, Download, FileText, LoaderCircle, LockKeyholeOpen, Plus, RotateCcw, Trash2 } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
-import { documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, validatePdfSources } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
@@ -50,15 +50,12 @@ export function UnlockPdfPage({ route }: { route: WorkspaceRoute }) {
 
   async function addFiles(list: FileList | File[]) {
     if (running) return
-    const incoming = Array.from(list).map((file) => ({ id: crypto.randomUUID(), file, status: "waiting" as const }))
+    const chosen = Array.from(list).map((file) => ({ id: crypto.randomUUID(), file, status: "waiting" as const }))
+    if (!chosen.length) return
+    // A bad file is named and left out; the others are still unlocked.
+    const { accepted: incoming, rejected } = acceptSources(items, chosen, validatePdfSources)
+    setError(rejected)
     if (!incoming.length) return
-    setError(null)
-    try {
-      validatePdfSources([...items, ...incoming])
-    } catch (caught) {
-      setError(documentError(caught).message)
-      return
-    }
     setItems((current) => [...current, ...incoming])
     setRunning(true)
     if (!clientRef.current) clientRef.current = new PdfWorkerClient()

@@ -4,6 +4,8 @@
 // Must match the pinned @matbee/libreoffice-converter version that scripts/sync-libreoffice-assets.mjs copies.
 export const LIBREOFFICE_VERSION = "2.7.2"
 const BASE = `/libreoffice/${LIBREOFFICE_VERSION}`
+// The converter's worker with our fixes applied (see WORKER_PATCHES in scripts/sync-libreoffice-assets.mjs).
+const LIBREOFFICE_WORKER = "browser.worker.patched-1.js"
 
 export const OFFICE_EXTENSIONS = ["doc", "docx", "odt", "rtf", "txt", "html", "htm", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "odg"] as const
 export type OfficeExtension = (typeof OFFICE_EXTENSIONS)[number]
@@ -15,6 +17,8 @@ export function officeExtension(fileName: string): OfficeExtension | null {
 
 export type EngineProgress = { loaded: number; total: number }
 type Converter = {
+  /** The name the next conversion's input is saved under inside the engine; see nameNextDocument. */
+  documentName?: string
   /** Rejects with ConversionTimeout if the engine's worker crashes, so the watchdog restarts it at once. */
   crashed?: Promise<never>
   initialize(): Promise<void>
@@ -55,11 +59,12 @@ export function loadOfficeConverter(onProgress: (progress: EngineProgress) => vo
       sofficeWasm: wasm,
       sofficeData: data,
       sofficeWorkerJs: `${BASE}/soffice.worker.js`,
-      browserWorkerJs: `${BASE}/browser.worker.global.js`,
+      browserWorkerJs: `${BASE}/${LIBREOFFICE_WORKER}`,
       verbose: false,
     }) as unknown as Converter
     await converter.initialize()
     converter.crashed = watchForCrash(converter)
+    sendDocumentName(converter)
     return converter
   })()
   // A failed load (offline, blocked) can be retried later.
@@ -84,6 +89,27 @@ function watchForCrash(converter: Converter) {
   })
   crashed.catch(() => undefined)
   return crashed
+}
+
+/**
+ * The package doesn't pass the file name to its worker, which saves every input as "doc.<ext>"; a spreadsheet
+ * then prints "doc" as its sheet name in the page header. Each convert message carries the name instead.
+ */
+function sendDocumentName(converter: Converter) {
+  const worker = (converter as unknown as { worker?: Worker | null }).worker
+  if (!worker) return
+  const post = worker.postMessage.bind(worker)
+  worker.postMessage = ((message: unknown, transfer?: Transferable[]) => {
+    const named = message && typeof message === "object" && (message as { type?: unknown }).type === "convert" && converter.documentName
+    post(named ? { ...message, documentName: converter.documentName } : message, transfer ?? [])
+  }) as Worker["postMessage"]
+}
+
+/** A file name without its extension, safe as a single path segment inside the engine's file system. */
+export function engineDocumentName(fileName: string) {
+  const stem = fileName.replace(/\.[^.]*$/, "")
+  const safe = stem.replace(/[\u0000-\u001f/\\]/g, "_").trim().slice(0, 100)
+  return safe && safe !== "." && safe !== ".." ? safe : "document"
 }
 
 /** Converting is allowed 60 s plus 15 s per MB (at most 10 minutes); a normal document takes a few seconds. */
@@ -144,7 +170,10 @@ export async function convertOfficeFileSafely(file: File, onEngine: (progress: E
 export async function convertOfficeFile(converter: Converter, file: File) {
   const extension = officeExtension(file.name)
   if (!extension) throw new Error(`“${file.name}” isn’t a supported document type.`)
-  const conversion = converter.convert(new Uint8Array(await file.arrayBuffer()), { outputFormat: "pdf", inputFormat: extension }, file.name)
+  const input = new Uint8Array(await file.arrayBuffer())
+  converter.documentName = engineDocumentName(file.name)
+  const conversion = converter.convert(input, { outputFormat: "pdf", inputFormat: extension }, file.name)
+  converter.documentName = undefined
   const result = await (converter.crashed ? Promise.race([conversion, converter.crashed]) : conversion)
   return new Blob([new Uint8Array(result.data)], { type: "application/pdf" })
 }

@@ -24,12 +24,13 @@ import {
 import { toast } from "sonner"
 
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
-import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { plural } from "@/lib/text/count"
 import {
   GST_PORTAL_PRESETS,
   filingOperation,
@@ -142,20 +143,18 @@ export function GstFilingPrepPage() {
     setOutputs([])
     setError(null)
     try {
-      const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
-      if (pdfFiles.length !== incoming.length) throw new Error("Only PDF documents can be added here.")
-      const request = jobRequest({ operation: "pdf.inspect" }, pdfFiles.map((file) => ({ id: crypto.randomUUID(), file })))
-      // Check count and size limits before the worker reads any bytes.
-      validatePdfSources([...files, ...request.sources])
+      const request = jobRequest({ operation: "pdf.inspect" }, incoming.map((file) => ({ id: crypto.randomUUID(), file })))
+      // Each file is checked on its own before the worker reads any bytes: a bad one is named and left out.
+      const { accepted, rejected } = acceptSources(files, request.sources, validatePdfSources)
       const worker = client()
       // Locked statements and notices are unlocked here, asking for a password only when one is needed.
-      const outcome = await inspectAndUnlock((job) => worker.run(job), request.sources, askPassword)
+      const outcome = await inspectAndUnlock((job) => worker.run(job), accepted, askPassword)
       const inspected: GstPrepInput[] = outcome.ready
-      const next = [...files, ...inspected]
-      setFiles(next)
+      if (inspected.length) setFiles([...files, ...inspected])
       if (outcome.unlocked.length) toast.success(`Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}`)
       if (outcome.skipped.length) toast.info(`Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password)`)
-      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
+      const problems = [rejected, ...outcome.failed.map((item) => item.error.message)].filter(Boolean)
+      if (problems.length) setError(problems.join(" "))
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
@@ -276,7 +275,7 @@ export function GstFilingPrepPage() {
                 <section className="mt-7" aria-labelledby="filing-results-heading">
                   <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3"><div className="flex items-center gap-2"><span className="text-[10px] font-medium tabular-nums text-muted-foreground">03</span><h2 id="filing-results-heading" className="text-sm font-semibold text-foreground">Output</h2><span className="text-[10px] text-muted-foreground">{outputs.length} file{outputs.length === 1 ? "" : "s"}</span></div><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[11px] font-semibold text-background" onClick={() => void downloadAll()}><PiPackage className="size-3.5" />{outputs.length > 1 ? "Download ZIP" : "Download PDF"}</button></div>
                   <div className="divide-y divide-border/70">
-                    {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{output.pageCount} pages · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
+                    {outputs.map((output, index) => <div key={output.id} className="flex items-center gap-3 py-3"><span className={`flex size-6 items-center justify-center rounded-full ${output.withinLimit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{output.withinLimit ? <PiSealCheck className="size-4" /> : <PiWarningCircle className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{output.fileName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{outputs.length > 1 ? `Part ${index + 1} · ` : ""}{plural(output.pageCount, "page")} · {formatBytes(output.size)} · {output.detail}</span></span><IconButton label={`Download ${output.fileName}`} onClick={() => downloadOne(output)}><PiDownloadSimple /></IconButton></div>)}
                   </div>
                   {outputs.some((output) => !output.withinLimit) && options.compression !== "fit" ? (
                     <p className="mt-3 flex gap-2 text-[10px] leading-4 text-amber-700 dark:text-amber-300"><PiWarningCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Still over the limit? Set image compression to “Fit limit” and prepare again; it shrinks scanned pages only as much as each file needs.</p>
@@ -306,7 +305,7 @@ export function GstFilingPrepPage() {
             </div>
 
             <div className="shrink-0 border-t border-border/70 bg-background/75 px-5 py-4 backdrop-blur-xl dark:bg-background/70">
-              <div className="mb-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>{statusText}</span><span>{outputs.length ? `${outputPages} output pages` : files.length ? `${totalPages} pages` : "Local only"}</span></div>
+              <div className="mb-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>{statusText}</span><span>{outputs.length ? `${plural(outputPages, "output page")}` : files.length ? plural(totalPages, "page") : "Local only"}</span></div>
               {isProcessing ? <div className="mb-3 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-foreground transition-[width] duration-150" style={{ width: `${progress}%` }} /></div> : null}
               <SoftPillButton type="button" variant="primary" className="w-full text-sm font-semibold disabled:pointer-events-none disabled:opacity-45" contentClassName="flex h-11 items-center justify-center gap-2 px-4" roundedClassName="rounded-xl" disabled={!canProcess} onClick={() => void prepare()}><PiFileArrowDown className="size-4" aria-hidden="true" />{isProcessing ? `Preparing ${progress}%` : actionLabel}</SoftPillButton>
             </div>

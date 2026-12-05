@@ -42,7 +42,7 @@ import {
 } from "lucide-react"
 
 import { DEFAULT_PAGE_TOOL_OPTIONS as defaultOptions, EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
-import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, acceptSources, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -54,6 +54,7 @@ import { ActionButton } from "@/components/ui/action-button"
 import { AddMoreButton, ColorField, DropZone, FileList, FileRow, InspectorNote, InspectorSection, RowAction, SegmentedField, SelectField, SettingNote, TextField, ToggleField, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult, fieldControlClassName } from "@/components/workspace/tool-kit"
 import { cn } from "@/lib/utils"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
+import { plural } from "@/lib/text/count"
 
 const toolConfigs: Record<PageToolSlug, {
   icon: typeof FileText
@@ -170,20 +171,18 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     setLastOutput(null)
 
     try {
-      const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
-      if (pdfFiles.length !== incoming.length) throw new Error("Only PDF files can be used here.")
-      const request = jobRequest({ operation: "pdf.inspect" }, acceptsMultiple ? pdfFiles : pdfFiles.slice(-1))
-      // Check count and size limits before the worker reads any bytes.
-      validatePdfSources(acceptsMultiple ? [...files, ...request.sources] : request.sources)
+      // Each file is checked on its own before the worker reads any bytes: a bad one is named and left out.
+      const candidates = jobRequest({ operation: "pdf.inspect" }, acceptsMultiple ? incoming : incoming.slice(-1)).sources
+      const { accepted, rejected } = acceptSources(acceptsMultiple ? files : [], candidates, validatePdfSources)
+      const problems = rejected ? [rejected] : []
 
       if (!clientRef.current) clientRef.current = new PdfWorkerClient()
       const client = clientRef.current
       // Locked PDFs are unlocked here (asking for a password only if needed), so every tool accepts them.
-      const outcome = await inspectAndUnlock((job) => client.run(job), request.sources, askPassword)
+      const outcome = await inspectAndUnlock((job) => client.run(job), accepted, askPassword)
       // A file that won't open is what Repair is for: take it as it is (page count unknown) instead of refusing it.
       const damaged = tool === "repair-pdf" ? outcome.failed.filter((item) => item.error.code === "INVALID_PDF") : []
-      const failed = outcome.failed.filter((item) => !damaged.includes(item))
-      if (failed.length) throw new Error(failed[0].error.message)
+      problems.push(...outcome.failed.filter((item) => !damaged.includes(item)).map((item) => item.error.message))
       const inspected: SelectedPdf[] = [...outcome.ready, ...damaged.map((item) => ({ ...item.source, pageCount: 0 }))]
       const notes = [
         outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
@@ -191,12 +190,15 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
         damaged.length ? `“${damaged[0].source.file.name}” can’t be opened as it is. Repair will look for the pages that are still in it.` : "",
       ].filter(Boolean)
       if (notes.length) setMessage(notes.join(" "))
+      if (problems.length) setError(problems.join(" "))
 
-      const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
-      setFiles(next)
-      if (tool === "organize-pages" && next[0]) setOptions((current) => ({ ...current, pageOrder: `1-${next[0].pageCount}` }))
-      if (acceptsMultiple && files.length + inspected.length > config.maximumFiles) {
-        setMessage(`This tool accepts up to ${config.maximumFiles} PDFs.`)
+      if (inspected.length) {
+        const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
+        setFiles(next)
+        if (tool === "organize-pages" && next[0]) setOptions((current) => ({ ...current, pageOrder: `1-${next[0].pageCount}` }))
+        if (acceptsMultiple && files.length + inspected.length > config.maximumFiles) {
+          setMessage(`This tool accepts up to ${config.maximumFiles} PDFs.`)
+        }
       }
     } catch (caught) {
       setError(caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message)
@@ -293,7 +295,7 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
           id="selected-files-heading"
           title="Your PDFs"
           busy={isReading || isProcessing}
-          description={files.length ? `${files.length} file${files.length === 1 ? "" : "s"} · ${totalPages || files.every((item) => item.pageCount) ? `${totalPages} pages` : "damaged"} · ${formatBytes(totalSize)}` : config.minimumFiles === 2 ? "Add the two PDFs to combine." : acceptsMultiple ? `Add up to ${config.maximumFiles} PDFs.` : "Add the PDF to work on."}
+          description={files.length ? `${plural(files.length, "file")} · ${totalPages || files.every((item) => item.pageCount) ? plural(totalPages, "page") : "damaged"} · ${formatBytes(totalSize)}` : config.minimumFiles === 2 ? "Add the two PDFs to combine." : acceptsMultiple ? `Add up to ${config.maximumFiles} PDFs.` : "Add the PDF to work on."}
           actions={files.length > 0 && (
             <ActionButton tone="secondary" size="md" onClick={choose} disabled={isReading || isProcessing}>
               <Plus className="size-4" aria-hidden="true" /> {acceptsMultiple ? "Add PDFs" : "Replace PDF"}
@@ -495,7 +497,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
       <SettingNote>The first page will read <span className="font-mono text-foreground">{batesPreview(options)}</span>.</SettingNote>
     </div>
   )
-  if (tool === "delete-pages") return <TextSetting label="Pages to delete" value={options.removePages} placeholder={pageCount ? `2, 4-${Math.max(4, pageCount)}` : "2, 4-6"} onChange={(removePages) => onChange({ removePages })} hint={pageCount ? `This PDF has ${pageCount} pages. At least one has to stay.` : "Separate pages and ranges with commas."} />
+  if (tool === "delete-pages") return <TextSetting label="Pages to delete" value={options.removePages} placeholder={pageCount ? `2, 4-${Math.max(4, pageCount)}` : "2, 4-6"} onChange={(removePages) => onChange({ removePages })} hint={pageCount ? `This PDF has ${plural(pageCount, "page")}. At least one has to stay.` : "Separate pages and ranges with commas."} />
   if (tool === "extract-pages") return <TextSetting label="Pages to keep" value={options.extractPages} placeholder={pageCount ? `1-${Math.min(3, pageCount)}` : "1-3, 7"} onChange={(extractPages) => onChange({ extractPages })} hint="They’re saved in the order you list them." />
   if (tool === "remove-annotations") return <ToggleSetting label="Keep links" description="Clickable links stay working. Turn off to remove them too." checked={options.keepLinks} onChange={(keepLinks) => onChange({ keepLinks })} />
   if (tool === "flatten-pdf") return <SettingNote>Filled form fields, comments, highlights and stamps become part of the page. Links keep working. Password fields and hidden fields are removed, so their values are never printed on the page.</SettingNote>
@@ -512,7 +514,7 @@ function ToolOptions({ tool, options, pageCount, onChange }: {
     <div className="space-y-4">
       <ToggleSetting label="Backs are in reverse order" description="Turn on if you flipped the whole stack over to scan the backs, so the last back came first. Most scanners do this." checked={options.backsReversed} onChange={(backsReversed) => onChange({ backsReversed })} />
       {pageCount > 0 && (pageCount % 2 === 1
-        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {pageCount} pages. Every front needs a back, so the count must be even.</p>
+        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {plural(pageCount, "page")}. Every front needs a back, so the count must be even.</p>
         : <SettingNote>Pages 1–{pageCount / 2} are the fronts and pages {pageCount / 2 + 1}–{pageCount} the backs. The result goes front 1, back 1, front 2, back 2…</SettingNote>)}
     </div>
   )
@@ -604,7 +606,7 @@ function PageLabelRules({ rules, pageCount, onChange }: { rules: PageLabelRule[]
         </button>
       )}
       {beyond
-        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {pageCount} pages; a rule starts after the last page.</p>
+        ? <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-3 text-[11px] leading-5 text-destructive">This PDF has {plural(pageCount, "page")}; a rule starts after the last page.</p>
         : <SettingNote>Each rule runs until the next one starts{sorted[0]?.fromPage > 1 ? "; pages before the first rule get plain numbers" : ""}. Viewers such as Acrobat and Chrome show these labels in the page box.</SettingNote>}
     </div>
   )
