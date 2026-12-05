@@ -7,7 +7,7 @@ import { barButton, CanvasArea, EditorFrame, EditorTopBar, Panel, PanelSection, 
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
-import { MAX_SIDE, PRESETS, createDocument, type Background, type EditorDocument } from "../model/document"
+import { MAX_PIXELS, MAX_SIDE, PRESETS, createDocument, fitsCanvas, type Background, type EditorDocument } from "../model/document"
 import { PROJECT_EXTENSION } from "../model/project"
 import { IMAGE_ACCEPT } from "../lib/assets"
 import { NumberInput } from "./controls"
@@ -33,6 +33,9 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
   const imageInput = React.useRef<HTMLInputElement>(null)
   const fill: Background = background === "white" ? { kind: "color", color: "#ffffff" } : { kind: "transparent" }
   const chooseImage = () => imageInput.current?.click()
+  // Each side can be up to 16,384 px, but not both at once: past the pixel limit nothing could export it.
+  const fits = fitsCanvas(width, height)
+  const errorId = React.useId()
 
   const topBar = (
     <EditorTopBar icon={PaintbrushVertical} title={route.title} subtitle="Images never leave this device"
@@ -84,12 +87,17 @@ export function StartScreen({ route, busy, notice, canResume, onResume, onCreate
       </PanelSection>
       <PanelSection id="ie-start-custom" title="Custom size">
         <form className="space-y-3" aria-label="Custom size"
-          onSubmit={(event) => { event.preventDefault(); onCreate(createDocument(width, height, { name: "Untitled design", background: fill })) }}>
+          onSubmit={(event) => { event.preventDefault(); if (fits) onCreate(createDocument(width, height, { name: "Untitled design", background: fill })) }}>
           <div className="grid grid-cols-2 gap-2">
             <NumberInput label="Width" value={width} min={1} max={MAX_SIDE} suffix="px" onChange={setWidth} />
             <NumberInput label="Height" value={height} min={1} max={MAX_SIDE} suffix="px" onChange={setHeight} />
           </div>
-          <button type="submit" disabled={busy} className={cn(barButton("outline"), "w-full")}>
+          {!fits && (
+            <p id={errorId} role="alert" className="text-[11px] leading-4 text-destructive" data-testid="custom-size-error">
+              {width.toLocaleString("en")} × {height.toLocaleString("en")} is more pixels than browsers can draw. Keep it under {MAX_PIXELS / 1_000_000} million pixels, about 10,950 × 10,950.
+            </p>
+          )}
+          <button type="submit" disabled={busy || !fits} aria-describedby={fits ? undefined : errorId} className={cn(barButton("outline"), "w-full")}>
             <Plus className="size-3.5" aria-hidden="true" /> Create {width} × {height}
           </button>
         </form>

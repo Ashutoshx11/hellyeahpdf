@@ -81,6 +81,8 @@ export type EditorDocument = {
 
 export const MAX_SIDE = 16_384
 export const MIN_SIDE = 1
+/** Browsers refuse to draw bigger canvases (Chrome's limit is about 268 million pixels), so a design never grows past this. */
+export const MAX_PIXELS = 120_000_000
 
 export type Preset = { id: string; label: string; detail: string; width: number; height: number }
 export const PRESETS: Preset[] = [
@@ -94,12 +96,27 @@ export const PRESETS: Preset[] = [
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 export const clampSide = (value: number) => clamp(Math.round(value), MIN_SIDE, MAX_SIDE)
 
+/** Whether a canvas this size can be drawn, and so exported, by a browser. */
+export const fitsCanvas = (width: number, height: number) => width >= MIN_SIDE && height >= MIN_SIDE && width <= MAX_SIDE && height <= MAX_SIDE && width * height <= MAX_PIXELS
+
+/** How much to shrink a picture of this size (1 when it fits) so it fits a canvas the browser can draw. */
+export function fitScale(width: number, height: number) {
+  return Math.min(1, MAX_SIDE / width, MAX_SIDE / height, Math.sqrt(MAX_PIXELS / (width * height)))
+}
+
+/** A canvas size within the limits, shrunk in proportion when it has too many pixels. */
+export function fitCanvas(width: number, height: number) {
+  let next = { width: clampSide(width), height: clampSide(height) }
+  const scale = fitScale(next.width, next.height)
+  if (scale < 1) next = { width: Math.max(MIN_SIDE, Math.floor(next.width * scale)), height: Math.max(MIN_SIDE, Math.floor(next.height * scale)) }
+  return next
+}
+
 export function createDocument(width: number, height: number, options: { name?: string; background?: Background } = {}): EditorDocument {
   return {
     version: DOCUMENT_VERSION,
     name: options.name?.trim() || "Untitled design",
-    width: clampSide(width),
-    height: clampSide(height),
+    ...fitCanvas(width, height),
     background: options.background ?? { kind: "color", color: "#ffffff" },
     layers: [],
     assets: {},
@@ -242,9 +259,16 @@ export function setBackground(doc: EditorDocument, background: Background): Edit
   return { ...doc, background }
 }
 
-/** Changes the canvas size; layers keep their place from the top-left corner. */
+/**
+ * Changes the canvas size; layers keep their place from the top-left corner. A size with too many pixels to draw
+ * keeps the side that didn't change and shortens the other.
+ */
 export function resizeDocument(doc: EditorDocument, width: number, height: number): EditorDocument {
   const next = { width: clampSide(width), height: clampSide(height) }
+  if (next.width * next.height > MAX_PIXELS) {
+    if (next.width !== doc.width) next.width = Math.floor(MAX_PIXELS / next.height)
+    else next.height = Math.floor(MAX_PIXELS / next.width)
+  }
   return next.width === doc.width && next.height === doc.height ? doc : { ...doc, ...next }
 }
 

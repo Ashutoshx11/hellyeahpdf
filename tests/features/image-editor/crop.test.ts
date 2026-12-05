@@ -134,6 +134,9 @@ test("the canvas crops to a layer's bounds or fits around the visible layers, mo
   const hidden = updateLayer(doc, shape.id, { visible: false })
   assert.deepEqual(cropCanvas(hidden, layersBounds(hidden)!).width, 200)
   assert.equal(layersBounds(updateLayer(hidden, layer.id, { visible: false })), null)
+  // Growing past the pixels a browser can draw cuts the bottom off, so the design can still be exported.
+  const grown = cropCanvas(doc, { x: 0, y: 0, width: 12_000, height: 12_000 })
+  assert.deepEqual([grown.width, grown.height], [12_000, 10_000])
   // A rotated layer's bounds are its turned corners.
   const turned = updateLayer(doc, layer.id, { rotation: 90 })
   const box = layersBounds(turned, [layer.id])!

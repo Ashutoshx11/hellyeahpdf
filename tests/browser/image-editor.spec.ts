@@ -607,3 +607,29 @@ test("select several layers with a marquee and Shift-click, then move, scale, al
   await page.getByRole("button", { name: "Crop canvas to selection" }).click()
   await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 330 × 130")
 })
+
+test("a custom size too big for a browser to draw can't be created, and a big canvas exports at 1×", async ({ page }) => {
+  await page.goto("/tools/image-editor")
+  await hydrated(page, "Choose an image to start from")
+  const form = page.getByRole("form", { name: "Custom size" })
+  await form.getByLabel("Width", { exact: true }).fill("12000")
+  await form.getByLabel("Height", { exact: true }).fill("11000")
+  // Each side is allowed, but not both together: nothing could export it.
+  await expect(form.getByTestId("custom-size-error")).toContainText("more pixels than browsers can draw")
+  await expect(form.getByRole("button", { name: "Create 12000 × 11000" })).toBeDisabled()
+
+  await form.getByLabel("Height", { exact: true }).fill("9000")
+  await form.getByLabel("Width", { exact: true }).fill("9000")
+  await expect(form.getByTestId("custom-size-error")).toHaveCount(0)
+  await form.getByRole("button", { name: "Create 9000 × 9000" }).click()
+  await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 9000 × 9000")
+
+  await page.getByRole("button", { name: "Export", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Export image" })
+  await dialog.getByRole("button", { name: "Double size" }).click()
+  await expect(dialog.getByTestId("export-too-big")).toHaveText("That’s larger than browsers can draw. Choose 1×.")
+  await expect(dialog.getByRole("button", { name: "Download PNG", exact: true })).toBeDisabled()
+  await dialog.getByRole("button", { name: "Actual size" }).click()
+  await expect(dialog.getByTestId("export-too-big")).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Download PNG", exact: true })).toBeEnabled()
+})

@@ -1,6 +1,6 @@
 /** What an export makes: format, size and file name. */
 
-import type { EditorDocument } from "./document.ts"
+import { MAX_PIXELS, MAX_SIDE, type EditorDocument } from "./document.ts"
 import { fileStem } from "./project.ts"
 
 export type ExportFormat = "png" | "jpeg" | "webp"
@@ -11,8 +11,8 @@ export const EXPORT_MIME: Record<ExportFormat, string> = { png: "image/png", jpe
 export const EXPORT_EXTENSION: Record<ExportFormat, string> = { png: "png", jpeg: "jpg", webp: "webp" }
 
 /** Browsers refuse bigger canvases (Chrome's limit is 16,384 px a side and about 268 million pixels). */
-export const MAX_EXPORT_SIDE = 16_384
-export const MAX_EXPORT_PIXELS = 120_000_000
+export const MAX_EXPORT_SIDE = MAX_SIDE
+export const MAX_EXPORT_PIXELS = MAX_PIXELS
 
 export function exportSize(doc: Pick<EditorDocument, "width" | "height">, scale: ExportScale) {
   const width = doc.width * scale

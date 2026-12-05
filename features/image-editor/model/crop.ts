@@ -5,7 +5,7 @@
  * to a selection or fitted around the layers. Pure functions, unit tested.
  */
 
-import { MAX_SIDE, type AssetInfo, type Crop, type EditorDocument, type ImageLayer, type Layer } from "./document.ts"
+import { MAX_PIXELS, MAX_SIDE, type AssetInfo, type Crop, type EditorDocument, type ImageLayer, type Layer } from "./document.ts"
 import { bounds, toDocument, toLocal, type Handle, type Point, type Rect } from "./transform.ts"
 
 export type { Crop }
@@ -145,7 +145,8 @@ export function cropCanvas(doc: EditorDocument, rect: Rect): EditorDocument {
   const left = Math.floor(rect.x + 1e-6)
   const top = Math.floor(rect.y + 1e-6)
   const width = Math.min(MAX_SIDE, Math.max(1, Math.ceil(rect.x + rect.width - 1e-6) - left))
-  const height = Math.min(MAX_SIDE, Math.max(1, Math.ceil(rect.y + rect.height - 1e-6) - top))
+  // Past the pixels a browser can draw, the bottom is cut off so the design stays exportable.
+  const height = Math.min(MAX_SIDE, Math.floor(MAX_PIXELS / width), Math.max(1, Math.ceil(rect.y + rect.height - 1e-6) - top))
   if (left === 0 && top === 0 && width === doc.width && height === doc.height) return doc
   const layers = left || top ? doc.layers.map((layer) => ({ ...layer, x: layer.x - left, y: layer.y - top })) : doc.layers
   return { ...doc, width, height, layers }
