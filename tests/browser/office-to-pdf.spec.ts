@@ -113,6 +113,30 @@ test("Word, Excel and PowerPoint keep their pages, page breaks, tables and embed
   expect(await fontsEmbedded(slides.bytes)).toBe(true)
 })
 
+test("a CSV becomes a table of its cells, headed by the file name", async ({ page }) => {
+  test.setTimeout(420_000)
+  const consoleErrors: string[] = []
+  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()) })
+  await page.goto("/tools/office-to-pdf")
+  await expect.poll(() => page.evaluate(() => globalThis.crossOriginIsolated).catch(() => false), { timeout: 30_000 }).toBe(true)
+  // Shorter than 76 lines: the converter's misaligned import options used to skip that many and print a blank page.
+  const csv = 'Name,Amount,City\nAsha,"1,250.50",Pune\nRavi,980,Delhi\n'
+  await page.getByLabel("Choose documents to convert").setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(csv) })
+  await page.getByRole("button", { name: "Convert to PDF" }).click()
+  await expect(page.locator('[data-office-status="done"]')).toHaveCount(1, { timeout: 360_000 })
+
+  const pending = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download sales.pdf" }).last().click()
+  const { pages, text } = await pdfText(new Uint8Array(await readFile((await (await pending).path())!)))
+  expect(pages).toBe(1)
+  // One cell per value (a quoted comma stays inside its cell), and the header names the sheet after the file.
+  expect(text).toMatch(/Name\s+Amount\s+City\s+Asha\s+1250\.5\s+Pune\s+Ravi\s+980\s+Delhi/)
+  expect(text).toMatch(/^sales\b/)
+  expect(text).not.toMatch(/\bdoc\b/)
+  // LibreOffice's routine warnings stay out of the error console.
+  expect(consoleErrors).toEqual([])
+})
+
 test("isolation headers are limited to the converter", async ({ request }) => {
   const converter = await request.get("/tools/office-to-pdf")
   expect(converter.headers()["cross-origin-embedder-policy"]).toBe("require-corp")
