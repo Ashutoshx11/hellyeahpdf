@@ -6,6 +6,8 @@ Everything here runs in the browser. Only the AI tools, Collaborate & Share and 
 
 LibreOffice compiled to WebAssembly via `@matbee/libreoffice-converter` 2.7.2 (MPL-2.0), the engine BentoPDF uses. `npm run assets:libreoffice` gzips the 250 MB engine to about 77 MB under `/public/libreoffice/<version>/` (re-compressed only when the version changes); the page downloads it with a progress bar on first use and decompresses it with `DecompressionStream`.
 
+The package's browser worker is copied as `browser.worker.patched-1.js`, with three fixes applied by `scripts/sync-libreoffice-assets.mjs` (each must match exactly once, or the sync fails): CSV load options are sent without the `FilterName=…,FilterOptions=` prefix (LibreOfficeKit passed the whole string to the CSV filter, so imports started at line 76 and short CSVs came out blank), the input is named after the user's file so a spreadsheet's page header shows its name instead of "doc", and engine stdout/stderr go to `console.debug`. Engine files are cached as immutable, so a change to the patches must also rename the file here and in `LIBREOFFICE_WORKER`.
+
 LibreOffice's threaded build needs `SharedArrayBuffer`, so the page needs cross-origin isolation. Unlike BentoPDF, which isolates its whole site, `next.config.ts` sends `COOP: same-origin` + `COEP: require-corp` only on this route, plus `COEP` on worker scripts (`/_next/static`, `/pdfjs`, `/libreoffice`), where it has no effect on ordinary pages. Arriving through an in-app link reloads the page once so the headers apply. Converted files are reopened by the PDF worker before download. The engine is left out of the opt-in offline copy.
 
 ## PDF to Word (`/tools/pdf-to-word`)
