@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CODE_LENGTH, createShareCode, parseShareCode, roomIdFor, shareLink } from "../../../features/p2p-share/model/share-code.ts"
+import { CODE_LENGTH, createShareCode, linkedJoinText, parseShareCode, roomIdFor, shareLink } from "../../../features/p2p-share/model/share-code.ts"
 
 test("a new code is 16 unambiguous characters in groups of four", () => {
   const code = createShareCode()
@@ -22,6 +22,17 @@ test("typed or pasted codes are read forgivingly", () => {
 
 test("things that aren't codes are refused", () => {
   for (const input of ["", "1234", "7K2Q-M9XD-4TRB-HC0W-XXXX", "7K2Q-M9XD-4TRB-HCUW", "hello world", "#join="]) assert.equal(parseShareCode(input), null, input)
+})
+
+test("a broken link's #join= text is kept so it can be shown, and never throws", () => {
+  assert.equal(linkedJoinText("#join=abcd"), "abcd")
+  assert.equal(linkedJoinText("#join="), "")
+  assert.equal(linkedJoinText("#join=7K2Q%2DM9XD"), "7K2Q-M9XD")
+  assert.equal(linkedJoinText("#other=1"), null)
+  assert.equal(linkedJoinText(""), null)
+  // A link cut off inside a %-escape.
+  assert.equal(linkedJoinText("#join=7K2Q%E"), "7K2Q%E")
+  assert.equal(parseShareCode("#join=7K2Q%E"), null)
 })
 
 test("the link keeps the code after #, and the room name doesn't reveal it", async () => {
