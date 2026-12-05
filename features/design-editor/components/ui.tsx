@@ -6,6 +6,8 @@ import { ChevronRight, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
+
 import styles from "./design-editor.module.css"
 
 /**
@@ -151,7 +153,7 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   return (
     <fieldset className="min-w-0">
       <legend className={cn(labelText, "mb-1.5")}>{label}</legend>
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
+      <div className={segmentedTrack} style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button
             key={String(option.value)}
@@ -161,9 +163,9 @@ export function Choice<T extends string | number>({ label, value, options, onCha
             disabled={disabled || option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-11 min-w-0 items-center justify-center gap-1 truncate rounded-lg border px-1.5 text-[12px] font-medium tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
-              size === "panel" ? "@4xl:h-8" : "lg:h-8",
-              value === option.value ? "border-foreground/30 bg-foreground/[0.08] text-foreground" : "border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground",
+              "flex h-11 min-w-0 items-center justify-center gap-1 truncate px-1.5 text-[12px] font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
+              size === "panel" ? "@4xl:h-7" : "lg:h-7",
+              segmentedItem(value === option.value),
             )}
           >
             {option.label}

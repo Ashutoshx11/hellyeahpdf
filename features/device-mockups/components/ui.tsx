@@ -4,6 +4,8 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
+
 /**
  * Device Mockups' own small parts on top of the studio editor kit (components/studio-editor/kit.tsx): a popover for
  * the top bar's canvas size and export options, and a row of equal choice buttons. Sizes follow the kit: 13/12/11 px
@@ -58,8 +60,8 @@ export function Popover({ label, menuLabel = label, trigger, buttonClassName, al
 }
 
 export const choiceClass = (active: boolean) => cn(
-  "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[12px] font-medium whitespace-nowrap tabular-nums outline-none transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-8",
-  active ? "bg-background text-foreground shadow-sm ring-1 ring-border dark:bg-foreground/[0.09] dark:ring-foreground/[0.06]" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+  "flex h-11 min-w-0 items-center justify-center gap-1.5 px-1.5 text-[12px] font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 @4xl:h-8",
+  segmentedItem(active),
 )
 
 /** A fixed choice as one segmented row of equal buttons (Format: PNG · JPG · WebP). */
@@ -71,8 +73,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: {
 }) {
   return (
     <fieldset className="min-w-0 space-y-1.5">
-      <legend className="mb-1.5 text-[12px] text-foreground/85">{label}</legend>
-      <div className="grid gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <legend className="mb-1.5 text-[12px] text-foreground/80">{label}</legend>
+      <div className={segmentedTrack} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button key={option.value} type="button" aria-pressed={value === option.value} title={option.title} onClick={() => onChange(option.value)} className={choiceClass(value === option.value)}>
             <span className="truncate">{option.label}</span>
