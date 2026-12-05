@@ -46,8 +46,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             }}
           />
         </ThemeProvider>
-        {/* In development the analytics script comes from Vercel's CDN and records nothing; keep every page same-origin. */}
-        {process.env.NODE_ENV === "production" && <Analytics />}
+        {/* Vercel serves /_vercel/insights/script.js only on its own hosting (VERCEL is set there at build time); a
+            self-hosted build would ask for it on every page and get a 404. In development it records nothing. */}
+        {process.env.NODE_ENV === "production" && process.env.VERCEL === "1" && <Analytics />}
       </body>
     </html>
   );
