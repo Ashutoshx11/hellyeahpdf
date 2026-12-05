@@ -8,60 +8,20 @@ import { StudioScenicBackground } from "./graphics/studio-scenic-background"
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
 import { ToolCardGraphic } from "@/components/graphics/tool-cards/tool-card-graphics"
 import { ToolCard } from "@/components/registry/tool-card"
-import { registryIcons } from "@/components/registry/registry-icon"
-import { studioTools } from "@/lib/registry"
+import { homeSections, homeTools } from "../model/home-tools"
 import { toolGridClassName } from "@/components/workspace/page-layout"
 import type { IconType } from "react-icons"
 import {
-  PiArrowClockwise,
-  PiArrowArcRight,
-  PiArrowsInLineVertical,
-  PiArrowsOutSimple,
-  PiCards,
-  PiListNumbers,
-  PiPaintBucket,
-  PiStackPlus,
-  PiArrowsDownUp,
   PiArrowsInSimple,
-  PiBookOpenText,
-  PiCircleHalf,
-  PiGitDiff,
-  PiFileDashed,
-  PiSwap,
-  PiFilePlus,
-  PiSquareSplitHorizontal,
-  PiSquaresFour,
   PiArrowUpRight,
-  PiBriefcase,
   PiCamera,
-  PiDrop,
-  PiEraser,
-  PiExport,
-  PiEyeSlash,
-  PiFileMinus,
   PiFiles,
   PiFileText,
-  PiFileTxt,
-  PiHash,
-  PiInfo,
-  PiTextAa,
-  PiTextT,
-  PiRows,
-  PiStackSimple,
-  PiStamp,
-  PiWrench,
   PiImage,
-  PiListChecks,
-  PiLock,
   PiLockOpen,
   PiMagnifyingGlass,
   PiPencilSimpleLine,
-  PiPresentation,
-  PiReceipt,
-  PiScan,
   PiScissors,
-  PiShareNetwork,
-  PiSignature,
 } from "react-icons/pi"
 
 function SoonTag({ inverted = false }: { inverted?: boolean }) {
@@ -86,135 +46,40 @@ const quickTools: { name: string; href: string; icon: IconType; accent: string; 
   { name: "PDF to Word", href: "/tools/pdf-to-word", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
 ]
 
-const categories = [
-  "All",
-  "Image",
-  "Video",
-  "Audio",
-  "Workflow",
-  "Scan & OCR",
-  "Page Management",
-  "Edit & Annotate",
-  "Convert → PDF",
-  "Convert → Other",
-  "Security & Privacy",
-  "Business",
-  "Collaborate & Share",
-] as const
+const categories = ["All", ...homeSections]
 
-type Category = (typeof categories)[number]
-
-const categoryAccent: Record<Exclude<Category, "All">, string> = {
+const sectionAccent: Record<string, string> = {
   Image: "[--tool-accent:#c0619a]",
   Video: "[--tool-accent:#7b68d6]",
   Audio: "[--tool-accent:#2e9b8c]",
+  Product: "[--tool-accent:#c4703f]",
+  Design: "[--tool-accent:#b45ec4]",
   Workflow: "[--tool-accent:#3996a2]",
-  "Scan & OCR": "[--tool-accent:#3996a2]",
+  "Scan & Workflow": "[--tool-accent:#3996a2]",
   "Page Management": "[--tool-accent:#c58b3b]",
   "Edit & Annotate": "[--tool-accent:#dd626c]",
-  "Convert → PDF": "[--tool-accent:#4a86c5]",
+  "Create & Convert → PDF": "[--tool-accent:#4a86c5]",
   "Convert → Other": "[--tool-accent:#6476ca]",
   "Security & Privacy": "[--tool-accent:#349779]",
   Business: "[--tool-accent:#ba7447]",
   "Collaborate & Share": "[--tool-accent:#458fa6]",
 }
 
-const toolCategories = categories.slice(1) as readonly Exclude<Category, "All">[]
-
-type HomeTool = { name: string; description: string; category: Exclude<Category, "All">; href: string; icon: IconType; planned?: true }
-
-// The working Image, Video, Audio and Workflow tools, straight from the registry, so the home lists them as they're added.
-const studioCategory = { image: "Image", video: "Video", audio: "Audio", workflow: "Workflow" } as const
-const studioToolsOnHome: HomeTool[] = (["image", "video", "audio", "workflow"] as const).flatMap((studio) =>
-  studioTools(studio).map((tool) => ({ name: tool.name, description: tool.description, category: studioCategory[studio], href: tool.route!, icon: registryIcons[tool.icon] })),
-)
-
-const professionalTools: HomeTool[] = [
-  ...studioToolsOnHome,
-  // Scan & OCR
-  { name: "Scan Document", description: "Turn a paper document into a clear, searchable PDF.", category: "Scan & OCR", href: "/tools/scan-document", icon: PiScan },
-  { name: "OCR PDF", description: "Make scanned PDFs searchable and copy their text.", category: "Scan & OCR", href: "/tools/ocr-pdf", icon: PiTextT },
-
-  // Page Management
-  { name: "Merge PDFs", description: "Combine multiple files in exactly the order you need.", category: "Page Management", href: "/tools/merge-pdfs", icon: PiFiles },
-  { name: "Split PDF", description: "Extract pages or divide a PDF into separate files.", category: "Page Management", href: "/tools/split-pdf", icon: PiScissors },
-  { name: "Organize Pages", description: "Reorder, duplicate, or delete specific pages easily.", category: "Page Management", href: "/tools/organize-pages", icon: PiFiles },
-  { name: "Rotate PDF", description: "Fix upside-down pages with permanent 90° rotations.", category: "Page Management", href: "/tools/rotate-pdf", icon: PiArrowClockwise },
-  { name: "Delete Pages", description: "Remove the pages you list and keep the rest.", category: "Page Management", href: "/tools/delete-pages", icon: PiFileMinus },
-  { name: "Extract Pages", description: "Save just the pages you choose as a new PDF.", category: "Page Management", href: "/tools/extract-pages", icon: PiExport },
-  { name: "Reverse Pages", description: "Put the pages in the opposite order.", category: "Page Management", href: "/tools/reverse-pages", icon: PiArrowsDownUp },
-  { name: "Pages Per Sheet", description: "Print 2, 4, 6, 9 or 16 pages on each sheet.", category: "Page Management", href: "/tools/pages-per-sheet", icon: PiSquaresFour },
-  { name: "Make a Booklet", description: "Print double-sided, fold and staple into a booklet.", category: "Page Management", href: "/tools/booklet", icon: PiBookOpenText },
-  { name: "Add Blank Pages", description: "Insert blank pages wherever you need them.", category: "Page Management", href: "/tools/add-blank-pages", icon: PiFilePlus },
-  { name: "Remove Blank Pages", description: "Find empty pages and remove them in one go.", category: "Page Management", href: "/tools/remove-blank-pages", icon: PiFileDashed },
-  { name: "Split Pages in Half", description: "Cut scanned two-page spreads into single pages.", category: "Page Management", href: "/tools/split-pages-in-half", icon: PiSquareSplitHorizontal },
-  { name: "Collate Two-Sided Scan", description: "Fronts then backs become front, back, front, back.", category: "Page Management", href: "/tools/duplex-collate", icon: PiCards },
-  { name: "Combine into One Page", description: "Join every page into one long page.", category: "Page Management", href: "/tools/combine-one-page", icon: PiArrowsInLineVertical },
-  { name: "Fix Page Size", description: "Put every page on A4, Letter or another size.", category: "Page Management", href: "/tools/fix-page-size", icon: PiArrowsOutSimple },
-  { name: "Rotate by Any Angle", description: "Straighten crooked scans or tilt pages.", category: "Page Management", href: "/tools/rotate-custom", icon: PiArrowArcRight },
-  { name: "Overlay PDFs", description: "Put a letterhead or stamp over or under each page.", category: "Page Management", href: "/tools/overlay-pdf", icon: PiStackPlus },
-  { name: "Posterize PDF", description: "Print one page across several sheets as a poster.", category: "Page Management", href: "/tools/posterize-pdf", icon: PiSquaresFour },
-  { name: "Repair PDF", description: "Recover a damaged PDF that won’t open properly.", category: "Page Management", href: "/tools/repair-pdf", icon: PiWrench },
-
-  // Edit & Annotate
-  { name: "Edit PDF", description: "Annotate, highlight, add text boxes, shapes and images.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiPencilSimpleLine },
-  { name: "Sign PDF", description: "Type, draw or upload a signature and place it on the pages.", category: "Edit & Annotate", href: "/tools/sign-pdf", icon: PiSignature },
-  { name: "Fill PDF Forms", description: "Complete form fields, checkboxes, and export cleanly.", category: "Edit & Annotate", href: "/tools/edit-pdf", icon: PiListChecks },
-  { name: "Add Watermark", description: "Write DRAFT or CONFIDENTIAL across your pages.", category: "Edit & Annotate", href: "/tools/add-watermark", icon: PiDrop },
-  { name: "Page Numbers", description: "Number pages in the corner and style you choose.", category: "Edit & Annotate", href: "/tools/page-numbers", icon: PiHash },
-  { name: "Header & Footer", description: "Add running text, dates and page numbers.", category: "Edit & Annotate", href: "/tools/header-footer", icon: PiRows },
-  { name: "Bates Numbering", description: "Unique, zero-padded page numbers for legal review.", category: "Edit & Annotate", href: "/tools/bates-numbering", icon: PiStamp },
-  { name: "Compare PDFs", description: "See every word, picture and layout change between two versions.", category: "Edit & Annotate", href: "/tools/compare-pdfs", icon: PiGitDiff },
-  { name: "Grayscale PDF", description: "Black and white for printing, text kept.", category: "Edit & Annotate", href: "/tools/grayscale-pdf", icon: PiCircleHalf },
-  { name: "Invert Colours", description: "White text on black, for reading at night.", category: "Edit & Annotate", href: "/tools/invert-colors", icon: PiSwap },
-  { name: "Flatten PDF", description: "Make filled forms and comments permanent.", category: "Edit & Annotate", href: "/tools/flatten-pdf", icon: PiStackSimple },
-  { name: "Remove Annotations", description: "Strip comments, highlights and drawings.", category: "Edit & Annotate", href: "/tools/remove-annotations", icon: PiEraser },
-  { name: "Background Colour", description: "Colour the paper behind your text and pictures.", category: "Edit & Annotate", href: "/tools/background-color", icon: PiPaintBucket },
-  { name: "Page Labels", description: "Number pages i, ii, iii, then 1, 2, 3 in viewers.", category: "Edit & Annotate", href: "/tools/page-labels", icon: PiListNumbers },
-
-  // Convert → PDF
-  { name: "Images to PDF", description: "Create a polished PDF from JPG, PNG, and more.", category: "Convert → PDF", href: "/tools/images-to-pdf", icon: PiImage },
-  { name: "Document to PDF", description: "Convert office documents into portable PDFs.", category: "Convert → PDF", href: "/tools/office-to-pdf", icon: PiFileText },
-  { name: "Text to PDF", description: "Turn plain text or a .txt file into a clean PDF.", category: "Convert → PDF", href: "/tools/text-to-pdf", icon: PiTextAa },
-
-  // Convert → Other
-  { name: "PDF to Images", description: "Save pages as PNG or JPG at 72, 150 or 300 DPI.", category: "Convert → Other", href: "/tools/pdf-to-images", icon: PiImage },
-  { name: "PDF to Word", description: "Make PDF content editable in a Word document.", category: "Convert → Other", href: "/tools/pdf-to-word", icon: PiFileText },
-  { name: "Extract Embedded Images", description: "Pull out the images inside a PDF, at original quality.", category: "Convert → Other", href: "/tools/extract-images", icon: PiImage },
-  { name: "PDF to Text", description: "Save the text as a plain .txt file.", category: "Convert → Other", href: "/tools/pdf-to-text", icon: PiFileTxt },
-
-  // Security & Privacy
-  { name: "Unlock PDF", description: "Remove a password or printing and editing restrictions.", category: "Security & Privacy", href: "/tools/unlock-pdf", icon: PiLockOpen },
-  { name: "Protect PDF", description: "Encrypt sensitive documents with a password.", category: "Security & Privacy", href: "/tools/protect-pdf", icon: PiLock },
-  { name: "Edit Metadata", description: "Change or remove the title, author and hidden details.", category: "Security & Privacy", href: "/tools/edit-metadata", icon: PiInfo },
-  { name: "Redact PDF", description: "Permanently remove confidential information.", category: "Security & Privacy", href: "/tools/edit-pdf", icon: PiEyeSlash },
-
-
-  // Business
-  { name: "Create Invoice", description: "Build clean, downloadable client invoices.", category: "Business", href: "/tools/gst-invoice", icon: PiReceipt },
-  { name: "Business Contracts", description: "Draft standard agreements ready for e-signatures.", category: "Business", href: "/tools/business", icon: PiBriefcase, planned: true },
-
-  // Collaborate & Share
-  { name: "P2P File Share", description: "Send any file straight to another device, encrypted. Nothing is uploaded.", category: "Collaborate & Share", href: "/tools/p2p-share", icon: PiShareNetwork },
-  { name: "Collab Whiteboard", description: "Real-time P2P drawing — no server, no upload.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiPresentation, planned: true },
-  { name: "Share for Review", description: "Send a document for comments and approval.", category: "Collaborate & Share", href: "/tools/collaborate-share", icon: PiArrowUpRight, planned: true },
-]
-
 export function DashboardContent() {
   const [query, setQuery] = React.useState("")
-  const [activeCategory, setActiveCategory] = React.useState<Category>("All")
+  const [activeCategory, setActiveCategory] = React.useState<string>("All")
   const searchRef = React.useRef<HTMLInputElement>(null)
 
   const normalizedQuery = query.trim().toLowerCase()
-  const visibleTools = professionalTools.filter((tool) => {
-    const isInCategory = activeCategory === "All" || tool.category === activeCategory
-    const matchesQuery = !normalizedQuery || `${tool.name} ${tool.description} ${tool.category}`.toLowerCase().includes(normalizedQuery)
+  const visibleTools = homeTools.filter((tool) => {
+    const isInCategory = activeCategory === "All" || tool.section === activeCategory
+    const matchesQuery = !normalizedQuery || `${tool.name} ${tool.description} ${tool.section} ${tool.keywords.join(" ")}`.toLowerCase().includes(normalizedQuery)
     return isInCategory && matchesQuery
   })
 
-  const groupedTools = toolCategories.map((category) => ({
+  const groupedTools = homeSections.map((category) => ({
     category,
-    tools: visibleTools.filter((tool) => tool.category === category),
+    tools: visibleTools.filter((tool) => tool.section === category),
   })).filter((group) => group.tools.length > 0)
 
   return (
@@ -344,7 +209,7 @@ export function DashboardContent() {
               <span className="inline-block size-1.5 rounded-full bg-primary" aria-hidden="true" />
               <span>Full Toolkit</span>
               <span aria-hidden="true">·</span>
-              <span>{professionalTools.filter((tool) => !tool.planned).length} Tools</span>
+              <span>{homeTools.length} Tools</span>
             </div>
             <h2 id="professional-tools-heading" className="mt-2.5 text-[28px] sm:text-[32px] font-semibold tracking-[-0.04em] text-foreground">
               Every tool
@@ -392,7 +257,7 @@ export function DashboardContent() {
                   <section
                     key={group.category}
                     aria-labelledby={`category-${group.category.replace(/\W+/g, "-").toLowerCase()}`}
-                    className={categoryAccent[group.category]}
+                    className={sectionAccent[group.category] ?? "[--tool-accent:#6476ca]"}
                   >
                     {/* Category hairline divider */}
                     <div className="mb-6 flex items-center gap-3">
@@ -405,7 +270,7 @@ export function DashboardContent() {
 
                     <div className={toolGridClassName}>
                       {group.tools.map((tool) => (
-                        <ToolCard key={tool.name} name={tool.name} description={tool.description} icon={tool.icon} href={tool.href} planned={Boolean(tool.planned || isPlannedPath(tool.href))} />
+                        <ToolCard key={tool.id} name={tool.name} description={tool.description} icon={tool.icon} href={tool.href} />
                       ))}
                     </div>
                   </section>
