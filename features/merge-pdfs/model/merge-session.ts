@@ -1,3 +1,4 @@
+import { plural } from "../../../lib/text/count.ts"
 import { sameJob, type DocumentError, type JobIdentity, type PdfArtifact, type PdfJobRequest, type PdfJobResult, type PdfProgress, type PdfSource } from "../../../lib/document-runtime/contracts.ts"
 
 export type MergeSource = PdfSource & { pageCount: number | null; error?: DocumentError }
@@ -61,7 +62,7 @@ export function mergeSessionReducer(state: MergeState, action: MergeAction): Mer
         return {
           ...state, job: null, progress: null,
           output: { ...action.event.artifact, jobId: action.event.jobId, sessionId: action.event.sessionId, revision: action.event.revision },
-          notice: `${action.event.artifact.pageCount} pages merged in the displayed order.`,
+          notice: `${plural(action.event.artifact.pageCount, "page")} merged in the displayed order.`,
         }
       }
       if (action.event.operation !== "pdf.inspect") return state

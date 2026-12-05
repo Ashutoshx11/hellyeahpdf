@@ -12,6 +12,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { ActionButton } from "@/components/ui/action-button"
 import { AddMoreButton, DropZone, FileList, FileRow, InspectorNote, RowAction, ToolAction, ToolAlert, ToolColumns, ToolPanel, ToolProgress, ToolResult } from "@/components/workspace/tool-kit"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
+import { plural } from "@/lib/text/count"
 
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -34,7 +35,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
 
   const inspector = (
     <InspectorPanel>
-      <InspectorHeader icon={<PiFiles aria-hidden="true" />} eyebrow="Combine documents" title={hasFiles ? `${totalPages} pages · ${formatBytes(totalSize)}` : "Output settings"} description="Files merge from top to bottom. Changing the list clears the old result and its preview." />
+      <InspectorHeader icon={<PiFiles aria-hidden="true" />} eyebrow="Combine documents" title={hasFiles ? `${plural(totalPages, "page")} · ${formatBytes(totalSize)}` : "Output settings"} description="Files merge from top to bottom. Changing the list clears the old result and its preview." />
       {busy && <ToolProgress label={progressText} percent={progressPercent} note="The file list is locked until this job finishes or you cancel." />}
       <ToolAction disabled={!canMerge} onClick={merge} busy={state.job?.operation === "pdf.merge"} busyLabel="Merging…">Merge & download</ToolAction>
       {busy && <ActionButton tone="secondary" onClick={cancel} className="mt-2 w-full"><PiX className="size-4" aria-hidden="true" /> Cancel</ActionButton>}
@@ -69,7 +70,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
             busy={busy}
             bodyClassName={hasFiles ? "max-h-[420px] overflow-y-auto p-3 sm:p-4" : undefined}
             description={state.sources.length
-              ? `${state.sources.length} ${state.sources.length === 1 ? "file" : "files"} · ${unreadCount ? `${unreadCount} need reading` : `${totalPages} pages`} · ${formatBytes(totalSize)}`
+              ? `${plural(state.sources.length, "file")} · ${unreadCount ? `${unreadCount} need reading` : plural(totalPages, "page")} · ${formatBytes(totalSize)}`
               : "Add two or more PDFs, then arrange them in the exact order you want."}
             actions={hasFiles && <ActionButton tone="secondary" size="md" disabled={busy} onClick={choose}><PiPlus className="size-4" aria-hidden="true" /> Add PDFs</ActionButton>}
           >

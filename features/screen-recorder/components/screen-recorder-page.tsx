@@ -36,6 +36,7 @@ import { Stage } from "./stage"
 import { Timeline, type TimelineActions } from "./timeline"
 import { clock, isTyping, menuItemClass, ProgressBar, toolButton } from "./ui"
 import styles from "./screen-recorder.module.css"
+import { plural } from "@/lib/text/count"
 
 type Notice = { text: string; error?: boolean }
 
@@ -47,7 +48,6 @@ function SaveStatus({ state }: { state: SaveState }) {
 }
 
 /** Width over height of the finished video. */
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
 
 function outputRatio(doc: ScreenProject) {
   const size = outputSize(doc.style, 1080)

@@ -20,6 +20,7 @@ import {
   type PdfOperationOptions,
 } from "../../../lib/document-runtime/contracts.ts"
 import type { BlankSensitivity } from "../../../lib/document-runtime/analysis/blank-pages.ts"
+import { plural } from "../../../lib/text/count.ts"
 import { NODE_CATALOG } from "../../../lib/workflow/catalog.ts"
 import { outputName, type OutputFormat } from "../../image-tools/model/formats.ts"
 import { suffixFor, type ImageJob, type JobResult, type ToolKind } from "../../image-tools/model/jobs.ts"
@@ -90,7 +91,6 @@ export function pageList(indexes: number[]) {
   return runs.join(", ")
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
 const describe = (files: File[]) => plural(files.length, "file")
 
 const imageTool: Record<ImageJob["kind"], ToolKind> = { compress: "compress", convert: "convert", resize: "resize", crop: "crop", strip: "strip" }

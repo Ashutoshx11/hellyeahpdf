@@ -19,6 +19,7 @@ import { DropZone, FileRow, InspectorNote, InspectorSection, RowAction, RowButto
 
 import { joinPages, type OcrPageText } from "../lib/text-tools"
 import { OcrTextPanel } from "./ocr-text-panel"
+import { plural } from "@/lib/text/count"
 
 // `pages` is missing from results kept before the text panel existed.
 type Result = { pdf: { blob: Blob; fileName: string } | null; text: Blob; pages?: OcrPageText[]; words: number; recognised: number; skipped: number; note: string | null }
@@ -93,7 +94,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
         if ("artifact" in response) {
           pdf = { blob: response.artifact.blob, fileName: response.artifact.fileName }
           const layered = "changed" in response.artifact ? response.artifact.changed ?? 0 : 0
-          if (layered < words) note = `${words - layered} words in a script the PDF fonts can’t show are in the text file but not in the searchable layer.`
+          if (layered < words) note = `${plural(words - layered, "word")} in a script the PDF fonts can’t show are in the text file but not in the searchable layer.`
         }
       } catch (caught) {
         // Text the PDF fonts can't carry still comes out as a text file.
@@ -142,7 +143,7 @@ export function OcrPdfPage({ route }: { route: WorkspaceRoute }) {
           {error && <ToolAlert>{error}</ToolAlert>}
           {result && !error && source && (
             <ToolResult
-              title={`${result.words} words read on ${result.recognised} page${result.recognised === 1 ? "" : "s"}${result.skipped ? ` · ${result.skipped} already had text` : ""}`}
+              title={`${plural(result.words, "word")} read on ${plural(result.recognised, "page")}${result.skipped ? ` · ${result.skipped} already had text` : ""}`}
               detail={result.note}
               onStartOver={() => { setSource(null); clearResult() }}
             >
