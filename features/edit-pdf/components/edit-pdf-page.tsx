@@ -35,7 +35,7 @@ type ScrollPlugin = {
   onLayoutReady(listener: (event: { documentId: string; isInitial: boolean }) => void): Unsubscribe
   forDocument(documentId: string): {
     getSpreadPagesWithRotatedSize(): Array<Array<{ rotatedSize: { width: number } }>>
-    scrollToPage(options: { pageNumber: number; alignX?: number; alignY?: number; behavior?: ScrollBehavior }): void
+    scrollToPage(options: { pageNumber: number; pageCoordinates?: { x: number; y: number }; alignX?: number; alignY?: number; behavior?: ScrollBehavior }): void
   }
 }
 type ViewportPlugin = { getViewportGap(): number; forDocument(documentId: string): { getMetrics(): { clientWidth: number } } }
@@ -142,11 +142,14 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
           unsubscribers.push(scroll.onLayoutReady((event) => {
             if (!event.isInitial) return
             const pages = scroll.forDocument(event.documentId)
-            const widths = pages.getSpreadPagesWithRotatedSize().map((spread) => spread.reduce((sum, page, index) => sum + page.rotatedSize.width + (index ? scroll.getPageGap() : 0), 0))
+            const spreads = pages.getSpreadPagesWithRotatedSize()
+            const widths = spreads.map((spread) => spread.reduce((sum, page, index) => sum + page.rotatedSize.width + (index ? scroll.getPageGap() : 0), 0))
             const level = typicalPageZoom(widths, viewport.forDocument(event.documentId).getMetrics().clientWidth - 2 * viewport.getViewportGap())
             if (level === null) return
             zoom.forDocument(event.documentId).requestZoom(level)
-            requestAnimationFrame(() => pages.scrollToPage({ pageNumber: 1, alignX: 50, alignY: 0, behavior: "instant" }))
+            // The top middle of page 1 goes to the top middle of the viewer.
+            const middle = (spreads[0]?.[0]?.rotatedSize.width ?? 0) / 2
+            requestAnimationFrame(() => pages.scrollToPage({ pageNumber: 1, pageCoordinates: { x: middle, y: 0 }, alignX: 50, alignY: 0, behavior: "instant" }))
           }))
         }
 
