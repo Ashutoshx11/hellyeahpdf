@@ -108,7 +108,6 @@ function sendDocumentName(converter: Converter) {
 /** A file name without its extension, safe as a single path segment inside the engine's file system. */
 export function engineDocumentName(fileName: string) {
   const stem = fileName.replace(/\.[^.]*$/, "")
-  // eslint-disable-next-line no-control-regex
   const safe = stem.replace(/[\u0000-\u001f/\\]/g, "_").trim().slice(0, 100)
   return safe && safe !== "." && safe !== ".." ? safe : "document"
 }

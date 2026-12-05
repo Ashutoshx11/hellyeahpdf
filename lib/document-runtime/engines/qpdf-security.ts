@@ -15,7 +15,20 @@ export type QpdfFactory = () => Promise<QpdfInstance>
 /** Loads qpdf inside the worker, only when a locked PDF needs it. */
 export const browserQpdf: QpdfFactory = async () => {
   const { default: create } = await import("@neslinesli93/qpdf-wasm")
-  return create({ locateFile: () => `/qpdf/${QPDF_WASM_VERSION}/qpdf.wasm` }) as unknown as Promise<QpdfInstance>
+  // qpdf writes routine warnings to stderr ("invalid password" while trying the empty password, "can't find
+  // startxref" while repairing). This build binds stdout and stderr to console.log/error as the module is
+  // created (synchronously) and takes no print options, so both are pointed at the debug console for that
+  // call only. Failures are still read from qpdf's exit codes and shown on the page.
+  const { log, error } = console
+  console.log = console.error = console.debug.bind(console)
+  let created: Promise<QpdfInstance>
+  try {
+    created = create({ locateFile: () => `/qpdf/${QPDF_WASM_VERSION}/qpdf.wasm` }) as unknown as Promise<QpdfInstance>
+  } finally {
+    console.log = log
+    console.error = error
+  }
+  return created
 }
 
 export type UnlockResult = PdfArtifact & { wasLocked: boolean }
