@@ -7,7 +7,7 @@
  */
 
 import { AudioAnalyser } from "../../../lib/audio/analysis.ts"
-import { LoudnessMeter } from "../../../lib/audio/loudness.ts"
+import { LoudnessMeter, TruePeakMeter } from "../../../lib/audio/loudness.ts"
 import { PcmConverter } from "../../../lib/media/model/time-stretch.ts"
 import { resampleLinear } from "../../../lib/speech/model/audio.ts"
 
@@ -24,7 +24,7 @@ type Loading = { stored: Stored; converter: PcmConverter; analyser: AudioAnalyse
 const assets = new Map<string, Stored>()
 const loading = new Map<string, Loading>()
 const plans = new Map<string, MixPlan>()
-let meter: { meter: LoudnessMeter; peak: number } | null = null
+let meter: { meter: LoudnessMeter; truePeak: TruePeakMeter } | null = null
 
 const source = (id: string): Source | undefined => {
   const stored = assets.get(id)
@@ -118,7 +118,7 @@ function handle(request: PodcastRequest): { result?: unknown; transfer?: Transfe
       const mixed = mixBlock(plan(request.key), source, request.start, request.frames, request.channels)
       if (request.meter && meter) {
         meter.meter.push(mixed)
-        for (const channel of mixed) for (let index = 0; index < channel.length; index++) meter.peak = Math.max(meter.peak, Math.abs(channel[index]))
+        meter.truePeak.push(mixed)
       }
       if (request.output === "none") return {}
       if (request.output === "f32") return { result: mixed, transfer: mixed.map((channel) => channel.buffer) }
@@ -131,11 +131,12 @@ function handle(request: PodcastRequest): { result?: unknown; transfer?: Transfe
       return { result: bytes, transfer: [bytes.buffer] }
     }
     case "meter-begin":
-      meter = { meter: new LoudnessMeter(PROJECT_RATE, request.channels), peak: 0 }
+      meter = { meter: new LoudnessMeter(PROJECT_RATE, request.channels), truePeak: new TruePeakMeter(request.channels) }
       return {}
     case "meter-end": {
       if (!meter) throw new Error("Nothing was measured.")
-      const result = { loudness: meter.meter.integrated(), peak: meter.peak }
+      meter.truePeak.finish()
+      const result = { loudness: meter.meter.integrated(), peak: meter.truePeak.peak }
       meter = null
       return { result }
     }

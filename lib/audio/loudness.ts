@@ -96,6 +96,62 @@ export class LoudnessMeter {
   }
 }
 
+const TRUE_PEAK_TAPS = 12
+const TRUE_PEAK_PHASES = 4
+
+/** Windowed-sinc taps that read the signal at 1/4, 2/4 and 3/4 of the way between two samples (BS.1770 Annex 2: 4× oversampling). */
+const TRUE_PEAK_FILTERS = Array.from({ length: TRUE_PEAK_PHASES - 1 }, (_, phase) => {
+  const fraction = (phase + 1) / TRUE_PEAK_PHASES
+  const taps = Array.from({ length: TRUE_PEAK_TAPS }, (_, index) => {
+    const t = index - (TRUE_PEAK_TAPS / 2 - 1) - fraction
+    const sinc = Math.sin(Math.PI * t) / (Math.PI * t)
+    return sinc * 0.5 * (1 + Math.cos((Math.PI * t) / (TRUE_PEAK_TAPS / 2)))
+  })
+  const sum = taps.reduce((total, tap) => total + tap, 0)
+  return Float64Array.from(taps, (tap) => tap / sum)
+})
+/** No interpolated value can pass this multiple of the largest sample in its window. */
+const TRUE_PEAK_GAIN_BOUND = Math.max(...TRUE_PEAK_FILTERS.map((taps) => taps.reduce((total, tap) => total + Math.abs(tap), 0)))
+
+/** The highest inter-sample (true) peak of audio fed in blocks, linear. Call `finish()` before reading `peak`. */
+export class TruePeakMeter {
+  peak = 0
+  private readonly windows: Float64Array[]
+
+  constructor(channelCount: number) {
+    this.windows = Array.from({ length: channelCount }, () => new Float64Array(TRUE_PEAK_TAPS))
+  }
+
+  push(channels: Float32Array[]) {
+    const frames = channels[0]?.length ?? 0
+    for (let channel = 0; channel < this.windows.length; channel++) {
+      const window = this.windows[channel]
+      const input = channels[channel]
+      for (let index = 0; index < frames; index++) this.step(window, input?.[index] ?? 0)
+    }
+  }
+
+  /** Reads the last samples, which the interpolator holds back. */
+  finish() {
+    for (const window of this.windows) for (let index = 0; index < TRUE_PEAK_TAPS / 2; index++) this.step(window, 0)
+  }
+
+  private step(window: Float64Array, sample: number) {
+    window.copyWithin(0, 1)
+    window[TRUE_PEAK_TAPS - 1] = sample
+    // The sample being read out is the one in the middle of the window, so the peak is of audio, not of the flush.
+    this.peak = Math.max(this.peak, Math.abs(window[TRUE_PEAK_TAPS / 2 - 1]))
+    let highest = 0
+    for (let index = 0; index < TRUE_PEAK_TAPS; index++) highest = Math.max(highest, Math.abs(window[index]))
+    if (highest * TRUE_PEAK_GAIN_BOUND <= this.peak) return
+    for (const taps of TRUE_PEAK_FILTERS) {
+      let value = 0
+      for (let index = 0; index < TRUE_PEAK_TAPS; index++) value += taps[index] * window[index]
+      this.peak = Math.max(this.peak, Math.abs(value))
+    }
+  }
+}
+
 /**
  * The level change that brings audio to `target` LUFS without its highest sample going over `ceiling` dBFS. A
  * quiet recording with loud peaks ends up below the target rather than clipped. Silence is left alone.

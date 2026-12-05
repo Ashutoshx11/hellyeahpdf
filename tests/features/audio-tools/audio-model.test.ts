@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { analyse, AudioAnalyser, ENVELOPE_HOP } from "../../../lib/audio/analysis.ts"
 import { peaksForWidth } from "../../../components/media-tools/waveform-peaks.ts"
 import { audioFormatPath, audioOutputName, chunkRanges, clampBitrate, COMPRESS_AUDIO_DEFAULTS, compressAudioJob, estimateAudioBytes, keepsOriginal, maxPcmSeconds, pcmLimitError, sameFormat } from "../../../features/audio-tools/model/jobs.ts"
-import { LoudnessMeter, normalisationGain } from "../../../lib/audio/loudness.ts"
+import { LoudnessMeter, normalisationGain, TruePeakMeter } from "../../../lib/audio/loudness.ts"
 import { fadeCurve, mergeFormat, mixInto, render, resample, sequence, spansToParts } from "../../../lib/audio/render.ts"
 import { detectSilence, keptSpans, SILENCE_DEFAULTS, spanKey } from "../../../lib/audio/silence.ts"
 import type { MediaCapabilities, MediaProbe } from "../../../lib/media/model/types.ts"
@@ -208,6 +208,19 @@ test("resampling keeps the length in time and the shape of the wave", () => {
 })
 
 /* ------------------------------------------------------------ loudness */
+
+test("true peak: a quarter-rate sine sampled off its crest reads 1.0, not the 0.707 sample peak", () => {
+  const tone = Float32Array.from({ length: 4800 }, (_, index) => Math.sin((Math.PI / 2) * index + Math.PI / 4))
+  const meter = new TruePeakMeter(1)
+  meter.push([tone.subarray(0, 1000)])
+  meter.push([tone.subarray(1000)])
+  meter.finish()
+  near(meter.peak, 1, 0.02)
+  const silent = new TruePeakMeter(2)
+  silent.push([new Float32Array(100), new Float32Array(100)])
+  silent.finish()
+  assert.equal(silent.peak, 0)
+})
 
 test("loudness: a stereo 1 kHz sine at -20 dBFS peak measures -20 LUFS, mono 3 LU less, silence -∞", () => {
   const rate = 48_000

@@ -27,7 +27,7 @@ const STEP = PROJECT_RATE * 5
 
 const check = (signal?: AbortSignal) => { if (signal?.aborted) throw new MediaCancelledError() }
 
-/** Integrated loudness (BS.1770) and sample peak of the mix `key` as it would be exported in `channels`. */
+/** Integrated loudness (BS.1770) and true peak of the mix `key` as it would be exported in `channels`. */
 export async function measureMix(worker: PodcastWorker, key: string, frames: number, channels: 1 | 2, onProgress: Progress, signal?: AbortSignal): Promise<MeterResult> {
   await worker.call({ type: "meter-begin", channels })
   for (let start = 0; start < frames; start += STEP) {

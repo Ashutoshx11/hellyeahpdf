@@ -119,8 +119,8 @@ So what you hear is what you export. The browser tests check the exported WAV sa
 ## Loudness: how it's measured (and what isn't)
 
 - The measurement is **integrated loudness per ITU-R BS.1770-4**: K-weighted, with 400 ms blocks overlapping by 75 %, an absolute gate at −70 LUFS and a relative gate 10 LU below. It is taken on the whole mix as it will be exported (ducking, fades and episode level included), in the channel layout you choose. The −19 LUFS mono target accounts for a mono file playing on both speakers.
-- The level is held back so the highest **sample** stays at or under −1 dBFS. A quiet mix with loud peaks therefore ends up below the target rather than clipped, and the message says so.
-- **True peak (inter-sample peaks) is not measured**, and there is no limiter or compressor. A lossy encode (MP3, AAC, Opus) can peak slightly above −1 dBFS. If a platform requires a true-peak ceiling, leave more headroom or limit the episode elsewhere.
+- The level is held back so the **true peak** stays at or under −1 dBTP. True peak is measured by 4× oversampling (BS.1770-4 Annex 2, in `TruePeakMeter`), so it catches peaks between samples. A quiet mix with loud peaks therefore ends up below the target rather than clipped, and the message says so.
+- There is no limiter or compressor, and a lossy encode (MP3, AAC, Opus) can still peak slightly above −1 dBTP. If a platform requires a stricter ceiling, leave more headroom or limit the episode elsewhere.
 - Loudness *range* (LRA) and short-term or momentary loudness aren't shown.
 
 ## Project file format (`.hypodcast`)
@@ -196,7 +196,7 @@ The same checks run on what autosave restores.
 
 - **Memory.** Recordings are held decoded in the tab, up to about 93 minutes of stereo (or 3 hours of mono) per project. A recording that doesn't fit is refused with a message.
 - **Noise reduction** works on up to 20 minutes of a clip at a time, and its output is mono.
-- **Loudness** is BS.1770 integrated loudness with a sample-peak ceiling. True peak isn't measured, and there is no limiter (see above).
+- **Loudness** is BS.1770 integrated loudness with a true-peak ceiling. There is no limiter (see above).
 - **Chapters** are written only into MP3 files. For other formats, export them as TXT or JSON.
 - **WAV export** is limited to 4 GB (about 6 hours of 48 kHz stereo).
 - **Transcripts** cover up to 60 minutes, with timestamps per phrase. Text-based editing (cutting audio by deleting words) is **planned**.
