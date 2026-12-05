@@ -39,6 +39,7 @@ export function MergePdfsPage({ route }: { route: WorkspaceRoute }) {
       <ToolAction disabled={!canMerge} onClick={merge} busy={state.job?.operation === "pdf.merge"} busyLabel="Merging…">Merge & download</ToolAction>
       {busy && <ActionButton tone="secondary" onClick={cancel} className="mt-2 w-full"><PiX className="size-4" aria-hidden="true" /> Cancel</ActionButton>}
       {!busy && unreadCount > 0 && <ActionButton tone="secondary" size="md" onClick={retryReading} className="mt-3 w-full"><PiArrowClockwise className="size-4" aria-hidden="true" />Retry reading PDFs</ActionButton>}
+      {state.rejected && <ToolAlert>{state.rejected}</ToolAlert>}
       {state.error && <ToolAlert>{state.error}</ToolAlert>}
       {state.notice && !state.error && !state.output && <ToolAlert tone="info">{state.notice}</ToolAlert>}
       {state.output && !state.error && (

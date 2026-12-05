@@ -3,7 +3,7 @@
 import * as React from "react"
 import { ArrowDown, ArrowUp, ImagePlus, Images, Plus, Trash2 } from "lucide-react"
 
-import { documentError, IMAGE_LIMITS, validateImageSources, type PdfJobRequest, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, IMAGE_LIMITS, validateImageSources, type PdfJobRequest, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
@@ -54,14 +54,10 @@ export function ImagesToPdfPage({ route }: { route: WorkspaceRoute }) {
     const incoming = Array.from(fileList).map((file) => ({ id: crypto.randomUUID(), file }))
     if (!incoming.length || isProcessing) return
     changed()
-    try {
-      // Same checks the worker runs, so a bad pick is reported before anything is read.
-      validateImageSources([...images, ...incoming])
-    } catch (caught) {
-      setError(documentError(caught).message)
-      return
-    }
-    const added = incoming.map((item) => {
+    // Same checks the worker runs, so a bad pick is named before anything is read; the other images are added.
+    const { accepted, rejected } = acceptSources(images, incoming, validateImageSources)
+    setError(rejected)
+    const added = accepted.map((item) => {
       const previewUrl = URL.createObjectURL(item.file)
       return { ...item, previewUrl }
     })

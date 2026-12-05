@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { documentError, validatePdfSources, type PdfJobRequest } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, validatePdfSources, type PdfJobRequest } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { unlockOne } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -97,14 +97,14 @@ export function useMergePdfs() {
     const incoming = Array.from(fileList)
     if (!incoming.length) return
     const sources: MergeSource[] = incoming.map((file) => ({ id: crypto.randomUUID(), file, pageCount: null }))
-    try {
-      // Apply count and aggregate byte limits before reading any PDF bytes.
-      validatePdfSources([...stateRef.current.sources, ...sources])
-      const next = update({ type: "add", sources })
-      void run(requestFor("pdf.inspect", next.sources.filter((source) => source.pageCount === null)))
-    } catch (error) {
-      update({ type: "input-error", message: documentError(error).message })
+    // Apply count and aggregate byte limits before reading any PDF bytes. A bad file is named and left out.
+    const { accepted, rejected } = acceptSources(stateRef.current.sources, sources, validatePdfSources)
+    if (!accepted.length) {
+      update({ type: "input-error", message: rejected ?? "" })
+      return
     }
+    const next = update({ type: "add", sources: accepted, rejected })
+    void run(requestFor("pdf.inspect", next.sources.filter((source) => source.pageCount === null)))
   }
 
   function cancel() {

@@ -9,10 +9,12 @@ export type MergeState = {
   output: (PdfArtifact & JobIdentity) | null
   error: string | null
   notice: string | null
+  /** Why files in the last selection were left out (empty, not a PDF, over a limit); the rest were added. */
+  rejected?: string | null
 }
 
 export type MergeAction =
-  | { type: "add"; sources: MergeSource[] }
+  | { type: "add"; sources: MergeSource[]; rejected?: string | null }
   | { type: "remove"; id: string }
   | { type: "move"; id: string; direction: -1 | 1 }
   | { type: "start"; request: PdfJobRequest }
@@ -25,17 +27,17 @@ export type MergeAction =
   | { type: "unlocked"; id: string; file: File; pageCount: number }
 
 export function createMergeState(): MergeState {
-  return { sources: [], revision: 0, job: null, progress: null, output: null, error: null, notice: null }
+  return { sources: [], revision: 0, job: null, progress: null, output: null, error: null, notice: null, rejected: null }
 }
 
 function changedSources(state: MergeState, sources: MergeSource[]): MergeState {
-  return { ...state, sources, revision: state.revision + 1, output: null, progress: null, error: null, notice: null }
+  return { ...state, sources, revision: state.revision + 1, output: null, progress: null, error: null, notice: null, rejected: null }
 }
 
 export function mergeSessionReducer(state: MergeState, action: MergeAction): MergeState {
   switch (action.type) {
     case "add":
-      return state.job ? state : changedSources(state, [...state.sources, ...action.sources])
+      return state.job ? state : { ...changedSources(state, [...state.sources, ...action.sources]), rejected: action.rejected ?? null }
     case "remove":
       return state.job || !state.sources.some((source) => source.id === action.id)
         ? state : changedSources(state, state.sources.filter((source) => source.id !== action.id))
@@ -50,7 +52,7 @@ export function mergeSessionReducer(state: MergeState, action: MergeAction): Mer
     }
     case "start":
       return state.job || action.request.revision !== state.revision ? state
-        : { ...state, job: action.request, progress: null, output: null, error: null, notice: null }
+        : { ...state, job: action.request, progress: null, output: null, error: null, notice: null, rejected: action.request.operation === "pdf.merge" ? null : state.rejected }
     case "progress":
       return !state.job || !sameJob(state.job, action.event) ? state : { ...state, progress: action.event }
     case "complete": {

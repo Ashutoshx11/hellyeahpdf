@@ -219,10 +219,10 @@ export function validatePdfSources(sources: PdfSource[], minimumFiles = 1) {
     ids.add(source.id)
     const file = source.file
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      throw new DocumentJobError("INVALID_PDF", "Only PDF files can be added here.")
+      throw new DocumentJobError("INVALID_PDF", `“${file.name}” isn’t a PDF. Only PDF files can be added here.`)
     }
     if (file.size === 0) throw new DocumentJobError("INVALID_PDF", `“${file.name}” is empty. Choose a PDF containing at least one page.`)
-    if (file.size > PDF_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep each PDF at or below 250 MB.")
+    if (file.size > PDF_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", `“${file.name}” is over 250 MB. Keep each PDF at or below 250 MB.`)
     total += file.size
   }
   if (total > PDF_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
@@ -456,10 +456,10 @@ export function validateImageSources(sources: PdfSource[]) {
       throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is a HEIC photo, which browsers can’t read. Export it as JPG first (on iPhone: Settings → Camera → Formats → Most Compatible).`)
     }
     if (!file.type.startsWith("image/") && !imageExtensions.test(file.name)) {
-      throw new DocumentJobError("INVALID_IMAGE", "Only JPG, PNG, WebP, GIF, BMP or AVIF images can be added here.")
+      throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” isn’t an image. Only JPG, PNG, WebP, GIF, BMP or AVIF images can be added here.`)
     }
     if (file.size === 0) throw new DocumentJobError("INVALID_IMAGE", `“${file.name}” is empty.`)
-    if (file.size > IMAGE_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep each image at or below 50 MB.")
+    if (file.size > IMAGE_LIMITS.maximumFileBytes) throw new DocumentJobError("LIMIT_EXCEEDED", `“${file.name}” is over 50 MB. Keep each image at or below 50 MB.`)
     total += file.size
   }
   if (total > IMAGE_LIMITS.maximumTotalBytes) throw new DocumentJobError("LIMIT_EXCEEDED", "Keep the combined selection at or below 500 MB.")
@@ -534,6 +534,26 @@ function isArtifact(value: unknown, allowZip: boolean): value is Record<string, 
     || !Array.isArray(value.sourceIds) || !value.sourceIds.every((id: unknown) => typeof id === "string") || !isCompressionStats(value.compression)) return false
   if (value.blob.type === "application/pdf") return Number.isSafeInteger(value.pageCount) && Number(value.pageCount) > 0
   return allowZip && value.blob.type === "application/zip" && Number.isSafeInteger(value.fileCount) && Number(value.fileCount) > 0
+}
+
+/**
+ * Checks newly chosen files one at a time against the files already chosen, so one empty, wrong or oversized
+ * file is reported by name instead of throwing away the rest. When a count or total-size limit is reached,
+ * the earliest files that fit are kept. `rejected` holds each distinct reason once, or null.
+ */
+export function acceptSources<T extends PdfSource>(existing: readonly PdfSource[], incoming: readonly T[], validate: (sources: PdfSource[]) => void) {
+  const accepted: T[] = []
+  const reasons: string[] = []
+  for (const source of incoming) {
+    try {
+      validate([...existing, ...accepted, source])
+      accepted.push(source)
+    } catch (error) {
+      const { message } = documentError(error)
+      if (!reasons.includes(message)) reasons.push(message)
+    }
+  }
+  return { accepted, rejected: reasons.length ? reasons.join(" ") : null }
 }
 
 export function documentError(error: unknown): DocumentError {

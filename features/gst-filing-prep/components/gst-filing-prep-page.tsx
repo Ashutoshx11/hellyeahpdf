@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner"
 
 import { SoftPillButton } from "@/components/ui/soft-pill-button"
-import { documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { acceptSources, documentError, validatePdfSources, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -142,20 +142,18 @@ export function GstFilingPrepPage() {
     setOutputs([])
     setError(null)
     try {
-      const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
-      if (pdfFiles.length !== incoming.length) throw new Error("Only PDF documents can be added here.")
-      const request = jobRequest({ operation: "pdf.inspect" }, pdfFiles.map((file) => ({ id: crypto.randomUUID(), file })))
-      // Check count and size limits before the worker reads any bytes.
-      validatePdfSources([...files, ...request.sources])
+      const request = jobRequest({ operation: "pdf.inspect" }, incoming.map((file) => ({ id: crypto.randomUUID(), file })))
+      // Each file is checked on its own before the worker reads any bytes: a bad one is named and left out.
+      const { accepted, rejected } = acceptSources(files, request.sources, validatePdfSources)
       const worker = client()
       // Locked statements and notices are unlocked here, asking for a password only when one is needed.
-      const outcome = await inspectAndUnlock((job) => worker.run(job), request.sources, askPassword)
+      const outcome = await inspectAndUnlock((job) => worker.run(job), accepted, askPassword)
       const inspected: GstPrepInput[] = outcome.ready
-      const next = [...files, ...inspected]
-      setFiles(next)
+      if (inspected.length) setFiles([...files, ...inspected])
       if (outcome.unlocked.length) toast.success(`Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}`)
       if (outcome.skipped.length) toast.info(`Left out ${outcome.skipped.map((name) => `“${name}”`).join(", ")} (no password)`)
-      if (outcome.failed.length) throw new Error(outcome.failed[0].error.message)
+      const problems = [rejected, ...outcome.failed.map((item) => item.error.message)].filter(Boolean)
+      if (problems.length) setError(problems.join(" "))
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {

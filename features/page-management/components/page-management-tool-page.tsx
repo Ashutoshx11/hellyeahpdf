@@ -42,7 +42,7 @@ import {
 } from "lucide-react"
 
 import { DEFAULT_PAGE_TOOL_OPTIONS as defaultOptions, EDGE_POSITIONS, batesPreview, formatBytes, outputDetail, toolOperation, type EdgePosition, type PageToolOptions, type PageToolOutput, type PageToolSlug, type SelectedPdf } from "../model/page-tool-request"
-import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
+import { PAGES_PER_SHEET, PAGE_LABEL_STYLES, acceptSources, documentError, validatePdfSources, type PageLabelRule, type PageLabelStyle, type PagesPerSheet, type PaperSize, type PdfJobRequest, type PdfOperationOptions, type PdfProgress } from "@/lib/document-runtime/contracts"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { PdfWorkerClient } from "@/lib/document-runtime/jobs/worker-client"
 import { inspectAndUnlock } from "@/lib/document-runtime/jobs/unlock-sources"
@@ -170,20 +170,18 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
     setLastOutput(null)
 
     try {
-      const pdfFiles = incoming.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
-      if (pdfFiles.length !== incoming.length) throw new Error("Only PDF files can be used here.")
-      const request = jobRequest({ operation: "pdf.inspect" }, acceptsMultiple ? pdfFiles : pdfFiles.slice(-1))
-      // Check count and size limits before the worker reads any bytes.
-      validatePdfSources(acceptsMultiple ? [...files, ...request.sources] : request.sources)
+      // Each file is checked on its own before the worker reads any bytes: a bad one is named and left out.
+      const candidates = jobRequest({ operation: "pdf.inspect" }, acceptsMultiple ? incoming : incoming.slice(-1)).sources
+      const { accepted, rejected } = acceptSources(acceptsMultiple ? files : [], candidates, validatePdfSources)
+      const problems = rejected ? [rejected] : []
 
       if (!clientRef.current) clientRef.current = new PdfWorkerClient()
       const client = clientRef.current
       // Locked PDFs are unlocked here (asking for a password only if needed), so every tool accepts them.
-      const outcome = await inspectAndUnlock((job) => client.run(job), request.sources, askPassword)
+      const outcome = await inspectAndUnlock((job) => client.run(job), accepted, askPassword)
       // A file that won't open is what Repair is for: take it as it is (page count unknown) instead of refusing it.
       const damaged = tool === "repair-pdf" ? outcome.failed.filter((item) => item.error.code === "INVALID_PDF") : []
-      const failed = outcome.failed.filter((item) => !damaged.includes(item))
-      if (failed.length) throw new Error(failed[0].error.message)
+      problems.push(...outcome.failed.filter((item) => !damaged.includes(item)).map((item) => item.error.message))
       const inspected: SelectedPdf[] = [...outcome.ready, ...damaged.map((item) => ({ ...item.source, pageCount: 0 }))]
       const notes = [
         outcome.unlocked.length ? `Unlocked ${outcome.unlocked.map((name) => `“${name}”`).join(", ")}.` : "",
@@ -191,12 +189,15 @@ export function PageManagementToolPage({ route }: { route: WorkspaceRoute }) {
         damaged.length ? `“${damaged[0].source.file.name}” can’t be opened as it is. Repair will look for the pages that are still in it.` : "",
       ].filter(Boolean)
       if (notes.length) setMessage(notes.join(" "))
+      if (problems.length) setError(problems.join(" "))
 
-      const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
-      setFiles(next)
-      if (tool === "organize-pages" && next[0]) setOptions((current) => ({ ...current, pageOrder: `1-${next[0].pageCount}` }))
-      if (acceptsMultiple && files.length + inspected.length > config.maximumFiles) {
-        setMessage(`This tool accepts up to ${config.maximumFiles} PDFs.`)
+      if (inspected.length) {
+        const next = acceptsMultiple ? [...files, ...inspected].slice(0, config.maximumFiles) : inspected.slice(-1)
+        setFiles(next)
+        if (tool === "organize-pages" && next[0]) setOptions((current) => ({ ...current, pageOrder: `1-${next[0].pageCount}` }))
+        if (acceptsMultiple && files.length + inspected.length > config.maximumFiles) {
+          setMessage(`This tool accepts up to ${config.maximumFiles} PDFs.`)
+        }
       }
     } catch (caught) {
       setError(caught instanceof Error && !("code" in caught) ? caught.message : documentError(caught).message)
