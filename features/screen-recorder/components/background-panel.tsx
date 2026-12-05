@@ -6,7 +6,7 @@ import * as React from "react"
 import { ChevronRight, ImagePlus } from "lucide-react"
 
 import { PresetGrid, PresetTile } from "@/components/studio-editor/kit"
-import { CURRENT_WALLPAPERS, drawWallpaper, OLDER_WALLPAPERS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
+import { drawWallpaper, OLDER_WALLPAPERS, WALLPAPER_COLLECTIONS, wallpaperTitle, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
 import { cn } from "@/lib/utils"
 
 import type { Background, ScreenProject, Style } from "../model/project"
@@ -50,7 +50,7 @@ function DrawnThumb({ paper }: { paper: Wallpaper }) {
 function WallpaperTile({ paper, selected, onSelect }: { paper: Wallpaper; selected: boolean; onSelect: () => void }) {
   const thumb = wallpaperUrl(paper, "thumb")
   return (
-    <PresetTile label={paper.name} selected={selected} onSelect={onSelect} aspect="wide">
+    <PresetTile label={paper.name} title={wallpaperTitle(paper)} selected={selected} onSelect={onSelect} aspect="wide">
       <span className="absolute inset-0" style={{ background: paper.base }} />
       {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static thumbnail; next/image adds nothing here */}
       {thumb ? <img src={thumb} alt="" width={160} height={100} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" /> : <DrawnThumb paper={paper} />}
@@ -88,11 +88,16 @@ export function BackgroundPanel({ editor, doc, onNotice, live, set }: {
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseImage(file) }} />
 
       <Section id="wallpaper" title="Wallpaper">
-        <PresetGrid label="Wallpaper">
-          {CURRENT_WALLPAPERS.map((paper) => (
-            <WallpaperTile key={paper.id} paper={paper} selected={background.kind === "wallpaper" && background.id === paper.id} onSelect={() => setBackground({ kind: "wallpaper", id: paper.id })} />
-          ))}
-        </PresetGrid>
+        {WALLPAPER_COLLECTIONS.map((group, index) => (
+          <React.Fragment key={group.id}>
+            {index > 0 && <p className="pt-2 text-[11px] font-medium text-muted-foreground" aria-hidden="true">{group.name}</p>}
+            <PresetGrid label={index === 0 ? "Wallpaper" : `${group.name} wallpapers`}>
+              {group.papers.map((paper) => (
+                <WallpaperTile key={paper.id} paper={paper} selected={background.kind === "wallpaper" && background.id === paper.id} onSelect={() => setBackground({ kind: "wallpaper", id: paper.id })} />
+              ))}
+            </PresetGrid>
+          </React.Fragment>
+        ))}
         <button type="button" aria-expanded={older} onClick={() => setOlderOpen(!older)}
           className="-mx-1 flex h-11 items-center gap-1 rounded-md px-1 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-7">
           <ChevronRight className={cn("size-3.5 transition-transform", older && "rotate-90")} aria-hidden="true" /> Older

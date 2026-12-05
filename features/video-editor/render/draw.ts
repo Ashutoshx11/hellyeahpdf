@@ -5,6 +5,7 @@
  */
 
 import type { FramePlan, MediaLayer, TextLayer } from "../model/compose.ts"
+import { drawWallpaper, wallpaper } from "../../../lib/graphics/wallpapers.ts"
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -27,17 +28,26 @@ export const FONT_STACK: Record<TextLayer["font"], string> = { sans: "sans-serif
 
 export const textFont = (layer: Pick<TextLayer, "font" | "bold" | "size">, scale = 1) => `${layer.bold ? 700 : 400} ${Math.max(1, layer.size * scale)}px ${FONT_STACK[layer.font]}`
 
+/** A decoded wallpaper picture (lib/graphics/wallpapers.ts `loadWallpaper`). */
+export type Backdrop = CanvasImageSource & { width: number; height: number }
+
 /**
  * Draws the plan. `scale` is canvas pixels per project pixel (the preview draws smaller; a half-size export draws at
- * 0.5). The canvas is cleared to the background first. Pictures are drawn through the plan's camera (zoom regions);
- * titles and fills aren't.
+ * 0.5). The canvas is cleared to the background first: the wallpaper's picture (`backdrop`) when the project has
+ * one, else its average colour while it loads, else the background colour. Pictures are drawn through the plan's
+ * camera (zoom regions); titles, fills and the wallpaper aren't.
  */
-export function drawFrame(context: Context2D, plan: FramePlan, sourceFor: SourceFor, scale: number) {
+export function drawFrame(context: Context2D, plan: FramePlan, sourceFor: SourceFor, scale: number, backdrop?: Backdrop | null) {
   context.setTransform(1, 0, 0, 1, 0, 0)
   context.globalAlpha = 1
   context.globalCompositeOperation = "source-over"
-  context.fillStyle = plan.background
-  context.fillRect(0, 0, Math.round(plan.width * scale), Math.round(plan.height * scale))
+  const width = Math.round(plan.width * scale), height = Math.round(plan.height * scale)
+  if (plan.wallpaper) {
+    drawWallpaper(context, wallpaper(plan.wallpaper), width, height, backdrop)
+  } else {
+    context.fillStyle = plan.background
+    context.fillRect(0, 0, width, height)
+  }
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = "high"
   for (const layer of plan.layers) {

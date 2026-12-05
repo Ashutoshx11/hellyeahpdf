@@ -3,7 +3,7 @@ import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPERS, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
+import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS, WALLPAPERS, wallpaperTitle, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
 import { DEFAULTS, sanitizeOptions } from "../../../features/device-mockups/model/settings.ts"
 import { LOOK_PRESETS } from "../../../features/screen-recorder/model/look-presets.ts"
 import { parseProject, serializeProject } from "../../../features/screen-recorder/model/parse.ts"
@@ -25,15 +25,33 @@ function webpSize(bytes: Buffer) {
   return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) }
 }
 
-test("wallpapers: 24 current ones with distinct ids and names, light and dark, none named after an OS release", () => {
-  assert.equal(CURRENT_WALLPAPERS.length, 24)
+test("wallpapers: the current ones in three collections, distinct ids and names, light and dark", () => {
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["layers", "places", "fluid"])
+  assert.equal(WALLPAPER_COLLECTIONS.reduce((sum, group) => sum + group.papers.length, 0), CURRENT_WALLPAPERS.length)
+  assert.equal(WALLPAPER_COLLECTIONS[0].papers.length, 24)
+  assert.ok(WALLPAPER_COLLECTIONS.find((group) => group.id === "fluid")!.papers.length >= 8)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.id)).size, WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.name)).size, WALLPAPERS.length)
-  assert.ok(CURRENT_WALLPAPERS.filter((paper) => paper.tone === "light").length >= 4)
-  assert.ok(CURRENT_WALLPAPERS.filter((paper) => paper.tone === "dark").length >= 4)
+  for (const group of WALLPAPER_COLLECTIONS) {
+    assert.ok(group.papers.some((paper) => paper.tone === "light"), `${group.id} has a light one`)
+    assert.ok(group.papers.some((paper) => paper.tone === "dark"), `${group.id} has a dark one`)
+  }
+  // Drawn artwork isn't named after an OS release; photographs are named after the real place they show, and
+  // nothing claims to be Apple's.
   const releases = /sonoma|ventura|monterey|big ?sur|catalina|mojave|sequoia|tahoe|sierra|yosemite|el capitan|mavericks/i
-  for (const paper of WALLPAPERS) assert.doesNotMatch(`${paper.id} ${paper.name}`, releases)
+  for (const paper of WALLPAPERS) {
+    assert.doesNotMatch(`${paper.id} ${paper.name}`, /apple|mac ?os|os x|macbook/i)
+    if (paper.kind === "glow" || paper.collection !== "places") assert.doesNotMatch(`${paper.id} ${paper.name}`, releases)
+  }
   assert.equal(wallpaper(DEFAULT_WALLPAPER).kind, "image")
+})
+
+test("wallpapers: every photograph credits its photographer and licence", () => {
+  for (const paper of CURRENT_WALLPAPERS) {
+    if (paper.kind !== "image" || paper.collection !== "places") continue
+    assert.match(paper.credit ?? "", /\S.*(public domain|CC0|CC BY)/i, paper.id)
+    assert.ok(wallpaperTitle(paper).includes(paper.credit!), paper.id)
+  }
 })
 
 test("wallpapers: every current one has a 2560×1600 picture under 250 KB and a 320×200 thumbnail", () => {

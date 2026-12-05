@@ -14,6 +14,7 @@ import {
   type Easing, type FocusPoint, type KenBurns, type MotionKey, type ZoomRegion,
 } from "../../../lib/media/model/motion.ts"
 import { MAX_SPEED, MIN_SPEED } from "../../../lib/media/model/video-edit.ts"
+import { isWallpaperId } from "../../../lib/graphics/wallpapers.ts"
 
 export type { Easing, FocusPoint, KenBurns, MotionKey, ZoomRegion }
 
@@ -146,6 +147,8 @@ export type VideoProject = {
   /** The preview's frame rate and the export's default. */
   fps: number
   background: string
+  /** A desktop wallpaper (lib/graphics/wallpapers.ts) drawn behind everything instead of the colour, or null. */
+  wallpaper: string | null
   assets: Record<string, Asset>
   tracks: Track[]
   /** The camera's zoom regions over the whole picture, sorted by start, never overlapping. */
@@ -176,7 +179,7 @@ export function createTrack(kind: TrackKind, name: string): Track {
   return { id: newId("trk"), kind, name, muted: false, hidden: false, locked: false, clips: [] }
 }
 
-export function createProject(options: { name?: string; width?: number; height?: number; fps?: number; background?: string } = {}): VideoProject {
+export function createProject(options: { name?: string; width?: number; height?: number; fps?: number; background?: string; wallpaper?: string | null } = {}): VideoProject {
   return {
     version: DOCUMENT_VERSION,
     name: options.name ?? "Untitled video",
@@ -184,6 +187,7 @@ export function createProject(options: { name?: string; width?: number; height?:
     height: evenSide(options.height ?? 1080),
     fps: FPS_CHOICES.includes(options.fps as never) ? (options.fps as number) : 30,
     background: isHexColor(options.background) ? options.background.toLowerCase() : "#000000",
+    wallpaper: options.wallpaper && isWallpaperId(options.wallpaper) ? options.wallpaper : null,
     assets: {},
     tracks: [createTrack("video", "Video 2"), createTrack("video", "Video 1"), createTrack("audio", "Audio 1")],
     zooms: [],
@@ -636,7 +640,7 @@ export function removeAsset(doc: VideoProject, assetId: string): VideoProject {
 /** Media ids the project uses (in the bin), for packing and garbage-collecting stored files. */
 export const usedAssets = (doc: VideoProject) => Object.keys(doc.assets)
 
-export function updateProject(doc: VideoProject, change: Partial<Pick<VideoProject, "name" | "width" | "height" | "fps" | "background">>): VideoProject {
+export function updateProject(doc: VideoProject, change: Partial<Pick<VideoProject, "name" | "width" | "height" | "fps" | "background" | "wallpaper">>): VideoProject {
   return {
     ...doc,
     name: change.name !== undefined ? change.name.slice(0, 120) || "Untitled video" : doc.name,
@@ -644,6 +648,7 @@ export function updateProject(doc: VideoProject, change: Partial<Pick<VideoProje
     height: change.height !== undefined ? evenSide(change.height) : doc.height,
     fps: change.fps !== undefined && FPS_CHOICES.includes(change.fps as never) ? change.fps : doc.fps,
     background: change.background !== undefined && isHexColor(change.background) ? change.background.toLowerCase() : doc.background,
+    wallpaper: change.wallpaper === null ? null : change.wallpaper !== undefined && isWallpaperId(change.wallpaper) ? change.wallpaper : doc.wallpaper,
   }
 }
 

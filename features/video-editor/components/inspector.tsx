@@ -5,6 +5,8 @@ import { ChevronRight, Diamond, LocateFixed, MoveLeft, MoveRight, RotateCcw, Tra
 
 import { SPEED_PRESETS } from "@/lib/media/model/video-edit"
 import { cn } from "@/lib/utils"
+import { WallpaperPicker } from "@/components/graphics/wallpaper-picker"
+import { DEFAULT_WALLPAPER } from "@/lib/graphics/wallpapers"
 
 import { EASINGS, MAX_ZOOM_DEPTH, MAX_ZOOM_EASE, MIN_ZOOM_DEPTH } from "@/lib/media/model/motion"
 
@@ -208,15 +210,21 @@ function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProje
         <Choice label="Frame size" value={size?.id ?? null} columns={4}
           options={SIZE_PRESETS.map((preset) => ({ value: preset.id, label: preset.label, title: preset.detail }))}
           onChange={(id) => { const preset = SIZE_PRESETS.find((item) => item.id === id)!; set({ width: preset.width, height: preset.height }) }} />
-        <div className="grid grid-cols-2 gap-2">
-          <ColorField label="Background" name="Background colour" value={doc.background} onChange={(value) => set({ background: value }, "background")} />
-          <Field label="Frame rate">
-            <select className={field} value={doc.fps} onChange={(event) => set({ fps: Number(event.target.value) })} aria-label="Frame rate">
-              {FPS_CHOICES.map((fps) => <option key={fps} value={fps}>{fps} fps</option>)}
-            </select>
-          </Field>
-        </div>
+        <Field label="Frame rate">
+          <select className={field} value={doc.fps} onChange={(event) => set({ fps: Number(event.target.value) })} aria-label="Frame rate">
+            {FPS_CHOICES.map((fps) => <option key={fps} value={fps}>{fps} fps</option>)}
+          </select>
+        </Field>
         <Hint testId="project-summary">{doc.width} × {doc.height} at {doc.fps} fps. Select a clip to change it.</Hint>
+      </Section>
+      <Section title="Background">
+        <Choice label="Background" value={doc.wallpaper ? "wallpaper" : "colour"} columns={2}
+          options={[{ value: "colour", label: "Colour" }, { value: "wallpaper", label: "Wallpaper" }]}
+          onChange={(kind) => set({ wallpaper: kind === "wallpaper" ? (doc.wallpaper ?? DEFAULT_WALLPAPER) : null })} />
+        {doc.wallpaper
+          ? <WallpaperPicker value={doc.wallpaper} onChange={(id) => set({ wallpaper: id })} />
+          : <ColorField label="Colour" name="Background colour" value={doc.background} onChange={(value) => set({ background: value }, "background")} />}
+        <Hint>Shows wherever clips don’t cover the frame: shrink or move a clip to see it.</Hint>
       </Section>
     </div>
   )

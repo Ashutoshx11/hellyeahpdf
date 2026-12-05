@@ -70,7 +70,7 @@ export type Layer = MediaLayer | TextLayer | FillLayer
 export type Camera = { scale: number; x: number; y: number }
 export const NO_CAMERA: Camera = { scale: 1, x: 0, y: 0 }
 
-export type FramePlan = { time: number; width: number; height: number; background: string; layers: Layer[]; camera: Camera }
+export type FramePlan = { time: number; width: number; height: number; background: string; wallpaper: string | null; layers: Layer[]; camera: Camera }
 
 export const ZOOM_THROUGH_OUT = 2.6
 export const ZOOM_THROUGH_IN = 1.35
@@ -250,7 +250,7 @@ export function planFrame(doc: VideoProject, t: number, options: { camera?: bool
     }
     if (dim > 0) layers.push({ type: "fill", color: "#000000", opacity: dim })
   }
-  return { time: t, width: doc.width, height: doc.height, background: doc.background, layers, camera: options.camera === false ? NO_CAMERA : cameraOf(doc, t) }
+  return { time: t, width: doc.width, height: doc.height, background: doc.background, wallpaper: doc.wallpaper ?? null, layers, camera: options.camera === false ? NO_CAMERA : cameraOf(doc, t) }
 }
 
 /** A sound playing at time t. */
