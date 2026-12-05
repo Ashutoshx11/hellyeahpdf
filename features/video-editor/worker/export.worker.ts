@@ -101,6 +101,8 @@ class Voice {
   private stretcher: TimeStretcher
   private ended = false
   private range = { from: 0, to: 0 }
+  /** Where the sound queued so far ends, in source frames from range.from: samples go by their timestamps. */
+  private cursor = 0
 
   constructor(readonly span: AudioSpan, private input: Input) {
     // A crossfade's early start can begin before the source does: silence until it does.
@@ -137,9 +139,16 @@ class Voice {
       }
       const sample = step.value
       try {
-        const from = Math.max(0, Math.round((this.range.from - sample.timestamp) * sample.sampleRate))
+        // Audio that starts late or has gaps keeps them as silence, so it stays in sync with the picture.
+        const at = Math.round((sample.timestamp - this.range.from) * sample.sampleRate)
+        const from = Math.max(0, -at, this.cursor - at)
         const to = Math.min(sample.numberOfFrames, Math.round((this.range.to - sample.timestamp) * sample.sampleRate))
         if (to <= from) continue
+        for (let gap = at + from - this.cursor; gap > 0; gap -= sample.sampleRate) {
+          const count = Math.min(gap, sample.sampleRate)
+          this.queue.push(this.stretcher.push(this.converter.push(Array.from({ length: sample.numberOfChannels }, () => new Float32Array(count)))))
+        }
+        this.cursor = at + to
         const planes = Array.from({ length: sample.numberOfChannels }, (_, channel) => {
           const plane = new Float32Array(to - from)
           sample.copyTo(plane, { planeIndex: channel, format: "f32-planar", frameOffset: from, frameCount: to - from })

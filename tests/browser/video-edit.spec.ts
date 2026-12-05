@@ -141,6 +141,21 @@ test("trim & crop: an exact cut of a cropped part, then turned, then a fast keyf
   expect(await workers(page)).toBe(0)
 })
 
+test("trim: sound that starts after the picture stays in sync when the cut starts before it", async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page, "/tools/trim-video")
+  // A tone from 1 s to 3 s over 3 s of picture: cut from 0.5 s, it must start 0.5 s into the result.
+  await add(page, [await video(page, "late.mp4", { ...QUADRANTS, audioStart: 1 })])
+  await expect(row(page, "late.mp4")).toHaveAttribute("data-video-status", "ready")
+  await page.getByLabel("In (seconds)").fill("0.5")
+  await expect(page.getByTestId("trim-range")).toContainText("Keeping 0:00.5")
+  await page.getByRole("button", { name: "Export 1 video" }).click()
+  await expect(row(page, "late.mp4")).toHaveAttribute("data-video-status", "done", { timeout: 60_000 })
+  const cut = await downloadFrom(page, () => page.getByRole("button", { name: "Download late-trimmed.mp4" }).click())
+  expect((await audioStats(page, cut.bytes, 0.05, 0.4)).rms).toBeLessThan(0.02)
+  expect((await audioStats(page, cut.bytes, 0.6, 2.4)).rms).toBeGreaterThan(0.15)
+})
+
 test("trim & crop: the in/out handles step a frame with the arrow keys, and I/O set them at the playhead", async ({ page }) => {
   await open(page, "/tools/trim-video")
   await add(page, [await video(page, "steps.webm", { container: "webm", video: "vp9", audio: null, width: 320, height: 240, seconds: 2, fps: 25 })])
