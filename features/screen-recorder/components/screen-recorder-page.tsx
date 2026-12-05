@@ -7,6 +7,7 @@ import { MenuButton, MenuItem } from "@/components/media-tools/menu"
 import { BarDivider, barButton, CanvasArea, CanvasPill, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
 import { toggleEditorFullscreen } from "@/components/studio-editor/layout"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
+import { overlayOpen } from "@/lib/editing/overlay"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
 
@@ -288,7 +289,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
   React.useEffect(() => {
     if (!hasTake || recording || showShortcuts) return
     function onKeyDown(event: KeyboardEvent) {
-      if (exporting || event.defaultPrevented || isTyping(event.target)) return
+      // Not behind Recordings or any other dialog, popover or menu.
+      if (exporting || event.defaultPrevented || isTyping(event.target) || overlayOpen(event.target)) return
       const action = actionFor(event, shortcuts, EDITOR_ACTIONS)
       if (!action) return
       if (action === "undo") { event.preventDefault(); undo(); return }
