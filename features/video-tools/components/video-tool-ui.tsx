@@ -9,6 +9,7 @@ import { codecLabel, formatBytes, formatTime, VIDEO_ACCEPT } from "@/lib/media/m
 import { PATH_LABEL, STAGE_LABEL, type MediaPath, type TimeRange } from "@/lib/media/model/types"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { HalftoneField } from "@/components/ui/halftone"
 
 import type { VideoBatch, VideoItem } from "../hooks/use-video-batch"
 import { ToolPage, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
@@ -80,7 +81,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <div className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      <div className="progress-dither h-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -93,11 +94,13 @@ export function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles:
       onClick={onChoose}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
       onDragOver={(event) => event.preventDefault()}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); onFiles(event.dataTransfer.files) }}
-      className={cn("group flex min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 hover:border-primary/50 hover:bg-primary/[0.025]")}
+      className={cn("group relative isolate flex overflow-hidden [&>:not(canvas)]:relative min-h-[320px] w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[360px]", dragging ? "border-foreground/50 bg-foreground/[0.02]" : "border-border bg-background/20 hover:border-foreground/30 hover:bg-foreground/[0.015]")}
+      data-dragging={dragging || undefined}
     >
-      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-hover:text-primary"><Film className="size-6" aria-hidden="true" /></span>
+      <HalftoneField dragging={dragging} />
+      <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform] duration-300 group-hover:text-foreground"><Film className="size-6" aria-hidden="true" /></span>
       <span className="mt-5 text-base font-medium text-foreground">Drop videos here</span>
       <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose them from this device. They’re processed in this tab, one at a time.</span>
       <ActionLabel className="mt-5">Choose videos</ActionLabel>

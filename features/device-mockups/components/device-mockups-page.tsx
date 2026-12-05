@@ -10,6 +10,8 @@ import { BarDivider, barButton, CanvasArea, EditorFrame, EditorTopBar, Panel, Pa
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
+import { useDevelopOnNew } from "@/components/ui/develop"
+import { HalftoneField } from "@/components/ui/halftone"
 import { collectionLabel } from "@/components/graphics/wallpaper-picker"
 import { loadWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS } from "@/lib/graphics/wallpapers"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
@@ -154,6 +156,7 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
     return () => window.removeEventListener("paste", onPaste)
   }, [add])
 
+  const readyIds = React.useMemo(() => shots.filter((shot) => { const decoded = bitmaps.get(shot.id); return decoded && decoded !== "failed" }).map((shot) => shot.id), [shots, bitmaps])
   const ready: ShotSource[] = React.useMemo(() => shots.flatMap((shot) => {
     const decoded = bitmaps.get(shot.id)
     return decoded && decoded !== "failed" ? [{ image: decoded.image, size: decoded.size, address: shot.address }] : []
@@ -414,11 +417,12 @@ export function DeviceMockupsPage({ route }: { route: WorkspaceRoute }) {
             </p>
           )}>
           <div className="absolute inset-0">
-            <Preview input={input} transparent={transparent} ratio={ratio} waiting={ready.length < shots.length - broken.length} dim={!shots.length} />
+            <Preview revealIds={readyIds} input={input} transparent={transparent} ratio={ratio} waiting={ready.length < shots.length - broken.length} dim={!shots.length} />
             {!shots.length && <EmptyDrop onChoose={chooseShots} />}
             {dragging && (
-              <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-foreground/50 bg-background/50 backdrop-blur-sm">
-                <span className="rounded-lg bg-foreground px-3 py-1.5 text-[12px] font-medium text-background">Drop to add {shots.length ? "more " : ""}screenshots</span>
+              <div className="pointer-events-none absolute inset-2 isolate flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-foreground/50 bg-background/55 backdrop-blur-[2px]">
+                <HalftoneField dragging />
+                <span className="relative rounded-full bg-foreground px-3 py-1.5 text-[12px] font-medium text-background">Drop to add {shots.length ? "more " : ""}screenshots</span>
               </div>
             )}
           </div>
@@ -529,9 +533,12 @@ function EmptyDrop({ onChoose }: { onChoose: () => void }) {
 }
 
 /** The mockup drawn at the size it's shown (times the screen's pixel density), as large as the stage allows. */
-function Preview({ input, transparent, ratio, waiting, dim }: { input: RenderInput; transparent: boolean; ratio: number; waiting: boolean; dim: boolean }) {
+function Preview({ revealIds, input, transparent, ratio, waiting, dim }: { revealIds: readonly string[]; input: RenderInput; transparent: boolean; ratio: number; waiting: boolean; dim: boolean }) {
   const [boxRef, box] = useElementSize<HTMLDivElement>()
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
+  const frameRef = React.useRef<HTMLDivElement>(null)
+  // A screenshot that has just been added develops in.
+  useDevelopOnNew(frameRef, revealIds)
   const width = Math.max(1, Math.floor(Math.min(box.width, box.height * ratio)))
   const height = Math.max(1, Math.floor(width / ratio))
   React.useEffect(() => {
@@ -547,7 +554,7 @@ function Preview({ input, transparent, ratio, waiting, dim }: { input: RenderInp
   }, [input, width, height])
   return (
     <div ref={boxRef} className="absolute inset-3 flex items-center justify-center @4xl:inset-6">
-      <div className={cn("relative overflow-hidden rounded-lg", styles.canvas, transparent && styles.checker, dim && "opacity-90")} style={{ width, height }}>
+      <div ref={frameRef} className={cn("relative overflow-hidden rounded-lg", styles.canvas, transparent && styles.checker, dim && "opacity-90")} style={{ width, height }}>
         <canvas ref={canvasRef} data-testid={dim ? undefined : "mockup-preview"} role="img" aria-label={dim ? "Background preview" : "Mockup preview"} style={{ width, height }} className="block" />
         {waiting && <span className="absolute inset-0 flex items-center justify-center bg-background/40 text-[12px] text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" /> Opening screenshots…</span>}
       </div>

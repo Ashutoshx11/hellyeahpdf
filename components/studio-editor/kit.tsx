@@ -278,7 +278,7 @@ export function PanelSection({ id, title, children, action, defaultOpen = true, 
         <h3 className="min-w-0">
           <button type="button" aria-expanded={open} aria-controls={body} onClick={() => { folded.set(id, open); setOpen(!open) }}
             className="group/section -mx-1 flex h-11 min-w-0 items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold tracking-[-0.005em] text-foreground/90 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @4xl:h-8">
-            <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/section:text-muted-foreground", !open && "-rotate-90")} aria-hidden="true" />
+            <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground", !open && "-rotate-90")} aria-hidden="true" />
             <span className="truncate">{title}</span>
           </button>
         </h3>

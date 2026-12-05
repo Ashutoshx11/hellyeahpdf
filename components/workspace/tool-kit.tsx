@@ -5,6 +5,7 @@ import { PiArrowCounterClockwise, PiCaretDown, PiCheckCircle, PiDownloadSimple, 
 
 import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { cn } from "@/lib/utils"
+import { HalftoneField } from "@/components/ui/halftone"
 
 /*
  * The building blocks of a simple tool page, so every tool looks and behaves the same:
@@ -91,14 +92,16 @@ export function DropZone({ title, hint, action, limits, onChoose, onFiles, busy 
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); if (!inactive && event.dataTransfer.files.length) onFiles(event.dataTransfer.files) }}
       className={cn(
-        "group flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+        "group relative isolate flex overflow-hidden [&>:not(canvas)]:relative w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         size === "lg" ? "min-h-[300px] @4xl:min-h-[380px]" : "min-h-[220px]",
-        dragging ? "border-primary bg-primary/[0.07]" : "border-border bg-background/20 enabled:hover:border-foreground/30 enabled:hover:bg-foreground/[0.02]",
+        dragging ? "border-foreground/50 bg-foreground/[0.02]" : "border-border bg-background/20 enabled:hover:border-foreground/30 enabled:hover:bg-foreground/[0.02]",
         className,
       )}
       {...props}
+      data-dragging={dragging || undefined}
     >
-      <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm transition-colors group-enabled:group-hover:text-foreground [&_svg]:size-6">
+      <HalftoneField dragging={dragging} />
+      <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform] duration-300 group-enabled:group-hover:text-foreground [&_svg]:size-6">
         {busy ? <PiSpinnerGap className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : icon ?? <PiUploadSimple aria-hidden="true" />}
       </span>
       <span className="mt-5 text-[15px]/[22px] font-medium text-foreground">{busy ? busyTitle : title}</span>
@@ -215,7 +218,7 @@ export function ToolProgress({ label, percent, note, onCancel, className }: { la
         {value !== null && <span className="tabular-nums">{value}%</span>}
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={typeof label === "string" ? label : "Progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined}>
-        <div className={cn("h-full rounded-full bg-primary", value === null ? "w-1/3 animate-[tool-progress_1.4s_ease-in-out_infinite] motion-reduce:animate-none" : "transition-[width] duration-300")} style={value === null ? undefined : { width: `${value}%` }} />
+        <div className={cn("progress-dither h-full rounded-l-full bg-primary", value === null ? "w-1/3 animate-[tool-progress_1.4s_ease-in-out_infinite] motion-reduce:animate-none" : "transition-[width] duration-300")} style={value === null ? undefined : { width: `${value}%` }} />
       </div>
       {note && <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{note}</p>}
       {onCancel && <ActionButton tone="secondary" size="md" onClick={onCancel} className="mt-3 w-full"><PiX className="size-4" aria-hidden="true" /> Cancel</ActionButton>}
@@ -263,7 +266,7 @@ export function ToolResult({ title = "Done", detail, fileName, size, onDownload,
   className?: string
 }) {
   return (
-    <div role="status" className={cn("mt-3 rounded-2xl border border-border bg-background/30 p-3.5", className)}>
+    <div role="status" className={cn("dither-in mt-3 rounded-2xl border border-border bg-background/30 p-3.5", className)}>
       <p className="flex items-start gap-2 text-[12px]/[18px] font-medium text-foreground"><PiCheckCircle className="mt-px size-4 shrink-0" aria-hidden="true" /><span className="min-w-0">{title}</span></p>
       {detail && <p className="mt-1 pl-6 text-[11px] leading-4 text-muted-foreground [overflow-wrap:anywhere]">{detail}</p>}
       {fileName && <p className="mt-1 truncate pl-6 text-[11px] leading-4 text-muted-foreground" title={fileName}>{fileName}{size != null ? ` · ${formatFileSize(size)}` : ""}</p>}

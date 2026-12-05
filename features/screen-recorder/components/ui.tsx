@@ -128,7 +128,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <div className="h-full rounded-full bg-foreground transition-[width] duration-200" style={{ width: `${percent}%` }} />
+      <div className="progress-dither h-full bg-foreground transition-[width] duration-200" style={{ width: `${percent}%` }} />
     </div>
   )
 }

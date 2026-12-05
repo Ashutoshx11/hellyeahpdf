@@ -46,7 +46,7 @@ function ShotRow({ doc, shot, blob, index, onReplace, onRemove, onCrop, cropping
   return (
     <li className="flex min-w-0 items-start gap-2.5" data-testid="shot-row">
       {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL thumbnail */}
-      {url ? <img src={url} alt="" className="h-12 w-[72px] shrink-0 self-start rounded-md border border-border object-cover object-top" /> : <span className="h-12 w-[72px] shrink-0 self-start rounded-md bg-foreground/[0.06]" />}
+      {url ? <img src={url} alt="" className="develop-in h-12 w-[72px] shrink-0 self-start rounded-md border border-border object-cover object-top" /> : <span className="h-12 w-[72px] shrink-0 self-start rounded-md bg-foreground/[0.06]" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12px]" title={info?.name}>{info?.name ?? `Screenshot ${index + 1}`}</span>
         <span className="block truncate text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">{info ? `${shotSizeText(doc, shot)}` : ""}{shot.crop ? " · cropped" : ""}</span>
