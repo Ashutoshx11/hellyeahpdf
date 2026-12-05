@@ -39,7 +39,16 @@ export type RunState = {
 }
 
 /** `title` and `purpose` change the prompt's wording for other models (such as caption translation). */
-export type ConsentRequest = { model: Pick<WhisperModel, "name" | "repo" | "license">; device: SpeechDevice; bytes: number; answer: (yes: boolean) => void; title?: string; purpose?: string }
+export type ConsentRequest = {
+  model: Pick<WhisperModel, "name" | "repo" | "license">
+  device: SpeechDevice
+  bytes: number
+  answer: (yes: boolean) => void
+  title?: string
+  purpose?: string
+  /** Where focus goes when the question closes: the run button, which is swapped out while the file is read. */
+  returnTo?: React.RefObject<HTMLElement | null>
+}
 
 /** Everything a speech page needs to run Whisper: settings, model status, consent, progress and cancel. */
 export function useTranscription(prefix: string) {
@@ -51,6 +60,8 @@ export function useTranscription(prefix: string) {
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
   const transcriber = React.useRef<Transcriber | null>(null)
+  /** The page's run button, so focus can go back to it after the consent question. */
+  const runButton = React.useRef<HTMLButtonElement>(null)
   /** Counts runs, so a cancelled one notices after each await and stops. */
   const runs = React.useRef(0)
   const [cacheVersion, setCacheVersion] = React.useState(0)
@@ -87,7 +98,7 @@ export function useTranscription(prefix: string) {
   async function allowDownload(target: WhisperModel, on: SpeechDevice) {
     const state = await modelCacheState(target, on)
     if (state.ready) return { ok: true, fetching: false }
-    const ok = await new Promise<boolean>((resolve) => setConsent({ model: target, device: on, bytes: state.missingBytes || downloadBytes(target, on), answer: resolve }))
+    const ok = await new Promise<boolean>((resolve) => setConsent({ model: target, device: on, bytes: state.missingBytes || downloadBytes(target, on), answer: resolve, returnTo: runButton }))
     setConsent(null)
     return { ok, fetching: true }
   }
@@ -168,7 +179,7 @@ export function useTranscription(prefix: string) {
     setCacheVersion((version) => version + 1)
   }
 
-  return { settings, setSettings, model, device, gpu, cache, consent, run, running, error, notice, setNotice, transcribe, cancel, removeModel }
+  return { settings, setSettings, model, device, gpu, cache, consent, run, running, error, notice, setNotice, transcribe, cancel, removeModel, runButton }
 }
 
 export type Transcription = ReturnType<typeof useTranscription>

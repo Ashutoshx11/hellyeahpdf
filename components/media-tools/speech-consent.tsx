@@ -30,9 +30,12 @@ export function describeRun(run: RunState): { label: string; value: number } {
 export function ConsentDialog({ request }: { request: ConsentRequest | null }) {
   const accept = React.useRef<HTMLButtonElement>(null)
   const opener = React.useRef<HTMLElement | null>(null)
+  const returnTo = React.useRef<ConsentRequest["returnTo"]>(undefined)
   // Noted as soon as the question is asked, before the button that asked is disabled and could lose focus.
   React.useLayoutEffect(() => {
-    if (request && !opener.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement
+    if (!request) return
+    returnTo.current = request.returnTo
+    if (!opener.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement
   }, [request])
   return (
     <Dialog.Root open={request !== null} onOpenChange={(open) => { if (!open) request?.answer(false) }}>
@@ -46,10 +49,13 @@ export function ConsentDialog({ request }: { request: ConsentRequest | null }) {
               accept.current?.focus()
             }}
             onCloseAutoFocus={(event) => {
-              // With no Radix trigger, Radix would drop focus on the page; the opener gets it back when it's still there.
+              // With no Radix trigger, Radix would drop focus on the page.
               event.preventDefault()
-              if (opener.current?.isConnected) opener.current.focus()
+              // The run button the page named, else whatever had focus when the question was asked.
+              const target = returnTo.current?.current ?? (opener.current?.isConnected ? opener.current : null)
+              target?.focus()
               opener.current = null
+              returnTo.current = undefined
             }}
             // A stray click beside it isn't an answer; Escape and "Not now" are.
             onPointerDownOutside={(event) => event.preventDefault()}
