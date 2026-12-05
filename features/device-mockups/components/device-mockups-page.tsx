@@ -10,7 +10,8 @@ import { BarDivider, barButton, CanvasArea, EditorFrame, EditorTopBar, Panel, Pa
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { cn } from "@/lib/utils"
-import { loadWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS, wallpaperTitle } from "@/lib/graphics/wallpapers"
+import { collectionLabel } from "@/components/graphics/wallpaper-picker"
+import { loadWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS } from "@/lib/graphics/wallpapers"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 
 import { exportMockup, renderMockup, type RenderInput, type ShotSource } from "../lib/render"
@@ -648,11 +649,11 @@ function BackgroundControls({ options, set, hasImage, imageName, onChooseImage, 
       </div>
       {kind === "wallpaper" && (
         <>
-          {WALLPAPER_COLLECTIONS.map((group, index) => (
-            <PanelSection key={group.id} id={index === 0 ? "dm-wallpapers" : `dm-wallpapers-${group.id}`} title={index === 0 ? "Wallpapers" : group.name}>
-              <PresetGrid label={index === 0 ? "Wallpaper" : `${group.name} wallpapers`} columns={3} className={WIDE3}>
+          {WALLPAPER_COLLECTIONS.map((group) => (
+            <PanelSection key={group.id} id={group.id === "layers" ? "dm-wallpapers" : `dm-wallpapers-${group.id}`} title={group.name}>
+              <PresetGrid label={collectionLabel(group.id, group.name)} columns={3} className={WIDE3}>
                 {group.papers.map((paper) => (
-                  <PresetTile key={paper.id} label={paper.name} title={wallpaperTitle(paper)} aspect="wide" selected={options.wallpaper === paper.id} onSelect={() => set({ wallpaper: paper.id })}>
+                  <PresetTile key={paper.id} label={paper.name} aspect="wide" selected={options.wallpaper === paper.id} onSelect={() => set({ wallpaper: paper.id })}>
                     <WallpaperThumb paper={paper} />
                   </PresetTile>
                 ))}

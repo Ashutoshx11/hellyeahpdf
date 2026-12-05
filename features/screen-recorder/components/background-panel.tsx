@@ -6,7 +6,8 @@ import * as React from "react"
 import { ChevronRight, ImagePlus } from "lucide-react"
 
 import { PresetGrid, PresetTile } from "@/components/studio-editor/kit"
-import { drawWallpaper, OLDER_WALLPAPERS, WALLPAPER_COLLECTIONS, wallpaperTitle, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
+import { collectionLabel } from "@/components/graphics/wallpaper-picker"
+import { drawWallpaper, OLDER_WALLPAPERS, WALLPAPER_COLLECTIONS, wallpaperUrl, type Wallpaper } from "@/lib/graphics/wallpapers"
 import { cn } from "@/lib/utils"
 
 import type { Background, ScreenProject, Style } from "../model/project"
@@ -50,7 +51,7 @@ function DrawnThumb({ paper }: { paper: Wallpaper }) {
 function WallpaperTile({ paper, selected, onSelect }: { paper: Wallpaper; selected: boolean; onSelect: () => void }) {
   const thumb = wallpaperUrl(paper, "thumb")
   return (
-    <PresetTile label={paper.name} title={wallpaperTitle(paper)} selected={selected} onSelect={onSelect} aspect="wide">
+    <PresetTile label={paper.name} selected={selected} onSelect={onSelect} aspect="wide">
       <span className="absolute inset-0" style={{ background: paper.base }} />
       {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static thumbnail; next/image adds nothing here */}
       {thumb ? <img src={thumb} alt="" width={160} height={100} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" /> : <DrawnThumb paper={paper} />}
@@ -90,8 +91,8 @@ export function BackgroundPanel({ editor, doc, onNotice, live, set }: {
       <Section id="wallpaper" title="Wallpaper">
         {WALLPAPER_COLLECTIONS.map((group, index) => (
           <React.Fragment key={group.id}>
-            {index > 0 && <p className="pt-2 text-[11px] font-medium text-muted-foreground" aria-hidden="true">{group.name}</p>}
-            <PresetGrid label={index === 0 ? "Wallpaper" : `${group.name} wallpapers`}>
+            <p className={cn("text-[11px] font-medium text-muted-foreground", index > 0 && "pt-2")} aria-hidden="true">{group.name}</p>
+            <PresetGrid label={collectionLabel(group.id, group.name)}>
               {group.papers.map((paper) => (
                 <WallpaperTile key={paper.id} paper={paper} selected={background.kind === "wallpaper" && background.id === paper.id} onSelect={() => setBackground({ kind: "wallpaper", id: paper.id })} />
               ))}

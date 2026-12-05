@@ -581,3 +581,29 @@ test("keyboard: the ruler is a playhead slider, the export dialog keeps and retu
   // Icon-only buttons all have names.
   expect(await page.locator("main button").evaluateAll((buttons) => buttons.filter((button) => !(button.getAttribute("aria-label") || button.textContent?.trim())).length)).toBe(0)
 })
+
+test("the frame can sit on a wallpaper instead of a colour, and it stays after a reload", async ({ page }) => {
+  await open(page)
+  const corners: [number, number][] = [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]
+  // A new project is black.
+  await expect.poll(async () => (await previewPixels(page, corners)).every((rgb) => rgb.every((value) => value < 8))).toBe(true)
+  await page.getByRole("button", { name: "Wallpaper", exact: true }).click()
+  await page.locator('[data-wallpaper="amethyst"]').click()
+  await expect(page.locator('[data-wallpaper="amethyst"]')).toHaveAttribute("aria-checked", "true")
+  // The picture, not its placeholder colour: the corners differ from one another and none is black.
+  const painted = async () => {
+    const pixels = await previewPixels(page, corners)
+    const spread = Math.max(...pixels.map((rgb) => rgb[0])) - Math.min(...pixels.map((rgb) => rgb[0]))
+    return pixels.every((rgb) => Math.max(...rgb) > 20) && spread > 30
+  }
+  await expect.poll(painted, { timeout: 15_000 }).toBe(true)
+  // Autosave runs half a second after a change.
+  await page.waitForTimeout(800)
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved")
+  await page.reload()
+  await expect(page.locator('[data-wallpaper="amethyst"]')).toHaveAttribute("aria-checked", "true", { timeout: 15_000 })
+  await expect.poll(painted, { timeout: 15_000 }).toBe(true)
+  // Back to the colour.
+  await page.getByRole("button", { name: "Colour", exact: true }).click()
+  await expect.poll(async () => (await previewPixels(page, corners)).every((rgb) => rgb.every((value) => value < 8))).toBe(true)
+})

@@ -34,9 +34,9 @@ comment.
   `computeCompositeLayout`: the screen keeps its aspect, the camera shares its edge and stays near square, the block
   is contain-fitted into the padded frame).
 
-None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used. The Layers and Fluid
-wallpapers are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code; no
-third-party images are used or traced). The Places wallpapers are photographs credited below.
+None of OpenScreen's bundled ffmpeg or demuxer builds, wallpapers or other assets are used; the wallpapers (Silk,
+Glow and Layers) are original artwork made for this project (`scripts/generate-wallpapers.mjs` draws them from code;
+no third-party images are used or traced).
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 > documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
@@ -125,21 +125,3 @@ compatible with this project's AGPL-3.0.
   applies to each; an encrypted PDF can only be downloaded) and the node set follow BentoPDF's workflow builder
   (AGPL-3.0, `src/js/workflow/`). The files that adapt it say so in a header comment.
 
-## Wallpapers: Places
-
-Photographs of California landscapes from Wikimedia Commons, each public domain or CC0 (no attribution required, but
-given here and in each wallpaper's tooltip). They are cropped and resized by `scripts/prepare-place-wallpapers.mjs`. No
-photograph published by Apple is used, and no Apple wallpaper is copied or imitated.
-
-| Wallpaper | Photographer | Licence | Source |
-| --- | --- | --- | --- |
-| Yosemite Valley | Carol M. Highsmith (Library of Congress) | Public domain | [File page](https://commons.wikimedia.org/wiki/File:Yosemite_Valley,_California_LCCN2010630947.tif) |
-| El Capitan | Carol M. Highsmith (Library of Congress) | Public domain | [File page](https://commons.wikimedia.org/wiki/File:El_Capitan_at_Yosemite_National_Park_which_spans_eastern_portions_of_Tuolumne,_Mariposa_and_Madera_counties_in_California_LCCN2013634847.tif) |
-| Sierra Nevada | Romain Guy | CC0 | [File page](https://commons.wikimedia.org/wiki/File:Sierra_Sunset.jpg) |
-| Alabama Hills | Jesse Pluim, Bureau of Land Management | Public domain (US government work) | [File page](https://commons.wikimedia.org/wiki/File:Alabama_Hills_at_Sunset.jpg) |
-| Tenaya Lake | Romain Guy | CC0 | [File page](https://commons.wikimedia.org/wiki/File:Tenaya_Lake_(5910227147).jpg) |
-| Kelso Dunes | Kelsey Graczyk, National Park Service | Public domain (US government work) | [File page](https://commons.wikimedia.org/wiki/File:Mojave_Preserve_Kelso_Dunes_(49531757763).jpg) |
-| Catalina Island | Carol M. Highsmith (Library of Congress) | Public domain | [File page](https://commons.wikimedia.org/wiki/File:View_of_coast_Santa_Catalina_Island,_a_rocky_island_off_the_coast_of_California_LCCN2013634961.tif) |
-| Big Sur | Carol M. Highsmith (Library of Congress) | Public domain | [File page](https://commons.wikimedia.org/wiki/File:Fog_settles_over_coastal_mountains_of_central_California_and_the_Big_Sur_coastline_near_Monterey,_California_LCCN2011634275.tif) |
-| Monterey Bay | Joe Milmoe, US Fish and Wildlife Service | Public domain (US government work) | [File page](https://commons.wikimedia.org/wiki/File:Monterey_Bay_Coast_(7161010684).jpg) |
-| Giant Sequoias | Guywelch2000 | CC0 | [File page](https://commons.wikimedia.org/wiki/File:Sunrise_giant_sequoias_Mariposa_Grove_Yosemite.jpg) |

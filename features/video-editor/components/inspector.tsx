@@ -218,7 +218,7 @@ function ProjectSettings({ editor, doc }: { editor: VideoEditor; doc: VideoProje
         <Hint testId="project-summary">{doc.width} × {doc.height} at {doc.fps} fps. Select a clip to change it.</Hint>
       </Section>
       <Section title="Background">
-        <Choice label="Background" value={doc.wallpaper ? "wallpaper" : "colour"} columns={2}
+        <Choice label="Fill" value={doc.wallpaper ? "wallpaper" : "colour"} columns={2}
           options={[{ value: "colour", label: "Colour" }, { value: "wallpaper", label: "Wallpaper" }]}
           onChange={(kind) => set({ wallpaper: kind === "wallpaper" ? (doc.wallpaper ?? DEFAULT_WALLPAPER) : null })} />
         {doc.wallpaper

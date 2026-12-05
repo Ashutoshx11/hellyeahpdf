@@ -3,7 +3,7 @@ import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS, WALLPAPERS, wallpaperTitle, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
+import { CURRENT_WALLPAPERS, DEFAULT_WALLPAPER, drawWallpaper, OLDER_WALLPAPERS, wallpaper, WALLPAPER_COLLECTIONS, WALLPAPERS, wallpaperUrl } from "../../../lib/graphics/wallpapers.ts"
 import { DEFAULTS, sanitizeOptions } from "../../../features/device-mockups/model/settings.ts"
 import { LOOK_PRESETS } from "../../../features/screen-recorder/model/look-presets.ts"
 import { parseProject, serializeProject } from "../../../features/screen-recorder/model/parse.ts"
@@ -25,43 +25,27 @@ function webpSize(bytes: Buffer) {
   return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) }
 }
 
-test("wallpapers: the current ones in three collections, distinct ids and names, light and dark", () => {
-  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["layers", "places", "fluid"])
+test("wallpapers: the current ones in three collections, distinct ids and names, light and dark, none named after an OS release", () => {
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["silk", "glow", "layers"])
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.papers.length), [6, 6, 24])
   assert.equal(WALLPAPER_COLLECTIONS.reduce((sum, group) => sum + group.papers.length, 0), CURRENT_WALLPAPERS.length)
-  assert.equal(WALLPAPER_COLLECTIONS[0].papers.length, 24)
-  assert.ok(WALLPAPER_COLLECTIONS.find((group) => group.id === "fluid")!.papers.length >= 8)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.id)).size, WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.name)).size, WALLPAPERS.length)
   for (const group of WALLPAPER_COLLECTIONS) {
     assert.ok(group.papers.some((paper) => paper.tone === "light"), `${group.id} has a light one`)
     assert.ok(group.papers.some((paper) => paper.tone === "dark"), `${group.id} has a dark one`)
   }
-  // Drawn artwork isn't named after an OS release; photographs are named after the real place they show, and
-  // nothing claims to be Apple's.
-  const releases = /sonoma|ventura|monterey|big ?sur|catalina|mojave|sequoia|tahoe|sierra|yosemite|el capitan|mavericks/i
-  for (const paper of WALLPAPERS) {
-    assert.doesNotMatch(`${paper.id} ${paper.name}`, /apple|mac ?os|os x|macbook/i)
-    if (paper.kind === "glow" || paper.collection !== "places") assert.doesNotMatch(`${paper.id} ${paper.name}`, releases)
-  }
+  const releases = /sonoma|ventura|monterey|big ?sur|catalina|mojave|sequoia|tahoe|sierra|yosemite|el capitan|mavericks|apple|mac ?os/i
+  for (const paper of WALLPAPERS) assert.doesNotMatch(`${paper.id} ${paper.name}`, releases)
   assert.equal(wallpaper(DEFAULT_WALLPAPER).kind, "image")
 })
 
-test("wallpapers: every photograph credits its photographer and licence", () => {
-  for (const paper of CURRENT_WALLPAPERS) {
-    if (paper.kind !== "image" || paper.collection !== "places") continue
-    assert.match(paper.credit ?? "", /\S.*(public domain|CC0|CC BY)/i, paper.id)
-    assert.ok(wallpaperTitle(paper).includes(paper.credit!), paper.id)
-  }
-})
-
-test("wallpapers: every current one has a 2560×1600 picture (under 250 KB, 480 KB for a photograph) and a 320×200 thumbnail", () => {
+test("wallpapers: every current one has a 2560×1600 picture under 250 KB and a 320×200 thumbnail", () => {
   for (const paper of CURRENT_WALLPAPERS) {
     const full = join(PUBLIC, wallpaperUrl(paper)!)
     const thumb = join(PUBLIC, wallpaperUrl(paper, "thumb")!)
     assert.deepEqual(webpSize(readFileSync(full)), { width: 2560, height: 1600 }, paper.id)
-    // Drawn ones stay small; photographs get more room (scripts/prepare-place-wallpapers.mjs keeps them under 480 KB).
-    const limit = paper.kind === "image" && paper.collection === "places" ? 480 : 250
-    assert.ok(statSync(full).size < limit * 1024, `${paper.id} is ${statSync(full).size} bytes`)
+    assert.ok(statSync(full).size < 250 * 1024, `${paper.id} is ${statSync(full).size} bytes`)
     assert.deepEqual(webpSize(readFileSync(thumb)), { width: 320, height: 200 }, `${paper.id} thumbnail`)
     assert.match(paper.base, /^#[0-9a-f]{6}$/)
   }

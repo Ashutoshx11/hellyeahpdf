@@ -9,12 +9,12 @@ import { drawFrame } from "../../../features/video-editor/render/draw.ts"
 test("video editor: a project can sit on a wallpaper, which survives a save and reopen", () => {
   const plain = createProject()
   assert.equal(plain.wallpaper, null)
-  const papered = updateProject(plain, { wallpaper: "spiral" })
-  assert.equal(papered.wallpaper, "spiral")
-  assert.equal(planFrame(papered, 0).wallpaper, "spiral")
-  assert.equal(parseProject(serializeProject(papered)).wallpaper, "spiral")
+  const papered = updateProject(plain, { wallpaper: "amethyst" })
+  assert.equal(papered.wallpaper, "amethyst")
+  assert.equal(planFrame(papered, 0).wallpaper, "amethyst")
+  assert.equal(parseProject(serializeProject(papered)).wallpaper, "amethyst")
   // Unknown ids are ignored; null goes back to the colour.
-  assert.equal(updateProject(papered, { wallpaper: "no-such" }).wallpaper, "spiral")
+  assert.equal(updateProject(papered, { wallpaper: "no-such" }).wallpaper, "amethyst")
   assert.equal(updateProject(papered, { wallpaper: null }).wallpaper, null)
 })
 
@@ -37,9 +37,9 @@ test("video editor: the frame is filled with the wallpaper's picture when it's r
     fillRect: (...args: unknown[]) => calls.push(["fillRect", ...args]),
     drawImage: (...args: unknown[]) => calls.push(["drawImage", ...args.slice(1)]),
   } as unknown as CanvasRenderingContext2D
-  const doc = updateProject(createProject({ width: 1600, height: 1000 }), { wallpaper: "spiral" })
+  const doc = updateProject(createProject({ width: 1600, height: 1000 }), { wallpaper: "amethyst" })
   drawFrame(context, planFrame(doc, 0), () => null, 0.5)
-  assert.deepEqual(calls, [["fillStyle", "#593f95"], ["fillRect", 0, 0, 800, 500]])
+  assert.deepEqual(calls, [["fillStyle", "#812d88"], ["fillRect", 0, 0, 800, 500]])
   calls.length = 0
   drawFrame(context, planFrame(doc, 0), () => null, 0.5, { width: 2560, height: 1600 } as unknown as ImageBitmap)
   assert.deepEqual(calls, [["drawImage", 0, 0, 2560, 1600, 0, 0, 800, 500]])

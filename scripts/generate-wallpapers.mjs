@@ -1,7 +1,8 @@
-// Renders the Screen Recorder's (and Device Mockups') desktop wallpapers into public/wallpapers/.
+// Renders the desktop wallpapers (Design Studio, Screen Recorder, Device Mockups, Video Editor) into public/wallpapers/.
 //
 // Original artwork, made only from the maths below: soft colour fields, layered wave sheets with a lit rim and
-// a soft shadow, translucent silk ribbons and dune ridges, finished with fine grain. Each wallpaper is a list
+// a soft shadow, translucent silk ribbons and dune ridges (Layers), lit satin folds (Silk), and glowing light
+// trails and colour auras (Glow), finished with fine grain. Each wallpaper is a list
 // of layers drawn back to front in linear light; colours are mixed in Oklab so gradients stay clean.
 // Deterministic: the same script always writes the same pixels.
 //
@@ -234,87 +235,89 @@ function vignette(buf, strength) {
 }
 
 /**
- * Wide bands wound round a point, like sheets of glass fanned out in a spiral: each band covers the one behind,
- * with a lit leading edge, colour that deepens across it, and a soft shadow cast on the next.
+ * Satin: a sheet of silk lit from the top left. A height field of a few long, gently warped folds gives each pixel
+ * a surface normal; the colour runs along `stops` across the frame (and a little with the height), shaded by the
+ * light, with a soft sheen on the crests and a tight highlight where a fold faces the light.
  */
-function swirl(buf, { x: cx, y: cy, stops, bands = 7, pitch = 0.55, turn = 1, warp = 0.05, rim = 0.4, rimSize = 0.03, shadow = 0.35, shadowSize = 0.18, shade = 0.35, opacity = 1, reach = 2, seed = 11 }) {
+function satin(buf, { stops, angle = 120, folds, warp = 0.035, light = [-0.45, -0.65, 0.62], relief = 1.2, sheen = 0.25, gloss = 0.5, shine = 45, ambient = 0.25, tint = 0.18, opacity = 1, seed = 21 }) {
   const color = ramp(stops)
+  const rad = (angle * Math.PI) / 180
+  const gx = Math.sin(rad), gy = -Math.cos(rad)
+  const span = Math.abs(gx) * ASPECT + Math.abs(gy)
+  const L = Math.hypot(...light), lx = light[0] / L, ly = light[1] / L, lz = light[2] / L
+  // Half vector between the light and a viewer straight ahead.
+  const hl = Math.hypot(lx, ly, lz + 1), hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl
+  const waves = folds.map(([amp, freq, dir, phase]) => { const r = (dir * Math.PI) / 180; return [amp, freq * Math.PI * 2, Math.cos(r), Math.sin(r), phase * Math.PI * 2] })
+  const height = (x, y) => {
+    const wx = x + warp * fbm(x * 1.3, y * 1.3, seed), wy = y + warp * fbm(x * 1.3 + 7, y * 1.3 + 3, seed + 5)
+    let h = 0
+    for (const [amp, freq, dx, dy, phase] of waves) h += amp * Math.sin((wx * dx + wy * dy) * freq + phase)
+    return h
+  }
   const c = [0, 0, 0]
+  const e = 1 / H
   for (let y = 0; y < H; y++) {
     const v = y / H
     for (let x = 0; x < W; x++) {
-      const u = x / W
-      const px = (u - cx) * ASPECT, py = v - cy
-      const r = Math.hypot(px, py)
-      if (r > reach) continue
-      const angle = Math.atan2(py, px) / (Math.PI * 2)
-      // Where along the spiral this pixel is: one band per `pitch` of radius, wound `turn` times per revolution.
-      const s = (r / pitch + angle * turn + warp * fbm(u * 3, v * 3, seed)) * bands / 2
-      const band = Math.floor(s)
-      const f = s - band
+      const px = (x / W) * ASPECT
+      const h = height(px, v)
+      const sx = (height(px + e, v) - h) / e * relief, sy = (height(px, v + e) - h) / e * relief
+      const nl = Math.hypot(sx, sy, 1), nx = -sx / nl, ny = -sy / nl, nz = 1 / nl
+      const t = ((px - ASPECT / 2) * gx + (v - 0.5) * gy) / span + 0.5 + tint * h
+      color(t, c)
+      const diffuse = Math.max(0, nx * lx + ny * ly + nz * lz)
+      const shade = ambient + (1 - ambient) * diffuse
+      const spec = gloss * Math.max(0, nx * hx + ny * hy + nz * hz) ** shine
+      const crest = sheen * Math.max(0, h) * diffuse
       const i = (y * W + x) * 3
-      color(((band % bands) + bands) % bands / Math.max(1, bands - 1), c)
-      const dark = 1 - shade * f
-      c[0] *= dark; c[1] *= dark; c[2] *= dark
-      const lit = rim * Math.exp(-f / rimSize)
-      if (lit > 0.002) { c[0] += (1 - c[0]) * lit; c[1] += (1 - c[1]) * lit; c[2] += (1 - c[2]) * lit }
-      // The next band's shadow falls just before its edge.
-      const cast = shadow * Math.exp(-(1 - f) / shadowSize)
-      c[0] *= 1 - cast; c[1] *= 1 - cast; c[2] *= 1 - cast
-      // Fade out towards the reach, so the spiral can sit inside a field.
-      const fade = opacity * Math.min(1, (reach - r) / 0.08)
-      mixInto(buf, i, c, fade)
+      const lift = Math.min(1, spec + crest * 0.5)
+      for (let k = 0; k < 3; k++) {
+        // Highlights take the silk's own colour, brightened, so they shine rather than turn milky.
+        const glint = Math.min(1, c[k] * 2.2 + 0.18)
+        const lit = c[k] * shade + (glint - c[k] * shade) * lift
+        buf[i + k] += (lit - buf[i + k]) * opacity
+      }
     }
   }
 }
 
 /**
- * Soft liquid drops that melt into each other (a metaball field): glossy, with a lit rim, a highlight towards
- * the light at the top left, and a soft shadow round the outside.
+ * Light trails: glowing ribbons of colour sweeping across a dark field, each a soft halo round a bright core,
+ * added in light so where they cross they bloom. `paths` are curves (as for sheets) with a width and colour.
  */
-function blobs(buf, { drops, stops, threshold = 1, depth = 0.25, rim = 0.4, rimSize = 0.012, gloss = 0.55, shadow = 0.3, shadowSize = 0.05, opacity = 1, angle = 160 }) {
-  const color = ramp(stops)
-  const lights = drops.map(([x, y, r, w = 1]) => [x * ASPECT, y, r * r, w])
-  const rad = (angle * Math.PI) / 180
-  const gx = Math.sin(rad), gy = Math.cos(rad)
-  const span = Math.abs(gx) * ASPECT + Math.abs(gy)
-  const c = [0, 0, 0]
-  for (let y = 0; y < H; y++) {
-    const v = y / H
+function trails(buf, { paths, core = 0.6, halo = 1, opacity = 1 }) {
+  for (const { line, width = 0.06, color: tone, glow = 3, strength = 1 } of paths) {
+    const { ys, normal } = columns(curve(line))
+    const rgb = hex(tone)
+    const half = width * H / 2
     for (let x = 0; x < W; x++) {
-      const u = x / W
-      const px = u * ASPECT
-      let f = 0, fx = 0, fy = 0
-      for (const [dx, dy, r2, w] of lights) {
-        const ex = px - dx, ey = v - dy
-        const k = w * Math.exp(-(ex * ex + ey * ey) / r2)
-        f += k; fx += (-2 * ex / r2) * k; fy += (-2 * ey / r2) * k
+      const n = normal[x]
+      // Fades in from the left edge of the curve's span, like a ribbon of light coming out of the dark.
+      for (let y = 0; y < H; y++) {
+        const d = Math.abs(y - ys[x]) * n
+        const inner = Math.exp(-((d / half) ** 2))
+        const outer = Math.exp(-d / (half * glow))
+        const a = strength * opacity * (core * inner + halo * 0.35 * outer)
+        if (a < 0.001) continue
+        const i = (y * W + x) * 3
+        buf[i] += rgb[0] * a; buf[i + 1] += rgb[1] * a; buf[i + 2] += rgb[2] * a
+        // The very centre runs hot, towards white.
+        const hot = strength * opacity * core * 0.35 * inner ** 4
+        if (hot > 0.001) { buf[i] += hot; buf[i + 1] += hot; buf[i + 2] += hot }
       }
-      // Signed distance to the surface, roughly: inside is positive (in fractions of the height).
-      const g = Math.hypot(fx, fy) || 1e-6
-      const d = (f - threshold) / g
-      const i = (y * W + x) * 3
-      if (d < 0) {
-        const dark = shadow * opacity * Math.exp(d / shadowSize)
-        if (dark > 0.002) { const keep = 1 - dark; buf[i] *= keep; buf[i + 1] *= keep; buf[i + 2] *= keep }
-        continue
-      }
-      const t = ((u - 0.5) * ASPECT * gx + (v - 0.5) * gy) / span + 0.5
-      // Colour runs along `angle`; deeper inside a drop it leans a little further along the ramp.
-      color(t * 0.8 + 0.2 * Math.tanh((f - threshold) / depth), c)
-      // Facing up and to the left catches the light.
-      const nx = -fx / g, ny = -fy / g
-      const facing = Math.max(0, -(nx * 0.6 + ny * 0.8))
-      const edge = rim * Math.exp(-d / rimSize)
-      const spec = gloss * facing ** 4 * Math.exp(-Math.min(d, 1) / (rimSize * 4))
-      const lift = Math.min(1, edge + spec)
-      if (lift > 0.002) { c[0] += (1 - c[0]) * lift; c[1] += (1 - c[1]) * lift; c[2] += (1 - c[2]) * lift }
-      mixInto(buf, i, c, Math.min(1, d * H + 0.5) * opacity)
     }
   }
 }
 
-const LAYERS = { field, sheet, ribbon, glow, swirl, blobs, vignette: (buf, layer) => vignette(buf, layer.strength) }
+/** Soft tone mapping: keeps added light (trails, glows) from clipping into flat white. */
+function tonemap(buf, { exposure = 1 } = {}) {
+  for (let i = 0; i < buf.length; i++) {
+    const v = buf[i] * exposure
+    buf[i] = v / (1 + v * 0.35) * 1.35
+  }
+}
+
+const LAYERS = { field, sheet, ribbon, glow, satin, trails, tonemap, vignette: (buf, layer) => vignette(buf, layer.strength) }
 
 /* ------------------------------------------------------------------ wallpapers */
 
@@ -526,57 +529,94 @@ export const ART = {
     { type: "sheet", edge: { y: 0.55, tilt: 0.38, terms: [[0.1, 0.45, 0.3], [0.02, 1.4, 0.7]] }, stops: ["#ffe9c8", "#ffc4a8", "#ff9fae"], depth: 0.55, rim: 0.6, rimSize: 0.02, shadow: 0.1, shadowSize: 0.09, opacity: 0.7 },
     { type: "sheet", edge: { y: 0.78, tilt: 0.34, terms: [[0.09, 0.5, 0.75], [0.02, 1.7, 0.2]] }, stops: ["#d2fbe6", "#9fe8c6", "#6fd0ae"], depth: 0.45, rim: 0.6, rimSize: 0.02, shadow: 0.12, shadowSize: 0.08, opacity: 0.75 },
   ],
-  // Fluid: glass bands spiralling out from below the frame, indigo through violet to rose.
-  spiral: [
-    { type: "field", stops: ["#0b0d2e", "#1b1856", "#3a1f6e"], angle: 10, clouds: [{ x: 0.8, y: 0.15, r: 0.4, color: "#4b2f9a", alpha: 0.5 }] },
-    { type: "swirl", warp: 0.012, x: 0.62, y: 1.05, stops: ["#2b2f9e", "#5a3fd0", "#9b4fd6", "#e0609e", "#ff9a7a"], bands: 8, pitch: 0.95, turn: 1.6, rim: 0.45, shadow: 0.5, shade: 0.45 },
-    { type: "vignette", strength: 0.25 },
+  // Silk: satin folds, lit from the top left.
+  // Violet into magenta and a hot coral edge.
+  amethyst: [
+    { type: "satin", stops: ["#1b0f5c", "#4a1fb8", "#b02ac9", "#ff4f8b", "#ff9a5c"], angle: 115, folds: [[0.12, 0.45, 32, 0.1], [0.05, 1.0, 40, 0.4], [0.015, 1.9, 28, 0.7]] },
   ],
-  // Fluid: pale peach and pink bands wound round the top right.
-  coral: [
-    { type: "field", stops: ["#fff4ee", "#ffe3dc", "#f8d3e3"], angle: 30 },
-    { type: "swirl", warp: 0.012, x: 1.02, y: -0.08, stops: ["#ffd9c2", "#ffb8a8", "#f59ab8", "#d58fd8", "#a99bf0"], bands: 7, pitch: 1.1, turn: -1.4, rim: 0.6, rimSize: 0.04, shadow: 0.18, shade: 0.22 },
+  // Deep navy through electric blue to ice.
+  sapphire: [
+    { type: "satin", stops: ["#04223f", "#0a4fa3", "#1a8de0", "#5fd0f5", "#c9f4ff"], angle: 140, folds: [[0.12, 0.45, 148, 0.3], [0.05, 1.0, 140, 0.1], [0.015, 2.0, 155, 0.5]], light: [0.5, -0.6, 0.62] },
   ],
-  // Fluid: teal and aqua bands round the lower left.
-  reef: [
-    { type: "field", stops: ["#03202a", "#06384a", "#0b5566"], angle: 160 },
-    { type: "swirl", warp: 0.012, x: -0.05, y: 1.1, stops: ["#0b6e7f", "#109bad", "#2ec4c7", "#7fe3d6", "#d6fff2"], bands: 8, pitch: 1.05, turn: 1.3, rim: 0.42, shadow: 0.45, shade: 0.4 },
-    { type: "vignette", strength: 0.2 },
+  // Pale peach, rose and lilac, softly lit.
+  blush: [
+    { type: "satin", stops: ["#fde7d9", "#ffc1a8", "#ff8fa3", "#c77dff", "#7b8cff"], angle: 100, folds: [[0.11, 0.5, 28, 0.6], [0.045, 1.1, 36, 0.2], [0.015, 2.0, 22, 0.9]], ambient: 0.55, gloss: 0.4 },
   ],
-  // Fluid: embers, deep red to gold, round the centre bottom.
-  magma: [
-    { type: "field", stops: ["#120507", "#2a0a10", "#4a1214"], angle: 0 },
-    { type: "swirl", warp: 0.012, x: 0.5, y: 1.2, stops: ["#5a0f1c", "#a3202a", "#e2492f", "#ff8a3d", "#ffd27a"], bands: 9, pitch: 1.2, turn: 2, rim: 0.4, shadow: 0.55, shade: 0.5 },
-    { type: "vignette", strength: 0.25 },
+  // Emerald and teal with a mint sheen.
+  jade: [
+    { type: "satin", stops: ["#02241f", "#045d4f", "#0c9a7a", "#3fd6a5", "#b8f7d4"], angle: 130, folds: [[0.12, 0.45, 38, 0.75], [0.05, 1.05, 30, 0.35], [0.015, 2.0, 45, 0.15]], seed: 33 },
   ],
-  // Fluid: glossy blue and violet drops melting together on midnight.
-  liquid: [
-    { type: "field", stops: ["#050816", "#0d1433", "#1a1446"], angle: 20, clouds: [{ x: 0.3, y: 0.7, r: 0.4, color: "#22307a", alpha: 0.5 }] },
-    { type: "blobs", drops: [[0.1, 0.85, 0.3], [0.35, 0.7, 0.24], [0.6, 0.95, 0.3], [0.78, 0.45, 0.26], [1.0, 0.7, 0.28], [0.62, 0.12, 0.18], [0.92, 0.05, 0.2]], stops: ["#2b4bff", "#6a3cf0", "#c04ae0", "#ff7aa8"], threshold: 0.5, depth: 0.8, rim: 0.35, gloss: 0.6, shadow: 0.45 },
-    { type: "vignette", strength: 0.2 },
+  // Graphite silk with a silver sheen.
+  noir: [
+    { type: "satin", stops: ["#07080b", "#15171d", "#2a2e38", "#4a5060", "#8a93a6"], angle: 120, folds: [[0.12, 0.45, 145, 0.55], [0.05, 1.0, 152, 0.25], [0.015, 2.0, 138, 0.8]], light: [0.5, -0.6, 0.62], gloss: 0.6, seed: 41 },
   ],
-  // Fluid: pastel drops, mint, lilac and peach, on near white.
-  pebble: [
-    { type: "field", stops: ["#f7f8fc", "#eef0f8", "#e6e8f4"], angle: 0 },
-    { type: "blobs", drops: [[0.05, 0.15, 0.28], [0.28, 0.32, 0.2], [0.68, 0.78, 0.3], [0.95, 0.4, 0.26], [0.42, 1.0, 0.24], [0.98, 1.0, 0.22]], stops: ["#9fe3d0", "#b9c3f7", "#e3b5f0", "#ffc9b0"], threshold: 0.5, depth: 0.8, rim: 0.55, gloss: 0.45, shadow: 0.12, shadowSize: 0.06 },
+  // Gold to tangerine to crimson.
+  saffron: [
+    { type: "satin", stops: ["#3d0710", "#9c1b25", "#e8492c", "#ff9a2e", "#ffd76a"], angle: 110, folds: [[0.12, 0.45, 24, 0.45], [0.05, 1.05, 32, 0.05], [0.015, 2.0, 18, 0.6]], seed: 52 },
   ],
-  // Rolling green hills under a soft morning sky.
-  valley: [
-    { type: "field", stops: [[0, "#9ccbf2"], [0.45, "#dcecf6"], [1, "#f3f0dc"]], angle: 0, warp: 0.04, clouds: [{ x: 0.75, y: 0.2, r: 0.3, color: "#ffffff", alpha: 0.7 }, { x: 0.2, y: 0.12, r: 0.25, color: "#eef6ff", alpha: 0.7 }] },
-    { type: "glow", x: 0.72, y: 0.3, r: 0.22, color: "#fff3cf", strength: 0.35 },
-    { type: "sheet", edge: { y: 0.5, tilt: -0.12, terms: [[0.06, 0.7, 0.2], [0.02, 1.8, 0.5]] }, stops: ["#a9cfa0", "#7fb38a"], depth: 0.3, rim: 0.25, rimSize: 0.006, shadow: 0.08, sun: 0.1, sunX: 0.7, seed: 4 },
-    { type: "sheet", edge: { y: 0.62, tilt: 0.1, terms: [[0.07, 0.6, 0.65], [0.02, 1.6, 0.1]] }, stops: ["#8cc276", "#5e9c5e"], depth: 0.3, rim: 0.28, rimSize: 0.006, shadow: 0.1, sun: 0.12, sunX: 0.6, seed: 6 },
-    { type: "sheet", edge: { y: 0.76, tilt: -0.08, terms: [[0.08, 0.55, 0.35], [0.02, 2, 0.8]] }, stops: ["#6fae58", "#3f7f44"], depth: 0.3, rim: 0.3, rimSize: 0.006, shadow: 0.12, sun: 0.14, sunX: 0.5, seed: 8 },
-    { type: "sheet", edge: { y: 0.9, tilt: 0.06, terms: [[0.06, 0.65, 0.1]] }, stops: ["#4f9443", "#2d6634"], depth: 0.25, rim: 0.3, rimSize: 0.006, shadow: 0.14, sun: 0.16, sunX: 0.4, seed: 10 },
+  // Light: glowing ribbons sweeping out of the dark.
+  neon: [
+    { type: "field", stops: ["#05030f", "#0d0726", "#14092e"], angle: 20 },
+    { type: "trails", paths: [
+      { line: { y: 0.8, tilt: -0.75, terms: [[0.13, 0.42, 0.05]] }, width: 0.05, color: "#3d8bff", glow: 5 },
+      { line: { y: 0.74, tilt: -0.7, terms: [[0.12, 0.45, 0.1]] }, width: 0.07, color: "#7b3cff", glow: 4 },
+      { line: { y: 0.66, tilt: -0.62, terms: [[0.1, 0.5, 0.25]] }, width: 0.055, color: "#ff3d9a", glow: 4 },
+      { line: { y: 0.58, tilt: -0.55, terms: [[0.09, 0.55, 0.4]] }, width: 0.045, color: "#ff8a3d", glow: 4 },
+    ] },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.3 },
   ],
-  // The same hills at dusk: violet sky, plum and indigo ridges, a low warm sun.
-  twilight: [
-    { type: "field", stops: [[0, "#1b1840"], [0.4, "#5a3478"], [0.7, "#d26a7a"], [1, "#ffb37a"]], angle: 0, warp: 0.03 },
-    { type: "glow", x: 0.32, y: 0.55, r: 0.2, color: "#ffc48a", strength: 0.45 },
-    { type: "sheet", edge: { y: 0.55, tilt: 0.1, terms: [[0.06, 0.7, 0.3], [0.02, 1.8, 0.2]] }, stops: ["#7a4a8a", "#553570"], depth: 0.3, rim: 0.3, rimSize: 0.005, shadow: 0.15, sun: 0.1, sunX: 0.32, seed: 4 },
-    { type: "sheet", edge: { y: 0.67, tilt: -0.1, terms: [[0.07, 0.6, 0.75], [0.02, 1.6, 0.4]] }, stops: ["#563b7c", "#3a2760"], depth: 0.3, rim: 0.3, rimSize: 0.005, shadow: 0.2, sun: 0.12, sunX: 0.32, seed: 6 },
-    { type: "sheet", edge: { y: 0.8, tilt: 0.08, terms: [[0.08, 0.55, 0.15], [0.02, 2, 0.6]] }, stops: ["#38295f", "#241a45"], depth: 0.3, rim: 0.28, rimSize: 0.005, shadow: 0.25, sun: 0.12, sunX: 0.32, seed: 8 },
-    { type: "sheet", edge: { y: 0.92, tilt: -0.05, terms: [[0.05, 0.7, 0.5]] }, stops: ["#211a40", "#140f2a"], depth: 0.25, rim: 0.25, rimSize: 0.005, shadow: 0.3, seed: 10 },
+  // Cyan and blue ribbons arcing over midnight blue.
+  comet: [
+    { type: "field", stops: ["#020617", "#06133a", "#0a1f52"], angle: 160 },
+    { type: "trails", paths: [
+      { line: { y: 0.3, tilt: 0.55, terms: [[0.14, 0.4, 0.6]] }, width: 0.06, color: "#2563ff", glow: 5 },
+      { line: { y: 0.38, tilt: 0.6, terms: [[0.13, 0.42, 0.55]] }, width: 0.05, color: "#22d3ee", glow: 4 },
+      { line: { y: 0.46, tilt: 0.65, terms: [[0.12, 0.45, 0.5]] }, width: 0.035, color: "#a5f3fc", glow: 4, strength: 0.8 },
+      { line: { y: 0.22, tilt: 0.5, terms: [[0.15, 0.38, 0.65]] }, width: 0.03, color: "#8b5cf6", glow: 5 },
+    ] },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Warm amber and rose ribbons over deep plum.
+  afterglow: [
+    { type: "field", stops: ["#12030f", "#24061c", "#3a0a24"], angle: 0 },
+    { type: "trails", paths: [
+      { line: { y: 0.55, tilt: -0.2, terms: [[0.16, 0.5, 0.2], [0.03, 1.4, 0.5]] }, width: 0.07, color: "#ff2d6f", glow: 4 },
+      { line: { y: 0.6, tilt: -0.18, terms: [[0.15, 0.52, 0.25], [0.03, 1.3, 0.1]] }, width: 0.05, color: "#ff7a2d", glow: 4 },
+      { line: { y: 0.66, tilt: -0.15, terms: [[0.14, 0.55, 0.3]] }, width: 0.035, color: "#ffc857", glow: 4, strength: 0.9 },
+      { line: { y: 0.48, tilt: -0.22, terms: [[0.17, 0.48, 0.15]] }, width: 0.03, color: "#c026d3", glow: 5 },
+    ] },
+    { type: "tonemap" },
+    { type: "vignette", strength: 0.3 },
+  ],
+  // Aura: big soft colour glows with fine grain.
+  // Pastel lilac, sky and peach on white.
+  halo: [
+    { type: "field", stops: ["#f4f1ff", "#eee9ff"], angle: 0, warp: 0.06, seed: 8, clouds: [
+      { x: 0.05, y: 0.1, r: 0.6, color: "#b49cff", alpha: 1 },
+      { x: 0.95, y: 0.05, r: 0.55, color: "#8cc8ff", alpha: 1 },
+      { x: 0.8, y: 0.95, r: 0.6, color: "#ffadc8", alpha: 1 },
+      { x: 0.1, y: 1.0, r: 0.5, color: "#ffd29c", alpha: 1 },
+    ] },
+  ],
+  // Saturated magenta, electric blue and orange melting together.
+  prism: [
+    { type: "field", stops: ["#2a0e63", "#3a1080"], angle: 0, warp: 0.06, seed: 12, clouds: [
+      { x: 0.0, y: 0.0, r: 0.65, color: "#ff2db4", alpha: 1 },
+      { x: 1.0, y: 0.1, r: 0.6, color: "#2a6bff", alpha: 1 },
+      { x: 0.65, y: 1.05, r: 0.6, color: "#ff8a2a", alpha: 1 },
+      { x: 0.1, y: 1.0, r: 0.45, color: "#9b3dff", alpha: 0.9 },
+    ] },
+    { type: "vignette", strength: 0.15 },
+  ],
+  // Indigo and violet glows on near black, like a screen at night.
+  midnight: [
+    { type: "field", stops: ["#030312", "#07071f"], angle: 0, warp: 0.06, seed: 15, clouds: [
+      { x: 0.8, y: 0.85, r: 0.55, color: "#3b2bd6", alpha: 0.85 },
+      { x: 0.2, y: 0.95, r: 0.4, color: "#7a1fd6", alpha: 0.7 },
+      { x: 0.55, y: 0.6, r: 0.3, color: "#1f6bff", alpha: 0.55 },
+    ] },
     { type: "vignette", strength: 0.2 },
   ],
 }

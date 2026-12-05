@@ -1,25 +1,23 @@
 /**
  * Desktop wallpapers shared by Design Studio, the Screen Recorder, Device Mockups and the Video Editor.
  *
- * The current set lives in public/wallpapers/ (2560×1600 WebP, plus 320×200 thumbnails) in three collections:
- * Layers and Fluid are original artwork rendered by scripts/generate-wallpapers.mjs; Places are public-domain
- * photographs of California landscapes, cropped by scripts/prepare-place-wallpapers.mjs and credited in
- * NOTICE.md. The service worker precaches everything in public/, so they work offline after the first visit.
- * The older set is drawn here from a few soft colour glows; it stays so saved projects that name one still look
- * the same, but the pickers tuck it away under "Older".
+ * The current set is original artwork rendered by scripts/generate-wallpapers.mjs into public/wallpapers/
+ * (2560×1600 WebP, plus 320×200 thumbnails), in three collections: Silk (lit satin folds), Glow (light trails and
+ * colour auras) and Layers (sheets, ribbons, dunes and colour fields). The service worker precaches everything in
+ * public/, so they work offline after the first visit. The older set is drawn here from a few soft colour glows; it
+ * stays so saved projects that name one still look the same, but the pickers tuck it away under "Older".
  */
 
 export type WallpaperTone = "light" | "dark"
 export type Glow = { x: number; y: number; r: number; color: string }
-export type WallpaperCollection = "layers" | "fluid" | "places"
+export type WallpaperCollection = "silk" | "glow" | "layers"
 export type Wallpaper =
-  | { id: string; name: string; tone: WallpaperTone; kind: "image"; base: string; collection: WallpaperCollection; credit?: string }
+  | { id: string; name: string; tone: WallpaperTone; kind: "image"; base: string; collection: WallpaperCollection }
   | { id: string; name: string; tone: WallpaperTone; kind: "glow"; base: string; glows: Glow[]; older: true }
 
 const image = (id: string, name: string, tone: WallpaperTone, base: string, collection: WallpaperCollection = "layers"): Wallpaper => ({ id, name, tone, kind: "image", base, collection })
-const fluid = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "fluid")
-/** A public-domain photograph; `credit` names the photographer and licence (sources in NOTICE.md). */
-const place = (id: string, name: string, tone: WallpaperTone, base: string, credit: string): Wallpaper => ({ ...image(id, name, tone, base, "places"), credit } as Wallpaper)
+const silk = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "silk")
+const light = (id: string, name: string, tone: WallpaperTone, base: string): Wallpaper => image(id, name, tone, base, "glow")
 const glow = (id: string, name: string, tone: WallpaperTone, base: string, glows: Glow[]): Wallpaper => ({ id, name, tone, kind: "glow", base, glows, older: true })
 
 /** `base` is the picture's average colour, shown for the moment before it has loaded. */
@@ -48,24 +46,18 @@ export const WALLPAPERS: Wallpaper[] = [
   image("sunrise", "Sunrise", "light", "#b390a0"),
   image("nebula", "Nebula", "dark", "#34336f"),
   image("sorbet", "Sorbet", "light", "#e3dfc1"),
-  fluid("spiral", "Spiral", "dark", "#593f95"),
-  fluid("coral", "Coral", "light", "#e5b1b0"),
-  fluid("reef", "Reef", "dark", "#39a1a4"),
-  fluid("pebble", "Pebble", "light", "#dedbf6"),
-  fluid("liquid", "Liquid", "dark", "#6139a5"),
-  fluid("valley", "Valley", "light", "#a1c8ad"),
-  fluid("magma", "Magma", "dark", "#843d30"),
-  fluid("twilight", "Twilight", "dark", "#513668"),
-  place("yosemite", "Yosemite Valley", "dark", "#536458", "Carol M. Highsmith · Public domain"),
-  place("el-capitan", "El Capitan", "dark", "#54626f", "Carol M. Highsmith · Public domain"),
-  place("sierra", "Sierra Nevada", "dark", "#865673", "Romain Guy · CC0"),
-  place("alabama-hills", "Alabama Hills", "dark", "#8b6176", "Jesse Pluim, BLM · Public domain"),
-  place("tenaya", "Tenaya Lake", "dark", "#546d7a", "Romain Guy · CC0"),
-  place("kelso", "Kelso Dunes", "light", "#889299", "Kelsey Graczyk, NPS · Public domain"),
-  place("catalina", "Catalina Island", "light", "#748fa7", "Carol M. Highsmith · Public domain"),
-  place("big-sur", "Big Sur", "dark", "#4a6485", "Carol M. Highsmith · Public domain"),
-  place("monterey", "Monterey Bay", "dark", "#4b7794", "Joe Milmoe, USFWS · Public domain"),
-  place("sequoia", "Giant Sequoias", "dark", "#636764", "Guywelch2000 · CC0"),
+  silk("amethyst", "Amethyst", "dark", "#812d88"),
+  silk("sapphire", "Sapphire", "dark", "#3f8fc3"),
+  silk("blush", "Blush", "light", "#d69ac1"),
+  silk("jade", "Jade", "dark", "#2f8e73"),
+  silk("noir", "Noir", "dark", "#292c34"),
+  silk("saffron", "Saffron", "dark", "#b75532"),
+  light("neon", "Neon", "dark", "#754577"),
+  light("comet", "Comet", "dark", "#355b89"),
+  light("afterglow", "Afterglow", "dark", "#863e50"),
+  light("halo", "Halo", "light", "#e7d8f1"),
+  light("prism", "Prism", "dark", "#7c3887"),
+  light("midnight", "Midnight", "dark", "#1b1862"),
   glow("dusk", "Dusk", "dark", "#1e1b4b", [{ x: 0.15, y: 0.1, r: 0.9, color: "#7c3aed" }, { x: 0.9, y: 0.25, r: 0.8, color: "#db2777" }, { x: 0.6, y: 1, r: 0.9, color: "#f59e0b" }]),
   glow("lagoon", "Lagoon", "dark", "#042f2e", [{ x: 0.1, y: 0.9, r: 0.9, color: "#0d9488" }, { x: 0.85, y: 0.1, r: 0.8, color: "#2563eb" }, { x: 0.55, y: 0.55, r: 0.5, color: "#34d399" }]),
   glow("peach", "Peach", "light", "#fde2e4", [{ x: 0.1, y: 0.1, r: 0.8, color: "#fb923c" }, { x: 0.95, y: 0.85, r: 0.9, color: "#f472b6" }, { x: 0.7, y: 0.15, r: 0.5, color: "#fde68a" }]),
@@ -86,12 +78,10 @@ export const OLDER_WALLPAPERS = WALLPAPERS.filter((paper) => paper.kind === "glo
 
 /** The current wallpapers in the groups the pickers show, in order. */
 export const WALLPAPER_COLLECTIONS: { id: WallpaperCollection; name: string; papers: Wallpaper[] }[] = (
-  [["layers", "Layers"], ["places", "Places"], ["fluid", "Fluid"]] as const
+  [["silk", "Silk"], ["glow", "Glow"], ["layers", "Layers"]] as const
 ).map(([id, name]) => ({ id, name, papers: CURRENT_WALLPAPERS.filter((paper) => paper.kind === "image" && paper.collection === id) }))
   .filter((group) => group.papers.length > 0)
 
-/** What a picker shows on hover: the name, and the photographer for a photograph. */
-export const wallpaperTitle = (paper: Wallpaper) => (paper.kind === "image" && paper.credit ? `${paper.name} · ${paper.credit}` : paper.name)
 
 /** The wallpaper with this id; an unknown id falls back to Dusk, as it always has. */
 export const wallpaper = (id: string) => WALLPAPERS.find((item) => item.id === id) ?? WALLPAPERS.find((item) => item.id === "dusk")!
