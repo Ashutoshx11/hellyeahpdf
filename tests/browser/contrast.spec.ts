@@ -53,6 +53,8 @@ for (const theme of ["light", "dark"] as const) {
       if (!(await palette.isVisible())) await page.keyboard.press("Control+k")
       await expect(palette).toBeVisible({ timeout: 1000 })
     }).toPass()
+    // It fades in; measure the colours it settles on, not a frame of the fade.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => {}))))
     await expectReadable(page, "command palette", '[role="dialog"]')
     await page.keyboard.press("Escape")
 
