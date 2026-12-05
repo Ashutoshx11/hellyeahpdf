@@ -77,6 +77,7 @@ export function SpeechToTextPage({ route }: { route: WorkspaceRoute }) {
           <div className="mt-6 space-y-3 border-t border-border pt-5">
             <RunControls speech={speech} verb={result ? "Transcribe again" : "Transcribe"} disabled={!file} onRun={() => void start()} />
             {!file && <p className="text-[11px] leading-5 text-muted-foreground">Add a recording to start.</p>}
+            {picker.rejected && <Note tone="error">{picker.rejected}</Note>}
             <SpeechNotes speech={speech} />
             <PrivacyNote>Your recording is transcribed in this browser tab and never uploaded. Only the model is downloaded, once, after you agree.</PrivacyNote>
           </div>

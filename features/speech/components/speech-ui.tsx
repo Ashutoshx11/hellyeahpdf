@@ -174,16 +174,23 @@ export function DropZone({ title, hint, action, onChoose, onFiles, icon }: { tit
   )
 }
 
-/** A hidden file input plus the Replace / Remove buttons for the chosen file. */
+/**
+ * A hidden file input plus the Replace / Remove buttons for the chosen file. An empty file is turned down when
+ * it's added, with `rejected` saying why, rather than failing later when it's run.
+ */
 export function useFilePicker(accept: string, label: string, onFile: (file: File) => void) {
   const ref = React.useRef<HTMLInputElement>(null)
+  const [rejected, setRejected] = React.useState<string | null>(null)
   const choose = React.useCallback(() => ref.current?.click(), [])
   const take = React.useCallback((list: FileList | null) => {
-    const file = Array.from(list ?? []).find((item) => item.size > 0) ?? list?.[0]
+    const files = Array.from(list ?? [])
+    if (!files.length) return
+    const file = files.find((item) => item.size > 0)
+    setRejected(file ? null : "That file is empty.")
     if (file) onFile(file)
   }, [onFile])
   const input = <input ref={ref} className="sr-only" type="file" accept={accept} aria-label={label} tabIndex={-1} onChange={(event) => { take(event.target.files); event.target.value = "" }} />
-  return { choose, take, input }
+  return { choose, take, input, rejected }
 }
 
 export function FileActions({ onReplace, onRemove, disabled, noun }: { onReplace: () => void; onRemove: () => void; disabled?: boolean; noun: string }) {
