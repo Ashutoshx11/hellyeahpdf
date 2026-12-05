@@ -147,8 +147,44 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const closeMobileNav = React.useCallback(() => setMobileNavOpen(false), [])
   const openFile = React.useCallback(() => fileInputRef.current?.click(), [])
 
+  // Opening or closing the sidebar animates its width, which would resize the page under it on every frame and make
+  // every card, grid and editor lay out again 18 times in 300 ms. Instead the page takes its final width at once, in
+  // the frame the slide starts, and the moving edge simply covers or uncovers it; the page lays out one time.
+  const shellRef = React.useRef<HTMLDivElement>(null)
+  const scrollerRef = React.useRef<HTMLDivElement>(null)
+  const surfaceRef = React.useRef<HTMLDivElement>(null)
+  const lastLayout = React.useRef<string | null>(null)
+  const releaseTimer = React.useRef<number | undefined>(undefined)
+  React.useLayoutEffect(() => {
+    const layout = `${railVisible}:${desktopSidebarOpen}`
+    const previous = lastLayout.current
+    lastLayout.current = layout
+    const shell = shellRef.current
+    const scroller = scrollerRef.current
+    if (previous === null || previous === layout || isMobile || !shell || !scroller) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const width = shell.clientWidth - (railVisible ? RAIL_WIDTH : 0) - (desktopSidebarOpen ? sidebarWidth : 0)
+    if (width <= 0) return
+    scroller.style.right = "auto"
+    scroller.style.width = `${width}px`
+    scroller.style.overflowX = "clip"
+    // On its own layer while the edge moves, the page is moved, not repainted, each frame. Not while something in it
+    // is fixed to the window (an open dialog, a full-screen editor), which a layer would pin to the page instead.
+    const layered = !scroller.querySelector('[role="dialog"], [data-fullscreen], [aria-modal="true"]')
+    if (layered) {
+      scroller.style.willChange = "transform"
+      surfaceRef.current?.style.setProperty("will-change", "transform")
+    }
+    window.clearTimeout(releaseTimer.current)
+    releaseTimer.current = window.setTimeout(() => {
+      for (const property of ["right", "width", "overflow-x", "will-change"]) scroller.style.removeProperty(property)
+      surfaceRef.current?.style.removeProperty("will-change")
+    }, 340)
+  }, [railVisible, desktopSidebarOpen, isMobile, sidebarWidth])
+  React.useEffect(() => () => window.clearTimeout(releaseTimer.current), [])
+
   return (
-    <div className="relative flex h-svh w-full overflow-hidden">
+    <div ref={shellRef} className="relative flex h-svh w-full overflow-hidden">
       {/* The first Tab stop: keyboard users can jump past the rail and sidebar. Focus moves without touching the
           URL's #, which some pages use (a P2P share link's #join=). */}
       <a
@@ -265,6 +301,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 min-w-0 flex-1">
         <main className="relative flex h-full w-full flex-col overflow-hidden">
           <div
+            ref={surfaceRef}
             data-sidebar-open={railVisible}
             className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} dock:border-t dock:border-l ${railVisible ? "dock:translate-y-3.5 dock:rounded-tl-xl" : "dock:translate-y-0 dock:rounded-tl-none"}`}
           >
@@ -282,6 +319,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
           {/* When the floating button sits over this corner, push the page down to clear it. */}
           <div
+            ref={scrollerRef}
             id="main-content"
             tabIndex={-1}
             className={`no-scrollbar absolute inset-0 overflow-y-auto outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}

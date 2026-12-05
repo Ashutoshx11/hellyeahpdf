@@ -1,6 +1,6 @@
 import type * as React from "react"
 import Link from "next/link"
-import { LockKeyhole } from "lucide-react"
+import { ArrowRight, LockKeyhole } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -92,7 +92,7 @@ export function SectionHeading({ id, title, href, count, note }: { id: string; t
   return (
     <div className="mb-5 flex items-center gap-4">
       <h2 id={id} className="shrink-0 text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-        {href ? <Link href={href} className="hover:text-foreground">{title}</Link> : title}
+        {href ? <Link href={href} className="group/heading -my-2.5 inline-flex items-center gap-1 rounded-md py-2.5 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{title}<ArrowRight className="size-3 -translate-x-1 opacity-0 transition-[opacity,transform] duration-200 group-hover/heading:translate-x-0 group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100" aria-hidden="true" /></Link> : title}
       </h2>
       <div className="h-px min-w-6 flex-1 bg-border/40" />
       <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">{note ?? `${count} ${count === 1 ? "tool" : "tools"}`}</span>
