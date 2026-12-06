@@ -6,7 +6,7 @@ import { displayedPage, dropUnreachable, pageTurn, openSource, outputBaseName, s
 import { detachRemovedPages, detachStructure, restoreStructure, type RestoreOptions, type SourceStructure } from "./pdf-lib-structure.ts"
 import { compressPdf } from "./pdf-lib-compress.ts"
 import type { PageExtrasRequest } from "./pdf-lib-page-extras.ts"
-import { parseRangePart } from "../page-ranges.ts"
+import { parseRangePart, rangeParts } from "../page-ranges.ts"
 
 type Report = (stage: PdfProgress["stage"], completed?: number, total?: number) => void
 type PageToolRequest = Exclude<PdfJobRequest, { operation: "pdf.inspect" | "pdf.merge" | "pdf.rotate" | "pdf.prepare-filing" | "pdf.from-images" | "pdf.unlock" | "pdf.protect" | "pdf.scrub-text" | "pdf.extract-images" | "pdf.stamp-text" | "pdf.flatten" | "pdf.remove-annotations" | "pdf.repair" | "pdf.from-text" | "pdf.read-metadata" | "pdf.set-metadata" | "pdf.add-text-layer" | "pdf.recolor" | "pdf.mark-changes" | "pdf.place-images" | PageExtrasRequest["operation"] }>
@@ -23,8 +23,9 @@ export function parsePageGroups(value: string, pageCount: number) {
   const input = value.trim()
   if (!input) invalid("Enter a page range, such as 1-3, 5, 8-10.")
 
-  return input.split(",").filter((group, index, all) => group.trim() || index < all.length - 1).map((rawGroup) => {
-    const group = rawGroup.trim()
+  const groups = rangeParts(input)
+  if (!groups.length) invalid("Enter a page range, such as 1-3, 5, 8-10.")
+  return groups.map((group) => {
     const bounds = parseRangePart(group, pageCount)
     if (!bounds) invalid(`“${group}” is not a valid page or range.`)
     const [start, end] = bounds

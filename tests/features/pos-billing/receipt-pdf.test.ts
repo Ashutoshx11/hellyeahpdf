@@ -81,3 +81,18 @@ test("the receipt shows the discount before the rows that add up, and CGST/SGST 
   for (const value of ["CGST", "SGST", totals.cgst.toFixed(2), totals.sgst.toFixed(2), totals.taxable.toFixed(2)]) assert.ok(text.includes(hex(value)), `missing ${value}`)
   assert.ok(text.indexOf(hex("Discount")) < text.indexOf(hex("Taxable")))
 })
+
+test("the printed discount is exactly the list price minus what's charged, to the paisa", () => {
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const paise = (value: number) => Math.round(value * 100)
+  for (let bill = 0; bill < 500; bill++) {
+    const products = Array.from({ length: 4 }, (_, index) => ({ ...DEFAULT_POS_PRODUCTS[0], id: `p${index}`, price: Math.round(random() * 100_000) / 100, gstRate: [0, 5, 12, 18, 28][Math.floor(random() * 5)] }))
+    const cart = products.map((product) => ({ productId: product.id, quantity: 1 + Math.floor(random() * 5), discount: Math.floor(random() * 30) }))
+    const draft = { ...createPosDraft(), billDiscount: Math.floor(random() * 20), cart }
+    const included = calculatePosBill(draft, products, true)
+    assert.equal(paise(included.listValue) - paise(included.discount), paise(included.total), `bill ${bill}, prices include GST`)
+    const excluded = calculatePosBill(draft, products, false)
+    assert.equal(paise(excluded.listValue) - paise(excluded.discount), paise(excluded.taxable), `bill ${bill}, GST added`)
+  }
+})

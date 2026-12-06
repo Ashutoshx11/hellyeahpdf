@@ -152,8 +152,9 @@ export function calculatePosBill(draft: PosDraft, products: PosProduct[], prices
       product: effectiveProduct,
       quantity,
       discount: cartLine.discount,
-      listValue,
-      discountValue: listValue - discountedValue,
+      listValue: paise(listValue),
+      // Whole paise of each, so the printed discount is exactly list price minus what's charged.
+      discountValue: paise(paise(listValue) - paise(discountedValue)),
       taxable,
       tax,
       total,
