@@ -67,3 +67,18 @@ test("amounts in words use Indian grouping, paise and crores above 99", () => {
   assert.equal(amountInWords(1500_00_00_000), "One Thousand Five Hundred Crore Rupees Only")
   assert.equal(amountInWords(0), "Zero Rupees Only")
 })
+
+test("CGST and SGST split whole paise, even where floating point would round 0.58 down to 57.99 paise", () => {
+  for (let paise = 1; paise <= 5000; paise++) {
+    const totals = calculateGstInvoice(invoice("27", "27", [{ quantity: 1, rate: paise / 100, gstRate: 100 }]))
+    const [cgst, sgst] = [Math.round(totals.cgst * 100), Math.round(totals.sgst * 100)]
+    assert.equal(cgst + sgst, paise)
+    assert.ok(sgst - cgst === paise % 2, `${paise} paise split as ${cgst} + ${sgst}`)
+  }
+})
+
+test("one rupee and one paisa are singular in words", () => {
+  assert.equal(amountInWords(1), "One Rupee Only")
+  assert.equal(amountInWords(1.01), "One Rupee and One Paisa Only")
+  assert.equal(amountInWords(2.01), "Two Rupees and One Paisa Only")
+})

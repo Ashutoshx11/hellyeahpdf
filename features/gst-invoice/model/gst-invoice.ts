@@ -212,7 +212,8 @@ export function calculateGstInvoice(data: GstInvoiceData): GstInvoiceTotals {
   const totalGst = roundPaise(lineTax + shippingTax)
   const isInterstate = data.invoice.invoiceType === "Export Invoice"
     || Boolean(data.seller.stateCode && data.invoice.placeOfSupply && data.seller.stateCode !== data.invoice.placeOfSupply)
-  const cgst = isInterstate ? 0 : roundPaise(Math.floor(totalGst * 100 / 2) / 100)
+  // Whole paise first: 0.58 * 100 is 57.999…, which would split as 0.28 + 0.30 instead of 0.29 + 0.29.
+  const cgst = isInterstate ? 0 : roundPaise(Math.floor(Math.round(totalGst * 100) / 2) / 100)
   const localTax = isInterstate ? 0 : roundPaise(totalGst - cgst)
   const utgst = !isInterstate && unionTerritories.has(data.invoice.placeOfSupply) ? localTax : 0
   const sgst = !isInterstate && !unionTerritories.has(data.invoice.placeOfSupply) ? localTax : 0
@@ -288,7 +289,10 @@ export function amountInWords(value: number) {
   const rupees = Math.floor(paiseTotal / 100)
   const paise = paiseTotal % 100
   if (!rupees && !paise) return "Zero Rupees Only"
-  const parts = [rupees ? `${indianWords(rupees)} Rupees` : "", paise ? `${belowThousand(paise)} Paise` : ""].filter(Boolean)
+  const parts = [
+    rupees ? `${indianWords(rupees)} ${rupees === 1 ? "Rupee" : "Rupees"}` : "",
+    paise ? `${belowThousand(paise)} ${paise === 1 ? "Paisa" : "Paise"}` : "",
+  ].filter(Boolean)
   return `${parts.join(" and ")} Only`
 }
 

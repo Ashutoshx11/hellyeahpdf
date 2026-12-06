@@ -149,5 +149,13 @@ test("page lists accept open ends, dashes from other apps and a trailing comma",
   assert.deepEqual(parsePageSelection("5-, 1", 6), [4, 5, 0])
   assert.throws(() => parsePageGroups("-", 6), /not a valid page/)
   assert.throws(() => parsePageGroups("0-2", 6), /between 1 and 6/)
-  assert.throws(() => parsePageGroups("1,,2", 6), /not a valid page/)
+  assert.throws(() => parsePageGroups("1,,2", 6), /empty entry between two commas/)
+})
+
+test("page lists accept last/end, semicolons and a trailing comma in every tool", () => {
+  assert.deepEqual(parsePageGroups("2-last; 1", 5), [[1, 2, 3, 4], [0]])
+  assert.deepEqual(parsePageGroups("end-3", 5), [[4, 3, 2]])
+  assert.deepEqual(parsePageSelection("last, 1, 2,", 4), [3, 0, 1])
+  assert.deepEqual(parsePageSelection("1-3, 2-4", 4), [0, 1, 2, 3])
+  assert.throws(() => parsePageGroups(" , ", 5), /Enter a page range/)
 })
