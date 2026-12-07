@@ -144,6 +144,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const desktopSidebarOpen = sidebarOpen && !focusMode
   // The floating button is the only way back when navigation is hidden: the drawer on phones, focus mode on desktop.
   const floatingVisible = isMobile ? !mobileNavOpen : focusMode
+  // The page sits in a frame (a gap above, a rounded corner, a tab for the corner buttons) only beside the open sidebar.
+  // With the sidebar closed it runs flush to the top beside the rail, as a chat app does, and the buttons float in a pill.
+  const framed = desktopSidebarOpen
+  const cornerPill = isMobile ? floatingVisible : !framed
   const closeMobileNav = React.useCallback(() => setMobileNavOpen(false), [])
   const openFile = React.useCallback(() => fileInputRef.current?.click(), [])
 
@@ -225,7 +229,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
       {/* While the phone drawer is open these fade out and drop under its scrim (z-40), like the top-left buttons. */}
       <div className={`workspace-corner fixed top-3.5 right-3.5 flex items-center transition-opacity ${EASE} ${mobileNavOpen ? "pointer-events-none z-30 opacity-0 dock:pointer-events-auto dock:z-50 dock:opacity-100" : "z-50"}`}>
-        <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${floatingVisible ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
+        <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${cornerPill ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
           <StarTool />
           <ThemeToggle />
         </div>
@@ -312,18 +316,18 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <main className="relative flex h-full w-full flex-col overflow-hidden">
           <div
             ref={surfaceRef}
-            data-sidebar-open={railVisible}
-            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} dock:border-t dock:border-l ${railVisible ? "dock:translate-y-3.5 dock:rounded-tl-xl" : "dock:translate-y-0 dock:rounded-tl-none"}`}
+            data-sidebar-open={framed}
+            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} dock:border-t dock:border-l ${framed ? "dock:translate-y-3.5 dock:rounded-tl-xl" : "dock:translate-y-0 dock:rounded-tl-none"}`}
           >
-            <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${railVisible ? "dock:-top-3.5" : "dock:top-0"}`} />
+            <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${framed ? "dock:-top-3.5" : "dock:top-0"}`} />
           </div>
 
-          <CornerDecorator isOpen={railVisible} controlsWidth={controlsWidth} />
+          <CornerDecorator isOpen={framed} controlsWidth={controlsWidth} />
           {/* Once the page scrolls, content fades into the surface just under the top-right tab instead of sliding
               beneath it and looking clipped. A painted strip, not a mask, so overlays inside the page are never cut. */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute top-3.5 right-0 z-30 hidden h-14 transition-opacity duration-200 dock:block ${scrolled && railVisible ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none absolute top-3.5 right-0 z-30 hidden h-14 transition-opacity duration-200 dock:block ${scrolled && framed ? "opacity-100" : "opacity-0"}`}
             style={{ width: (controlsWidth ?? 58) + 200, background: "linear-gradient(to bottom, var(--chat-background) 50%, transparent)", maskImage: "linear-gradient(to right, transparent, #000 120px)", WebkitMaskImage: "linear-gradient(to right, transparent, #000 120px)" }}
           />
 
@@ -332,7 +336,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             ref={scrollerRef}
             id="main-content"
             tabIndex={-1}
-            className={`no-scrollbar absolute inset-0 overflow-y-auto outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${railVisible ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}
+            className={`no-scrollbar absolute inset-0 overflow-y-auto outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[margin,padding] ${EASE} ${framed ? "dock:mt-4" : "mt-0"} ${floatingVisible ? "pt-12" : "pt-0"}`}
             onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
           >
             {children}
