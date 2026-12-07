@@ -1,11 +1,8 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/images/hellyeahpdf-icon.svg" />
-  <img src="public/images/hellyeahpdf-icon-light.svg" width="64" height="54" alt="HellYeah logo" />
-</picture>
+<img src="public/images/hellyeah-mark.svg" width="64" height="64" alt="HellYeah logo" />
 
 # HellYeah
 
-**A free, open-source creative workspace that runs entirely in your browser: PDF, Image, Video, Audio, Product, Design, Workflow and File studios.**
+**The creative studio in your browser.** Edit documents, photos, video and audio, design graphics, record product demos and chain tools into workflows. It is free, open source and runs entirely on your device: PDF, Image, Video, Audio, Product, Design, Workflow and File studios.
 
 **Live:** [hellyeahpdf.vercel.app](https://hellyeahpdf.vercel.app) · **License:** [AGPL-3.0](LICENSE)
 

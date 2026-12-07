@@ -68,7 +68,7 @@ test("Recent files shows each file with its tool's icon, and the sidebar tagline
   await expect(row).toContainText("clip.mp4")
   await expect(row.locator("svg").first()).toBeVisible()
 
-  const tagline = page.getByText("Create, edit and convert anything.", { exact: true }).first()
+  const tagline = page.getByText("The creative studio in your browser.", { exact: true }).first()
   await expect(tagline).toBeVisible()
   expect(await tagline.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 })

@@ -150,7 +150,7 @@ function AboutPage({ route }: { route: WorkspaceRoute }) {
       <PageHeader
         eyebrow={route.section}
         title={route.title}
-        description="A free, open-source creative workspace that runs in your browser: tools for PDFs, images, video, audio, product demos and workflows, in one place."
+        description="A free, open-source creative studio that runs in your browser: documents, photos, video, audio, design, product demos and workflows, in one place."
       />
 
       <div className="mt-12 space-y-14">

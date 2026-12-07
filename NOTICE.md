@@ -1,6 +1,6 @@
 # Notices
 
-Hell Yeah PDF is licensed under the GNU Affero General Public License v3.0 (see `LICENSE`).
+HellYeah is licensed under the GNU Affero General Public License v3.0 (see `LICENSE`).
 If you run a modified version for other people over a network, you must offer them its source code.
 
 ## BentoPDF

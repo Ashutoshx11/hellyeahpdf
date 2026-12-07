@@ -53,8 +53,7 @@ export function StudioRail({ sidebarOpen, onToggleSidebar, onOpenPalette, onNavi
       {/* Short windows (a laptop at 125–150% zoom) get smaller buttons, and the extras also on Home step aside, so every studio stays in view. */}
       <nav aria-label="Studios" className="flex h-full w-14 shrink-0 flex-col items-center gap-1 py-2.5 [@media(max-height:820px)]:gap-0.5 [@media(max-height:820px)]:py-2">
         <Link href="/dashboard" onClick={onNavigate} aria-label={`${BRAND.name} home`} className="mb-1 flex size-10 shrink-0 items-center justify-center rounded-xl outline-none [@media(max-height:820px)]:size-8 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-          <Image src="/images/hellyeahpdf-icon-light.svg" alt="" width={22} height={22} className="size-[22px] object-contain dark:hidden" priority />
-          <Image src="/images/hellyeahpdf-icon.svg" alt="" width={22} height={22} className="hidden size-[22px] object-contain dark:block" priority />
+          <Image src="/images/hellyeah-mark.svg" alt="" width={24} height={24} className="size-6 rounded-[6px] shadow-[0_1px_2px_rgba(0,0,0,0.18)]" priority />
         </Link>
         <RailTip label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} hint="Ctrl B">
           <button type="button" onClick={onToggleSidebar} aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={sidebarOpen} className={itemClass}>
