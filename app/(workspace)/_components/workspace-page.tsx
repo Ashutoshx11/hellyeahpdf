@@ -34,6 +34,7 @@ import {
   OcrPdfPage,
   OfficeToPdfPage,
   P2pSharePage,
+  WhiteboardPage,
   PassportPhotoPage,
   PageManagementToolPage,
   PdfToImagesPage,
@@ -135,6 +136,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />
   if (route.path === "/tools/office-to-pdf") return <OfficeToPdfPage route={route} />
   if (route.path === "/tools/p2p-share") return <P2pSharePage route={route} />
+  if (route.path === "/tools/whiteboard") return <WhiteboardPage route={route} />
   if (route.path === "/tools/compress-image") return <CompressImagePage route={route} />
   if (route.path === "/tools/convert-image") return <ConvertImagePage route={route} />
   if (route.path === "/tools/resize-image") return <ResizeImagePage route={route} />

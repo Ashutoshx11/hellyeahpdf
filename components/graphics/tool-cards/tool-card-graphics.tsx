@@ -56,6 +56,7 @@ export function ToolCardGraphic({ toolName, isFeature, className, icon: Icon, st
     case "P2P File Share":
       return <P2PShareGraphic className={className} />
     case "Collab Whiteboard":
+    case "Whiteboard":
       return <WhiteboardGraphic className={className} />
     default:
       // Image, video, audio and the other studios get art of their own kind, not a document page.
