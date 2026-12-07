@@ -1,4 +1,5 @@
-// Renders the share image and the app icons from the brand mark (app/icon.svg) into public/brand/, and favicon.ico.
+// Renders the app icons from the brand mark (app/icon.svg) into public/brand/, and favicon.ico. The share image
+// (og-image.png) is a screenshot of the app, made by scripts/generate-share-image.mjs.
 // Run once after the mark or the wording changes, and commit the PNGs: nothing here runs at build time.
 //
 //   node scripts/generate-brand-images.mjs
@@ -20,10 +21,6 @@ await writeFile(join(fontconfig, "fonts.conf"), `<?xml version="1.0"?><!DOCTYPE 
 process.env.FONTCONFIG_FILE = join(fontconfig, "fonts.conf")
 const { default: sharp } = await import("sharp")
 
-/** The app's dark background (--background in .dark) and the brand red. */
-const BACKGROUND = "#0d0d0d"
-const RED = "#e5263b"
-
 // The mark is a red tile with the check on it, drawn on a 1000 × 1000 square. The icons reuse its parts:
 // the gradients, the tile and the check.
 const icon = await readFile(join(root, "app", "icon.svg"), "utf8")
@@ -44,26 +41,7 @@ function squareIcon(size, { rounded = true, checkShare = 1 } = {}) {
   </svg>`
 }
 
-const glow = `<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${RED}" stop-opacity="0.32"/><stop offset="1" stop-color="${RED}" stop-opacity="0"/></radialGradient>`
-
-const OG = { width: 1200, height: 630 }
-const ogMark = 300
-const shareImage = `<svg xmlns="http://www.w3.org/2000/svg" width="${OG.width}" height="${OG.height}" viewBox="0 0 ${OG.width} ${OG.height}">
-  <defs>${glow}</defs>
-  <rect width="100%" height="100%" fill="${BACKGROUND}"/>
-  <ellipse cx="260" cy="315" rx="420" ry="420" fill="url(#glow)"/>
-  ${mark(110, (OG.height - ogMark) / 2, ogMark)}
-  <g font-family="Noto Sans" fill="#f5f5f5">
-    <text x="500" y="268" font-size="104" font-weight="800" letter-spacing="-3">HellYeah</text>
-    <text x="504" y="344" font-size="38" font-weight="600" fill="#d4d4d4">The creative studio in your browser.</text>
-    <text x="504" y="410" font-size="26" fill="#9a9a9a">Documents, photos, video, audio and design,</text>
-    <text x="504" y="446" font-size="26" fill="#9a9a9a">all made on your device. Nothing is uploaded.</text>
-    <rect x="506" y="146" width="56" height="6" rx="3" fill="${RED}"/>
-  </g>
-</svg>`
-
 const images = [
-  { name: "og-image.png", svg: shareImage },
   // Browsers and launchers show these as they are; the tile's own rounded corners frame the check.
   { name: "icon-192.png", svg: squareIcon(192) },
   { name: "icon-512.png", svg: squareIcon(512) },
