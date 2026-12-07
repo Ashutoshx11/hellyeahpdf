@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { AppToaster } from "@/components/ui/app-toaster";
+import { ThemeColorSync } from "@/components/theme/theme-color";
 import { SITE_URL, shareMetadata } from "@/lib/navigation/site";
 import { BRAND } from "@/lib/registry";
 
@@ -23,9 +24,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Until the app knows its theme, the bar follows the system; ThemeColorSync then matches the app's own theme.
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0d0d0d" },
-    { media: "(prefers-color-scheme: light)", color: "#f0f0f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },
+    { media: "(prefers-color-scheme: light)", color: "#eaeaea" },
   ],
 };
 
@@ -36,6 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
           <AppToaster />
+          <ThemeColorSync />
         </ThemeProvider>
         {/* Vercel serves /_vercel/insights/script.js only on its own hosting (VERCEL is set there at build time); a
             self-hosted build would ask for it on every page and get a 404. In development it records nothing. */}

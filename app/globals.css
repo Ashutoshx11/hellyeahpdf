@@ -738,6 +738,30 @@ html[data-studio-fullscreen] .workspace-floating { display: none; }
   100% { -webkit-mask-image: none; mask-image: none; }
 }
 
+/* An empty file panel: its drop zone fills the panel, however tall the settings column beside it stretches it. */
+.placeholder-panel:has(> div > [data-drop-zone]) { display: flex; flex-direction: column; }
+.placeholder-panel > div:has(> [data-drop-zone]) { flex: 1 1 auto; display: flex; flex-direction: column; }
+.placeholder-panel > div > [data-drop-zone] { flex: 1 1 auto; }
+
+/* The floating navigation pill appears with a short fade and settle, not a pop. */
+.pill-in { animation: pill-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes pill-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pill-in { animation: none; } }
+
+/* A drop zone reading a file: a page drops into the icon tile (ease-out, quick), then a scan line glides down it. */
+.reading-glyph { animation: reading-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reading-scan { box-shadow: 0 0 6px currentColor; animation: reading-scan 1.3s cubic-bezier(0.65, 0, 0.35, 1) 120ms infinite both; }
+@keyframes reading-in {
+  from { opacity: 0; transform: translateY(-7px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes reading-scan {
+  0% { transform: translateY(2px); opacity: 0; }
+  18% { opacity: 0.9; }
+  82% { opacity: 0.9; }
+  100% { transform: translateY(23px); opacity: 0; }
+}
+
 /* A progress fill whose leading edge breaks into dither pixels. Put it on the fill, which has a background colour. */
 .progress-dither { position: relative; }
 .progress-dither::after {
@@ -762,7 +786,8 @@ html[data-studio-fullscreen] .workspace-floating { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dither-in, .develop-in, .progress-dither::after { animation: none; }
+  .dither-in, .develop-in, .progress-dither::after, .reading-glyph { animation: none; }
+  .reading-scan { animation: none; opacity: 0; }
 }
 
 /* The search palette opens with a short rise and fade; the backdrop fades in under it. */

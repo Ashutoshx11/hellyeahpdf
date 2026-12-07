@@ -47,7 +47,7 @@ export function ToolPanel({ id, title, description, actions, children, className
   const fallback = React.useId()
   const headingId = id ?? `tool-panel-${fallback.replace(/:/g, "")}`
   return (
-    <section className={cn("placeholder-panel min-w-0 overflow-hidden rounded-3xl", className)} aria-labelledby={headingId} aria-busy={busy || undefined} {...props}>
+    <section className={cn("placeholder-panel flex min-w-0 flex-col overflow-hidden rounded-3xl", className)} aria-labelledby={headingId} aria-busy={busy || undefined} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
           <h2 id={headingId} className="text-[13px]/[18px] font-medium text-foreground">{title}</h2>
@@ -55,7 +55,8 @@ export function ToolPanel({ id, title, description, actions, children, className
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      <div className={cn("p-4 sm:p-5", bodyClassName)}>{children}</div>
+      {/* An empty panel's drop zone fills it, however tall the settings column beside it makes the panel. */}
+      <div className={cn("flex-1 p-4 sm:p-5 has-[>[data-drop-zone]]:flex has-[>[data-drop-zone]]:flex-col", bodyClassName)}>{children}</div>
     </section>
   )
 }
@@ -98,17 +99,18 @@ export function DropZone({ title, hint, action, limits, onChoose, onFiles, busy 
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); if (!inactive && event.dataTransfer.files.length) onFiles(event.dataTransfer.files) }}
       className={cn(
-        "group relative isolate flex overflow-hidden [&>:not(canvas)]:relative w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+        "group relative isolate flex flex-1 overflow-hidden [&>:not(canvas)]:relative w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
         size === "lg" ? "min-h-[300px] @4xl:min-h-[380px]" : "min-h-[220px]",
         dragging ? "border-foreground/50 bg-foreground/[0.02]" : "border-border bg-background/20 enabled:hover:border-foreground/30 enabled:hover:bg-foreground/[0.02]",
         className,
       )}
       {...props}
+      data-drop-zone=""
       data-dragging={dragging || undefined}
     >
-      <HalftoneField dragging={dragging} />
-      <span className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform] duration-300 group-enabled:group-hover:text-foreground [&_svg]:size-6">
-        {busy ? <PiSpinnerGap className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : icon ?? <PiUploadSimple aria-hidden="true" />}
+      <HalftoneField dragging={dragging} busy={busy} />
+      <span className={cn("flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform,box-shadow] duration-300 ease-out group-enabled:group-hover:text-foreground [&_svg]:size-6", busy && "-translate-y-0.5 text-foreground shadow-md")}>
+        {busy ? <ReadingGlyph /> : icon ?? <PiUploadSimple aria-hidden="true" />}
       </span>
       <span className="mt-5 text-[15px]/[22px] font-medium text-foreground">{busy ? busyTitle : title}</span>
       {hint && !busy && <span className="mt-1.5 max-w-sm text-[13px]/[20px] text-muted-foreground">{hint}</span>}
@@ -116,6 +118,20 @@ export function DropZone({ title, hint, action, limits, onChoose, onFiles, busy 
       {limits && !busy && <span className="mt-4 text-[11px] text-muted-foreground">{limits}</span>}
       {children}
     </button>
+  )
+}
+
+/** A small page being read: it drops into the tile, and a scan line passes over its lines. Shown while a file is read. */
+function ReadingGlyph() {
+  return (
+    <span className="reading-glyph relative block h-[26px] w-[21px]" aria-hidden="true">
+      <span className="absolute inset-0 rounded-[3px] border-[1.5px] border-current" />
+      <span className="absolute top-0 right-0 size-[7px] rounded-bl-[2px] border-b-[1.5px] border-l-[1.5px] border-current bg-card" />
+      <span className="absolute top-[8px] left-[4px] h-[1.5px] w-[9px] rounded-full bg-current opacity-60" />
+      <span className="absolute top-[12.5px] left-[4px] h-[1.5px] w-[11px] rounded-full bg-current opacity-60" />
+      <span className="absolute top-[17px] left-[4px] h-[1.5px] w-[7px] rounded-full bg-current opacity-60" />
+      <span className="reading-scan absolute inset-x-[-3px] top-0 h-[2px] rounded-full bg-current" />
+    </span>
   )
 }
 
