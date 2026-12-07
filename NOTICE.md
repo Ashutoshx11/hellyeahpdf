@@ -125,3 +125,8 @@ compatible with this project's AGPL-3.0.
   applies to each; an encrypted PDF can only be downloaded) and the node set follow BentoPDF's workflow builder
   (AGPL-3.0, `src/js/workflow/`). The files that adapt it say so in a header comment.
 
+
+## Sign PDF
+
+- The Draw tab's pad and pens are [Drawesome](https://github.com/benjitaylor/drawesome) (`drawesome`, MIT,
+  © 2026 Benji Taylor).

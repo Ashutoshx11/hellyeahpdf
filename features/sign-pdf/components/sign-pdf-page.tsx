@@ -3,8 +3,11 @@
 import "@fontsource/dancing-script/latin-400.css"
 import "@fontsource/caveat/latin-400.css"
 
+import "drawesome/styles.css"
+
 import * as React from "react"
-import { Check, ChevronLeft, ChevronRight, Copy, Download, Eraser, FileText, LoaderCircle, PenLine, ShieldCheck, Trash2, Type, Upload, X } from "lucide-react"
+import { DrawSurface, PEN_BY_ID, toPng, toSvg, useDrawing, type DrawingController, type PenId } from "drawesome"
+import { Check, ChevronLeft, ChevronRight, Copy, Download, Eraser, FileText, LoaderCircle, PenLine, ShieldCheck, Trash2, Type, Undo2, Upload, X } from "lucide-react"
 
 import { usePasswordPrompt } from "@/components/document-preview/password-prompt"
 import { documentError, validatePdfSources, type PlacedImage } from "@/lib/document-runtime/contracts"
@@ -266,7 +269,8 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
   const [removePaper, setRemovePaper] = React.useState(true)
   const [working, setWorking] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
-  const pad = React.useRef<DrawPadHandle>(null)
+  const drawing = useDrawing()
+  const [pen, setPen] = React.useState<PenId>("pen")
   const upload = React.useRef<HTMLInputElement>(null)
 
   async function create(make: () => Promise<SignaturePicture | null>, empty: string) {
@@ -320,10 +324,12 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
       )}
       {mode === "draw" && (
         <>
-          <DrawPad ref={pad} colour={colour} />
-          <div className="grid grid-cols-[auto_1fr] gap-2">
-            <ActionButton tone="secondary" size="md" onClick={() => pad.current?.clear()}><Eraser className="size-3.5" aria-hidden="true" /> Clear</ActionButton>
-            <button type="button" disabled={working} onClick={() => void create(async () => pad.current ? trimmedPng(pad.current.canvas()) : null, "Draw your signature in the box first.")} className="h-9 rounded-xl border border-border text-[12px]/[16px] font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
+          <PenPicker pen={pen} onChange={setPen} />
+          <DrawPad drawing={drawing} pen={pen} colour={colour} />
+          <div className="grid grid-cols-[auto_auto_1fr] gap-2">
+            <ActionButton tone="secondary" size="md" aria-label="Undo" disabled={!drawing.canUndo} onClick={drawing.undo}><Undo2 className="size-3.5" aria-hidden="true" /></ActionButton>
+            <ActionButton tone="secondary" size="md" disabled={!drawing.strokes.length} onClick={drawing.clear}><Eraser className="size-3.5" aria-hidden="true" /> Clear</ActionButton>
+            <button type="button" disabled={working} onClick={() => void create(() => drawnSignature(drawing), "Draw your signature in the box first.")} className="h-9 rounded-xl border border-border text-[12px]/[16px] font-semibold hover:bg-accent disabled:opacity-35">Use this signature</button>
           </div>
         </>
       )}
@@ -342,58 +348,66 @@ function SignatureMaker({ onCreate }: { onCreate: (picture: SignaturePicture) =>
   )
 }
 
-type DrawPadHandle = { canvas: () => HTMLCanvasElement; clear: () => void }
+/** The drawing surface, in board units. 5:2 leaves room for a long name and a tall flourish. */
+const BOARD = { w: 450, h: 180 }
+/** The pens a signature is likely to be written with, from Drawesome's set. */
+const SIGNATURE_PENS: { id: PenId; label: string }[] = [
+  { id: "pen", label: "Pen" },
+  { id: "fountain", label: "Fountain" },
+  { id: "fineliner", label: "Fineliner" },
+]
 
-/** A drawing pad that follows a mouse, pen or finger with smoothed strokes. */
-const DrawPad = React.forwardRef<DrawPadHandle, { colour: string }>(function DrawPad({ colour }, ref) {
-  const canvas = React.useRef<HTMLCanvasElement>(null)
-  const last = React.useRef<{ x: number; y: number; mid: { x: number; y: number } } | null>(null)
-  React.useImperativeHandle(ref, () => ({
-    canvas: () => canvas.current!,
-    clear: () => { const element = canvas.current; element?.getContext("2d")?.clearRect(0, 0, element.width, element.height) },
-  }))
-
-  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    return { x: ((event.clientX - rect.left) / rect.width) * event.currentTarget.width, y: ((event.clientY - rect.top) / rect.height) * event.currentTarget.height }
+/** A short wave in each pen, sped up in the middle the way a hand moves, so the buttons show how each one writes. */
+const sampleStroke = (pen: PenId): string => {
+  const points: [number, number, number][] = []
+  for (let step = 0; step <= 40; step++) {
+    const t = step / 40
+    const eased = t - Math.sin(t * Math.PI * 2) / (Math.PI * 2) * 0.6
+    points.push([6 + eased * 84, 13 - Math.sin(eased * Math.PI * 3) * 6, 0.5])
   }
+  const svg = toSvg([{ id: 1, pen, color: "#000", size: PEN_BY_ID[pen].defaultSize * 0.55, opacity: 1, points }], 96, 26, null)
+  // Drawn in the button's text colour, so it reads in both themes.
+  return svg.replace(/fill="#000"/g, 'fill="currentColor"').replace(/stroke="#000"/g, 'stroke="currentColor"')
+}
+
+function PenPicker({ pen, onChange }: { pen: PenId; onChange: (pen: PenId) => void }) {
+  const samples = React.useMemo(() => new Map(SIGNATURE_PENS.map((option) => [option.id, sampleStroke(option.id)])), [])
   return (
-    <canvas
-      ref={canvas}
-      width={900}
-      height={300}
-      aria-label="Draw your signature"
-      className="h-[110px] w-full touch-none rounded-xl border border-border bg-white dark:bg-neutral-300/85"
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId)
-        const at = point(event)
-        last.current = { ...at, mid: at }
-        const context = event.currentTarget.getContext("2d")!
-        context.fillStyle = colour
-        context.beginPath()
-        context.arc(at.x, at.y, 3, 0, Math.PI * 2)
-        context.fill()
-      }}
-      onPointerMove={(event) => {
-        if (!last.current) return
-        const at = point(event)
-        const mid = { x: (last.current.x + at.x) / 2, y: (last.current.y + at.y) / 2 }
-        const context = event.currentTarget.getContext("2d")!
-        context.strokeStyle = colour
-        context.lineWidth = 6
-        context.lineCap = "round"
-        context.lineJoin = "round"
-        context.beginPath()
-        context.moveTo(last.current.mid.x, last.current.mid.y)
-        context.quadraticCurveTo(last.current.x, last.current.y, mid.x, mid.y)
-        context.stroke()
-        last.current = { ...at, mid }
-      }}
-      onPointerUp={() => { last.current = null }}
-      onPointerCancel={() => { last.current = null }}
-    />
+    <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Pen">
+      {SIGNATURE_PENS.map((option) => (
+        <button key={option.id} type="button" role="radio" aria-checked={pen === option.id} onClick={() => onChange(option.id)}
+          className={`flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl border text-[10.5px] font-medium transition-colors ${pen === option.id ? "border-primary/60 bg-accent text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
+          <span className="block h-[18px] w-[66px] [&>svg]:h-full [&>svg]:w-full" aria-hidden="true" dangerouslySetInnerHTML={{ __html: samples.get(option.id)! }} />
+          {option.label}
+        </button>
+      ))}
+    </div>
   )
-})
+}
+
+/** A signature pad: Drawesome's pens, which thin and swell with speed (or real pen pressure) like ink. */
+function DrawPad({ drawing, pen, colour }: { drawing: DrawingController; pen: PenId; colour: string }) {
+  const tool = React.useMemo(() => ({ kind: "pen" as const, pen, color: colour, size: PEN_BY_ID[pen].defaultSize, opacity: 1 }), [pen, colour])
+  return (
+    <div role="group" aria-label="Draw your signature" className="relative aspect-[5/2] w-full touch-none overflow-hidden rounded-xl border border-border bg-white dark:bg-neutral-300/85">
+      <span className="pointer-events-none absolute inset-x-6 bottom-[26%] border-b border-dashed border-neutral-300 dark:border-neutral-500" aria-hidden="true" />
+      <DrawSurface drawing={drawing} board={BOARD} background="transparent" tool={tool} className="relative" />
+    </div>
+  )
+}
+
+/** The drawing as a picture cropped to its ink, at three times the board's size so it stays sharp when printed. */
+async function drawnSignature(drawing: DrawingController): Promise<SignaturePicture | null> {
+  if (!drawing.strokes.length) return null
+  const png = await toPng(drawing.strokes, BOARD.w, BOARD.h, null, 3)
+  const bitmap = await createImageBitmap(png)
+  const canvas = document.createElement("canvas")
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return trimmedPng(canvas)
+}
 
 /** The current page with its signatures, which can be moved, resized, copied and removed. */
 function PageCanvas({ preview, page, placements, signatures, active, canPlace, onPlace, onSelect, onMove, onRemove, onCopy }: {

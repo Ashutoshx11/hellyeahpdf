@@ -75,10 +75,23 @@ test("a drawn signature is trimmed to its ink and can be placed", async ({ page 
   await expect(page.getByText("Draw your signature in the box first.")).toBeVisible()
 
   const pad = (await page.getByLabel("Draw your signature").boundingBox())!
-  await page.mouse.move(pad.x + 30, pad.y + 70)
-  await page.mouse.down()
-  for (let step = 1; step <= 12; step++) await page.mouse.move(pad.x + 30 + step * 15, pad.y + 70 + Math.sin(step) * 20)
-  await page.mouse.up()
+  const stroke = async () => {
+    await page.mouse.move(pad.x + 30, pad.y + 70)
+    await page.mouse.down()
+    for (let step = 1; step <= 12; step++) await page.mouse.move(pad.x + 30 + step * 15, pad.y + 70 + Math.sin(step) * 20)
+    await page.mouse.up()
+  }
+
+  // Undo takes a stroke back off the pad.
+  await stroke()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled()
+  await page.getByRole("button", { name: "Use this signature" }).click()
+  await expect(page.getByText("Draw your signature in the box first.")).toBeVisible()
+
+  await page.getByRole("radio", { name: "Fountain" }).click()
+  await expect(page.getByRole("radio", { name: "Fountain" })).toBeChecked()
+  await stroke()
   await page.getByRole("button", { name: "Use this signature" }).click()
   await expect(page.getByRole("button", { name: "Signature 1", exact: true })).toBeVisible()
   // Trimmed to the stroke: much wider than tall, unlike the 3:1 pad.
