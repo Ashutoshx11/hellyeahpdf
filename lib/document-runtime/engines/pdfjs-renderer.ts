@@ -3,6 +3,7 @@ import type { PDFDocumentLoadingTask, PDFWorker, RenderTask } from "pdfjs-dist"
 
 import { pageWordsFromRuns, type PageRun } from "../compare/words.ts"
 import type { PageText, PageWords, PreviewLoadTask, PreviewRenderOptions } from "../preview/contracts.ts"
+import { warmUpSoon } from "../../workspace/warm-up.ts"
 import { canvasSize } from "../preview/preview-math.ts"
 import { PreviewTaskQueue, previewCancelled, withPreviewAbort } from "../preview/task-queue.ts"
 
@@ -29,8 +30,7 @@ export function prefetchPdfJs() {
     void loadLibrary().catch(() => {})
     void fetch(`${assetBase}pdf.worker.min.mjs`).then((response) => response.arrayBuffer()).catch(() => {})
   }
-  if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 3_000 })
-  else setTimeout(start, 1_000)
+  warmUpSoon(start)
 }
 
 export function createPdfJsPreview(blob: Blob): PreviewLoadTask {

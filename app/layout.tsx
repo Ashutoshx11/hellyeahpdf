@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
-import { Toaster } from "sonner";
 
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { AppToaster } from "@/components/ui/app-toaster";
 import { SITE_URL, shareMetadata } from "@/lib/navigation/site";
 import { BRAND } from "@/lib/registry";
 
@@ -35,16 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
-          <Toaster
-            position="bottom-center"
-            toastOptions={{
-              classNames: {
-                toast: "app-toast",
-                description: "app-toast-description",
-                icon: "app-toast-icon",
-              },
-            }}
-          />
+          <AppToaster />
         </ThemeProvider>
         {/* Vercel serves /_vercel/insights/script.js only on its own hosting (VERCEL is set there at build time); a
             self-hosted build would ask for it on every page and get a 404. In development it records nothing. */}

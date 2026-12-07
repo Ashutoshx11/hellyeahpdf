@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { readFile } from "node:fs/promises"
 
-import { PDFIUM_VERSION } from "../../../features/edit-pdf/model/editor-assets.ts"
+import { PDFIUM_BYTES, PDFIUM_VERSION } from "../../../features/edit-pdf/model/editor-assets.ts"
 import { createRedactionTracker } from "../../../features/edit-pdf/model/redaction-tracker.ts"
 
 const pending = (documentId: string, marks: Array<{ id: string; text?: string }>) => ({ kind: "pending" as const, documentId, pending: { 0: marks } })
@@ -49,4 +49,9 @@ test("a mark that comes back (undo) is pending again, and duplicates collapse", 
 test("the editor's asset version matches the installed PDFium package", async () => {
   const installed = JSON.parse(await readFile(new URL("../../../node_modules/@embedpdf/pdfium/package.json", import.meta.url), "utf8")).version
   assert.equal(PDFIUM_VERSION, installed)
+})
+
+test("the size used for the editor's download progress is the real size of the served pdfium.wasm", async () => {
+  const { stat } = await import("node:fs/promises")
+  assert.equal((await stat(new URL(`../../../public/embedpdf/${PDFIUM_VERSION}/pdfium.wasm`, import.meta.url))).size, PDFIUM_BYTES)
 })

@@ -332,7 +332,6 @@ export function GstInvoicePage({ route }: { route: WorkspaceRoute }) {
       const { buildInvoicePdf } = await import("../lib/invoice-pdf")
       const blob = new Blob([new Uint8Array(await buildInvoicePdf(snapshot))], { type: "application/pdf" })
       const delivery = deliverPdf(blob, pdfFileName(snapshot.invoice.invoiceNumber, "invoice"), printTarget)
-      if (delivery === "downloaded") toast.success("Invoice PDF downloaded")
       if (delivery === "print-blocked") toast.info("Pop-ups are blocked, so the invoice PDF was downloaded instead")
     } catch {
       printTarget?.close()

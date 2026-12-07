@@ -7,6 +7,8 @@ import { ActionButton, ActionLabel } from "@/components/ui/action-button"
 import { cn } from "@/lib/utils"
 import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 import { HalftoneField } from "@/components/ui/halftone"
+import { warmUpNow } from "@/lib/workspace/warm-up"
+import { notify } from "@/lib/workspace/notify"
 
 /*
  * The building blocks of a simple tool page, so every tool looks and behaves the same:
@@ -88,7 +90,10 @@ export function DropZone({ title, hint, action, limits, onChoose, onFiles, busy 
       onClick={onChoose}
       disabled={inactive}
       aria-busy={busy || undefined}
-      onDragEnter={(event) => { event.preventDefault(); if (!inactive) setDragging(true) }}
+      // Reaching for the drop zone starts the tool's engine downloads, so they're done by the time a file is chosen.
+      onPointerEnter={warmUpNow}
+      onFocus={warmUpNow}
+      onDragEnter={(event) => { event.preventDefault(); warmUpNow(); if (!inactive) setDragging(true) }}
       onDragOver={(event) => event.preventDefault()}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); if (!inactive && event.dataTransfer.files.length) onFiles(event.dataTransfer.files) }}
@@ -233,11 +238,27 @@ const alertTones = {
   info: { icon: PiInfo, className: "border-border bg-background/30 text-muted-foreground", role: "status" },
 } as const
 
-/** An error, warning or note inside a tool. Errors are announced at once (role="alert"). */
+/**
+ * An error, warning or note inside a tool. Errors are announced at once (role="alert"), and an error that appears
+ * out of view (below the fold, or in a panel scrolled away) is also shown as a toast, so it can't go unnoticed.
+ */
 export function ToolAlert({ tone = "error", title, children, action, className }: { tone?: keyof typeof alertTones; title?: React.ReactNode; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   const { icon: Icon, className: toneClass, role } = alertTones[tone]
+  const ref = React.useRef<HTMLDivElement>(null)
+  const shown = React.useRef("")
+  // Runs after every render but acts only when the message itself changed, so re-renders never repeat a toast.
+  React.useEffect(() => {
+    const element = ref.current
+    if (tone !== "error" || !element || element.innerText === shown.current) return
+    shown.current = element.innerText
+    const box = element.getBoundingClientRect()
+    if (box.height && box.top >= 0 && box.bottom <= window.innerHeight) return
+    const [heading, ...rest] = element.innerText.split("\n").map((line) => line.trim()).filter(Boolean)
+    if (!heading) return
+    notify.error(title ? heading : "Something went wrong", { id: "tool-error", description: title ? rest.join(" ") : heading })
+  })
   return (
-    <div role={role} className={cn("mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] leading-5 [overflow-wrap:anywhere]", toneClass, className)}>
+    <div ref={ref} role={role} className={cn("mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] leading-5 [overflow-wrap:anywhere]", toneClass, className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {title && <p className="font-medium text-foreground">{title}</p>}

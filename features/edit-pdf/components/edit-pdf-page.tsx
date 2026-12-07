@@ -12,7 +12,8 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { useToolMemory } from "@/lib/workspace/tool-memory"
 import { takeHandedOffFile } from "@/lib/workspace/open-file"
 
-import { EDITOR_ASSETS } from "../model/editor-assets"
+import { EDITOR_ASSETS, PDFIUM_BYTES } from "../model/editor-assets"
+import { warmUpSoon } from "@/lib/workspace/warm-up"
 import { editorTheme } from "../model/editor-theme"
 import { typicalPageZoom } from "../model/opening-view"
 import { createRedactionTracker } from "../model/redaction-tracker"
@@ -20,6 +21,59 @@ import { ActionButton } from "@/components/ui/action-button"
 import { DropZone } from "@/components/workspace/tool-kit"
 import { InspectorHeader, InspectorPanel, ToolPage } from "@/components/workspace/page-layout"
 
+
+/** How much of PDFium has arrived (0–1), or null before the download starts and once it's done or failed. */
+let engineProgress: number | null = null
+const engineListeners = new Set<() => void>()
+function setEngineProgress(value: number | null) {
+  engineProgress = value
+  for (const listener of engineListeners) listener()
+}
+const subscribeEngine = (listener: () => void) => { engineListeners.add(listener); return () => { engineListeners.delete(listener) } }
+const useEngineProgress = () => React.useSyncExternalStore(subscribeEngine, () => engineProgress, () => null)
+
+/**
+ * Downloads the editor's code and PDFium (about 2 MB) into the browser cache, counting the bytes so the loading
+ * screen can show how far it has got. The editor's own request for PDFium then comes from the cache. Once per visit.
+ */
+function warmUpEditor() {
+  void import("@embedpdf/snippet").catch(() => {})
+  void (async () => {
+    try {
+      const response = await fetch(`${EDITOR_ASSETS}/pdfium.wasm`)
+      // The header gives the compressed size; the stream counts decompressed bytes, so use the known file size.
+      const total = PDFIUM_BYTES
+      const reader = response.body?.getReader()
+      if (!reader) { await response.arrayBuffer(); return }
+      let received = 0
+      setEngineProgress(0)
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        received += value.byteLength
+        setEngineProgress(Math.min(0.99, received / total))
+      }
+    } catch { /* the editor's own load reports problems */ } finally {
+      setEngineProgress(null)
+    }
+  })()
+}
+
+/** The loading screen: how much of the editor engine has downloaded, then "Starting…" while it opens the file. */
+function EditorLoading() {
+  const progress = useEngineProgress()
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background text-[13px]/[18px] text-muted-foreground" role="status">
+      <span className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress === null ? "Opening your PDF…" : `Downloading the editor… ${Math.round(progress * 100)}%`}</span>
+      {progress !== null && (
+        <>
+          <span className="h-1 w-48 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-foreground/70 transition-[width] duration-200" style={{ width: `${Math.round(progress * 100)}%` }} /></span>
+          <span className="text-[11px] text-muted-foreground/80">About 2 MB, only the first time. After that it opens straight away.</span>
+        </>
+      )}
+    </div>
+  )
+}
 
 // Minimal views of the EmbedPDF plugins this screen calls.
 type Task<T> = { toPromise(): Promise<T> }
@@ -77,15 +131,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
   React.useEffect(() => { viewerRef.current?.setTheme({ preference: dark ? "dark" : "light", ...editorTheme }) }, [dark])
 
   // While the page waits for a file, download the editor and PDFium into the browser cache so opening is quicker.
-  React.useEffect(() => {
-    const start = () => {
-      void import("@embedpdf/snippet").catch(() => {})
-      void fetch(`${EDITOR_ASSETS}/pdfium.wasm`).then((response) => response.arrayBuffer()).catch(() => {})
-    }
-    if (typeof requestIdleCallback !== "function") { const timer = setTimeout(start, 1_000); return () => clearTimeout(timer) }
-    const handle = requestIdleCallback(start, { timeout: 3_000 })
-    return () => cancelIdleCallback(handle)
-  }, [])
+  React.useEffect(() => warmUpSoon(warmUpEditor), [])
 
   // Mount EmbedPDF (PDFium in a worker) for the chosen file; removing the element tears it down.
   React.useEffect(() => {
@@ -295,7 +341,7 @@ export function EditPdfPage({ route }: { route: WorkspaceRoute }) {
 
       {file ? (
         <div className="relative mt-3 h-[calc(100vh-260px)] min-h-[560px] overflow-hidden rounded-2xl border border-border bg-background">
-          {status === "loading" && <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 text-[13px]/[18px] text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Starting the editor…</div>}
+          {status === "loading" && <EditorLoading />}
           <div ref={hostRef} className="h-full w-full" data-testid="pdf-editor" />
         </div>
       ) : (

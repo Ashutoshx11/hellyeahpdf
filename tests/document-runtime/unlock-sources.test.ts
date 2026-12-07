@@ -51,3 +51,22 @@ test("inspection keeps order, unlocks what it can and reports skipped and broken
   const rotated = await executePdfJob({ version: 1, jobId: "J", sessionId: "S", revision: 0, operation: "pdf.rotate", rotation: 90, sources: [outcome.ready[1]] }, () => {})
   assert.ok(rotated.operation === "pdf.rotate" && rotated.artifact.pageCount === 3)
 })
+
+test("a slow read says so in a toast, then turns it into 'ready'; a quick read shows nothing", async () => {
+  const { setNotifier } = await import("../../lib/workspace/notify.ts")
+  const shown: string[] = []
+  const record = (kind: string) => (title: string, options?: { id?: string | number; description?: string }) => { shown.push(`${kind}:${title}${options?.description ? ` (${options.description})` : ""}${options?.id !== undefined ? ` #${options.id}` : ""}`); return options?.id ?? 7 }
+  setNotifier({ success: record("success"), error: record("error"), info: record("info"), loading: record("loading"), dismiss: (id) => { shown.push(`dismiss #${id}`) } })
+  try {
+    const file = await pdfFixture("report.pdf", ["1", "2", "3"])
+    await inspectAndUnlock(run, [{ id: "A", file }], async () => null)
+    assert.deepEqual(shown, [], "a quick read shows no toast")
+
+    const slow = async (request: PdfJobRequest) => { await new Promise((resolve) => setTimeout(resolve, 700)); return run(request) }
+    const outcome = await inspectAndUnlock(slow, [{ id: "A", file }], async () => null)
+    assert.equal(outcome.ready.length, 1)
+    assert.deepEqual(shown, ["loading:Opening “report.pdf”…", "success:PDF ready (3 pages) #7"])
+  } finally {
+    setNotifier(null)
+  }
+})
