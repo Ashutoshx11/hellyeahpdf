@@ -39,12 +39,17 @@ function textSvg(lines: string[], x: number, y: number, size: number, fill: stri
   return `<text font-family="${escape(FONT_FAMILY)}" font-size="${size}" fill="${fill}" xml:space="preserve">${spans}</text>`
 }
 
-export function elementSvg(element: Element, theme: Theme) {
+/** Draws a pen stroke as a filled ink outline; without one, strokes are drawn along their points. */
+export type InkOutline = (points: readonly number[], width: number) => string
+
+export function elementSvg(element: Element, theme: Theme, ink?: InkOutline) {
   const color = PALETTE[theme][element.color]
   const stroke = (width: number) => `stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
   switch (element.type) {
     case "pen":
-      return `<path d="${penPath(element.points)}" fill="none" ${stroke(element.width)}/>`
+      return ink
+        ? `<path d="${ink(element.points, element.width)}" fill="${color}"/>`
+        : `<path d="${penPath(element.points)}" fill="none" ${stroke(element.width)}/>`
     case "line":
       return `<path d="M${n(element.x1)} ${n(element.y1)}L${n(element.x2)} ${n(element.y2)}" fill="none" ${stroke(element.width)}/>`
     case "arrow":
@@ -64,11 +69,11 @@ export function elementSvg(element: Element, theme: Theme) {
 }
 
 /** The elements as a standalone SVG, cropped to what's drawn plus `padding`. Null when there's nothing to export. */
-export function boardSvg(elements: readonly Element[], theme: Theme, { padding = 32, background = true } = {}): { svg: string; box: Rect } | null {
+export function boardSvg(elements: readonly Element[], theme: Theme, { padding = 32, background = true, ink }: { padding?: number; background?: boolean; ink?: InkOutline } = {}): { svg: string; box: Rect } | null {
   const area = unionBounds(elements)
   if (!area) return null
   const box = { x: area.x - padding, y: area.y - padding, w: Math.max(1, area.w + padding * 2), h: Math.max(1, area.h + padding * 2) }
-  const body = elements.map((element) => elementSvg(element, theme)).join("")
+  const body = elements.map((element) => elementSvg(element, theme, ink)).join("")
   const fill = background ? `<rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.w)}" height="${n(box.h)}" fill="${BOARD_BACKGROUND[theme]}"/>` : ""
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(box.w)}" height="${Math.ceil(box.h)}" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${fill}${body}</svg>`
   return { svg, box }

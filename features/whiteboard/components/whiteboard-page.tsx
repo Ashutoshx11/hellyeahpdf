@@ -27,7 +27,7 @@ import { emptyHistory, record, redo, stepFor, undo, type History } from "../mode
 import { BOARD_BACKGROUND, FONT_FAMILY, NOTE_PAPER, NOTE_TEXT, PALETTE, type Theme } from "../model/render"
 import { createRoomCode, parseRoomCode, personFor, roomLink, type CursorMessage } from "../model/session"
 import { ElementView } from "./element-view"
-import { JoinDialog, LiveDialog, PeopleDots, personColor, type LiveState, type Person } from "./live-dialog"
+import { JoinDialog, LiveDialog, LivePill, LONELY_AFTER_MS, personColor, type LiveState, type Person } from "./live-dialog"
 
 type Tool = "select" | "hand" | "pen" | "rect" | "ellipse" | "arrow" | "line" | "text" | "note" | "eraser"
 type Style = { color: Color; noteColor: Color; width: StrokeWidth; fill: Fill; size: FontSize }
@@ -213,7 +213,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
   // ——— Live board ———
   const startLive = React.useCallback(async (code: string, role: "host" | "guest") => {
     const link = roomLink(window.location.origin, code)
-    setLive({ phase: "connecting", code, link, role, people: [] })
+    setLive({ phase: "connecting", code, link, role, people: [], startedAt: Date.now() })
     try {
       const room = await joinLiveBoard(code, {
         joined: (peerId) => {
@@ -223,6 +223,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
           notify.info(`${personFor(peerId).name} joined the board`, { id: `joined-${peerId}` })
         },
         left: (peerId) => {
+          notify.info(`${personFor(peerId).name} left the board`, { id: `left-${peerId}` })
           setLive((state) => state.phase === "off" ? state : { ...state, people: state.people.filter((person) => person.id !== peerId) })
           setCursors((all) => without(all, peerId))
         },
@@ -283,6 +284,17 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
     setSelection([])
     void startLive(code, "guest").then(() => fit())
   }
+
+  // A guest who finds nobody gets told what to check, once.
+  const guestWaiting = live.phase !== "off" && live.role === "guest" && live.people.length === 0
+  React.useEffect(() => {
+    if (!guestWaiting) return
+    const timer = window.setTimeout(() => notify.info("Still looking for the board", {
+      id: "lonely", duration: 10_000,
+      description: "Check the board is still live on the other device. On different networks, a VPN or strict Wi-Fi can get in the way; the same Wi-Fi works best.",
+    }), LONELY_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [guestWaiting])
 
   const lastCursor = React.useRef(0)
   const sendCursor = (point: Point | null) => {
@@ -768,10 +780,14 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
             </div>
           }
           end={<>
-            {live.phase !== "off" && <PeopleDots people={people} />}
-            <button type="button" className={barButton(live.phase === "off" ? "outline" : "ghost")} onClick={() => setLiveOpen(true)} aria-haspopup="dialog">
-              <PiUsersThree className="size-4" />{live.phase === "off" ? "Draw together" : "Live"}
-              {live.phase === "live" && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
+            <button type="button" className={barButton("outline")} onClick={() => setLiveOpen(true)} aria-haspopup="dialog">
+              {/* Same label before and after going live, so the toolbar beside it doesn't shift; the dot says it's live. */}
+              <span className="relative flex">
+                <PiUsersThree className="size-4" />
+                {live.phase !== "off" && <span className={cn("absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-2 ring-background", live.phase === "live" ? "bg-emerald-500" : "bg-amber-500")} aria-hidden="true" />}
+              </span>
+              <span className="hidden @md:inline">Draw together</span>
+              <span className="sr-only @md:hidden">Draw together</span>
             </button>
             <BarDivider />
             <DropdownMenu>
@@ -863,6 +879,8 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
             </div>
           )}
         </div>
+
+        <LivePill state={live} onOpen={() => setLiveOpen(true)} />
 
         {showStyle && (
           <div role="group" aria-label="Style" className="absolute top-3 left-3 flex w-[176px] flex-col gap-3 rounded-2xl border border-border/70 bg-popover/90 p-3 shadow-lg backdrop-blur-md">
