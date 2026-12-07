@@ -316,3 +316,93 @@ test("three people: a late joiner gets the whole board, everyone sees who's here
     for (const page of [host, first, late]) await page.context().close()
   }
 })
+
+test("names, the laser pointer, and jumping to someone on a live board", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000)
+  const host = await person(browser, baseURL!)
+  const guest = await person(browser, baseURL!)
+  try {
+    await open(host)
+    await host.getByRole("button", { name: "Draw together" }).click()
+    await host.getByRole("button", { name: "Start live board" }).click()
+    const code = (await host.getByTestId("live-code").textContent())!.trim()
+
+    // The guest names themselves before joining; the name is remembered for next time.
+    await guest.goto(`/tools/whiteboard#join=${code}`)
+    await whenInteractive(guest)
+    await guest.getByRole("textbox", { name: "Your name" }).fill("Ravi")
+    await guest.getByRole("button", { name: "Join board" }).click()
+    const people = host.getByRole("list", { name: "People on this board" })
+    await expect(people).toContainText("Ravi", { timeout: 30_000 })
+
+    // The host names themselves while live; the guest sees the change.
+    await host.getByRole("textbox", { name: "Your name" }).fill("Maya")
+    await expect(people).toContainText("Maya (you)")
+    await guest.getByTestId("live-pill").click()
+    await expect(guest.getByRole("list", { name: "People on this board" })).toContainText("Maya", { timeout: 10_000 })
+    await guest.keyboard.press("Escape")
+    await host.keyboard.press("Escape")
+
+    // Pointers carry the name.
+    const box = (await guest.getByTestId("whiteboard-stage").boundingBox())!
+    await guest.mouse.move(box.x + 150, box.y + 120)
+    await guest.mouse.move(box.x + 160, box.y + 130, { steps: 4 })
+    await expect(host.getByTestId("peer-cursor")).toContainText("Ravi")
+
+    // The laser pointer shows on the other screen, fades, and never becomes part of the board.
+    await host.keyboard.press("k")
+    await expect(host.getByRole("button", { name: "Laser pointer" })).toHaveAttribute("aria-pressed", "true")
+    const hostBox = (await host.getByTestId("whiteboard-stage").boundingBox())!
+    await host.mouse.move(hostBox.x + 400, hostBox.y + 300)
+    await host.mouse.down()
+    const flick = (async () => {
+      for (let step = 0; step < 60; step++) await host.mouse.move(hostBox.x + 400 + step * 6, hostBox.y + 300 + Math.sin(step / 5) * 40)
+    })()
+    await expect(guest.getByTestId("laser-trail").locator("line").first()).toBeAttached({ timeout: 10_000 })
+    await flick
+    await host.mouse.up()
+    await expect(guest.getByTestId("laser-trail")).toHaveCount(0, { timeout: 5_000 })
+    await expect(host.getByTestId("laser-trail")).toHaveCount(0, { timeout: 5_000 })
+    await expect(board(host, 0)).toBeVisible()
+    await expect(board(guest, 0)).toBeVisible()
+
+    // Jumping to someone centres the view on their pointer.
+    await host.getByTestId("live-pill").click()
+    await host.getByRole("button", { name: "Go to Ravi" }).click()
+    await expect(host.getByRole("dialog")).toHaveCount(0)
+    // (The pointer glides to its new place, so wait for it to settle.)
+    await expect.poll(async () => {
+      const cursor = (await host.getByTestId("peer-cursor").boundingBox())!
+      return Math.max(Math.abs(cursor.x - (hostBox.x + hostBox.width / 2)), Math.abs(cursor.y - (hostBox.y + hostBox.height / 2)))
+    }).toBeLessThan(8)
+  } finally {
+    await host.context().close()
+    await guest.context().close()
+  }
+})
+
+test("the shortcuts sheet, and the style panel folding away on a phone", async ({ page }) => {
+  await open(page)
+  await page.keyboard.press("Shift+?")
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible()
+  await expect(page.getByRole("dialog")).toContainText("Laser pointer")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click()
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("button", { name: "Pen", exact: true }).click()
+  const style = page.getByRole("group", { name: "Style" })
+  await expect(style).toBeHidden()
+  await page.getByRole("button", { name: "Colour and stroke" }).click()
+  await expect(style).toBeVisible()
+  await style.getByRole("button", { name: "Violet" }).click()
+  await expect(style.getByRole("button", { name: "Violet" })).toHaveAttribute("aria-pressed", "true")
+  // Drawing folds it away again.
+  await drag(page, [200, 500], [300, 560], 8)
+  await expect(style).toBeHidden()
+  await expect(board(page, 1)).toBeVisible()
+  await expect(page.getByTestId("whiteboard-stage").locator("path").first()).toHaveAttribute("fill", /#/)
+})
