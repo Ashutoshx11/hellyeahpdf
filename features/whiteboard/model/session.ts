@@ -52,8 +52,13 @@ export async function roomIdFor(code: string) {
 
 /** Changed elements, as many as fit one message. */
 export type OpsMessage = { elements: Element[] }
-/** Where someone's pointer is on the board, or null when it left. */
-export type CursorMessage = { x: number; y: number } | null
+/** Where someone's pointer is on the board, or null when it left. `laser` marks a laser pointer stroke. */
+export type CursorMessage = { x: number; y: number; laser?: true } | null
+/** The name someone gave themselves, or null to go back to their animal name. */
+export type HelloMessage = { name: string | null }
+
+/** Longest name shown on a pointer. */
+export const MAX_NAME = 24
 
 export function readOps(value: unknown): OpsMessage | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null
@@ -66,7 +71,22 @@ export function readCursor(value: unknown): CursorMessage | undefined {
   if (typeof value !== "object" || Array.isArray(value)) return undefined
   const { x, y } = value as Partial<Point>
   const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= LIMITS.coordinate
-  return ok(x) && ok(y) ? { x, y } : undefined
+  if (!ok(x) || !ok(y)) return undefined
+  return (value as { laser?: unknown }).laser === true ? { x, y, laser: true } : { x, y }
+}
+
+/** A name as typed: no control or invisible characters, spaces tidied, at most MAX_NAME characters. Empty is null. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const tidy = value.slice(0, 200).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim()
+  return [...tidy].slice(0, MAX_NAME).join("").trim() || null
+}
+
+export function readHello(value: unknown): HelloMessage | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
+  const name = (value as { name?: unknown }).name
+  if (name !== null && typeof name !== "string") return null
+  return { name: cleanName(name) }
 }
 
 /** Splits elements into messages small enough to send. */

@@ -3,11 +3,11 @@
 import * as React from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import qrcode from "qrcode-generator"
-import { PiCheck, PiCopy, PiLink, PiLockKey, PiShareFat, PiUsersThree, PiWifiHigh, PiX } from "react-icons/pi"
+import { PiCheck, PiCopy, PiCrosshair, PiLink, PiLockKey, PiShareFat, PiUsersThree, PiWifiHigh, PiX } from "react-icons/pi"
 
 import { cn } from "@/lib/utils"
 
-import { MAX_PEOPLE } from "../model/session"
+import { MAX_NAME, MAX_PEOPLE } from "../model/session"
 
 export type Person = { id: string; name: string; hue: number }
 export type LiveState =
@@ -17,9 +17,9 @@ export type LiveState =
 /** How long to wait for someone before explaining what might be in the way. */
 export const LONELY_AFTER_MS = 20_000
 
-const overlayClass = "fixed inset-0 z-[120] bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0"
-const contentClass = "fixed top-1/2 left-1/2 z-[120] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
-const button = (variant: "primary" | "outline" | "ghost" = "outline") => cn(
+export const overlayClass = "fixed inset-0 z-[120] bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0"
+export const contentClass = "fixed top-1/2 left-1/2 z-[120] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+export const button = (variant: "primary" | "outline" | "ghost" = "outline") => cn(
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium whitespace-nowrap outline-none transition-[background-color,color,transform] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:opacity-50",
   variant === "primary" && "bg-foreground text-background hover:bg-foreground/90",
   variant === "outline" && "border border-border bg-background text-foreground hover:bg-foreground/[0.05] dark:bg-foreground/[0.04]",
@@ -76,6 +76,18 @@ function QrCode({ text }: { text: string }) {
   )
 }
 
+/** What others see on this person's pointer. Optional: without it they're shown as an animal. */
+function NameField({ name, onName, id }: { name: string; onName: (name: string) => void; id: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Your name</label>
+      <input id={id} value={name} maxLength={MAX_NAME} autoComplete="nickname" spellCheck={false} placeholder="Shown on your pointer"
+        onChange={(event) => onName(event.target.value)}
+        className="mt-1.5 h-9 w-full rounded-lg border border-border bg-foreground/[0.03] px-2.5 text-[13px] outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring" />
+    </div>
+  )
+}
+
 function useLonely(state: LiveState) {
   const waiting = state.phase !== "off" && state.people.length === 0
   const startedAt = state.phase === "off" ? 0 : state.startedAt
@@ -102,10 +114,15 @@ function LonelyHint({ role }: { role: "host" | "guest" }) {
 }
 
 /** "Draw together": start a live board, share its link, see who's here, and leave. */
-export function LiveDialog({ open, onOpenChange, state, onStart, onLeave }: {
+export function LiveDialog({ open, onOpenChange, state, name, onName, canFind, onFind, onStart, onLeave }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   state: LiveState
+  name: string
+  onName: (name: string) => void
+  /** Whether someone's pointer is on the board, so the view can jump to it. */
+  canFind: (personId: string) => boolean
+  onFind: (personId: string) => void
   onStart: () => void
   onLeave: (keepCopy: boolean) => void
 }) {
@@ -154,6 +171,7 @@ export function LiveDialog({ open, onOpenChange, state, onStart, onLeave }: {
                   <li className="flex gap-2.5"><PiLockKey className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />Encrypted and browser to browser. No server keeps a copy of the board.</li>
                   <li className="flex gap-2.5"><PiLink className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />Only people with the link can join. Stop anytime and the link stops working.</li>
                 </ul>
+                <div className="pt-1"><NameField id="live-name-start" name={name} onName={onName} /></div>
               </div>
               <div className="flex justify-end gap-2 border-t border-border bg-foreground/[0.02] px-5 py-3.5">
                 <Dialog.Close className={button("ghost")}>Not now</Dialog.Close>
@@ -193,13 +211,29 @@ export function LiveDialog({ open, onOpenChange, state, onStart, onLeave }: {
                   </div>
                 </div>
 
+                <NameField id="live-name" name={name} onName={onName} />
+
                 <div>
                   <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">On this board</span>
                   <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="People on this board">
-                    <li className="flex items-center gap-1.5 rounded-full bg-foreground/[0.05] py-1 pr-2.5 pl-1 text-[12px]"><span className="flex size-5 items-center justify-center rounded-full bg-foreground text-[9px] font-semibold text-background">Y</span>You</li>
-                    {state.people.map((person) => (
-                      <li key={person.id} className="flex items-center gap-1.5 rounded-full bg-foreground/[0.05] py-1 pr-2.5 pl-1 text-[12px]"><Avatar person={person} size="sm" />{person.name}</li>
-                    ))}
+                    <li className="flex items-center gap-1.5 rounded-full bg-foreground/[0.05] py-1 pr-2.5 pl-1 text-[12px]">
+                      <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-[9px] font-semibold text-background" aria-hidden="true">{(name.trim()[0] ?? "Y").toUpperCase()}</span>
+                      {name.trim() ? <>{name.trim()} <span className="text-muted-foreground">(you)</span></> : "You"}
+                    </li>
+                    {state.people.map((person) => {
+                      const findable = canFind(person.id)
+                      return (
+                        <li key={person.id}>
+                          <button type="button" disabled={!findable} onClick={() => onFind(person.id)}
+                            title={findable ? `Go to ${person.name}` : `${person.name} isn’t pointing at the board right now`}
+                            aria-label={findable ? `Go to ${person.name}` : person.name}
+                            className="group flex items-center gap-1.5 rounded-full bg-foreground/[0.05] py-1 pr-2.5 pl-1 text-[12px] outline-none transition-colors enabled:hover:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+                            <Avatar person={person} size="sm" />{person.name}
+                            {findable && <PiCrosshair className="size-3 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
                 {lonely && <LonelyHint role={state.role} />}
@@ -237,7 +271,7 @@ export function LivePill({ state, onOpen }: { state: LiveState; onOpen: () => vo
 }
 
 /** Opening someone's board link asks first: their board replaces the view (yours is kept and comes back after). */
-export function JoinDialog({ code, onJoin, onDecline }: { code: string | null; onJoin: () => void; onDecline: () => void }) {
+export function JoinDialog({ code, name, onName, onJoin, onDecline }: { code: string | null; name: string; onName: (name: string) => void; onJoin: () => void; onDecline: () => void }) {
   return (
     <Dialog.Root open={code !== null} onOpenChange={(open) => { if (!open) onDecline() }}>
       <Dialog.Portal>
@@ -254,6 +288,9 @@ export function JoinDialog({ code, onJoin, onDecline }: { code: string | null; o
             <p id="join-description" className="mt-4 text-[13px] leading-5 text-muted-foreground">
               You’ll see their board and draw on it together. Your own board stays on this device, untouched, and comes back when you leave.
             </p>
+            <form className="mt-4" onSubmit={(event) => { event.preventDefault(); onJoin() }}>
+              <NameField id="join-name" name={name} onName={onName} />
+            </form>
           </div>
           <div className="flex justify-end gap-2 border-t border-border bg-foreground/[0.02] px-5 py-3.5">
             <button type="button" className={button("ghost")} onClick={onDecline}>Not now</button>

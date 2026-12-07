@@ -1,7 +1,7 @@
 import { joinRoom, type Room, type RoomError } from "trystero"
 
 import type { Element } from "../model/board.ts"
-import { batches, MAX_PEOPLE, readCursor, readOps, roomIdFor, type CursorMessage } from "../model/session.ts"
+import { batches, MAX_PEOPLE, readCursor, readHello, readOps, roomIdFor, type CursorMessage } from "../model/session.ts"
 
 const APP_ID = "hellyeah.whiteboard.v1"
 /**
@@ -25,6 +25,8 @@ export type LiveHandlers = {
   left: (peerId: string) => void
   elements: (elements: Element[], peerId: string) => void
   cursor: (cursor: CursorMessage, peerId: string) => void
+  /** Someone said what they want to be called (null: no name, use their animal). */
+  named: (name: string | null, peerId: string) => void
   problem: (message: string) => void
 }
 
@@ -32,6 +34,8 @@ export type LiveBoard = {
   /** Sends changed elements to everyone, or to one person (a newcomer catching up). */
   send: (elements: readonly Element[], peerId?: string) => void
   cursor: (cursor: CursorMessage) => void
+  /** Tells everyone (or one newcomer) this person's name. */
+  hello: (name: string | null, peerId?: string) => void
   leave: () => Promise<void>
 }
 
@@ -65,6 +69,7 @@ export async function joinLiveBoard(code: string, handlers: LiveHandlers): Promi
 
   const ops = room.makeAction<{ elements: Element[] }>("ops")
   const cursor = room.makeAction<CursorMessage>("cursor")
+  const hello = room.makeAction<{ name: string | null }>("hello")
 
   room.onPeerJoin(({ peerId }) => handlers.joined(peerId))
   room.onPeerLeave(({ peerId }) => handlers.left(peerId))
@@ -80,6 +85,10 @@ export async function joinLiveBoard(code: string, handlers: LiveHandlers): Promi
     const message = readCursor(data)
     if (message !== undefined) handlers.cursor(message, peerId)
   })
+  hello.onMessage((data, { peerId }) => {
+    const message = readHello(data)
+    if (message) handlers.named(message.name, peerId)
+  })
 
   const quiet = (promise: Promise<unknown>) => void promise.catch(() => undefined)
   return {
@@ -87,6 +96,7 @@ export async function joinLiveBoard(code: string, handlers: LiveHandlers): Promi
       for (const batch of batches(elements)) quiet(ops.send({ elements: batch }, peerId ? { target: peerId } : {}))
     },
     cursor: (position) => quiet(cursor.send(position)),
+    hello: (name, peerId) => quiet(hello.send({ name }, peerId ? { target: peerId } : {})),
     leave: () => room.leave(),
   }
 }

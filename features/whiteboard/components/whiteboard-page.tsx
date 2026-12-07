@@ -4,7 +4,8 @@ import * as React from "react"
 import { useTheme } from "next-themes"
 import {
   PiArrowClockwise, PiArrowCounterClockwise, PiArrowUpRight, PiChalkboardSimple, PiCircle, PiCornersOut, PiCursor, PiDownloadSimple,
-  PiEraser, PiFolderOpen, PiHand, PiLineSegment, PiMinus, PiNote, PiPencilSimple, PiPlus, PiRectangle, PiTextT, PiTrash, PiUsersThree,
+  PiCursorClick, PiEraser, PiFolderOpen, PiHand, PiKeyboard, PiLineSegment, PiMinus, PiNote, PiPencilSimple, PiPlus, PiRectangle, PiTextT, PiTrash,
+  PiUsersThree,
 } from "react-icons/pi"
 
 import { barButton, BarDivider, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
@@ -17,6 +18,7 @@ import { keepsFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/too
 
 import { joinLiveBoard, type LiveBoard } from "../lib/collab"
 import { exportBoardFile, exportPng, exportSvg } from "../lib/export"
+import { readName, subscribeToName, writeName } from "../lib/name"
 import { clearBoard, loadBoard, saveBoard } from "../lib/storage"
 import {
   addPoint, bounds, COLORS, constrain, FILLS, FONT_SIZES, LIMITS, merge, newId, normalizeRect, NOTE_SIZE, put, readBoardFile, rescale, textBox,
@@ -24,12 +26,14 @@ import {
   type Board, type Color, type Element, type Fill, type FontSize, type Point, type Rect, type StrokeWidth,
 } from "../model/board"
 import { emptyHistory, record, redo, stepFor, undo, type History } from "../model/history"
+import { extendTrail, pruneTrail, trailStrokes, type TrailPoint } from "../model/laser"
 import { BOARD_BACKGROUND, FONT_FAMILY, NOTE_PAPER, NOTE_TEXT, PALETTE, type Theme } from "../model/render"
-import { createRoomCode, parseRoomCode, personFor, roomLink, type CursorMessage } from "../model/session"
+import { cleanName, createRoomCode, parseRoomCode, personFor, roomLink, type CursorMessage } from "../model/session"
 import { ElementView } from "./element-view"
 import { JoinDialog, LiveDialog, LivePill, LONELY_AFTER_MS, personColor, type LiveState, type Person } from "./live-dialog"
+import { ShortcutsDialog } from "./shortcuts-dialog"
 
-type Tool = "select" | "hand" | "pen" | "rect" | "ellipse" | "arrow" | "line" | "text" | "note" | "eraser"
+type Tool = "select" | "hand" | "pen" | "rect" | "ellipse" | "arrow" | "line" | "text" | "note" | "eraser" | "laser"
 type Style = { color: Color; noteColor: Color; width: StrokeWidth; fill: Fill; size: FontSize }
 type Camera = { x: number; y: number; zoom: number }
 type Corner = "nw" | "ne" | "sw" | "se"
@@ -41,6 +45,7 @@ type Drag =
   | { kind: "resize"; corner: Corner; from: Rect; originals: Element[]; before: Board }
   | { kind: "marquee"; start: Point; end: Point; base: string[] }
   | { kind: "erase"; ids: Set<string>; before: Board }
+  | { kind: "laser" }
 
 const TOOLS: { id: Tool; label: string; key: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "select", label: "Select", key: "V", icon: PiCursor },
@@ -53,6 +58,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: React.ComponentType<{
   { id: "text", label: "Text", key: "T", icon: PiTextT },
   { id: "note", label: "Sticky note", key: "N", icon: PiNote },
   { id: "eraser", label: "Eraser", key: "E", icon: PiEraser },
+  { id: "laser", label: "Laser pointer", key: "K", icon: PiCursorClick },
 ]
 const TOOL_KEYS = new Map(TOOLS.map((tool) => [tool.key.toLowerCase(), tool.id]))
 const COLOR_NAMES: Record<Color, string> = { ink: "Ink", gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", violet: "Violet" }
@@ -63,6 +69,9 @@ const MIN_ZOOM = 0.1
 const MAX_ZOOM = 4
 /** How often live changes and cursors go out while dragging. */
 const SEND_EVERY_MS = 50
+/** A laser stroke goes out more often, so it looks as smooth on other screens. */
+const LASER_EVERY_MS = 30
+const ME = "me"
 
 const clampZoom = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
@@ -98,6 +107,13 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
   const [liveOpen, setLiveOpen] = React.useState(false)
   const [joinCode, setJoinCode] = React.useState<string | null>(null)
   const [cursors, setCursors] = React.useState<Record<string, Point>>({})
+  // Your name on live boards, remembered in this browser.
+  const name = React.useSyncExternalStore(subscribeToName, readName, () => "")
+  /** Names people gave themselves, by peer id (they can arrive before or after the person shows up). */
+  const names = React.useRef(new Map<string, string | null>())
+  const [helpOpen, setHelpOpen] = React.useState(false)
+  /** On a phone the style panel folds into a button, so it doesn't cover the board. */
+  const [styleOpen, setStyleOpen] = React.useState(false)
   /** A guest's own board, kept aside while they're on someone else's. */
   const privateBoard = React.useRef<{ board: Board; history: History } | null>(null)
   const clipboard = React.useRef<Element[]>([])
@@ -110,6 +126,29 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
   const setCamera = React.useCallback((next: Camera) => { cameraRef.current = next; setCameraState(next) }, [])
   const setDrag = React.useCallback((next: Drag | null) => { dragRef.current = next; setDragState(next) }, [])
   const setEditing = React.useCallback((next: { id: string; before: Board } | null) => { editingRef.current = next; setEditingState(next) }, [])
+
+  const nameOf = React.useCallback((peerId: string) => names.current.get(peerId) ?? personFor(peerId).name, [])
+
+  // ——— Laser trails (this person's is ME), redrawn every frame until they've faded ———
+  const trails = React.useRef(new Map<string, readonly TrailPoint[]>())
+  const [laser, setLaser] = React.useState<{ now: number; trails: [string, readonly TrailPoint[]][] }>({ now: 0, trails: [] })
+  const laserLoop = React.useRef<number | undefined>(undefined)
+  const addLaser = React.useCallback((who: string, point: Point) => {
+    trails.current.set(who, extendTrail(trails.current.get(who) ?? [], point, performance.now()))
+    if (laserLoop.current !== undefined) return
+    const step = () => {
+      const now = performance.now()
+      for (const [id, trail] of trails.current) {
+        const left = pruneTrail(trail, now)
+        if (left.length) trails.current.set(id, left)
+        else trails.current.delete(id)
+      }
+      setLaser({ now, trails: [...trails.current] })
+      laserLoop.current = trails.current.size ? requestAnimationFrame(step) : undefined
+    }
+    laserLoop.current = requestAnimationFrame(step)
+  }, [])
+  React.useEffect(() => () => { if (laserLoop.current !== undefined) cancelAnimationFrame(laserLoop.current) }, [])
 
   // ——— Sending to the people on a live board: changes pile up and go out together. ———
   const pending = React.useRef(new Map<string, Element>())
@@ -217,15 +256,24 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
     try {
       const room = await joinLiveBoard(code, {
         joined: (peerId) => {
-          setLive((state) => state.phase === "off" || state.people.some((person) => person.id === peerId) ? state : { ...state, phase: "live", people: [...state.people, { id: peerId, ...personFor(peerId) }] })
-          // Catch the newcomer up with what's on the board. Only what's visible: what someone deleted isn't sent.
+          setLive((state) => state.phase === "off" || state.people.some((person) => person.id === peerId) ? state : { ...state, phase: "live", people: [...state.people, { id: peerId, ...personFor(peerId), name: nameOf(peerId) }] })
+          // Catch the newcomer up with what's on the board (only what's visible: what someone deleted isn't sent),
+          // and say who's here.
           liveRef.current?.send(visible(boardRef.current), peerId)
-          notify.info(`${personFor(peerId).name} joined the board`, { id: `joined-${peerId}` })
+          liveRef.current?.hello(cleanName(readName()), peerId)
+          // Their name follows a moment after they connect; wait for it so the message doesn't name an animal.
+          window.setTimeout(() => notify.info(`${nameOf(peerId)} joined the board`, { id: `joined-${peerId}` }), 600)
         },
         left: (peerId) => {
-          notify.info(`${personFor(peerId).name} left the board`, { id: `left-${peerId}` })
+          notify.info(`${nameOf(peerId)} left the board`, { id: `left-${peerId}` })
+          names.current.delete(peerId)
+          trails.current.delete(peerId)
           setLive((state) => state.phase === "off" ? state : { ...state, people: state.people.filter((person) => person.id !== peerId) })
           setCursors((all) => without(all, peerId))
+        },
+        named: (given, peerId) => {
+          names.current.set(peerId, given)
+          setLive((state) => state.phase === "off" ? state : { ...state, people: state.people.map((person) => person.id === peerId ? { ...person, name: nameOf(peerId) } : person) })
         },
         elements: (elements) => {
           const { board: next, changed } = merge(boardRef.current, elements)
@@ -234,7 +282,10 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
           const removed = new Set(changed.filter((element) => element.deleted).map((element) => element.id))
           if (removed.size && selectionRef.current.some((id) => removed.has(id))) setSelection(selectionRef.current.filter((id) => !removed.has(id)))
         },
-        cursor: (cursor: CursorMessage, peerId) => setCursors((all) => (cursor ? { ...all, [peerId]: cursor } : without(all, peerId))),
+        cursor: (cursor: CursorMessage, peerId) => {
+          if (cursor?.laser) addLaser(peerId, cursor)
+          setCursors((all) => (cursor ? { ...all, [peerId]: { x: cursor.x, y: cursor.y } } : without(all, peerId)))
+        },
         problem: (message) => notify.error("Live board", { id: "live-problem", description: message }),
       })
       liveRef.current = room
@@ -243,7 +294,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
       setLive({ phase: "off" })
       notify.error("Couldn’t start the live board", { description: "Check your internet connection and try again." })
     }
-  }, [setBoard, setSelection])
+  }, [addLaser, nameOf, setBoard, setSelection])
 
   const leaveLive = React.useCallback((keepCopy: boolean) => {
     flush()
@@ -252,6 +303,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
     const wasGuest = live.phase !== "off" && live.role === "guest"
     setLive({ phase: "off" })
     setCursors({})
+    names.current.clear()
     setLiveOpen(false)
     if (window.location.hash.includes("join=")) clearJoinHash()
     if (wasGuest) {
@@ -296,13 +348,31 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
     return () => window.clearTimeout(timer)
   }, [guestWaiting])
 
+  // A new name goes out once typing pauses.
+  const livePhase = live.phase
+  React.useEffect(() => {
+    if (livePhase !== "live") return
+    const timer = window.setTimeout(() => liveRef.current?.hello(cleanName(name)), 400)
+    return () => window.clearTimeout(timer)
+  }, [name, livePhase])
+
+  /** Jumps the view to where someone's pointer is. */
+  const findPerson = (personId: string) => {
+    const at = cursors[personId]
+    const stage = stageRef.current
+    if (!at || !stage) return
+    const { zoom } = cameraRef.current
+    setCamera({ zoom, x: stage.clientWidth / 2 - at.x * zoom, y: stage.clientHeight / 2 - at.y * zoom })
+    setLiveOpen(false)
+  }
+
   const lastCursor = React.useRef(0)
-  const sendCursor = (point: Point | null) => {
+  const sendCursor = (point: Point | null, laser = false) => {
     if (!liveRef.current) return
     const now = performance.now()
-    if (point && now - lastCursor.current < SEND_EVERY_MS) return
+    if (point && now - lastCursor.current < (laser ? LASER_EVERY_MS : SEND_EVERY_MS)) return
     lastCursor.current = now
-    liveRef.current.cursor(point && { x: Math.round(point.x), y: Math.round(point.y) })
+    liveRef.current.cursor(point && { x: Math.round(point.x), y: Math.round(point.y), ...(laser ? { laser: true as const } : {}) })
   }
 
   // ——— Editing helpers ———
@@ -413,6 +483,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
       return
     }
     if (pointers.current.size > 2) return
+    setStyleOpen(false)
     const p = toWorld(event.clientX, event.clientY)
     const zoom = cameraRef.current.zoom
     const before = boardRef.current
@@ -474,13 +545,21 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
         setDrag({ kind: "erase", ids: new Set(hit ? [hit.id] : []), before })
         return
       }
+      case "laser": {
+        setDrag({ kind: "laser" })
+        addLaser(ME, p)
+        sendCursor(p, true)
+        return
+      }
     }
   }
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const screen = screenPoint(event)
     const p = toWorld(event.clientX, event.clientY)
-    sendCursor(p)
+    const lasering = dragRef.current?.kind === "laser"
+    if (lasering) addLaser(ME, p)
+    sendCursor(p, lasering)
     if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, screen)
     if (pinch.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()]
@@ -661,6 +740,7 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
       if (mod && key === "0") { event.preventDefault(); return zoomAt(1) }
       if (mod || event.altKey) return
       if (event.shiftKey && key === "!") return fit()
+      if (key === "?") { event.preventDefault(); return setHelpOpen(true) }
       if (key === "delete" || key === "backspace") { event.preventDefault(); return deleteSelection() }
       if (key === "escape") { setSelection([]); return setTool("select") }
       if (key.startsWith("arrow") && selectionRef.current.length) {
@@ -733,7 +813,8 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
   const people: Person[] = live.phase === "off" ? [] : live.people
   const cursorFor = spaceHeld || drag?.kind === "pan" ? (drag?.kind === "pan" ? "grabbing" : "grab")
     : tool === "hand" ? "grab" : tool === "select" ? "default" : tool === "text" ? "text" : "crosshair"
-  const showStyle = (tool !== "select" && tool !== "hand" && tool !== "eraser") || selected.length > 0
+  const showStyle = (tool !== "select" && tool !== "hand" && tool !== "eraser" && tool !== "laser") || selected.length > 0
+
   const styleFor = selected.length ? new Set(selected.map((element) => element.type)) : new Set([tool])
   const hasNotes = styleFor.has("note")
   const hasStroke = ["pen", "rect", "ellipse", "arrow", "line"].some((type) => styleFor.has(type as Tool))
@@ -845,6 +926,22 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
                 </g>
               )}
               {marquee && <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="rgb(59 130 246 / 0.08)" stroke="#3b82f6" strokeWidth={1 / camera.zoom} pointerEvents="none" />}
+              {laser.trails.map(([who, trail]) => (
+                <g key={who} pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none" data-testid="laser-trail">
+                  {trailStrokes(trail, laser.now).map((stroke, index) => (
+                    <React.Fragment key={index}>
+                      {/* A soft glow under the whole stroke (one path, so it's even), then a core that thins and fades
+                          toward the tail. The core's pieces have flat ends, so where they meet nothing doubles up. */}
+                      <polyline points={stroke.map((point) => `${point.x},${point.y}`).join(" ")} stroke="#ff3b30" strokeOpacity={0.16} strokeWidth={11 / camera.zoom} />
+                      {stroke.slice(1).map((point, piece) => (
+                        <line key={piece} x1={stroke[piece].x} y1={stroke[piece].y} x2={point.x} y2={point.y} strokeLinecap="butt"
+                          stroke={theme === "dark" ? "#ff6b61" : "#ff3b30"} strokeOpacity={point.alpha} strokeWidth={(4 * (0.35 + point.alpha * 0.65)) / camera.zoom} />
+                      ))}
+                      <circle cx={stroke[stroke.length - 1].x} cy={stroke[stroke.length - 1].y} r={2.6 / camera.zoom} fill={theme === "dark" ? "#ff6b61" : "#ff3b30"} fillOpacity={stroke[stroke.length - 1].alpha} />
+                    </React.Fragment>
+                  ))}
+                </g>
+              ))}
             </g>
           </svg>
 
@@ -883,7 +980,14 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
         <LivePill state={live} onOpen={() => setLiveOpen(true)} />
 
         {showStyle && (
-          <div role="group" aria-label="Style" className="absolute top-3 left-3 flex w-[176px] flex-col gap-3 rounded-2xl border border-border/70 bg-popover/90 p-3 shadow-lg backdrop-blur-md">
+          <button type="button" onClick={() => setStyleOpen((open) => !open)} aria-expanded={styleOpen} aria-label="Colour and stroke"
+            className="absolute top-3 left-3 flex size-11 items-center justify-center rounded-xl border border-border/70 bg-popover/90 shadow-lg backdrop-blur-md outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl:hidden">
+            <span className="size-5 rounded-full ring-2 ring-foreground/15" style={{ background: onlyNotes ? NOTE_PAPER[shown.noteColor] : PALETTE[theme][shown.color] }} />
+          </button>
+        )}
+        {showStyle && (
+          <div role="group" aria-label="Style" className={cn("absolute top-3 left-3 w-[176px] flex-col gap-3 rounded-2xl border border-border/70 bg-popover/90 p-3 shadow-lg backdrop-blur-md @2xl:flex",
+            styleOpen ? "top-16 flex @2xl:top-3" : "hidden")}>
             <div>
               <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">{onlyNotes ? "Note colour" : "Colour"}</p>
               <div className="grid grid-cols-4 gap-1.5">
@@ -923,13 +1027,17 @@ export function WhiteboardPage({ route }: { route: WorkspaceRoute }) {
           <button type="button" className={cn(barButton(), "min-w-14 tabular-nums")} onClick={() => zoomAt(1)} aria-label="Reset zoom" title="Reset zoom (Ctrl 0)" data-testid="zoom-level">{Math.round(camera.zoom * 100)}%</button>
           <button type="button" className={barButton()} onClick={() => zoomAt(camera.zoom * 1.2)} aria-label="Zoom in" title="Zoom in (Ctrl +)"><PiPlus className="size-4" /></button>
           <button type="button" className={barButton()} onClick={() => fit()} aria-label="Fit to content" title="Fit to content (Shift 1)"><PiCornersOut className="size-4" /></button>
+          <span className="mx-0.5 hidden h-5 w-px bg-border @2xl:block" aria-hidden="true" />
+          <button type="button" className={cn(barButton(), "hidden @2xl:inline-flex")} onClick={() => setHelpOpen(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><PiKeyboard className="size-4" /></button>
         </div>
       </section>
 
       <LiveDialog open={liveOpen} onOpenChange={setLiveOpen} state={live}
+        name={name} onName={writeName} canFind={(id) => Boolean(cursors[id])} onFind={findPerson}
         onStart={() => void startLive(createRoomCode(), "host")}
         onLeave={leaveLive} />
-      <JoinDialog code={joinCode} onJoin={joinFromLink} onDecline={() => { setJoinCode(null); clearJoinHash() }} />
+      <JoinDialog code={joinCode} name={name} onName={writeName} onJoin={joinFromLink} onDecline={() => { setJoinCode(null); clearJoinHash() }} />
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </EditorFrame>
   )
 }
