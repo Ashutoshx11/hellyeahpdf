@@ -6,7 +6,7 @@ import { BRAND } from "../registry/index.ts"
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://hellyeahpdf.vercel.app").replace(/\/$/, "")
 
 /** The picture shown when any page is shared. Made by scripts/generate-share-image.mjs. */
-export const SHARE_IMAGE = { url: "/brand/og-image.png?v=2", width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }
+export const SHARE_IMAGE = { url: "/brand/og-image.png?v=3", width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }
 
 /**
  * Open Graph and X (Twitter) tags for one page. Next replaces a layout's `openGraph` and `twitter` with a page's
