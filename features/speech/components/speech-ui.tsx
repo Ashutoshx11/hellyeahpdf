@@ -158,7 +158,7 @@ export function PrivacyNote({ children = "Everything happens in this browser tab
 export function DropZone({ title, hint, action, onChoose, onFiles, icon }: { title: string; hint: string; action: string; onChoose: () => void; onFiles: (files: FileList) => void; icon?: React.ReactNode }) {
   const [dragging, setDragging] = React.useState(false)
   return (
-    <button
+    <button data-drop-zone=""
       type="button"
       onClick={onChoose}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}

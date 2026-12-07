@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { PiList as Menu, PiSidebarSimple as PanelLeft } from "react-icons/pi"
+import { PiList as Menu, PiMagnifyingGlass as Search, PiSidebarSimple as PanelLeft } from "react-icons/pi"
 
 import { AppSidebar } from "@/components/workspace/app-sidebar"
 import { BackgroundGradient } from "@/components/graphics/background-gradient"
@@ -200,7 +200,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       <BackgroundGradient />
 
       {floatingVisible && (
-        <div className="workspace-floating fixed top-3.5 left-3.5 z-[60] flex items-center rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75">
+        <div className="workspace-floating pill-in fixed top-3.5 left-3.5 z-[60] flex items-center gap-0.5 rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75">
           <button
             type="button"
             onClick={() => (isMobile ? setMobileNavOpen(true) : setFocusMode(false))}
@@ -209,6 +209,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 active:scale-90 motion-reduce:transform-none"
           >
             {isMobile ? <Menu className="size-4" aria-hidden="true" /> : <PanelLeft className="size-4" aria-hidden="true" />}
+          </button>
+          {/* Search stays one click away while navigation is hidden, as in the collapsed sidebar of a chat app. */}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search tools"
+            title="Search (Ctrl K)"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 active:scale-90 motion-reduce:transform-none"
+          >
+            <Search className="size-4" aria-hidden="true" />
           </button>
         </div>
       )}

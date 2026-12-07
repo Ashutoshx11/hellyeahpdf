@@ -78,7 +78,7 @@ export function DropZone({ title, hint, action, onChoose, onFiles, className }: 
 }) {
   const [dragging, setDragging] = React.useState(false)
   return (
-    <button
+    <button data-drop-zone=""
       type="button"
       onClick={onChoose}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}

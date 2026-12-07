@@ -53,7 +53,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
 export function DropZone({ onChoose, onFiles, title, hint, button }: { onChoose: () => void; onFiles: (files: FileList) => void; title: string; hint: string; button: string }) {
   const [dragging, setDragging] = React.useState(false)
   return (
-    <button
+    <button data-drop-zone=""
       type="button"
       onClick={onChoose}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
