@@ -44,7 +44,7 @@ export type IconName =
   | "PiArrowsOut" | "PiUserSquare" | "PiSelectionBackground" | "PiMagicWand" | "PiBezierCurve" | "PiResize" | "PiFileImage"
   | "PiVideoCamera" | "PiGif" | "PiMusicNotes" | "PiSubtitles" | "PiTimer" | "PiFilmStrip" | "PiMonitorPlay" | "PiCursorClick" | "PiDeviceMobile"
   | "PiBrowser" | "PiMicrophone" | "PiSpeakerHigh" | "PiTextAlignLeft" | "PiScissorsFill" | "PiCode" | "PiXLogo" | "PiLinkedinLogo" | "PiYoutubeLogo"
-  | "PiGradient" | "PiShareFat" | "PiPath" | "PiSealCheck" | "PiLightning" | "PiArchive" | "PiFingerprint" | "PiArrowsClockwise"
+  | "PiGradient" | "PiShareFat" | "PiPath" | "PiSealCheck" | "PiLightning" | "PiArchive" | "PiFingerprint" | "PiArrowsClockwise" | "PiChalkboardSimple"
 
 export type Studio = {
   id: StudioId

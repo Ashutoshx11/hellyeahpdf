@@ -31,6 +31,7 @@ export const EditMetadataPage = dynamic(() => import("@/features/edit-metadata/c
 export const PdfToWordPage = dynamic(() => import("@/features/pdf-to-word/components/pdf-to-word-page").then((m) => m.PdfToWordPage))
 export const OfficeToPdfPage = dynamic(() => import("@/features/office-to-pdf/components/office-to-pdf-page").then((m) => m.OfficeToPdfPage))
 export const P2pSharePage = dynamic(() => import("@/features/p2p-share/components/p2p-share-page").then((m) => m.P2pSharePage))
+export const WhiteboardPage = dynamic(() => import("@/features/whiteboard/components/whiteboard-page").then((m) => m.WhiteboardPage))
 export const PageManagementToolPage = dynamic(() => import("@/features/page-management/components/page-management-tool-page").then((m) => m.PageManagementToolPage))
 export const CompressImagePage = dynamic(() => import("@/features/image-tools/components/compress-image-page").then((m) => m.CompressImagePage))
 export const ConvertImagePage = dynamic(() => import("@/features/image-tools/components/convert-image-page").then((m) => m.ConvertImagePage))
