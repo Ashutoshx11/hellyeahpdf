@@ -12,6 +12,7 @@ import { CommandPalette } from "@/components/workspace/command-palette"
 import { StarTool } from "@/components/workspace/star-tool"
 import { StudioRail } from "@/components/workspace/studio-rail"
 import { DownloadNamePrompt } from "@/components/workspace/download-name-prompt"
+import { InstallAppButton, InstallGuide } from "@/components/workspace/install-app"
 import { useIsShellDrawer } from "@/hooks/use-mobile"
 import { handOffFile } from "@/lib/workspace/open-file"
 
@@ -230,11 +231,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       {/* While the phone drawer is open these fade out and drop under its scrim (z-40), like the top-left buttons. */}
       <div className={`workspace-corner fixed top-3.5 right-3.5 flex items-center transition-opacity ${EASE} ${mobileNavOpen ? "pointer-events-none z-30 opacity-0 dock:pointer-events-auto dock:z-50 dock:opacity-100" : "z-50"}`}>
         <div ref={controlsRef} className={`flex items-center gap-0.5 transition-all ${EASE} ${cornerPill ? "rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75" : "bg-transparent p-0"}`}>
+          <InstallAppButton />
           <StarTool />
           <ThemeToggle />
         </div>
       </div>
       <DownloadNamePrompt />
+      <InstallGuide />
       {/* Mounted only while open, so every search starts empty. */}
       {paletteOpen && (
         <CommandPalette

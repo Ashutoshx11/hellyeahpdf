@@ -3,12 +3,14 @@
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { PiArrowElbowDownLeft, PiClockCounterClockwise, PiGithubLogo, PiHouse, PiMagnifyingGlass, PiMoon, PiSidebarSimple, PiStar, PiArrowsOutSimple, PiFilePdf } from "react-icons/pi"
+import { PiArrowElbowDownLeft, PiClockCounterClockwise, PiGithubLogo, PiHouse, PiMagnifyingGlass, PiMoon, PiSidebarSimple, PiStar, PiArrowsOutSimple, PiFilePdf, PiDownloadSimple } from "react-icons/pi"
 import type { IconType } from "react-icons"
 
 import { RegistryIcon } from "@/components/registry/registry-icon"
+import { canOfferInstall, useInstallState } from "@/components/workspace/install-app"
 import { getWorkspaceRoute } from "@/lib/navigation/workspace-routes"
 import { BRAND, getStudio, searchTools, studioForPath, studios, studioTools, toolForRoute, tools, type IconName } from "@/lib/registry"
+import { installApp } from "@/lib/workspace/install-app"
 import { historySnapshot, parseHistory, parseStarred, starredSnapshot, subscribeToLibrary } from "@/lib/workspace/library"
 import { cn } from "@/lib/utils"
 
@@ -50,6 +52,7 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
   // The studio you're in: its tools win ties in search, and PDF-only actions stay out of other studios' lists.
   const here = studioForPath(usePathname() ?? "")
   const { resolvedTheme, setTheme } = useTheme()
+  const canInstall = canOfferInstall(useInstallState())
   const [query, setQuery] = React.useState("")
   const [activeIndex, setActiveIndex] = React.useState(0)
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -90,6 +93,7 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
       { id: "action:sidebar", group: "Actions", label: "Show or hide the sidebar", icon: { component: PiSidebarSimple }, shortcut: "Ctrl B", run: () => { close(); onToggleSidebar() } },
       { id: "action:focus", group: "Actions", label: "Focus mode: hide all navigation", icon: { component: PiArrowsOutSimple }, shortcut: "Ctrl Shift B", run: () => { close(); onToggleFocus() } },
       { id: "action:github", group: "Actions", label: "Open the source code on GitHub", icon: { component: PiGithubLogo }, run: () => { close(); window.open(BRAND.repository, "_blank", "noopener,noreferrer") } },
+      ...(canInstall ? [{ id: "action:install", group: "Actions", label: "Install HellYeah as an app", detail: "Opens in its own window", icon: { component: PiDownloadSimple }, run: () => { close(); void installApp() } } satisfies Item] : []),
     ]
     const studioItems: Item[] = studios.map((studio) => {
       const count = studioTools(studio.id).length
@@ -115,7 +119,7 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar, onToggleFo
       ...pages.filter((item) => matches(q, item.label, item.detail ?? "")),
       ...actions.filter((item) => matches(q, item.label)),
     ].filter((item): item is Item => Boolean(item))
-  }, [query, starred, history, resolvedTheme, router, setTheme, close, onToggleSidebar, onToggleFocus, onOpenFile, here])
+  }, [query, starred, history, resolvedTheme, router, setTheme, close, onToggleSidebar, onToggleFocus, onOpenFile, here, canInstall])
 
   const active = Math.min(activeIndex, Math.max(0, items.length - 1))
 
