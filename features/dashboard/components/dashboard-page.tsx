@@ -14,14 +14,14 @@ import type { IconType } from "react-icons"
 import {
   PiArrowsInSimple,
   PiArrowUpRight,
-  PiCamera,
   PiFiles,
   PiFileText,
-  PiImage,
-  PiLockOpen,
   PiMagnifyingGlass,
+  PiMonitorPlay,
+  PiPaintBrush,
   PiPencilSimpleLine,
-  PiScissors,
+  PiSelectionBackground,
+  PiVideoCamera,
 } from "react-icons/pi"
 
 function SoonTag({ inverted = false }: { inverted?: boolean }) {
@@ -35,14 +35,15 @@ function SoonTag({ inverted = false }: { inverted?: boolean }) {
 }
 
 // The featured (first) card is always a tool that works today; unbuilt ones show a "Soon" tag.
+// The mix covers every kind of work HellYeah does, not only documents.
 const quickTools: { name: string; href: string; icon: IconType; accent: string; tagline?: string; planned?: true }[] = [
   { name: "Merge PDFs", href: "/tools/merge-pdfs", icon: PiFiles, accent: "[--tool-accent:#c58b3b]", tagline: "Any order, previewed before you download" },
   { name: "Compress PDF", href: "/tools/compress-pdf", icon: PiArrowsInSimple, accent: "[--tool-accent:#c58b3b]" },
-  { name: "Split PDF", href: "/tools/split-pdf", icon: PiScissors, accent: "[--tool-accent:#c58b3b]" },
-  { name: "Images to PDF", href: "/tools/images-to-pdf", icon: PiImage, accent: "[--tool-accent:#4a86c5]" },
-  { name: "Unlock PDF", href: "/tools/unlock-pdf", icon: PiLockOpen, accent: "[--tool-accent:#349779]" },
-  { name: "Scan Document", href: "/tools/scan-document", icon: PiCamera, accent: "[--tool-accent:#3996a2]" },
+  { name: "Remove Background", href: "/tools/remove-background", icon: PiSelectionBackground, accent: "[--tool-accent:#c0619a]" },
+  { name: "Video Editor", href: "/tools/video-editor", icon: PiMonitorPlay, accent: "[--tool-accent:#7b68d6]" },
   { name: "Edit PDF & Add Signature", href: "/tools/edit-pdf", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
+  { name: "Screen Recorder", href: "/tools/screen-recorder", icon: PiVideoCamera, accent: "[--tool-accent:#c4703f]" },
+  { name: "Design Editor", href: "/tools/design-editor", icon: PiPaintBrush, accent: "[--tool-accent:#b45ec4]" },
   { name: "PDF to Word", href: "/tools/pdf-to-word", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
 ]
 
@@ -90,12 +91,12 @@ export function DashboardContent() {
       <div className="relative z-10 mx-auto w-full max-w-[1176px] px-5 py-12 sm:px-7 md:py-16 lg:px-7">
         <section aria-labelledby="dashboard-heading">
           <h1 id="dashboard-heading" className="max-w-[820px] text-[clamp(40px,5vw,72px)] leading-[0.95] font-semibold tracking-[-0.062em]">
-            Started with PDFs.
+            Make anything.
             <br />
-            <span className="dashboard-title-accent">Now it makes everything.</span>
+            <span className="dashboard-title-accent">Right in your browser.</span>
           </h1>
           <p className="mt-7 max-w-[600px] text-[16px] leading-7 text-muted-foreground">
-            HellYeah grew from a PDF toolkit into a full studio: edit PDFs, photos, video and audio, then chain them into workflows. It all runs in your browser, and nothing is uploaded. No accounts, no watermarks, no surprises.
+            HellYeah is a creative studio that runs on your device: edit documents, photos, video and audio, design graphics, record product demos, then chain it all into workflows. Nothing is uploaded. No accounts, no watermarks, no surprises.
           </p>
 
           <label className="brand-mode-search mt-9 flex h-[62px] max-w-[860px] items-center gap-4 rounded-2xl border border-border bg-card/80 px-5 text-muted-foreground shadow-[0_12px_50px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] focus-within:border-muted-foreground/70 focus-within:text-foreground">
@@ -146,14 +147,14 @@ export function DashboardContent() {
                       aria-hidden="true"
                       className="pointer-events-none absolute -right-6 -top-6 sm:-right-4 sm:-top-4 w-[250px] sm:w-[320px] h-[220px] sm:h-[280px] select-none z-0 opacity-25 saturate-75 transition-all duration-300 ease-out group-hover:opacity-40 group-hover:scale-[1.03] group-hover:translate-x-1 group-hover:-translate-y-1 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} isFeature className="h-full w-full text-white" />
+                      <ToolCardGraphic toolName={tool.name} icon={tool.icon} isFeature className="h-full w-full text-white" />
                     </div>
                   ) : (
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute -right-3 -top-3 sm:-right-2 sm:-top-2 w-[145px] sm:w-[165px] h-[120px] sm:h-[135px] select-none z-0 opacity-40 saturate-75 dark:opacity-18 transition-all duration-300 ease-out group-hover:opacity-62 dark:group-hover:opacity-35 group-hover:scale-[1.04] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 [mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)] [-webkit-mask-image:radial-gradient(circle_at_85%_20%,black_45%,transparent_80%)]"
                     >
-                      <ToolCardGraphic toolName={tool.name} className="h-full w-full text-neutral-950 dark:text-white" />
+                      <ToolCardGraphic toolName={tool.name} icon={tool.icon} className="h-full w-full text-neutral-950 dark:text-white" />
                     </div>
                   )}
                   <div className="flex items-start justify-between w-full relative z-10">

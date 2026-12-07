@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-label="HellYeah">
+  <title>HellYeah</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="#ff4a4f"/><stop offset="1" stop-color="#d81b33"/></linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0.5" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#f4f4f4"/><stop offset="1" stop-color="#e2e2e2"/></linearGradient>
+  </defs>
+  <rect id="tile" width="1000" height="1000" rx="230" fill="url(#tile)"/>
+  <!-- The HellYeah check: a tick whose rising arm is a bat wing, with a small masked face where the strokes meet. -->
+  <g id="check" transform="translate(500 520) scale(1.3) translate(-782 -568)">
+      <path d="M484 563 C548 579 623 616 689 654 C788 510 937 415 1080 347 C990 409 951 458 941 527 C855 543 755 670 662 789 C588 687 527 596 484 563 Z" fill="url(#wing)"/>
+      <path d="M496 577 C567 596 637 637 688 669 C787 530 939 422 1055 376 C984 429 953 463 943 516 C842 559 753 663 697 725 C743 613 858 480 1006 397 C870 474 769 577 690 680 C609 623 551 591 496 577 Z" fill="#08090d"/>
+      <path d="M652 628 Q649 596 668 583 Q696 565 722 580 Q750 589 751 625 L733 652 Q711 669 689 660 Z" fill="#090a0e"/>
+      <path d="M659 623 Q668 628 677 637 Q665 635 659 623 Z" fill="#fff"/>
+      <path d="M692 636 Q704 620 715 617 Q712 629 692 636 Z" fill="#fff"/>
+      <path d="M697 653 C788 515 937 417 1077 349 C916 433 789 534 697 653 Z" fill="#fff" opacity=".85"/>
+  </g>
+</svg>

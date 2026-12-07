@@ -14,8 +14,8 @@ export { categories, studios }
 
 export const BRAND = {
   name: "HellYeah",
-  tagline: "Create, edit and convert anything.",
-  description: "Free, open-source tools for PDFs, images and more that run in your browser. Your files stay on your device.",
+  tagline: "The creative studio in your browser.",
+  description: "A free, open-source creative studio in your browser. Edit documents, photos, video and audio, design graphics and automate the busywork. Your files never leave your device.",
   repository: "https://github.com/Ashutoshx7/hellyeahpdf",
 } as const
 
