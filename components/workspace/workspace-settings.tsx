@@ -1,15 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { EyeOff, FilePen, HardDrive, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react"
+import { EyeOff, FilePen, HardDrive, Monitor, MonitorDown, Moon, SlidersHorizontal, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { canOfferInstall, useInstallState } from "@/components/workspace/install-app"
 import { OfflineSetting } from "@/components/workspace/offline-support"
+import { installApp } from "@/lib/workspace/install-app"
 import { asksForFileName, setAsksForFileName, subscribeToAskFileName } from "@/lib/document-runtime/exports/download-name"
 import { keepsFilesAfterReload, setKeepFilesAfterReload, subscribeToKeepFiles } from "@/lib/workspace/tool-memory"
 
@@ -116,6 +119,7 @@ export function WorkspaceSettings({ triggerClassName, side = "bottom", align = "
         <KeepFilesSetting />
         <AskFileNameSetting />
         <OfflineSetting />
+        <InstallSetting />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -168,5 +172,18 @@ function AskFileNameSetting() {
         <span className={`absolute top-0.5 size-4 rounded-full shadow-sm transition-[left,background-color] ${enabled ? "left-[17px] bg-background" : "left-0.5 bg-foreground"}`} />
       </span>
     </button>
+  )
+}
+
+/** Installs the site as an app, where the browser allows it. Hidden once it's installed. */
+function InstallSetting() {
+  const state = useInstallState()
+  if (!canOfferInstall(state)) return null
+  return (
+    // A menu item, so the menu closes before the browser's install dialog (or Safari's instructions) opens.
+    <DropdownMenuItem onSelect={() => void installApp()} className="mt-1 flex h-9 w-full items-center gap-2 rounded-lg px-1.5 text-[13px]">
+      <MonitorDown className="size-4 text-muted-foreground" aria-hidden="true" />
+      <span className="flex-1">Install as an app</span>
+    </DropdownMenuItem>
   )
 }
