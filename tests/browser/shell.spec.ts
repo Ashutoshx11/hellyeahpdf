@@ -55,7 +55,7 @@ test("Ctrl+K searches every tool and opens the one you pick with the keyboard", 
   await expect(palette.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true")
 })
 
-test("Ctrl+B hides the sidebar and Ctrl+Shift+B hides all navigation", async ({ page }) => {
+test("closing the sidebar hides all navigation, like a chat app, and Ctrl+Shift+B does too", async ({ page }) => {
   await page.goto("/tools/merge-pdfs")
   const rail = page.getByRole("navigation", { name: "Studios" })
   const toggle = rail.getByRole("button", { name: /sidebar/ })
@@ -66,14 +66,24 @@ test("Ctrl+B hides the sidebar and Ctrl+Shift+B hides all navigation", async ({ 
     return Boolean(button && Object.keys(button).some((key) => key.startsWith("__reactProps")))
   })
 
+  // Ctrl+B hides the rail with the sidebar; the page goes full-bleed and a floating button brings both back.
+  const restore = page.getByRole("button", { name: "Show navigation" })
   await page.keyboard.press("Control+b")
-  await expect(toggle).toHaveAttribute("aria-pressed", "false")
   await expect(page.locator("aside[inert]")).toHaveCount(1)
+  await expect(rail).not.toBeInViewport()
+  await expect(restore).toBeVisible()
+  await expect(page.locator(".workspace-floating").getByRole("button", { name: "Search tools" })).toBeVisible()
+  await restore.click()
+  await expect(restore).toHaveCount(0)
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  // So does the rail's own button.
   await toggle.click()
+  await expect(rail).not.toBeInViewport()
+  await page.keyboard.press("Control+b")
+  await expect(rail).toBeInViewport()
   await expect(toggle).toHaveAttribute("aria-pressed", "true")
 
   await page.keyboard.press("Control+Shift+B")
-  const restore = page.getByRole("button", { name: "Show navigation" })
   await expect(restore).toBeVisible()
   await expect(rail).not.toBeInViewport()
   await restore.click()

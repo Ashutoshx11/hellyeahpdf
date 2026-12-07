@@ -21,6 +21,11 @@ const SIDEBAR_MIN = 240
 const SIDEBAR_MAX = 420
 const SIDEBAR_DEFAULT = 260
 const SIDEBAR_STORAGE_KEY = "sidebar-width"
+/**
+ * Navigation is open (rail and sidebar), rail-only, or hidden (full-bleed page, a floating button to bring it back).
+ * Closing the sidebar hides all of it, as in a chat app. Full editors open rail-only so the canvas gets the room.
+ */
+type NavState = "open" | "rail" | "hidden"
 /** Full editors open with the studio sidebar folded away so the canvas gets the room; Ctrl+B still brings it back. */
 const EDITOR_PATHS = new Set(["/design", "/tools/design-editor", "/tools/screen-recorder", "/tools/device-mockups", "/tools/workflow-builder", "/tools/video-editor", "/tools/podcast-editor", "/tools/image-editor"])
 const EASE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
@@ -34,8 +39,8 @@ function getSavedWidth(): number {
 }
 
 /**
- * The app frame: a studio rail, the sidebar for the studio you're in, and the page. Ctrl+B hides the
- * sidebar, Ctrl+Shift+B hides both for focus, and Ctrl+K opens search from anywhere.
+ * The app frame: a studio rail, the sidebar for the studio you're in, and the page. Ctrl+B hides or shows the
+ * navigation, Ctrl+Shift+B hides it for focus in every page at once, and Ctrl+K opens search from anywhere.
  */
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   // Below the dock breakpoint (phones, tablets, laptops zoomed to 125–150%) navigation is a drawer.
@@ -45,10 +50,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
   const pathname = usePathname()
   const isEditor = EDITOR_PATHS.has(pathname)
-  const [pageSidebarOpen, setPageSidebarOpen] = React.useState(true)
-  const [editorSidebarOpen, setEditorSidebarOpen] = React.useState(false)
-  const sidebarOpen = isEditor ? editorSidebarOpen : pageSidebarOpen
-  const setSidebarOpen = isEditor ? setEditorSidebarOpen : setPageSidebarOpen
+  const [pageNav, setPageNav] = React.useState<NavState>("open")
+  const [editorNav, setEditorNav] = React.useState<NavState>("rail")
+  const nav = isEditor ? editorNav : pageNav
+  const setNav = isEditor ? setEditorNav : setPageNav
   const [focusMode, setFocusMode] = React.useState(false)
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT)
@@ -80,9 +85,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     if (isMobile) return setMobileNavOpen((open) => !open)
     if (focusMode) {
       setFocusMode(false)
-      setSidebarOpen(true)
-    } else setSidebarOpen((open) => !open)
-  }, [isMobile, focusMode, setSidebarOpen])
+      setNav("open")
+    } else setNav((state) => (state === "open" ? "hidden" : "open"))
+  }, [isMobile, focusMode, setNav])
+
+  const showNavigation = React.useCallback(() => {
+    setFocusMode(false)
+    setNav((state) => (state === "hidden" ? "open" : state))
+  }, [setNav])
 
   const toggleFocus = React.useCallback(() => {
     if (isMobile) return setMobileNavOpen(false)
@@ -140,10 +150,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     setWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, steps[event.key])))
   }
 
-  const railVisible = !focusMode
-  const desktopSidebarOpen = sidebarOpen && !focusMode
-  // The floating button is the only way back when navigation is hidden: the drawer on phones, focus mode on desktop.
-  const floatingVisible = isMobile ? !mobileNavOpen : focusMode
+  const railVisible = !focusMode && nav !== "hidden"
+  const desktopSidebarOpen = !focusMode && nav === "open"
+  // The floating button is the only way back when navigation is hidden: the drawer on phones, the hidden rail on desktop.
+  const floatingVisible = isMobile ? !mobileNavOpen : !railVisible
   const closeMobileNav = React.useCallback(() => setMobileNavOpen(false), [])
   const openFile = React.useCallback(() => fileInputRef.current?.click(), [])
 
@@ -203,9 +213,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <div className="workspace-floating pill-in fixed top-3.5 left-3.5 z-[60] flex items-center gap-0.5 rounded-lg border border-border/60 bg-background/80 p-0.5 shadow-xs backdrop-blur-md dark:bg-card/75">
           <button
             type="button"
-            onClick={() => (isMobile ? setMobileNavOpen(true) : setFocusMode(false))}
+            onClick={() => (isMobile ? setMobileNavOpen(true) : showNavigation())}
             aria-label={isMobile ? "Open navigation" : "Show navigation"}
-            title={isMobile ? undefined : "Show navigation (Ctrl Shift B)"}
+            title={isMobile ? undefined : focusMode ? "Show navigation (Ctrl Shift B)" : "Show sidebar (Ctrl B)"}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 active:scale-90 motion-reduce:transform-none"
           >
             {isMobile ? <Menu className="size-4" aria-hidden="true" /> : <PanelLeft className="size-4" aria-hidden="true" />}
@@ -285,7 +295,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <StudioRail sidebarOpen={desktopSidebarOpen} onToggleSidebar={toggleSidebar} onOpenPalette={() => setPaletteOpen(true)} />
           </div>
           <div className={`relative z-10 hidden shrink-0 overflow-hidden dock:block ${isResizing ? "" : `transition-[width] will-change-[width] ${EASE}`}`} style={{ width: desktopSidebarOpen ? sidebarWidth : 0 }}>
-            <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setSidebarOpen(false)} sidebarWidth={sidebarWidth} />
+            <AppSidebar isOpen={desktopSidebarOpen} onClose={() => setNav("hidden")} sidebarWidth={sidebarWidth} />
             {desktopSidebarOpen && (
               <div
                 role="separator"
@@ -313,7 +323,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <div
             ref={surfaceRef}
             data-sidebar-open={railVisible}
-            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} dock:border-t dock:border-l ${railVisible ? "dock:translate-y-3.5 dock:rounded-tl-xl" : "dock:translate-y-0 dock:rounded-tl-none"}`}
+            className={`workspace-main-surface chat-surface absolute inset-0 overflow-hidden bg-fixed transition-[transform,border-radius,border-color] ${EASE} ${railVisible ? "dock:translate-y-3.5 dock:rounded-tl-xl dock:border-t dock:border-l" : "dock:translate-y-0 dock:rounded-tl-none"}`}
           >
             <div className={`bg-noise absolute inset-0 bg-fixed [background-position:right_bottom] transition-all duration-[250ms] ${railVisible ? "dock:-top-3.5" : "dock:top-0"}`} />
           </div>
