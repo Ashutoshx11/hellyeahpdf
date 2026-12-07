@@ -51,46 +51,34 @@ function shareImage(screenshot) {
   @font-face { font-family: Geist; src: url(${geist}) format("woff2"); font-weight: 100 900; }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: ${OG.width}px; height: ${OG.height}px; overflow: hidden; }
-  body { position: relative; background: #0b0b0c; color: #fafafa; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { position: relative; background: #09090b; color: #fafafa; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column; align-items: center; }
 
-  /* A faint dot grid that fades out towards the edges, and the brand red glowing behind the app. */
-  .grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px); background-size: 24px 24px;
-    mask-image: radial-gradient(ellipse 70% 80% at 30% 45%, #000 20%, transparent 75%); }
-  .glow { position: absolute; width: 900px; height: 700px; right: -260px; bottom: -330px; border-radius: 50%;
-    background: radial-gradient(closest-side, ${RED}88, ${RED}22 55%, transparent); filter: blur(20px); }
-  .glow.small { width: 520px; height: 420px; left: -220px; top: -240px; right: auto; bottom: auto; background: radial-gradient(closest-side, ${RED}33, transparent); }
+  /* One soft light from above, and a faint warmth of the brand red under the app. Nothing else. */
+  .light { position: absolute; inset: 0; background: radial-gradient(ellipse 55% 60% at 50% 0%, rgba(255,255,255,.075), transparent 100%); }
+  .warm { position: absolute; left: 50%; top: 300px; width: 1100px; height: 500px; transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(closest-side, ${RED}26, transparent); }
+  .edge { position: absolute; left: 50%; top: 318px; width: 760px; height: 1px; transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, ${RED}cc 50%, transparent); box-shadow: 0 0 18px 1px ${RED}66; }
 
-  .copy { position: absolute; left: 72px; top: 64px; bottom: 64px; width: 620px; display: flex; flex-direction: column; }
-  .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
-  .brand img { width: 52px; height: 52px; filter: drop-shadow(0 6px 18px ${RED}66); }
-  h1 { margin-top: auto; font-size: 82px; line-height: .98; font-weight: 800; letter-spacing: -.055em; }
-  h1 span { color: ${RED}; }
-  p { margin-top: 22px; max-width: 560px; font-size: 24px; line-height: 1.38; color: #a1a1aa; letter-spacing: -.01em; }
-  .tags { margin-top: 30px; display: flex; gap: 8px; }
-  .tags b { font-weight: 550; font-size: 16px; color: #d4d4d8; padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+  .brand { position: relative; margin-top: 54px; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: #e4e4e7; }
+  .brand img { width: 30px; height: 30px; }
+  h1 { position: relative; margin-top: 26px; text-align: center; font-size: 62px; line-height: 1.04; font-weight: 700; letter-spacing: -.045em; }
+  h1 span { color: #71717a; }
 
-  /* The app in a window, tipped back a little and running off the right and bottom edges. */
-  .stage { position: absolute; left: 700px; top: 84px; perspective: 1800px; }
-  .window { width: 900px; position: relative; border-radius: 16px; overflow: hidden; background: #111; border: 1px solid rgba(255,255,255,.14);
-    box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 40px 120px rgba(0,0,0,.7), 0 0 80px ${RED}33;
-    transform: rotateY(-14deg) rotateX(4deg) rotateZ(1deg); transform-origin: left center; }
-  .bar { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #161618; border-bottom: 1px solid rgba(255,255,255,.08); }
-  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3f3f46; }
-  .bar u { margin-left: 18px; flex: 0 0 300px; height: 20px; border-radius: 6px; background: rgba(255,255,255,.06); text-decoration: none;
-    font: 500 11px/20px Geist, sans-serif; color: #8b8b93; text-align: center; }
-  .window img { display: block; width: 100%; }
-  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(transparent, #0b0b0c); }
+  /* The app, flat and square-on, rising from the bottom edge. */
+  .window { position: absolute; left: 50%; top: 318px; width: 1000px; transform: translateX(-50%); border-radius: 14px 14px 0 0; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.12); border-bottom: 0; background: #0e0e10;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .window img { display: block; width: 100%; opacity: .96; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: linear-gradient(rgba(9,9,11,0), #09090b 92%); }
   </style></head><body>
-  <div class="grid"></div>
-  <div class="glow"></div>
-  <div class="glow small"></div>
-  <div class="stage"><div class="window"><div class="bar"><i></i><i></i><i></i><u>${new URL(site).host === "localhost:3405" ? "hellyeahpdf.vercel.app" : new URL(site).host}</u></div><img src="${screenshot}" alt=""></div></div>
+  <div class="light"></div>
+  <div class="warm"></div>
+  <div class="brand"><img src="${mark}" alt="">HellYeah</div>
+  <h1>Make anything.<br><span>Right in your browser.</span></h1>
+  <div class="window"><img src="${screenshot}" alt=""></div>
+  <div class="edge"></div>
   <div class="fade"></div>
-  <div class="copy">
-    <div class="brand"><img src="${mark}" alt="">HellYeah</div>
-    <h1>Make anything.<br>In your browser<span>.</span></h1>
-    <p>PDFs, photos, video, audio and design. Free, and your files never leave your device.</p>
-    <div class="tags"><b>PDF</b><b>Image</b><b>Video</b><b>Audio</b><b>Design</b><b>Whiteboard</b></div>
-  </div>
   </body></html>`
 }
