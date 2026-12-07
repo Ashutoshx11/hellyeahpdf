@@ -101,10 +101,11 @@ test("₹ is drawn with DejaVu Sans and Hindi is shaped with HarfBuzz, all from 
 
   await page.getByLabel("Watermark text").fill("বাংলা")
   await page.getByRole("button", { name: "Add watermark", exact: true }).click()
-  await expect(page.getByText(/Bengali, Tamil, Telugu and other Indian scripts besides Hindi/)).toBeVisible()
+  // Out of view, the error is also shown as a toast; this checks the one on the page.
+  await expect(page.locator("main").getByText(/Bengali, Tamil, Telugu and other Indian scripts besides Hindi/)).toBeVisible()
   await page.getByLabel("Watermark text").fill("合同")
   await page.getByRole("button", { name: "Add watermark", exact: true }).click()
-  await expect(page.getByText("“合” can’t be drawn yet. Latin, Greek, Cyrillic, Hindi and ₹ are supported.")).toBeVisible()
+  await expect(page.locator("main").getByText("“合” can’t be drawn yet. Latin, Greek, Cyrillic, Hindi and ₹ are supported.")).toBeVisible()
 })
 
 test("delete, extract and reverse pages", async ({ page }) => {

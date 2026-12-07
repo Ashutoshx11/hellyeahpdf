@@ -1,3 +1,4 @@
+import { notify } from "../../workspace/notify.ts"
 import { DocumentJobError, type DocumentError, type PdfJobRequest, type PdfJobResult, type PdfSource } from "../contracts.ts"
 
 export type RunJob = (request: PdfJobRequest) => Promise<PdfJobResult>
@@ -36,10 +37,34 @@ export type InspectOutcome = {
   unlocked: string[]
 }
 
+/** How long reading may take before a toast says it's still going. Shorter reads would only flash one. */
+const SLOW_READ_MS = 600
+
 /** Reads page counts and unlocks locked files, keeping the input order in `ready`. */
 export async function inspectAndUnlock(run: RunJob, sources: PdfSource[], ask: AskPassword): Promise<InspectOutcome> {
   const outcome: InspectOutcome = { ready: [], failed: [], skipped: [], unlocked: [] }
   if (!sources.length) return outcome
+  // A big file can take a moment: say so, then say when it's ready. Quick reads show nothing.
+  const label = sources.length === 1 ? `“${sources[0].file.name}”` : `${sources.length} PDFs`
+  let toastId: string | number | undefined
+  const slow = setTimeout(() => { toastId = notify.loading(`Opening ${label}…`) }, SLOW_READ_MS)
+  const quiet = () => { clearTimeout(slow); if (toastId !== undefined) notify.dismiss(toastId); toastId = undefined }
+  try {
+    await inspectInto(outcome, run, sources, (name, retry) => { quiet(); return ask(name, retry) })
+  } catch (error) {
+    quiet()
+    throw error
+  }
+  clearTimeout(slow)
+  if (toastId !== undefined) {
+    const pages = outcome.ready.reduce((sum, item) => sum + item.pageCount, 0)
+    if (outcome.ready.length) notify.success(outcome.ready.length === 1 ? "PDF ready" : `${outcome.ready.length} PDFs ready`, { id: toastId, description: `${pages} page${pages === 1 ? "" : "s"}` })
+    else notify.dismiss(toastId)
+  }
+  return outcome
+}
+
+async function inspectInto(outcome: InspectOutcome, run: RunJob, sources: PdfSource[], ask: AskPassword) {
   const result = await run({ ...identity(), operation: "pdf.inspect", sources })
   if (result.operation !== "pdf.inspect") throw new DocumentJobError("INVALID_OUTPUT", "The PDF worker returned an unexpected result. Please retry.")
   for (const [index, item] of result.inspections.entries()) {
@@ -51,5 +76,4 @@ export async function inspectAndUnlock(run: RunJob, sources: PdfSource[], ask: A
     outcome.ready.push({ id: source.id, file: opened.file, pageCount: opened.pageCount })
     outcome.unlocked.push(source.file.name)
   }
-  return outcome
 }

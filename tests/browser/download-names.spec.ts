@@ -42,6 +42,9 @@ test("by default the typed name is used and shows in Recent files", async ({ pag
   await page.keyboard.press("Enter")
   expect((await downloaded).suggestedFilename()).toBe("GST March return.pdf")
   await expect(dialog(page)).toHaveCount(0)
+  // A toast confirms it, with the name it was saved under.
+  await expect(page.getByText("Downloaded", { exact: true })).toBeVisible()
+  await expect(page.getByText(/^GST March return\.pdf · /)).toBeVisible()
 
   await page.goto("/recent-files")
   await expect(page.getByRole("list", { name: "Recently downloaded files" })).toContainText("GST March return.pdf")

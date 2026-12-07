@@ -1,4 +1,5 @@
 import { recordDownload } from "../../workspace/library.ts"
+import { notify, shortSize } from "../../workspace/notify.ts"
 import { nameDownload } from "./download-name.ts"
 
 export function downloadPdfArtifact(blob: Blob, suggestedName: string) {
@@ -15,11 +16,26 @@ function save(blob: Blob, fileName: string) {
     document.body.appendChild(anchor)
     anchor.click()
     recordDownload(fileName)
+    announce(fileName, blob.size)
   } finally {
     anchor.remove()
     // Leave time for the browser to consume the Blob, including consecutive downloads.
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
+}
+
+/** Downloads close together share one toast ("Downloaded 3 files"), so saving every page of a PDF doesn't pile them up. */
+const burst = { count: 0, bytes: 0, last: 0 }
+function announce(fileName: string, bytes: number) {
+  const now = Date.now()
+  if (now - burst.last > 2_500) { burst.count = 0; burst.bytes = 0 }
+  burst.count += 1
+  burst.bytes += bytes
+  burst.last = now
+  notify.success(burst.count === 1 ? "Downloaded" : `Downloaded ${burst.count} files`, {
+    id: "download",
+    description: burst.count === 1 ? `${fileName} · ${shortSize(bytes)}` : `${shortSize(burst.bytes)} in all`,
+  })
 }
 
 /** Opens the print tab during the click itself; browsers block tabs opened after an await. */

@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { useToolMemory } from "@/lib/workspace/tool-memory"
+import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { adaptiveThreshold, detectPageQuad, estimateSkew, warpPerspective, type Pixels } from "../model/scan-geometry"
 import { ActionButton } from "@/components/ui/action-button"
 import { ToolPage, PrivacyNote, InspectorPanel, InspectorHeader } from "@/components/workspace/page-layout"
@@ -231,13 +232,9 @@ export function ScanDocumentPage() {
 
       const saved = await pdfDocument.save()
       const blob = new Blob([new Uint8Array(saved)], { type: "application/pdf" })
-      const downloadUrl = URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = downloadUrl
-      link.download = `hell-yeah-scan-${new Date().toISOString().slice(0, 10)}.pdf`
-      link.click()
-      URL.revokeObjectURL(downloadUrl)
-      setMessage("PDF downloaded. Your files never left this device.")
+      // The shared helper names the file, keeps it in Recent files and shows the "Downloaded" toast.
+      downloadPdfArtifact(blob, `scan-${new Date().toISOString().slice(0, 10)}.pdf`)
+      setMessage("Your scanned PDF is ready. It never left this device.")
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not create the PDF. Please try again.")
     } finally {

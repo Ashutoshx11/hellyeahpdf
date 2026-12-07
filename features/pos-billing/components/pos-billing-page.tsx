@@ -250,7 +250,6 @@ export function PosBillingPage() {
       const { buildReceiptPdf } = await import("../lib/receipt-pdf")
       const blob = new Blob([new Uint8Array(await buildReceiptPdf(receipt))], { type: "application/pdf" })
       const delivery = deliverPdf(blob, `${receipt.id}.pdf`, printTarget)
-      if (delivery === "downloaded") toast.success("Receipt PDF downloaded")
       if (delivery === "print-blocked") toast.info("Pop-ups are blocked, so the receipt PDF was downloaded instead")
     } catch {
       printTarget?.close()

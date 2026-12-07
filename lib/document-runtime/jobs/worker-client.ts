@@ -1,3 +1,4 @@
+import { warmUpSoon } from "../../workspace/warm-up.ts"
 import { DocumentJobError, hasJobIdentity, isPdfJobEvent, sameJob, validatePdfJobRequest, type PdfJobRequest, type PdfJobResult, type PdfProgress } from "../contracts.ts"
 
 function createPdfWorker() {
@@ -24,8 +25,7 @@ export function prefetchPdfWorker() {
     worker.addEventListener("error", stop, { once: true })
     worker.postMessage(null)
   }
-  if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 3_000 })
-  else setTimeout(start, 1_000)
+  warmUpSoon(start)
 }
 
 // Only tool pages that run PDF jobs import this module, so this warms the worker exactly where it will be used.
