@@ -254,7 +254,7 @@ test("two people draw on one board live, see each other's pointer, and a guest's
     await expect(host.getByTestId("peer-cursor")).toBeVisible()
 
     // Leaving brings the guest's own board back, untouched.
-    await guest.getByRole("button", { name: "Live" }).click()
+    await guest.getByRole("button", { name: "Draw together" }).click()
     await guest.getByRole("button", { name: "Leave", exact: true }).click()
     await expect(board(guest, 2)).toBeVisible()
     await expect(host.getByTestId("peer-cursor")).toHaveCount(0, { timeout: 30_000 })
@@ -262,5 +262,57 @@ test("two people draw on one board live, see each other's pointer, and a guest's
   } finally {
     await host.context().close()
     await guest.context().close()
+  }
+})
+
+test("three people: a late joiner gets the whole board, everyone sees who's here, and the board carries on when the host stops", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000)
+  const host = await person(browser, baseURL!)
+  const first = await person(browser, baseURL!)
+  const late = await person(browser, baseURL!)
+  try {
+    await open(host)
+    await host.getByRole("button", { name: "Draw together" }).click()
+    await host.getByRole("button", { name: "Start live board" }).click()
+    const link = await host.getByRole("textbox", { name: "Invite link" }).inputValue()
+    expect(link).toMatch(/\/tools\/whiteboard#join=[0-9A-Z-]{19}$/)
+    await host.keyboard.press("Escape")
+    await expect(host.getByTestId("live-pill")).toContainText("Waiting for others")
+
+    for (const guest of [first, late]) {
+      if (guest === late) {
+        // Some drawing happens before the late joiner arrives.
+        await first.keyboard.press("r")
+        await drag(first, [200, 200], [300, 260])
+        await host.keyboard.press("p")
+        await drag(host, [400, 400], [520, 430], 10)
+        await expect(board(host, 2)).toBeVisible()
+      }
+      await guest.goto(new URL(link).pathname + new URL(link).hash)
+      await whenInteractive(guest)
+      await guest.getByRole("button", { name: "Join board" }).click()
+      await expect(guest.getByTestId("live-pill")).not.toContainText("Connecting", { timeout: 30_000 })
+    }
+    await expect(board(late, 2)).toBeVisible({ timeout: 30_000 })
+    for (const page of [host, first, late]) await expect(page.getByTestId("live-pill")).toContainText("3 here", { timeout: 30_000 })
+
+    // The host stops; the two guests are still connected to each other and keep drawing together.
+    await host.getByTestId("live-pill").click()
+    await host.getByRole("button", { name: "Stop live board" }).click()
+    await expect(host.getByTestId("live-pill")).toHaveCount(0)
+    await expect(board(host, 2)).toBeVisible()
+    for (const page of [first, late]) await expect(page.getByTestId("live-pill")).toContainText("2 here", { timeout: 30_000 })
+    await late.keyboard.press("o")
+    await drag(late, [600, 200], [700, 280])
+    await expect(board(first, 3)).toBeVisible()
+    await expect(board(host, 2)).toBeVisible()
+
+    // Leaving with a copy keeps the shared board as your own.
+    await first.getByTestId("live-pill").click()
+    await first.getByRole("button", { name: "Leave and keep a copy" }).click()
+    await expect(first.getByTestId("live-pill")).toHaveCount(0)
+    await expect(board(first, 3)).toBeVisible()
+  } finally {
+    for (const page of [host, first, late]) await page.context().close()
   }
 })

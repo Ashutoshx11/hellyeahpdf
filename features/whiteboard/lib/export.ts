@@ -1,15 +1,16 @@
 import { boardToFile, visible, type Board } from "../model/board"
 import { boardSvg, type Theme } from "../model/render"
+import { inkPath } from "./ink"
 
 /** The board as an SVG file, or null when it's empty. */
 export function exportSvg(board: Board, theme: Theme): Blob | null {
-  const result = boardSvg(visible(board), theme)
+  const result = boardSvg(visible(board), theme, { ink: inkPath })
   return result ? new Blob([result.svg], { type: "image/svg+xml" }) : null
 }
 
 /** The board as a PNG at `scale` (2 = sharp on high-density screens), or null when it's empty. */
 export async function exportPng(board: Board, theme: Theme, scale = 2): Promise<Blob | null> {
-  const result = boardSvg(visible(board), theme)
+  const result = boardSvg(visible(board), theme, { ink: inkPath })
   if (!result) return null
   // Browsers cap canvas size; a huge board is drawn smaller rather than failing.
   const largest = Math.max(result.box.w, result.box.h) * scale
