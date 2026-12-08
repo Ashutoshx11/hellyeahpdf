@@ -284,6 +284,7 @@ test("Recordings keeps saved projects with their size and deletes one only after
 
 /** Saves the open project, changes its project.json, and opens it again. */
 async function editProject(page: Page, change: (project: Record<string, unknown>) => void) {
+  await page.getByTestId("project-menu").click()
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save-project").click()])
   const zip = await JSZip.loadAsync(await readFile((await download.path())!))
   const json = JSON.parse(await zip.file("project.json")!.async("string"))

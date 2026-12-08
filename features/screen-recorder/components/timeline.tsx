@@ -5,7 +5,7 @@ import { Columns2, Gauge, ImagePlus, Maximize2, Minus, MoveUpRight, Pause, Play,
 
 import { cn } from "@/lib/utils"
 
-import { addCut, mergeRanges, placeRange, programDuration, segments, sourceToProgram, type Segment } from "../model/timeline"
+import { addCut, mergeRanges, placeRange, playsNone, programDuration, segments, sourceToProgram, trimmedRanges, type Segment } from "../model/timeline"
 import type { Range, ScreenProject, Source } from "../model/project"
 import { SPLIT_LABEL } from "../model/split"
 import { clipCuts, clipsOf, hasClips, isTake, placeClips, placedSources } from "../model/takes"
@@ -301,11 +301,12 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
       role="button"
       tabIndex={0}
       aria-pressed={selected(lane, item.id)}
-      aria-label={`${title}, ${clock(item.start)} to ${clock(item.end)}`}
+      aria-label={`${title}, ${clock(item.start)} to ${clock(item.end)}${playsNone(doc, item) ? ", trimmed off" : ""}`}
       data-lane={lane}
       data-id={item.id}
       data-start={item.start.toFixed(3)}
       data-end={item.end.toFixed(3)}
+      data-plays={playsNone(doc, item) ? "false" : undefined}
       className={cn(styles.pill, className)}
       style={{ left: item.start * zoom, width: Math.max(2, (item.end - item.start) * zoom), ...extra }}
       onPointerDown={(event) => begin(event, "item", lane, item.id, "move", item.start)}
@@ -341,7 +342,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   const divider = <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
 
   return (
-    <div className={cn(styles.root, "flex min-h-0 flex-col border-t border-border bg-card")} data-testid="timeline">
+    <div className={cn(styles.root, "flex min-h-0 flex-col border-t border-border bg-card select-none")} data-testid="timeline">
       {/* One row side by side: tools on the left, transport and timeline zoom on the right. Stacked: transport first, tools scroll sideways. */}
       <div className="flex flex-wrap items-center gap-x-2 border-b border-border px-2 py-1 @4xl:flex-nowrap">
         <div className="order-2 -mx-2 flex w-[calc(100%+16px)] min-w-0 items-center gap-0.5 overflow-x-auto border-t border-border py-1 pr-8 pl-2 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] @4xl:order-none @4xl:[mask-image:none] @4xl:mx-0 @4xl:w-auto @4xl:flex-none @4xl:overflow-visible @4xl:border-t-0 @4xl:p-0" role="toolbar" aria-label="Add to the timeline">
@@ -374,7 +375,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
         </div>
       </div>
 
-      <div className="flex min-h-0 [--lane:44px] @4xl:[--lane:30px]">
+      <div className="flex min-h-0 [--lane:44px] [--ruler:32px] @4xl:[--lane:30px] @4xl:[--ruler:24px]">
         <div className="shrink-0 border-r border-border bg-card" style={{ width: GUTTER }} aria-hidden="true">
           <div className="h-8 border-b border-border @4xl:h-6" />
           {laneLabels.map((lane) => (
@@ -446,6 +447,12 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
               {doc.music && <MusicLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}
             </div>
 
+            {/* The trimmed-off parts, shaded over every lane so a zoom or note left there reads as not playing. */}
+            {trimmedRanges(doc, duration).map((range) => (
+              <div key={`${range.start}`} className={styles.trimmed} style={{ left: range.start * zoom, width: (range.end - range.start) * zoom }} data-testid="trimmed" aria-hidden="true">
+                {(range.end - range.start) * zoom >= 64 && <span>Trimmed</span>}
+              </div>
+            ))}
             <Playhead x={time * zoom} time={time} />
             {guide !== null && <div className={styles.guide} style={{ left: guide * zoom }} aria-hidden="true" />}
           </div>

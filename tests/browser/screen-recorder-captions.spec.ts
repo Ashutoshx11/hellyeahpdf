@@ -41,6 +41,7 @@ const near = (a: number[], b: number[], tolerance = 40) => a.every((value, index
 
 /** Saves the open project, changes its project.json, and opens it again. */
 async function editProject(page: Page, change: (project: Record<string, unknown>) => void) {
+  await page.getByTestId("project-menu").click()
   const saved = await downloadFrom(page, () => page.getByTestId("save-project").click())
   const zip = await JSZip.loadAsync(saved.bytes)
   const json = JSON.parse(await zip.file("project.json")!.async("string"))
@@ -163,6 +164,7 @@ test("a rebound shortcut works, refuses a key in use, never fires while typing, 
   test.setTimeout(120_000)
   await open(page)
   await importFile(page, await video(page, 3))
+  await page.getByTestId("project-menu").click()
   await page.getByTestId("open-shortcuts").click()
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" })
   await expect(dialog).toBeVisible()

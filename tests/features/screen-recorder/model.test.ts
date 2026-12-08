@@ -6,7 +6,7 @@ import { parseDocument, parseProject, ProjectError, serializeProject } from "../
 import { assetIds, createProject, pruneImages, withTake, type ScreenProject, type Source } from "../../../features/screen-recorder/model/project.ts"
 import { diffFrames, suggestZooms, type ActivitySample } from "../../../features/screen-recorder/model/suggest.ts"
 import {
-  addCut, isCut, keptRanges, placeRange, programDuration, programToSource, removeFromRanges, segments, setSpeed, sourceToProgram,
+  addCut, isCut, keptRanges, placeRange, playsNone, programDuration, programToSource, removeFromRanges, segments, setSpeed, sourceToProgram, trimmedRanges,
 } from "../../../features/screen-recorder/model/timeline.ts"
 import { captionCues, toggleWords, wordsFromPhrases } from "../../../features/screen-recorder/model/transcript.ts"
 import { noteTransform, pinPoint, screenRect, unpinPoint } from "../../../features/screen-recorder/render/draw.ts"
@@ -106,6 +106,16 @@ test("cuts and trim leave out parts of the recording; speed changes how long a p
   close(programToSource(segs, 3.5), 7.5)
   for (const time of [1.5, 3.9, 8, 11, 13.9, 16, 18.9]) close(programToSource(segs, sourceToProgram(segs, time)), time, 1e-9, `round trip at ${time}`)
   assert.ok(isCut(doc, 5) && isCut(doc, 0.5) && !isCut(doc, 8))
+})
+
+test("the timeline knows which parts are trimmed off, and which items there never play", () => {
+  const doc = { ...recorded(20), trim: { start: 1, end: 15 }, cuts: [{ id: "a", start: 4, end: 6 }] }
+  assert.deepEqual(trimmedRanges(doc, 20), [{ start: 0, end: 1 }, { start: 15, end: 20 }], "cuts are drawn as items, not shaded")
+  assert.deepEqual(trimmedRanges({ ...doc, trim: { start: 0, end: 20 } }, 20), [], "nothing trimmed, nothing shaded")
+  assert.equal(playsNone(doc, { start: 16, end: 18 }), true, "after the end")
+  assert.equal(playsNone(doc, { start: 4.5, end: 5.5 }), true, "inside a cut")
+  assert.equal(playsNone(doc, { start: 14, end: 17 }), false, "part of it still plays")
+  assert.equal(playsNone(doc, { start: 0, end: 1 }), true, "before the start")
 })
 
 test("cuts merge when added and split when part of one is put back", () => {

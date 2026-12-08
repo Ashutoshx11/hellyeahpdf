@@ -40,6 +40,19 @@ export function keptRanges(doc: Pick<ScreenProject, "trim" | "cuts" | "clips">):
   return kept.filter((range) => range.end - range.start > EPSILON)
 }
 
+/**
+ * The parts of the timeline that never play because they're trimmed off: before and after the trim, and the
+ * trimmed ends of takes. Cuts aren't included; the timeline draws them as items of their own.
+ */
+export function trimmedRanges(doc: Pick<ScreenProject, "trim" | "clips">, length: number): { start: number; end: number }[] {
+  return mergeRanges([{ start: 0, end: doc.trim.start }, { start: doc.trim.end, end: length }, ...clipCuts(doc)])
+}
+
+/** True when none of `range` plays: it's wholly in trimmed or cut parts, so a zoom or note there does nothing. */
+export function playsNone(doc: Pick<ScreenProject, "trim" | "cuts" | "clips">, range: { start: number; end: number }) {
+  return !keptRanges(doc).some((kept) => kept.start < range.end - EPSILON && kept.end > range.start + EPSILON)
+}
+
 /** The speed at a source time (1 outside every speed region). */
 export function speedAt(doc: Pick<ScreenProject, "speeds">, time: number) {
   return doc.speeds.find((region) => time >= region.start - EPSILON && time < region.end - EPSILON)?.speed ?? 1
