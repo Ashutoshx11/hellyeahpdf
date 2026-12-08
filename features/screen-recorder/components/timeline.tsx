@@ -332,7 +332,8 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   ]
 
   /** What an empty lane is for, with its shortcut. */
-  const empty = (text: string) => <span className={styles.hint} style={{ left: view.left + 12 }}>{text}</span>
+  const empty = (text: React.ReactNode) => <span className={styles.hint} style={{ left: view.left + 12 }}>{text}</span>
+  const key = (action: ShortcutAction) => <kbd className={styles.key}>{keyOf(action)}</kbd>
   const laneDown = (event: React.PointerEvent) => { if (event.target === event.currentTarget) { select(null); scrub(event) } }
   const tool = (label: string, icon: React.ReactNode, run: () => void, title: string, action?: ShortcutAction, disabled?: boolean) => (
     <button type="button" className={toolButton} onClick={run} disabled={disabled} aria-label={label} title={action ? `${title} (${keyOf(action)})` : title} aria-keyshortcuts={action ? ariaOf(action) : undefined}>
@@ -424,11 +425,11 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
               </div>
 
               <div className={styles.lane} onPointerDown={laneDown} onDoubleClick={(event) => { if (event.target === event.currentTarget) { player?.seek(timeAt(event.clientX)); actions.addZoom() } }}>
-                {doc.zooms.length ? doc.zooms.map((item) => pill("zoom", item, styles.zoom, `${item.scale}×`, `Zoom ${item.scale}×`)) : empty(`Press ${keyOf("addZoom")} or double-click to zoom in here`)}
+                {doc.zooms.length ? doc.zooms.map((item) => pill("zoom", item, styles.zoom, `${item.scale}×`, `Zoom ${item.scale}×`)) : empty(<>Press {key("addZoom")} or double-click to zoom in</>)}
               </div>
 
               <div className={styles.lane} onPointerDown={laneDown}>
-                {doc.speeds.length ? doc.speeds.map((item) => pill("speed", item, styles.speed, `${item.speed}×`, `Speed ${item.speed}×`)) : empty(`Normal speed. Press ${keyOf("addSpeed")} to speed up a stretch`)}
+                {doc.speeds.length ? doc.speeds.map((item) => pill("speed", item, styles.speed, `${item.speed}×`, `Speed ${item.speed}×`)) : empty(<>Normal speed · {key("addSpeed")} to speed up a stretch</>)}
               </div>
 
               {hasCamera && (
@@ -440,7 +441,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
               )}
 
               <div className={styles.lane} style={{ height: `calc(var(--lane) * ${notes.count})` }} onPointerDown={laneDown}>
-                {doc.annotations.length ? doc.annotations.map((item) => pill("annotation", item, styles.note, item.kind === "text" ? item.text.split("\n")[0] || "Text" : item.kind === "arrow" ? "Arrow" : doc.images[item.assetId]?.name ?? "Image", item.kind === "text" ? "Text" : item.kind === "arrow" ? "Arrow" : "Image", { top: `calc(var(--lane) * ${notes.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 8px)" })) : empty(`Press ${keyOf("addText")} for text or ${keyOf("addArrow")} for an arrow`)}
+                {doc.annotations.length ? doc.annotations.map((item) => pill("annotation", item, styles.note, item.kind === "text" ? item.text.split("\n")[0] || "Text" : item.kind === "arrow" ? "Arrow" : doc.images[item.assetId]?.name ?? "Image", item.kind === "text" ? "Text" : item.kind === "arrow" ? "Arrow" : "Image", { top: `calc(var(--lane) * ${notes.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 8px)" })) : empty(<>{key("addText")} for text, {key("addArrow")} for an arrow</>)}
               </div>
 
               {hasAudio && <AudioLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}

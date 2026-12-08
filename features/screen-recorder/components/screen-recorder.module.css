@@ -78,10 +78,26 @@
   bottom: 2px;
   display: flex;
   align-items: center;
-  color: var(--muted-foreground);
+  gap: 4px;
+  color: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
   font-size: 11px;
   white-space: nowrap;
   pointer-events: none;
+}
+/* A shortcut key inside a lane's hint. */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--foreground);
+  font: 500 10px/1 var(--font-sans);
 }
 
 .pill {
