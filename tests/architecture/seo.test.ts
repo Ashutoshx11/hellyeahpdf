@@ -70,3 +70,18 @@ test("the bare domain sends search engines to the home page for good", () => {
   const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8")
   assert.match(config, /\{ source: "\/", destination: "\/dashboard", permanent: true \}/)
 })
+
+test("each tool guide belongs to a working tool page and stays short", async () => {
+  const { toolGuides } = await import("../../lib/registry/guides.ts")
+  const { getTool, isAvailable } = await import("../../lib/registry/index.ts")
+  const entries = Object.entries(toolGuides)
+  assert.ok(entries.length >= 20)
+  for (const [id, guide] of entries) {
+    const tool = getTool(id)
+    assert.ok(tool && isAvailable(tool) && tool.route, `${id} is not a working tool with a page`)
+    assert.match(guide!.heading, /^How to /, id)
+    assert.ok(guide!.steps.length >= 3 && guide!.steps.length <= 5, `${id} has ${guide!.steps.length} steps`)
+    assert.ok(guide!.faq.length >= 2 && guide!.faq.length <= 4, `${id} has ${guide!.faq.length} questions`)
+    for (const line of [...guide!.steps, ...guide!.faq.flatMap(({ q, a }) => [q, a])]) assert.ok(line.length > 0 && line.length <= 320, `${id}: ${line.slice(0, 40)}`)
+  }
+})
