@@ -1,10 +1,58 @@
-<img src="public/images/hellyeah-mark.svg" width="64" height="64" alt="HellYeah logo" />
+<div align="center">
+
+<a href="https://www.hellyeahtools.com"><img src="public/images/hellyeah-mark.svg" width="96" height="96" alt="HellYeah logo" /></a>
 
 # HellYeah
 
-**The creative studio in your browser.** Edit documents, photos, video and audio, design graphics, record product demos and chain tools into workflows. It is free, open source and runs entirely on your device: PDF, Image, Video, Audio, Product, Design, Workflow and File studios.
+### Make anything. Right in your browser.
 
-**Live:** [hellyeahtools.com](https://www.hellyeahtools.com) · **License:** [AGPL-3.0](LICENSE)
+**87 free tools for PDFs, images, video, audio and design, in one tab.**<br />
+No uploads. No sign-up. No watermarks. Your files never leave your device.
+
+[**hellyeahtools.com →**](https://www.hellyeahtools.com)
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-e5484d?style=flat-square)](LICENSE) [![87 tools](https://img.shields.io/badge/tools-87-e5484d?style=flat-square)](#studios) [![Runs on your device](https://img.shields.io/badge/files-never%20uploaded-18181b?style=flat-square)](#privacy) [![Works offline](https://img.shields.io/badge/works-offline-18181b?style=flat-square)](#privacy) [![Next.js 16](https://img.shields.io/badge/Next.js-16-18181b?style=flat-square&logo=nextdotjs)](https://nextjs.org)
+
+<br />
+
+<a href="https://www.hellyeahtools.com/launch/hellyeah-launch.mp4"><img src="docs/media/launch-poster.jpg" width="880" alt="Watch the HellYeah launch film (52 seconds)" /></a>
+
+<sub>▶ <a href="https://www.hellyeahtools.com/launch/hellyeah-launch.mp4">Watch the 52-second launch film</a>. Every shot is the real app.</sub>
+
+</div>
+
+---
+
+## Why HellYeah
+
+Most online file tools make you upload your files to their server, sign up, pay to remove a watermark, or wait in a queue. HellYeah does the work **inside your browser tab** with WebAssembly, WebCodecs, Web Workers and on-device AI. Nothing is uploaded, so it's fast, private and free.
+
+- 📄 **PDF:** merge, compress, split, sign, edit, OCR, convert, protect and 40+ more
+- 🖼️ **Image:** remove backgrounds, upscale, erase objects, compress, convert, a layered editor
+- 🎬 **Video and audio:** a multitrack editor, auto subtitles, speech to text, noise reduction, a podcast editor
+- 🎨 **Design:** beautiful screenshots, device mockups, social and store sizes, 3D tilt, motion exports
+- 🎥 **Screen Recorder:** record a demo, then add auto-zooms, captions, a webcam bubble and backgrounds
+- ✏️ **Whiteboard:** an endless board you can draw on together, live, browser to browser
+- 🔗 **Workflows:** chain tools into a pipeline and run it on a whole folder
+- 📡 **P2P File Share:** send any file straight to another device
+- 📴 **Works offline** and installs as an app. No account, ever.
+
+## A look inside
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/dashboard.jpg" alt="The HellYeah dashboard" /><br /><sub><b>Dashboard.</b> Every studio and the most-used tools, one search away (Ctrl K).</sub></td>
+    <td width="50%"><img src="docs/media/design-editor.jpg" alt="The Design Editor with a wallpaper background and 3D tilt" /><br /><sub><b>Design Editor.</b> Wallpapers, device frames, 3D tilt and every social size.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/remove-background.jpg" alt="Remove Background cutting out an astronaut" /><br /><sub><b>Remove Background.</b> On-device AI with a before/after slider.</sub></td>
+    <td><img src="docs/media/screen-recorder.jpg" alt="The Screen Recorder editor with zoom segments on the timeline" /><br /><sub><b>Screen Recorder.</b> Auto-zooms, captions and backgrounds on a timeline.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/whiteboard.jpg" alt="A live whiteboard with a launch plan and another person's cursor" /><br /><sub><b>Whiteboard.</b> Draw together live, browser to browser.</sub></td>
+    <td><img src="docs/media/merge-pdfs.jpg" alt="Merge PDFs with page previews" /><br /><sub><b>Merge PDFs.</b> Reorder, preview every page, then download.</sub></td>
+  </tr>
+</table>
 
 ## Privacy
 
@@ -15,7 +63,7 @@
 
 ## Studios
 
-**86 working tools** across eight studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
+**87 working tools** across eight studios. Every tool listed here has its own page at `/tools/<id>`. The tool list comes from [`lib/registry/`](lib/registry).
 
 ### PDF Studio (52 tools)
 
@@ -64,9 +112,9 @@
 
 **Design Editor** opens straight from the studio. Drop or paste a screenshot (up to three for a row, fan or stack), or start from text or code. Wallpaper, gradient, colour or image backgrounds with grain and patterns; padding, corners and shadow; browser windows and laptop, monitor, tablet and phone frames; 3D tilt. Layers for text (Inter, Geist, Instrument Serif, JetBrains Mono, Caveat; bundled, OFL), images, arrows, shapes, highlights and blur or pixelate. Twelve templates and every social and store size (X, Open Graph, LinkedIn, Instagram, YouTube, Chrome Web Store, App Store, Google Play, Product Hunt). Code cards are highlighted on the device with Shiki. Exports PNG, JPEG or WebP at 1–3×, a ZIP of several sizes, a copy to the clipboard, and motion presets as MP4, WebM or GIF; saves `.hydesign` projects. Based in part on [Screenshot Studio](https://github.com/opennookorg/screenshot-studio) (Apache-2.0; see [NOTICE.md](NOTICE.md)).
 
-### File Utilities
+### File Utilities (2 tools)
 
-**P2P File Share** sends any file from one browser to another. Up to eight receivers can join one share code.
+**P2P File Share** sends any file from one browser to another. Up to eight receivers can join one share code. **Whiteboard** is an endless board for sketching, writing and planning, with shapes, arrows, sticky notes and PNG, SVG or JSON export. Press **Draw together** and other people join live, browser to browser.
 
 ## How it works
 
@@ -77,7 +125,7 @@
 | Image AI | `onnxruntime-web` (WebGPU, falling back to WASM) running ISNet, Real-ESRGAN and MI-GAN. Model files and sizes are listed in [`features/image-tools/MODELS.md`](features/image-tools/MODELS.md). |
 | Speech | Whisper (tiny or base) through transformers.js, run in a worker. RNNoise WebAssembly for noise reduction. See [`docs/speech.md`](docs/speech.md). |
 | Workflows | React Flow (`@xyflow/react`) on top of the shared PDF worker operations |
-| File sharing | WebRTC through Trystero |
+| File sharing and live whiteboard | WebRTC through Trystero |
 
 Engine files are copied from `node_modules` into `public/<engine>/<version>/` before every dev run and build. They are served from the app itself with immutable caching, not loaded from a CDN.
 
@@ -158,3 +206,10 @@ HellYeah is licensed under **AGPL-3.0** ([LICENSE](LICENSE)). If you run a modif
 5. Don't add a server upload path, a remote engine URL or a new dependency without discussing it first. Record any new engine's license in NOTICE.md.
 
 Bugs and ideas: [GitHub issues](https://github.com/Ashutoshx7/hellyeahpdf/issues).
+
+---
+
+<div align="center">
+<a href="https://www.hellyeahtools.com"><img src="public/images/hellyeah-mark.svg" width="40" height="40" alt="" /></a><br />
+<sub>If HellYeah saved you an upload, give it a ⭐</sub>
+</div>

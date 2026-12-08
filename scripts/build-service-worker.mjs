@@ -21,7 +21,7 @@ const staticFiles = (await files(join(root, ".next", "static"))).map((path) => t
 // LibreOffice (~77 MB), the OCR engine (~16 MB), the AI runtimes (15–41 MB) and ffmpeg (~31 MB) are too large for
 // the offline copy; they need a connection the first time. The AI and speech tools keep their runtime and models in
 // Cache Storage themselves, and the video tools still work offline on the WebCodecs path.
-const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js" && !url.startsWith("/libreoffice/") && !url.startsWith("/tesseract/") && !url.startsWith("/onnxruntime/") && !url.startsWith("/ort/") && !url.startsWith("/ffmpeg/"))
+const publicFiles = (await files(join(root, "public"))).map((path) => toUrl("", path)).filter((url) => url !== "/sw.js" && !url.startsWith("/libreoffice/") && !url.startsWith("/tesseract/") && !url.startsWith("/onnxruntime/") && !url.startsWith("/ort/") && !url.startsWith("/ffmpeg/") && !url.startsWith("/launch/"))
 const precache = [...new Set([...pages, ...staticFiles, ...publicFiles])].sort()
 
 const template = await readFile(join(root, "scripts", "service-worker.template.js"), "utf8")
