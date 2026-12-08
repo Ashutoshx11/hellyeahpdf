@@ -4,9 +4,10 @@ import * as React from "react"
 import { ArrowLeft, AudioLines, Captions, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
 
 import { PanelTabs } from "@/components/studio-editor/kit"
+import { cn } from "@/lib/utils"
 
 import { MAX_SPEED, MIN_SPEED, type Annotation, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
-import { setSpeed } from "../model/timeline"
+import { playsNone, setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
 import type { ScreenEditor } from "../hooks/use-screen-editor"
@@ -73,16 +74,21 @@ function ZoomPanel({ editor, doc, actions }: { editor: ScreenEditor; doc: Screen
         </div>
         {doc.zooms.length ? (
           <ul className="space-y-1" data-testid="zoom-list">
-            {doc.zooms.map((zoom, index) => (
-              <li key={zoom.id}>
-                <button type="button" onClick={() => { player?.pause(); player?.seek(zoom.start); editor.select({ lane: "zoom", id: zoom.id }) }}
-                  className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-foreground/[0.02] px-2.5 text-left text-[12px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--timeline-sky)] text-[11px] font-semibold text-[var(--timeline-ink)] tabular-nums">{index + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-medium tabular-nums">{zoom.scale}×</span>
-                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{clock(zoom.start)}–{clock(zoom.end)}</span>
-                </button>
-              </li>
-            ))}
+            {doc.zooms.map((zoom, index) => {
+              const off = playsNone(doc, zoom)
+              return (
+                <li key={zoom.id}>
+                  <button type="button" onClick={() => { player?.pause(); player?.seek(zoom.start); editor.select({ lane: "zoom", id: zoom.id }) }}
+                    title={off ? "In a trimmed-off part, so it doesn't play. Drag it back on the timeline, or delete it." : undefined}
+                    className={cn("flex h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-foreground/[0.02] px-2.5 text-left text-[12px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9", off && "border-dashed")}
+                    data-plays={off ? "false" : undefined}>
+                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--timeline-sky)] text-[11px] font-semibold text-[var(--timeline-ink)] tabular-nums", off && "opacity-45")}>{index + 1}</span>
+                    <span className={cn("min-w-0 flex-1 truncate font-medium tabular-nums", off && "text-muted-foreground")}>{zoom.scale}×{off && <span className="ml-1.5 font-normal">· Trimmed</span>}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{clock(zoom.start)}–{clock(zoom.end)}</span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <p className="text-[11px] leading-4 text-muted-foreground">No zooms yet. Add one at the playhead (Z), or let the editor find the places where the picture changes.</p>

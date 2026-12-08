@@ -41,7 +41,7 @@ type AddActions = { recordTake: () => void; addVideo: () => void; addTitle: (rol
 /** The editor's "Add" menu: another take (recorded or a file), a title card, background music. */
 export function AddMenu({ actions, disabled }: { actions: AddActions; disabled?: boolean }) {
   return (
-    <MenuButton buttonClassName={toolButton} label="Add" menuLabel="Add to the video" icon={<Plus className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true">Add</span>} disabled={disabled} testId="add-menu">
+    <MenuButton buttonClassName={toolButton} label="Add" menuLabel="Add to the video" icon={<Plus className="size-3.5" aria-hidden="true" />} text={<span aria-hidden="true" className="hidden @md:inline">Add</span>} disabled={disabled} testId="add-menu">
       {(close) => {
         const item = (label: string, icon: React.ReactNode, run: () => void, hint?: string) => <MenuItem className={menuItemClass} icon={icon} label={label} hint={hint} onSelect={() => { close(); run() }} />
         return (

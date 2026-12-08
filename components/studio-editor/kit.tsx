@@ -311,7 +311,8 @@ export function PresetTile({ label, selected, onSelect, children, aspect = "squa
   title?: string
 }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} onClick={onSelect} disabled={disabled} data-testid={testId} title={title ?? label}
+    // The label is printed under the tile, so a tooltip only repeats it; it's kept for an explicit hint, or a name long enough to be cut off.
+    <button type="button" role="radio" aria-checked={selected} onClick={onSelect} disabled={disabled} data-testid={testId} title={title ?? (label.length > 14 ? label : undefined)}
       className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40">
       <span className={cn(
         "relative flex w-full items-center justify-center overflow-hidden rounded-[10px] border bg-foreground/[0.035] transition-[border-color,box-shadow,transform] duration-150 group-active:scale-[0.97]",

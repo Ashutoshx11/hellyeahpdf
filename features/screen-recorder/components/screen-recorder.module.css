@@ -177,6 +177,30 @@
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 
+/* Trimmed off: a hatched veil from the ruler down, over every lane. Items under it stay draggable. */
+.trimmed {
+  position: absolute;
+  top: var(--ruler, 24px);
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(135deg, color-mix(in oklab, var(--foreground) 6%, transparent) 0 1px, transparent 1px 7px),
+    color-mix(in oklab, var(--card) 62%, transparent);
+  box-shadow: inset 1px 0 0 color-mix(in oklab, var(--foreground) 14%, transparent), inset -1px 0 0 color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.trimmed > span {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: var(--lane);
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .tick {
   position: absolute;
   bottom: 0;

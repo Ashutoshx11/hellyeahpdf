@@ -299,10 +299,12 @@ test("a project file saves and reopens, and the edit survives a reload", async (
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
   await expect(page.locator('[data-lane="zoom"]')).toHaveCount(1)
 
+  await page.getByTestId("project-menu").click()
   const project = await downloadFrom(page, () => page.getByTestId("save-project").click())
   expect(project.name).toBe("demo.hyscreen")
   page.once("dialog", (dialog) => void dialog.accept())
-  await page.getByRole("button", { name: "New project" }).click()
+  await page.getByTestId("project-menu").click()
+  await page.getByRole("menuitem", { name: "New project" }).click()
   await expect(page.getByTestId("record-setup")).toBeVisible()
   await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name: "demo.hyscreen", mimeType: "application/zip", buffer: Buffer.from(project.bytes) })
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
@@ -365,6 +367,28 @@ test("a take interrupted by a reload is offered back and opens in the editor", a
   await page.reload()
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
   await expect(page.getByTestId("recover")).toHaveCount(0)
+})
+
+test("on a phone the top bar fits: nothing overlaps, and Recordings is in the Project menu", async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  await importFile(page, await screenVideo(page, 2))
+  const boxes = await page.locator("header button:visible").evaluateAll((buttons) => buttons.map((button) => {
+    const rect = button.getBoundingClientRect()
+    return { name: button.getAttribute("aria-label") ?? button.textContent, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
+  }))
+  for (const [index, a] of boxes.entries()) {
+    for (const b of boxes.slice(index + 1)) {
+      const overlaps = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+      expect(overlaps, `${a.name} overlaps ${b.name}`).toBe(false)
+    }
+    expect(a.right, `${a.name} fits`).toBeLessThanOrEqual(390)
+  }
+  await expect(page.getByRole("button", { name: "Redo" })).toBeVisible()
+  await page.getByTestId("project-menu").click()
+  await page.getByRole("menuitem", { name: /Recordings/ }).click()
+  await expect(page.getByRole("dialog", { name: /Recordings/ })).toBeVisible()
 })
 
 // The editor opens with the app's sidebar folded. From a 1024 px screen the Look panel, the preview and the
