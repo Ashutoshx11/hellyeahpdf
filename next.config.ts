@@ -13,6 +13,10 @@ const nodeOnlyModules = ["fs", "path", "crypto"] as const;
 const transformersOrt = "./node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
 const ortWebGpu = existsSync(transformersOrt) ? transformersOrt : "./node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs";
 
+// The site's real address (keep in step with SITE_URL in lib/navigation/site.ts) and the Vercel address it replaced.
+const SITE = "https://www.hellyeahtools.com";
+const OLD_HOST = "hellyeahpdf.vercel.app";
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   turbopack: {
@@ -34,6 +38,9 @@ const nextConfig: NextConfig = {
   // AI Tools was a placeholder that has been dropped; old links land on the dashboard.
   // Home lives at /dashboard; a permanent redirect tells search engines to credit it with links to the bare domain.
   redirects: async () => [
+    // The old address sends people and search engines to the real domain, keeping the path.
+    { source: "/", has: [{ type: "host", value: OLD_HOST }], destination: `${SITE}/dashboard`, permanent: true },
+    { source: "/:path*", has: [{ type: "host", value: OLD_HOST }], destination: `${SITE}/:path*`, permanent: true },
     { source: "/", destination: "/dashboard", permanent: true },
     { source: "/tools/ai-tools", destination: "/dashboard", permanent: true },
   ],

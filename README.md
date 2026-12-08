@@ -4,7 +4,7 @@
 
 **The creative studio in your browser.** Edit documents, photos, video and audio, design graphics, record product demos and chain tools into workflows. It is free, open source and runs entirely on your device: PDF, Image, Video, Audio, Product, Design, Workflow and File studios.
 
-**Live:** [hellyeahpdf.vercel.app](https://hellyeahpdf.vercel.app) · **License:** [AGPL-3.0](LICENSE)
+**Live:** [hellyeahtools.com](https://www.hellyeahtools.com) · **License:** [AGPL-3.0](LICENSE)
 
 ## Privacy
 
