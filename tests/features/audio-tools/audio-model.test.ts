@@ -222,6 +222,27 @@ test("true peak: a quarter-rate sine sampled off its crest reads 1.0, not the 0.
   assert.equal(silent.peak, 0)
 })
 
+test("true peak: the same answer however the audio is split into blocks, and the last sample is still read", () => {
+  const audio = Float32Array.from({ length: 5000 }, (_, index) => 0.4 * Math.sin(index * 0.9) + 0.2 * Math.sin(index * 2.3 + 1))
+  const whole = new TruePeakMeter(1)
+  whole.push([audio])
+  whole.finish()
+  for (const sizes of [[1, 4999], [7, 11, 13, 4969], [2500, 0, 2500]]) {
+    const meter = new TruePeakMeter(1)
+    let start = 0
+    for (const size of sizes) { meter.push([audio.subarray(start, start + size)]); start += size }
+    meter.finish()
+    assert.equal(meter.peak, whole.peak)
+  }
+  const spike = new Float32Array(300)
+  spike[299] = -0.5
+  const end = new TruePeakMeter(2)
+  end.push([new Float32Array(300), spike])
+  assert.ok(end.peak < 0.5, "held back until finish()")
+  end.finish()
+  assert.ok(end.peak >= 0.5)
+})
+
 test("loudness: a stereo 1 kHz sine at -20 dBFS peak measures -20 LUFS, mono 3 LU less, silence -∞", () => {
   const rate = 48_000
   const tone = signal([{ seconds: 5, amplitude: 0.1, hz: 1000 }], rate)
