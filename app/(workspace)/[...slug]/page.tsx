@@ -2,10 +2,12 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { WorkspacePage } from "../_components/workspace-page"
+import { ToolGuide } from "@/components/workspace/tool-guide"
 import { jsonLd, searchDescription, searchTitle, structuredData } from "@/lib/navigation/seo"
 import { shareMetadata } from "@/lib/navigation/site"
 import { getWorkspaceRoute, workspaceRoutes } from "@/lib/navigation/workspace-routes"
 import { BRAND, getTool } from "@/lib/registry"
+import { toolGuides } from "@/lib/registry/guides"
 
 export function generateStaticParams() {
   return workspaceRoutes.map((route) => ({ slug: route.path.split("/").filter(Boolean) }))
@@ -43,10 +45,12 @@ export default async function Page({ params }: { params: Promise<{ slug: string[
   if (!route) notFound()
 
   const data = structuredData(route)
+  const guide = route.kind === "tool" && route.id ? toolGuides[route.id] : undefined
   return (
     <>
       {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />}
       <WorkspacePage route={route} />
+      {guide && <ToolGuide guide={guide} />}
     </>
   )
 }
