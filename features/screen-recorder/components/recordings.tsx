@@ -124,8 +124,8 @@ export function RecordingsDialog({ editor, doc, player, onClose, onOpened }: { e
 
         <div className="space-y-2 border-b border-border px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground" data-testid="storage-used">
-            <span>Recordings use <span className="font-medium text-foreground tabular-nums">{formatBytes(libraryBytes)}</span>{doc ? <> · open project {formatBytes(currentBytes)}</> : null}</span>
-            {estimate && estimate.quota > 0 && <span className="tabular-nums">{formatBytes(estimate.usage)} of {formatBytes(estimate.quota)} in this browser</span>}
+            <span>Recordings use <span className="font-medium text-foreground tabular-nums">{formatBytes(libraryBytes)}</span>{doc ? <> · this project <span className="font-medium text-foreground tabular-nums">{formatBytes(currentBytes)}</span></> : null}</span>
+            {estimate && estimate.quota > 0 && <span className="tabular-nums">Browser storage: {formatBytes(estimate.usage)} of {formatBytes(estimate.quota)} used</span>}
           </div>
           {estimate && estimate.quota > 0 && (
             <div className="h-1 overflow-hidden rounded-full bg-foreground/10" role="meter" aria-label="Browser storage used" aria-valuemin={0} aria-valuemax={estimate.quota} aria-valuenow={estimate.usage}>

@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { Check, Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Monitor, MonitorPlay, RectangleHorizontal, Redo2, Save, Undo2, Video, X } from "lucide-react"
+import { Check, Download, Ellipsis, FilePlus2, FolderOpen, Keyboard, Library, LoaderCircle, LockKeyhole, Monitor, MonitorPlay, RectangleHorizontal, Redo2, Save, Undo2, X } from "lucide-react"
 
 import { MenuButton, MenuDivider, MenuItem } from "@/components/media-tools/menu"
-import { BarDivider, barButton, CanvasArea, CanvasPill, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
+import { BarDivider, barButton, CanvasArea, EditorFrame, EditorTopBar } from "@/components/studio-editor/kit"
 import { toggleEditorFullscreen } from "@/components/studio-editor/layout"
 import { downloadPdfArtifact } from "@/lib/document-runtime/exports/download"
 import { overlayOpen } from "@/lib/editing/overlay"
@@ -492,8 +492,8 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         left={<LookPanel editor={editor} doc={doc} onNotice={onNotice} />}
         right={<Inspector editor={editor} doc={doc} onNotice={onNotice} zoomActions={actions} />}
         below={stacked ? undefined : timeline}>
-        <CanvasArea label="Preview" className="h-[min(64svh,calc((100cqw_-_26px)/var(--sr-ratio)_+_26px))] min-h-0 flex-none @4xl:h-auto @4xl:min-h-[260px] @4xl:flex-1"
-          pill={stacked ? undefined : <CanvasPill icon={Video} onClick={addActions.recordTake}>Record another take</CanvasPill>}>
+        {/* "Record another take" lives in the Add menu; the preview gets the room. No dot grid behind a video. */}
+        <CanvasArea label="Preview" className="h-[min(64svh,calc((100cqw_-_26px)/var(--sr-ratio)_+_26px))] min-h-0 flex-none @4xl:h-auto @4xl:min-h-[260px] @4xl:flex-1" cardClassName="bg-none!">
           <div className="absolute inset-0"><Stage editor={editor} doc={doc} onPlayer={onPlayer} /></div>
         </CanvasArea>
         {stacked && timeline}

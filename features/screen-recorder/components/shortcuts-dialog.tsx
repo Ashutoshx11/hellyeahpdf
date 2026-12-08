@@ -54,7 +54,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 
   // On document.body, so the workspace's floating controls can't sit on top of it.
   return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    // On body it's outside the editor's container, so it measures its own width for the compact (@4xl) sizes.
+    <div className="@container fixed inset-0 z-[110] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div
         ref={dialog}
         role="dialog"
@@ -90,7 +91,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
                 {group.actions.map((action) => {
                   const fixed = FIXED_SHORTCUTS.filter((item) => item.action === action)
                   return (
-                    <li key={action} className="px-3 py-1" data-shortcut={action}>
+                    <li key={action} className="px-3 py-0.5" data-shortcut={action}>
                       <div className="flex min-h-8 items-center gap-2">
                         <span className="min-w-0 flex-1 text-[12px]">{SHORTCUT_LABELS[action]}</span>
                         <kbd className={cn("rounded-md border border-border bg-background/60 px-1.5 py-0.5 font-sans text-[11px] font-medium tabular-nums", listening === action && "border-primary text-primary")} data-testid="shortcut-key">
@@ -118,7 +119,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-3">
           <button type="button" className={softButton} disabled={!anyChanged} onClick={() => { setShortcuts(DEFAULT_SHORTCUTS); setMessage(null); setListening(null) }}><RotateCcw className="size-3.5" aria-hidden="true" /> Reset all to defaults</button>
-          <button type="button" className={softButton} onClick={onClose}>Done</button>
+          <button type="button" className={cn(softButton, "bg-foreground px-4 text-background hover:bg-foreground/90")} onClick={onClose}>Done</button>
         </div>
       </div>
     </div>,
