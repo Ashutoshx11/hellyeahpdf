@@ -32,7 +32,11 @@ const nextConfig: NextConfig = {
   // LibreOffice's threaded WebAssembly needs SharedArrayBuffer, which needs cross-origin isolation.
   // Scoped to the converter page and its engine files so pop-ups and other pages are unaffected.
   // AI Tools was a placeholder that has been dropped; old links land on the dashboard.
-  redirects: async () => [{ source: "/tools/ai-tools", destination: "/dashboard", permanent: true }],
+  // Home lives at /dashboard; a permanent redirect tells search engines to credit it with links to the bare domain.
+  redirects: async () => [
+    { source: "/", destination: "/dashboard", permanent: true },
+    { source: "/tools/ai-tools", destination: "/dashboard", permanent: true },
+  ],
   headers: async () => [
     {
       // Engine files are copied into folders named after their pinned package version (scripts/sync-*-assets.mjs),
