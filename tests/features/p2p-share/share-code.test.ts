@@ -14,7 +14,7 @@ test("a new code is 16 unambiguous characters in groups of four", () => {
 
 test("typed or pasted codes are read forgivingly", () => {
   const code = "7K2Q-M9XD-4TRB-HC0W"
-  for (const input of ["7K2QM9XD4TRBHC0W", "7k2q m9xd 4trb hc0w", " 7K2Q-M9XD-4TRB-HCOW ", `https://hellyeahpdf.vercel.app/tools/p2p-share#join=${code}`, `#join=${encodeURIComponent(code)}`]) {
+  for (const input of ["7K2QM9XD4TRBHC0W", "7k2q m9xd 4trb hc0w", " 7K2Q-M9XD-4TRB-HCOW ", `https://www.hellyeahtools.com/tools/p2p-share#join=${code}`, `#join=${encodeURIComponent(code)}`]) {
     assert.equal(parseShareCode(input), code, input)
   }
   assert.equal(parseShareCode("ABCD-EFGH-IJKL-MN01"), "ABCD-EFGH-1JK1-MN01", "I and L read as 1")
