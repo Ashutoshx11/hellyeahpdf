@@ -154,7 +154,7 @@ export function EpisodePanel({ editor, doc }: { editor: PodcastEditor; doc: Podc
     const gain = masterGainFor(result.loudness, result.peak, doc.master.gain, lufs)
     editor.commit((current) => setMaster(current, { gain, target: lufs, measured: result.loudness, channels, mixKey: key }))
     const expected = result.loudness - doc.master.gain + gain
-    editor.setNotice({ text: `Measured ${formatLufs(result.loudness)}; the episode level is now ${gain >= 0 ? "+" : ""}${gain.toFixed(1)} dB, for about ${formatLufs(expected)}${expected > lufs + 0.05 || expected < lufs - 0.05 ? ` (held back so peaks stay under ${PEAK_CEILING} dBFS)` : ""}.` })
+    editor.setNotice({ text: `Measured ${formatLufs(result.loudness)}; the episode level is now ${gain >= 0 ? "+" : ""}${gain.toFixed(1)} dB, for about ${formatLufs(expected)}${expected > lufs + 0.05 || expected < lufs - 0.05 ? ` (held back so true peaks stay under ${PEAK_CEILING} dBTP)` : ""}.` })
   }
 
   return (
@@ -174,13 +174,13 @@ export function EpisodePanel({ editor, doc }: { editor: PodcastEditor; doc: Podc
         </div>
         <Facts data-testid="loudness-status">
           <p className="text-foreground">Episode level <span className="tabular-nums" data-testid="master-gain">{doc.master.gain >= 0 ? "+" : ""}{doc.master.gain.toFixed(2)} dB</span>{doc.master.target !== null && <> · normalised to {doc.master.target} LUFS</>}</p>
-          {shown && <p data-testid="measured-loudness" data-lufs={shown.loudness.toFixed(2)}>Now measures <b>{formatLufs(shown.loudness)}</b>, highest sample {shown.peak > 0 ? (20 * Math.log10(shown.peak)).toFixed(1) : "−∞"} dBFS ({shown.channels === 1 ? "mono" : "stereo"}).</p>}
+          {shown && <p data-testid="measured-loudness" data-lufs={shown.loudness.toFixed(2)}>Now measures <b>{formatLufs(shown.loudness)}</b>, true peak {shown.peak > 0 ? (20 * Math.log10(shown.peak)).toFixed(1) : "−∞"} dBTP ({shown.channels === 1 ? "mono" : "stereo"}).</p>}
           {stale && <p className="text-amber-700 dark:text-amber-400">The mix has changed since it was normalised. Normalise again before exporting.</p>}
         </Facts>
         <More id="loudness" label="Level by hand and how it’s measured">
           <Slider label="Episode level by hand" value={doc.master.gain} min={-24} max={24} step={0.5} suffix=" dB"
             onChange={(gain) => editor.commit((current) => setMaster(current, { ...current.master, gain, target: null, measured: null, mixKey: null }), "master-gain")} />
-          <Hint>Measured as integrated loudness per ITU-R BS.1770-4 (K-weighted, gated), on the whole mix as it will be exported. The level is held back so the highest sample stays at or under {PEAK_CEILING} dBFS; true (inter-sample) peak isn’t measured, so a lossy encode can still peak slightly higher.</Hint>
+          <Hint>Measured as integrated loudness per ITU-R BS.1770-4 (K-weighted, gated), on the whole mix as it will be exported. The level is held back so the true peak (inter-sample, 4× oversampled) stays at or under {PEAK_CEILING} dBTP. A lossy encode can still peak slightly higher.</Hint>
         </More>
       </Panel>
 

@@ -1,7 +1,7 @@
 /**
  * Loudness targets for the whole episode. The measurement is integrated loudness after ITU-R BS.1770-4
  * (K-weighted, gated: lib/audio/loudness.ts), taken on the mix as it will be exported, in its channel layout.
- * The level is limited so the highest *sample* stays at or under -1 dBFS; true peak (inter-sample) isn't measured.
+ * The level is limited so the true peak (4× oversampled, BS.1770 Annex 2) stays at or under -1 dBTP.
  */
 
 import { normalisationGain } from "../../../lib/audio/loudness.ts"
@@ -19,12 +19,12 @@ export function targetLufs(target: LoudnessTarget, channels: 1 | 2) {
 
 export const TARGET_LABEL: Record<LoudnessTarget, string> = { podcast: "Podcast", streaming: "Streaming (−14 LUFS)" }
 
-/** The sample-peak ceiling the gain respects, dBFS. */
+/** The true-peak ceiling the gain respects, dBTP. */
 export const PEAK_CEILING = -1
 
 /**
  * The master gain that brings a mix measured at `measured` LUFS (with the master at `current` dB, and its highest
- * sample at `peak`, linear) to `target`. Worked out from the mix as measured, so measuring again after applying it
+ * true peak at `peak`, linear) to `target`. Worked out from the mix as measured, so measuring again after applying it
  * gives the same answer.
  */
 export function masterGainFor(measured: number, peak: number, current: number, target: number) {

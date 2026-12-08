@@ -96,9 +96,90 @@ export class LoudnessMeter {
   }
 }
 
+const TRUE_PEAK_TAPS = 12
+const TRUE_PEAK_PHASES = 4
+
+/** Windowed-sinc taps that read the signal at 1/4, 2/4 and 3/4 of the way between two samples (BS.1770 Annex 2: 4× oversampling). */
+const TRUE_PEAK_FILTERS = Array.from({ length: TRUE_PEAK_PHASES - 1 }, (_, phase) => {
+  const fraction = (phase + 1) / TRUE_PEAK_PHASES
+  const taps = Array.from({ length: TRUE_PEAK_TAPS }, (_, index) => {
+    const t = index - (TRUE_PEAK_TAPS / 2 - 1) - fraction
+    const sinc = Math.sin(Math.PI * t) / (Math.PI * t)
+    return sinc * 0.5 * (1 + Math.cos((Math.PI * t) / (TRUE_PEAK_TAPS / 2)))
+  })
+  const sum = taps.reduce((total, tap) => total + tap, 0)
+  return Float64Array.from(taps, (tap) => tap / sum)
+})
+/** No interpolated value can pass this multiple of the largest sample in its window. */
+const TRUE_PEAK_GAIN_BOUND = Math.max(...TRUE_PEAK_FILTERS.map((taps) => taps.reduce((total, tap) => total + Math.abs(tap), 0)))
+
+/** How many read-out positions share one quick "can anything here beat the peak?" check. */
+const TRUE_PEAK_CHUNK = 64
+
+/** The highest inter-sample (true) peak of audio fed in blocks, linear. Call `finish()` before reading `peak`. */
+export class TruePeakMeter {
+  peak = 0
+  /** The last TRUE_PEAK_TAPS - 1 samples of each channel, carried from one block to the next. */
+  private readonly history: Float64Array[]
+  private scratch = new Float64Array(0)
+
+  constructor(channelCount: number) {
+    this.history = Array.from({ length: channelCount }, () => new Float64Array(TRUE_PEAK_TAPS - 1))
+  }
+
+  push(channels: Float32Array[]) {
+    const frames = channels[0]?.length ?? 0
+    if (frames === 0) return
+    const length = TRUE_PEAK_TAPS - 1 + frames
+    if (this.scratch.length < length) this.scratch = new Float64Array(length)
+    const samples = this.scratch
+    for (let channel = 0; channel < this.history.length; channel++) {
+      const history = this.history[channel]
+      const input = channels[channel]
+      samples.set(history)
+      if (input) samples.set(input.subarray(0, frames), history.length)
+      else samples.fill(0, history.length, length)
+      this.scan(samples, frames)
+      history.set(samples.subarray(frames, length))
+    }
+  }
+
+  /** Reads the last samples, which the interpolator holds back. */
+  finish() {
+    const silence = new Float32Array(TRUE_PEAK_TAPS / 2)
+    this.push(this.history.map(() => silence))
+  }
+
+  /**
+   * Each of `frames` windows of TRUE_PEAK_TAPS samples (starting at 0, 1, 2, …) reads out its sample at
+   * TRUE_PEAK_TAPS / 2 - 1 and the three points between it and the next. A run of windows is skipped when even
+   * the filters' largest possible gain on its loudest sample can't beat the peak so far, which is most of a mix.
+   */
+  private scan(samples: Float64Array, frames: number) {
+    const centre = TRUE_PEAK_TAPS / 2 - 1
+    const [quarter, half, threeQuarters] = TRUE_PEAK_FILTERS
+    for (let first = 0; first < frames; first += TRUE_PEAK_CHUNK) {
+      const last = Math.min(first + TRUE_PEAK_CHUNK, frames)
+      let highest = 0
+      for (let index = first; index < last + TRUE_PEAK_TAPS - 1; index++) highest = Math.max(highest, Math.abs(samples[index]))
+      if (highest * TRUE_PEAK_GAIN_BOUND <= this.peak) continue
+      for (let start = first; start < last; start++) {
+        let a = 0, b = 0, c = 0
+        for (let index = 0; index < TRUE_PEAK_TAPS; index++) {
+          const sample = samples[start + index]
+          a += quarter[index] * sample
+          b += half[index] * sample
+          c += threeQuarters[index] * sample
+        }
+        this.peak = Math.max(this.peak, Math.abs(samples[start + centre]), Math.abs(a), Math.abs(b), Math.abs(c))
+      }
+    }
+  }
+}
+
 /**
- * The level change that brings audio to `target` LUFS without its highest sample going over `ceiling` dBFS. A
- * quiet recording with loud peaks ends up below the target rather than clipped. Silence is left alone.
+ * The level change that brings audio to `target` LUFS without its `peak` (sample or true peak, linear) going over
+ * `ceiling` dB. A quiet recording with loud peaks ends up below the target rather than clipped. Silence is left alone.
  */
 export function normalisationGain(loudness: number, peak: number, target: number, ceiling = -1) {
   if (!Number.isFinite(loudness) || peak <= 0) return 0

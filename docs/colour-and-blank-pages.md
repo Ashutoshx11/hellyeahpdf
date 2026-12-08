@@ -27,4 +27,4 @@ How it works:
 - **Checking by hand.** Every page is shown, and you can click any page to keep it or remove it. The removal itself is the existing `pdf.delete-pages` job, so links and form fields on the pages you keep stay as they are.
 - **After a reload,** the file and the sensitivity come back and the pages are looked at again. Pages you ticked by hand are not kept.
 
-The Workflow Builder gains Grayscale and Invert steps. Remove Blank Pages has no step yet, because it needs to render pages in the tab.
+The Workflow Builder has Grayscale, Invert and Remove Blank Pages steps.

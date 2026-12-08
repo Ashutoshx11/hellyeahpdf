@@ -350,7 +350,7 @@ test("loudness targets: −16 stereo, −19 mono, −14 streaming; the gain reac
   near(measured + gain, -19, 0.02)
   // Measured again with that gain applied, the answer doesn't change.
   near(masterGainFor(measured + gain, 0.05 * 10 ** (gain / 20), gain, -19), gain, 0.02)
-  // The sample peak stays at or below −1 dBFS: a peaky quiet mix ends up under the target.
+  // The true peak stays at or below −1 dBTP: a peaky quiet mix ends up under the target.
   assert.ok(20 * Math.log10(0.9) + masterGainFor(-30, 0.9, 0, -16) <= -1 + 0.006, "within the gain's rounding")
   assert.equal(masterGainFor(-Infinity, 0, 3, -16), 3, "silence is left alone")
 })
