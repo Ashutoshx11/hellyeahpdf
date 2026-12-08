@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { WorkspacePage } from "../_components/workspace-page"
+import { jsonLd, searchDescription, searchTitle, structuredData } from "@/lib/navigation/seo"
 import { shareMetadata } from "@/lib/navigation/site"
 import { getWorkspaceRoute, workspaceRoutes } from "@/lib/navigation/workspace-routes"
 import { BRAND, getTool } from "@/lib/registry"
@@ -18,16 +19,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const route = getWorkspaceRoute(`/${slug.join("/")}`)
   if (!route) return {}
   const tool = route.kind === "tool" && route.id ? getTool(route.id) : undefined
-  const where = tool?.execution === "local" ? " Free, private, and it runs in your browser." : ""
-  const description = `${route.description}${where}`
+  const description = searchDescription(route)
   const home = route.path === "/dashboard"
+  const named = route.title.includes(BRAND.name)
   return {
-    title: home ? { absolute: `${BRAND.name}: ${BRAND.tagline}` } : route.title,
+    // Search results get the keyword title; share cards keep the short name below.
+    // "About HellYeah" already says the name, so it skips the " · HellYeah" ending too.
+    title: home || named ? { absolute: searchTitle(route) } : searchTitle(route),
     description,
     keywords: tool?.keywords,
     alternates: { canonical: route.path },
     // The layout's title template doesn't reach these, so they spell out "<Page> · HellYeah" themselves.
-    ...shareMetadata({ title: home ? `${BRAND.name}: ${BRAND.tagline}` : `${route.title} · ${BRAND.name}`, description, path: route.path }),
+    ...shareMetadata({ title: home ? `${BRAND.name}: ${BRAND.tagline}` : named ? route.title : `${route.title} · ${BRAND.name}`, description, path: route.path }),
     // A studio with nothing working yet is a roadmap, not something to send searchers to.
     robots: route.planned ? { index: false, follow: true } : undefined,
   }
@@ -39,5 +42,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string[
 
   if (!route) notFound()
 
-  return <WorkspacePage route={route} />
+  const data = structuredData(route)
+  return (
+    <>
+      {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />}
+      <WorkspacePage route={route} />
+    </>
+  )
 }
