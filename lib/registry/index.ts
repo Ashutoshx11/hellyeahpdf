@@ -16,7 +16,7 @@ export const BRAND = {
   name: "HellYeah",
   tagline: "The creative studio in your browser.",
   description: "A free, open-source creative studio in your browser. Edit documents, photos, video and audio, design graphics and automate the busywork. Your files never leave your device.",
-  repository: "https://github.com/Ashutoshx7/hellyeahpdf",
+  repository: "https://github.com/Ashutoshxx7/hellyeahpdf",
 } as const
 
 /** Every tool, working and planned. */

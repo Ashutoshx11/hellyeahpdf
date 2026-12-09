@@ -134,7 +134,7 @@ Engine files are copied from `node_modules` into `public/<engine>/<version>/` be
 Requires **Node.js 22.13+ (22.x) or 24+**, and npm.
 
 ```bash
-git clone https://github.com/Ashutoshx7/hellyeahpdf.git
+git clone https://github.com/Ashutoshxx7/hellyeahpdf.git
 cd hellyeahpdf
 npm install          # or `npm ci` for an exact install from package-lock.json
 npm run dev          # copies engine assets, then starts Next.js on http://localhost:3000
@@ -205,7 +205,7 @@ HellYeah is licensed under **AGPL-3.0** ([LICENSE](LICENSE)). If you run a modif
 4. Use synthetic or properly licensed test files. Never commit personal documents.
 5. Don't add a server upload path, a remote engine URL or a new dependency without discussing it first. Record any new engine's license in NOTICE.md.
 
-Bugs and ideas: [GitHub issues](https://github.com/Ashutoshx7/hellyeahpdf/issues).
+Bugs and ideas: [GitHub issues](https://github.com/Ashutoshxx7/hellyeahpdf/issues).
 
 ---
 
