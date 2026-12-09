@@ -25,9 +25,9 @@ function webpSize(bytes: Buffer) {
   return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) }
 }
 
-test("wallpapers: the current ones in four collections, distinct ids and names, light and dark, none named after an OS release", () => {
-  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["silk", "glow", "aura", "layers"])
-  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.papers.length), [12, 6, 8, 24])
+test("wallpapers: the current ones in five collections, distinct ids and names, light and dark, none named after an OS release", () => {
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.id), ["fluid", "silk", "glow", "aura", "layers"])
+  assert.deepEqual(WALLPAPER_COLLECTIONS.map((group) => group.papers.length), [10, 12, 6, 8, 24])
   assert.equal(WALLPAPER_COLLECTIONS.reduce((sum, group) => sum + group.papers.length, 0), CURRENT_WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.id)).size, WALLPAPERS.length)
   assert.equal(new Set(WALLPAPERS.map((paper) => paper.name)).size, WALLPAPERS.length)

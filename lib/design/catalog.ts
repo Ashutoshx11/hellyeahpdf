@@ -1,5 +1,5 @@
 /**
- * What the navigation needs to know about the Design Editor without loading it: where it lives, its templates (names
+ * What the navigation needs to know about the Screenshot Editor without loading it: where it lives, its templates (names
  * only; the layouts are in features/design-editor/model/templates.ts) and the design that's open, for "Continue".
  * Links carry a hash the editor reads when it opens or, when it's already open, when told to look.
  */

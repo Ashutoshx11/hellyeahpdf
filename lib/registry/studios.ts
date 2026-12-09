@@ -11,7 +11,7 @@ export const studios: Studio[] = [
     description: "Audio tools for podcasts and voice: compress and convert, trim and merge, noise reduction and transcripts." },
   { id: "product", name: "Product Studio", route: "/product", icon: "PiRocketLaunch", status: "available", tagline: "Screen recordings, demos and mockups.",
     description: "Make product demos: record your screen and polish it with backgrounds, zooms, a webcam bubble and captions, and put screenshots in device mockups." },
-  { id: "design", name: "Design Studio", route: "/design", icon: "PiPaintBrush", status: "available", tagline: "Beautiful screenshots, social graphics and code images.",
+  { id: "design", name: "Screenshot Studio", route: "/design", icon: "PiPaintBrush", status: "available", tagline: "Beautiful screenshots, social graphics and code images.",
     description: "One editor for good-looking graphics: drop in a screenshot and frame it, or start from text or code. Backgrounds, devices, 3D tilt, text, arrows and blur, templates for every social and store size, and PNG, video or GIF exports." },
   { id: "files", name: "File Utilities", route: "/files", icon: "PiFolders", status: "available", tagline: "Send, package and inspect any file.",
     description: "Tools for any kind of file, such as sending files straight to another device." },

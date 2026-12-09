@@ -1,5 +1,5 @@
 /**
- * The Design Editor's document: plain, serialisable data and the pure operations on it. Nothing here touches the
+ * The Screenshot Editor's document: plain, serialisable data and the pure operations on it. Nothing here touches the
  * DOM or a canvas, so it runs in Node tests and survives IndexedDB and project files as it is.
  *
  * A design is a canvas (its export size at 1×, in pixels, which are also the document's units), a background, an

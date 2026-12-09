@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils"
 import { EditorLayoutContext, LayoutControls, PanelResizer, useEditorFullscreen, useFullscreenKey, usePanelPrefs, type EditorLayout } from "./layout"
 
 /**
- * The full-screen editor frame Design Studio and Product Studio share, after Screenshot Studio's editor
+ * The full-screen editor frame HellYeah's Screenshot Studio and Product Studio share, after the editor of the separate
+ * Screenshot Studio project (opennookorg)
  * (Apache-2.0, see NOTICE.md): one top bar, a left panel of icon tabs and folding sections, the canvas on its own
  * framed card in the middle, and a right panel. Sizes follow the house scale: 13/12/11 px text on a 4 px grid,
  * controls 32 px tall side by side and 44 px while the editor is stacked (`@4xl` is the editor's own width, so the

@@ -1,8 +1,8 @@
-// Renders the desktop wallpapers (Design Studio, Screen Recorder, Device Mockups, Video Editor) into public/wallpapers/.
+// Renders the desktop wallpapers (Screenshot Studio, Screen Recorder, Device Mockups, Video Editor) into public/wallpapers/.
 //
 // Original artwork, made only from the maths below: soft colour fields, layered wave sheets with a lit rim and
 // a soft shadow, translucent silk ribbons and dune ridges (Layers), lit satin folds (Silk), glowing light trails
-// (Glow), and colour auras, iridescent rings and a starfield (Aura), finished with fine grain. Each wallpaper is a list
+// (Glow), colour auras, iridescent rings and a starfield (Aura), and marbled flowing colour (Fluid), finished with fine grain. Each wallpaper is a list
 // of layers drawn back to front in linear light; colours are mixed in Oklab so gradients stay clean.
 // Deterministic: the same script always writes the same pixels.
 //
@@ -362,7 +362,65 @@ function stars(buf, { count = 900, seed = 3, bright = 0.9 }) {
   }
 }
 
-const LAYERS = { field, sheet, ribbon, glow, satin, trails, holo, stars, tonemap, vignette: (buf, layer) => vignette(buf, layer.strength) }
+/**
+ * Fluid: flowing colour, like inks marbled in water and lit from the top left. A height field is noise warped by
+ * noise warped by noise (each layer of `fbm3` feeding the next), pulled towards a diagonal gradient along `angle` by
+ * `flow` so the colours still travel across the frame. The colour runs along `stops` with that height; its slope
+ * gives the surface a normal, so the folds are shaded, with a soft sheen and a tight gloss where they face the light.
+ */
+const fbm3 = (x, y, seed) => noise(x, y, seed) * 0.62 + noise(x * 2.03, y * 2.03, seed + 11) * 0.28 + noise(x * 4.01, y * 4.01, seed + 23) * 0.1
+function fluid(buf, { stops, scale = 0.7, warp = 0.5, flow = 0.5, angle = 135, relief = 0.18, light = [-0.5, -0.6, 0.62], ambient = 0.6, sheen = 0.2, gloss = 0.28, shine = 24, opacity = 1, seed = 5 }) {
+  const color = ramp(stops)
+  const rad = (angle * Math.PI) / 180
+  const gx = Math.sin(rad), gy = -Math.cos(rad)
+  const span = Math.abs(gx) * ASPECT + Math.abs(gy)
+  const height = new Float32Array(W * H)
+  for (let y = 0; y < H; y++) {
+    const v = y / H
+    for (let x = 0; x < W; x++) {
+      const u = x / W
+      const px = u * ASPECT * scale, py = v * scale
+      const qx = fbm3(px, py, seed), qy = fbm3(px + 5.2, py + 1.3, seed + 1)
+      const rx = fbm3(px + warp * 4 * qx + 1.7, py + warp * 4 * qy + 9.2, seed + 2)
+      const ry = fbm3(px + warp * 4 * qx + 8.3, py + warp * 4 * qy + 2.8, seed + 3)
+      const n = fbm3(px + warp * 4 * rx, py + warp * 4 * ry, seed + 4)
+      const along = ((u - 0.5) * ASPECT * gx + (v - 0.5) * gy) / span + 0.5
+      height[y * W + x] = along * flow + (n * 0.5 + 0.5 + (rx - ry) * 0.25) * (1 - flow)
+    }
+  }
+  // Stretch the heights to the full ramp, ignoring the outer 1 % so a few extremes don't wash it out.
+  const sorted = height.filter((_, index) => index % 97 === 0).sort()
+  const low = sorted[Math.floor(sorted.length * 0.01)], high = sorted[Math.floor(sorted.length * 0.99)]
+  const range = Math.max(1e-6, high - low)
+  const [lx, ly, lz] = light
+  const ll = Math.hypot(lx, ly, lz)
+  const hx = lx / ll, hy = ly / ll, hz = lz / ll + 1
+  const hl = Math.hypot(hx, hy, hz)
+  const c = [0, 0, 0]
+  const k = relief * Math.min(W, H) * 0.9
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x
+      const t = (height[i] - low) / range
+      const dx = (height[Math.min(W - 1, x + 1) + y * W] - height[Math.max(0, x - 1) + y * W]) / range * k / 2
+      const dy = (height[x + Math.min(H - 1, y + 1) * W] - height[x + Math.max(0, y - 1) * W]) / range * k / 2
+      const nl = Math.hypot(dx, dy, 1)
+      const nx = -dx / nl, ny = -dy / nl, nz = 1 / nl
+      const diffuse = Math.max(0, (nx * lx + ny * ly + nz * lz) / ll)
+      const spec = Math.max(0, (nx * hx + ny * hy + nz * hz) / hl) ** shine
+      color(t, c)
+      const lit = ambient + (1 - ambient) * diffuse
+      const o = i * 3
+      for (let ch = 0; ch < 3; ch++) {
+        // The gloss takes the colour under it (plus a little white), so dark inks shine instead of going grey.
+        const value = c[ch] * lit + sheen * diffuse * diffuse * c[ch] + gloss * spec * (c[ch] * 1.6 + 0.12)
+        buf[o + ch] += (value - buf[o + ch]) * opacity
+      }
+    }
+  }
+}
+
+const LAYERS = { field, sheet, ribbon, glow, satin, trails, holo, stars, fluid, tonemap, vignette: (buf, layer) => vignette(buf, layer.strength) }
 
 /* ------------------------------------------------------------------ wallpapers */
 
@@ -767,6 +825,27 @@ export const ART = {
     { type: "holo", x: 0.66, y: 0.45, radius: 0.4, width: 0.25, stops: ["#ffb3d6", "#ffd9a0", "#aef5d6", "#a9c8ff", "#d6b3ff"], strength: 0.45, inner: 0, turn: 0.2 },
     { type: "holo", x: 0.66, y: 0.45, radius: 0.4, width: 0.07, stops: ["#ff9cc9", "#ffc97a", "#86eec0", "#86adff", "#c495ff"], strength: 0.9, inner: 0, turn: 0.2 },
   ],
+  // Fluid.
+  // Molten: black into wine, red, orange and gold, like lava cooling.
+  molten: [{ type: "fluid", stops: ["#0a0204", "#3b0613", "#9c1b25", "#f0532a", "#ffb547"], angle: 140, seed: 101 }, { type: "vignette", strength: 0.2 }],
+  // Indigo: navy and violet with a rose edge.
+  indigo: [{ type: "fluid", stops: ["#050820", "#14206b", "#3f2fb8", "#8a49e6", "#f08bd0"], angle: 120, seed: 103 }, { type: "vignette", strength: 0.2 }],
+  // Ultraviolet: electric magenta and blue.
+  ultraviolet: [{ type: "fluid", stops: ["#12002e", "#4a0bb0", "#c21fe0", "#ff4fa8", "#3d7bff"], angle: 160, flow: 0.45, seed: 107 }, { type: "vignette", strength: 0.18 }],
+  // Reef: deep teal, cyan and a little lime.
+  reef: [{ type: "fluid", stops: ["#01161c", "#04474f", "#0b8f93", "#2fd4c1", "#c4f58a"], angle: 150, seed: 109 }, { type: "vignette", strength: 0.2 }],
+  // Sunset: plum into pink, coral and amber.
+  sunset: [{ type: "fluid", stops: ["#1c0a3a", "#5b1a6e", "#c23a7a", "#ff7a59", "#ffd08a"], angle: 180, flow: 0.6, seed: 113 }, { type: "vignette", strength: 0.15 }],
+  // Obsidian: black glass with silver light, for when the work should be the only colour.
+  obsidian: [{ type: "fluid", stops: ["#050506", "#141518", "#2c2e34", "#5a5d66", "#b9bcc6"], angle: 130, gloss: 0.5, sheen: 0.25, seed: 127 }, { type: "vignette", strength: 0.25 }],
+  // Cotton: pale pink, baby blue and lilac.
+  cotton: [{ type: "fluid", stops: ["#fff6f2", "#ffd3e2", "#d8c8ff", "#b8dcff", "#f4fbff"], angle: 120, ambient: 0.75, gloss: 0.2, seed: 131 }],
+  // Sherbet: peach, tangerine, pink and butter.
+  sherbet: [{ type: "fluid", stops: ["#fff4e0", "#ffd28a", "#ffa36c", "#ff7fa1", "#ffe8f0"], angle: 140, ambient: 0.72, gloss: 0.22, seed: 137 }],
+  // Pistachio: mint, lime and cream with a little sky.
+  pistachio: [{ type: "fluid", stops: ["#f7fbe9", "#d6f3b4", "#9fe0b0", "#8fd3e8", "#eefaf4"], angle: 110, ambient: 0.74, gloss: 0.2, seed: 139 }],
+  // Frost: white, ice blue and lavender.
+  frost: [{ type: "fluid", stops: ["#ffffff", "#e6f0ff", "#c3d6ff", "#d9c9ff", "#f6f4ff"], angle: 135, ambient: 0.78, gloss: 0.25, seed: 149 }],
 }
 
 /* ------------------------------------------------------------------ output */

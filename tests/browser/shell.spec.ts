@@ -9,9 +9,9 @@ test("the studio rail marks the current studio and the sidebar follows it", asyn
   // Every studio in the rail works; none is only planned, and the removed Motion Studio is gone.
   await expect(rail.getByRole("link", { name: /\(planned\)/ })).toHaveCount(0)
   await expect(rail.getByRole("link", { name: /Motion Studio/ })).toHaveCount(0)
-  await rail.getByRole("link", { name: "Design Studio", exact: true }).click()
+  await rail.getByRole("link", { name: "Screenshot Studio", exact: true }).click()
   await expect(page).toHaveURL(/\/design$/)
-  await expect(rail.getByRole("link", { name: "Design Studio", exact: true })).toHaveAttribute("data-active", "true")
+  await expect(rail.getByRole("link", { name: "Screenshot Studio", exact: true })).toHaveAttribute("data-active", "true")
 
   // Home shows every studio in the sidebar.
   await rail.getByRole("link", { name: "Home", exact: true }).click()
@@ -150,7 +150,7 @@ test("the sidebar's tool search shows where focus is", async ({ page }) => {
 test("the home page lists every working tool and nothing planned", async ({ page }) => {
   await page.goto("/dashboard")
   const toolkit = page.getByRole("region", { name: "Every tool" })
-  for (const name of ["POS Billing", "GST Filing Prep", "Alternate & Mix", "Flip / Mirror", "Crop & Resize", "PDF to ZIP", "Screen Recorder", "Device Mockups", "Design Editor"]) {
+  for (const name of ["POS Billing", "GST Filing Prep", "Alternate & Mix", "Flip / Mirror", "Crop & Resize", "PDF to ZIP", "Screen Recorder", "Device Mockups", "Screenshot Editor"]) {
     await expect(toolkit.getByRole("link").filter({ hasText: name }).first()).toBeVisible()
   }
   await expect(toolkit.getByText("Planned", { exact: true })).toHaveCount(0)

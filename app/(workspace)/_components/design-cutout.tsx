@@ -9,7 +9,7 @@ import { AiModelCard } from "@/features/image-tools/components/ai-model-card"
 import { useAiModel } from "@/features/image-tools/hooks/use-ai-model"
 
 /**
- * Removes a screenshot's background inside the Design Editor with the Image Studio's on-device model. The model is only
+ * Removes a screenshot's background inside the Screenshot Editor with the Image Studio's on-device model. The model is only
  * downloaded after the prompt in the card is accepted; the picture never leaves this device.
  */
 export function DesignCutout({ file, name, onDone, onClose }: { file: Blob; name: string; onDone: (cutout: Blob) => void; onClose: () => void }) {

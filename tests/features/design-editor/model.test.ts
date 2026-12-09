@@ -222,7 +222,7 @@ test("project files round-trip and refuse what isn't one", () => {
   const json = serializeProject(doc)
   assert.deepEqual(parseProject(json), doc)
   assert.throws(() => parseProject("{"), ProjectError)
-  assert.throws(() => parseProject(JSON.stringify({ format: "other", version: 1, document: doc })), /isn’t a Design Editor project/)
+  assert.throws(() => parseProject(JSON.stringify({ format: "other", version: 1, document: doc })), /isn’t a Screenshot Editor project/)
   assert.throws(() => parseProject(JSON.stringify({ format: PROJECT_FORMAT, version: 99, document: doc })), /newer version/)
   assert.equal(assetPath("a-1"), "assets/a-1")
   assert.equal(fileStem("  My: launch / card "), "My-launch-card")
