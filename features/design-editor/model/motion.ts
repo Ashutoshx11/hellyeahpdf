@@ -1,5 +1,5 @@
 /*
- * Motion presets for the Design Editor: short reveals and gentle loops for the hero, exported as MP4, WebM or GIF.
+ * Motion presets for the Screenshot Editor: short reveals and gentle loops for the hero, exported as MP4, WebM or GIF.
  *
  * The presets (names, timings, keyframe values and easings) are derived from Screenshot Studio
  * (https://github.com/opennookorg/screenshot-studio, lib/animation/presets.ts and lib/animation/interpolation.ts).

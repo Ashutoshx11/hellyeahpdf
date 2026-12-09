@@ -30,7 +30,7 @@ Most online file tools make you upload your files to their server, sign up, pay 
 - 📄 **PDF:** merge, compress, split, sign, edit, OCR, convert, protect and 40+ more
 - 🖼️ **Image:** remove backgrounds, upscale, erase objects, compress, convert, a layered editor
 - 🎬 **Video and audio:** a multitrack editor, auto subtitles, speech to text, noise reduction, a podcast editor
-- 🎨 **Design:** beautiful screenshots, device mockups, social and store sizes, 3D tilt, motion exports
+- 🎨 **Screenshots:** beautiful screenshots on 60 original wallpapers, device frames, social and store sizes, 3D tilt, motion exports
 - 🎥 **Screen Recorder:** record a demo, then add auto-zooms, captions, a webcam bubble and backgrounds
 - ✏️ **Whiteboard:** an endless board you can draw on together, live, browser to browser
 - 🔗 **Workflows:** chain tools into a pipeline and run it on a whole folder
@@ -42,7 +42,7 @@ Most online file tools make you upload your files to their server, sign up, pay 
 <table>
   <tr>
     <td width="50%"><img src="docs/media/dashboard.jpg" alt="The HellYeah dashboard" /><br /><sub><b>Dashboard.</b> Every studio and the most-used tools, one search away (Ctrl K).</sub></td>
-    <td width="50%"><img src="docs/media/design-editor.jpg" alt="The Design Editor with a wallpaper background and 3D tilt" /><br /><sub><b>Design Editor.</b> Wallpapers, device frames, 3D tilt and every social size.</sub></td>
+    <td width="50%"><img src="docs/media/design-editor.jpg" alt="The Screenshot Editor with a wallpaper background and 3D tilt" /><br /><sub><b>Screenshot Editor.</b> Wallpapers, device frames, 3D tilt and every social size.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/media/remove-background.jpg" alt="Remove Background cutting out an astronaut" /><br /><sub><b>Remove Background.</b> On-device AI with a before/after slider.</sub></td>
@@ -108,9 +108,9 @@ Most online file tools make you upload your files to their server, sign up, pay 
 
 **Screen Recorder** records your screen, camera and voice, then polishes it into a demo with backgrounds, zooms, a webcam bubble and captions. **Device Mockups** puts screenshots in phone, tablet, laptop, monitor and browser frames.
 
-### Design Studio (1 editor)
+### Screenshot Studio (1 editor)
 
-**Design Editor** opens straight from the studio. Drop or paste a screenshot (up to three for a row, fan or stack), or start from text or code. Wallpaper, gradient, colour or image backgrounds with grain and patterns; padding, corners and shadow; browser windows and laptop, monitor, tablet and phone frames; 3D tilt. Layers for text (Inter, Geist, Instrument Serif, JetBrains Mono, Caveat; bundled, OFL), images, arrows, shapes, highlights and blur or pixelate. Twelve templates and every social and store size (X, Open Graph, LinkedIn, Instagram, YouTube, Chrome Web Store, App Store, Google Play, Product Hunt). Code cards are highlighted on the device with Shiki. Exports PNG, JPEG or WebP at 1–3×, a ZIP of several sizes, a copy to the clipboard, and motion presets as MP4, WebM or GIF; saves `.hydesign` projects. Based in part on [Screenshot Studio](https://github.com/opennookorg/screenshot-studio) (Apache-2.0; see [NOTICE.md](NOTICE.md)).
+**Screenshot Editor** opens straight from the studio. Drop or paste a screenshot (up to three for a row, fan or stack), or start from text or code. Wallpaper, gradient, colour or image backgrounds with grain and patterns; padding, corners and shadow; browser windows and laptop, monitor, tablet and phone frames; 3D tilt. Layers for text (Inter, Geist, Instrument Serif, JetBrains Mono, Caveat; bundled, OFL), images, arrows, shapes, highlights and blur or pixelate. Twelve templates and every social and store size (X, Open Graph, LinkedIn, Instagram, YouTube, Chrome Web Store, App Store, Google Play, Product Hunt). Code cards are highlighted on the device with Shiki. Exports PNG, JPEG or WebP at 1–3×, a ZIP of several sizes, a copy to the clipboard, and motion presets as MP4, WebM or GIF; saves `.hydesign` projects. Based in part on [Screenshot Studio](https://github.com/opennookorg/screenshot-studio) (Apache-2.0; see [NOTICE.md](NOTICE.md)).
 
 ### File Utilities (2 tools)
 

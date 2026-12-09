@@ -53,7 +53,7 @@ no third-party images are used or traced).
 
 ## Screenshot Studio
 
-Parts of the Design Editor, and the shared studio editor layout in `components/studio-editor/` used by the Design and Product Studio editors, are derived from [Screenshot Studio](https://github.com/opennookorg/screenshot-studio),
+Parts of the Screenshot Editor, and the shared studio editor layout in `components/studio-editor/` used by the Screenshot and Product Studio editors, are derived from the separate [Screenshot Studio](https://github.com/opennookorg/screenshot-studio) project (HellYeah's own studio of the same name is not affiliated with it),
 Copyright 2025 Kartik Labhshetwar, licensed under the Apache License, Version 2.0. Screenshot Studio has no NOTICE file.
 The files below say so in a header comment, keep the copyright line, and state that they were modified:
 
@@ -68,7 +68,7 @@ The files below say so in a header comment, keep the copyright line, and state t
 
 The editor's layout, renderer, frames, wallpapers, templates and code-card themes are this project's own; no
 Screenshot Studio component code is used. None of its assets are used: its wallpapers, backgrounds, overlays, device
-images and fonts (SF Pro) are under other or unclear terms, so the Design Editor uses this project's original
+images and fonts (SF Pro) are under other or unclear terms, so the Screenshot Editor uses this project's original
 wallpapers and drawn frames (`lib/graphics/`) and bundled OFL fonts. Its server features (screenshot cache in
 Postgres/R2, screenshotting a URL on a server, analytics, sign-in) were not brought over.
 

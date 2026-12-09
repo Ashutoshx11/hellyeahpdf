@@ -108,7 +108,7 @@ const pageManagementPaths = new Set([
 
 export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/dashboard") return <DashboardContent />
-  // Design Studio is one editor, so its studio page opens it directly.
+  // Screenshot Studio is one editor, so its studio page opens it directly.
   if (route.kind === "studio" && route.studio === "design") return <DesignEditorPage route={route} />
   if (route.kind === "studio") return route.studio === "workflow" ? <WorkflowStudioPage /> : <StudioPage route={route} />
   if (route.path === "/recent-files") return <RecentFilesPage route={route} />

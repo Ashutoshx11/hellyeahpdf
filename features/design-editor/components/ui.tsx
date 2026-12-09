@@ -11,7 +11,7 @@ import { segmentedItem, segmentedTrack } from "@/components/studio-editor/kit"
 import styles from "./design-editor.module.css"
 
 /**
- * The Design Editor's own building blocks, next to the shared studio kit (components/studio-editor/kit.tsx, which draws
+ * The Screenshot Editor's own building blocks, next to the shared studio kit (components/studio-editor/kit.tsx, which draws
  * the frame, tabs, folding sections, tiles and sliders): fields, choices, swatches, dialogs, a popover and the 2D pad.
  * 11 px labels and 12 px controls on a 4 px spacing scale, 32 px tall side by side and 44 px tall while the editor is
  * stacked (phones and tablets; `@4xl` is the editor's own width). Settings few people change fold under More.

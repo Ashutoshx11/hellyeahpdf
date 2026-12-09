@@ -1,5 +1,5 @@
 /*
- * Canvas sizes for the Design Editor.
+ * Canvas sizes for the Screenshot Editor.
  *
  * The list of social, store and standard sizes is derived from Screenshot Studio
  * (https://github.com/opennookorg/screenshot-studio, lib/constants/aspect-ratios.ts).

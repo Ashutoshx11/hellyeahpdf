@@ -7,7 +7,7 @@ import { PiLayout, PiPencilSimpleLine, PiPlus } from "react-icons/pi"
 import { announceDesignIntent, currentDesignSnapshot, DESIGN_PATH, DESIGN_TEMPLATES, designLinks, parseCurrentDesign, subscribeToCurrentDesign } from "@/lib/design/catalog"
 
 /**
- * Design Studio's part of the sidebar: the design that's open (kept on this device), a new one, and the templates, each
+ * Screenshot Studio's part of the sidebar: the design that's open (kept on this device), a new one, and the templates, each
  * opening the editor. Read from this browser's storage; nothing is fetched.
  */
 export function DesignSidebar({ query, pathname, onNavigate, linkClassName, headingClassName }: {

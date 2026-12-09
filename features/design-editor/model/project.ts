@@ -38,7 +38,7 @@ export function parseProject(json: string): DesignDocument {
     throw new ProjectError("This project file is damaged: its project.json isn’t valid JSON.")
   }
   const value = raw as { format?: unknown; version?: unknown; document?: unknown }
-  if (!value || typeof value !== "object" || value.format !== PROJECT_FORMAT) throw new ProjectError("This file isn’t a Design Editor project.")
+  if (!value || typeof value !== "object" || value.format !== PROJECT_FORMAT) throw new ProjectError("This file isn’t a Screenshot Editor project.")
   if (typeof value.version !== "number" || value.version > DESIGN_VERSION) throw new ProjectError("This project was made by a newer version of HellYeah. Reload the page to update, then open it again.")
   return parseDocument(value.document)
 }

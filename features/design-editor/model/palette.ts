@@ -1,5 +1,5 @@
 /**
- * Our own background gradients and colours for the Design Editor: calm, two or three stops each, chosen to sit well
+ * Our own background gradients and colours for the Screenshot Editor: calm, two or three stops each, chosen to sit well
  * behind screenshots in light and dark. The wallpapers come from lib/graphics/wallpapers.ts.
  */
 

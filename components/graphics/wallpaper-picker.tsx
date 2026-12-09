@@ -1,6 +1,6 @@
 "use client"
 
-/** Real wallpaper thumbnails in their collections (Silk, Glow, Aura, Layers), with the older drawn ones under "Older". */
+/** Real wallpaper thumbnails in their collections (Fluid, Silk, Glow, Aura, Layers), with the older drawn ones under "Older". */
 
 import * as React from "react"
 import { ChevronRight } from "lucide-react"

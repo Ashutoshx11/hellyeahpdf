@@ -9,7 +9,7 @@ import type { WorkspaceRoute } from "@/lib/navigation/workspace-routes"
 // is composed here, so neither feature depends on the other, and loaded only when it's opened.
 const DesignCutout = dynamic(() => import("./design-cutout").then((m) => m.DesignCutout))
 
-/** The Design Editor with the app's other tools plugged in. Both /design and /tools/design-editor show it. */
+/** The Screenshot Editor with the app's other tools plugged in. Both /design and /tools/design-editor show it. */
 export function DesignEditor({ route }: { route: WorkspaceRoute }) {
   return <DesignEditorPage route={route} Cutout={DesignCutout} />
 }

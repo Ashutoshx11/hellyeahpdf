@@ -285,7 +285,7 @@ test("search prefers the studio you're in on a tie, and changes nothing outside 
   assert.equal(searchTools("compress", undefined, "audio")[0].id, "compress-audio")
 })
 
-test("Design Studio is one working editor that its studio page opens, with nothing left planned in it", () => {
+test("Screenshot Studio is one working editor that its studio page opens, with nothing left planned in it", () => {
   assert.deepEqual(studioTools("design").map((tool) => tool.id), ["design-editor"])
   assert.equal(tools.filter((tool) => tool.studio === "design").length, 1, "the planned design tools were folded into the editor")
   assert.equal(studios.find((studio) => studio.id === "design")?.status, "available")

@@ -29,8 +29,8 @@ export async function packProject(doc: DesignDocument, blobs: Map<string, Blob>)
 
 export async function unpackProject(file: Blob): Promise<{ doc: DesignDocument; blobs: Map<string, Blob> }> {
   const zip = await openZipProject(file, {
-    notZip: "This file isn’t a Design Editor project (.hydesign).",
-    noProject: "This file isn’t a Design Editor project: it has no project.json.",
+    notZip: "This file isn’t a Screenshot Editor project (.hydesign).",
+    noProject: "This file isn’t a Screenshot Editor project: it has no project.json.",
   })
   const doc = parseProject(zip.json)
   const blobs = new Map<string, Blob>()

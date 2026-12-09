@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Download, type Page } from "./support/test"
 
-// The Design Editor end to end: Design Studio opens it, a screenshot is framed on a wallpaper with text and an arrow,
+// The Screenshot Editor end to end: Screenshot Studio opens it, a screenshot is framed on a wallpaper with text and an arrow,
 // and the exported PNG is decoded back and compared with the canvas on screen (corners, the text, and the whole
 // picture at a small size). Text-only and code designs export too; undo, redo and reload keep the design; it fits a phone.
 
@@ -94,14 +94,14 @@ async function compareWithPreview(page: Page, png: Buffer, regions: Record<strin
   }, { base64: png.toString("base64"), regions })
 }
 
-test("clicking Design Studio opens the editor, not a page of cards", async ({ page }) => {
+test("clicking Screenshot Studio opens the editor, not a page of cards", async ({ page }) => {
   await page.goto("/dashboard")
   const rail = page.getByRole("navigation", { name: "Studios" })
-  await rail.getByRole("link", { name: "Design Studio", exact: true }).click()
+  await rail.getByRole("link", { name: "Screenshot Studio", exact: true }).click()
   await expect(page).toHaveURL(/\/design$/)
   await expect(page.getByTestId("design-editor")).toBeVisible()
   await expect(page.getByTestId("empty-state")).toContainText("Drag & drop, click to browse, or paste")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design Studio")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Screenshot Studio")
   // The editor opens with the studio sidebar folded, and the top bar's actions stay clear of the corner buttons.
   await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0)
   const exportBox = (await page.getByTestId("open-export").boundingBox())!
@@ -112,8 +112,8 @@ test("clicking Design Studio opens the editor, not a page of cards", async ({ pa
   // Ctrl+B brings the sidebar back; it lists templates, which open in the editor.
   await page.keyboard.press("Control+b")
   await expect(page.getByRole("separator", { name: "Resize sidebar" })).toBeVisible()
-  const sidebar = page.getByRole("complementary", { name: "Design Studio tools" })
-  await expect(sidebar.getByRole("link", { name: "Design Editor" })).toBeVisible()
+  const sidebar = page.getByRole("complementary", { name: "Screenshot Studio tools" })
+  await expect(sidebar.getByRole("link", { name: "Screenshot Editor" })).toBeVisible()
   await sidebar.getByTestId("design-sidebar-templates").getByRole("link", { name: "Open Graph card" }).click()
   await expect(page.getByTestId("document-summary")).toHaveText("Untitled design · 1200 × 630")
   await expect(page.getByRole("tab", { name: /Layers/ })).toHaveText("Layers · 2")
