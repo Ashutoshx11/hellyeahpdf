@@ -33,7 +33,7 @@ export function hasContent(page: ContentPage) {
 }
 
 /** The repository and licence, as shown on About. The licence matches LICENSE at the repo root. */
-export const SOURCE = { href: "https://github.com/Ashutoshxx7/hellyeahpdf", label: "github.com/Ashutoshxx7/hellyeahpdf" }
+export const SOURCE = { href: "https://github.com/Karnx7/hellyeahpdf", label: "github.com/Karnx7/hellyeahpdf" }
 export const LICENCE = { name: "GNU Affero General Public License v3.0", short: "AGPL-3.0", href: "https://www.gnu.org/licenses/agpl-3.0.html" }
 /** Files that exist at the root of the repository. */
 export const REPO_FILES = {
