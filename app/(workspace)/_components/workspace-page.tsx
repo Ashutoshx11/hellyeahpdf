@@ -27,6 +27,10 @@ import {
   EditPdfPage,
   ExtractAudioPage,
   ExtractFramesPage,
+  GifToVideoPage,
+  LoopVideoPage,
+  MuteVideoPage,
+  ReverseVideoPage,
   GstFilingPrepPage,
   GstInvoicePage,
   ImageEditorPage,
@@ -169,6 +173,10 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/trim-video") return <TrimVideoPage route={route} />
   if (route.path === "/tools/merge-videos") return <MergeVideosPage route={route} />
   if (route.path === "/tools/video-speed") return <VideoSpeedPage route={route} />
+  if (route.path === "/tools/mute-video") return <MuteVideoPage route={route} />
+  if (route.path === "/tools/reverse-video") return <ReverseVideoPage route={route} />
+  if (route.path === "/tools/loop-video") return <LoopVideoPage route={route} />
+  if (route.path === "/tools/gif-to-video") return <GifToVideoPage route={route} />
   if (route.path === "/tools/social-resize-video") return <SocialResizePage route={route} />
   if (route.path === "/tools/compress-audio") return <CompressAudioPage route={route} />
   if (route.path === "/tools/trim-audio") return <TrimAudioPage route={route} />

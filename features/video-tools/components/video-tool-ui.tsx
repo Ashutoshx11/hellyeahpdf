@@ -86,7 +86,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   )
 }
 
-export function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles: (files: FileList) => void }) {
+export function DropZone({ onChoose, onFiles, noun = "video" }: { onChoose: () => void; onFiles: (files: FileList) => void; noun?: "video" | "GIF" }) {
   const [dragging, setDragging] = React.useState(false)
   return (
     <button data-drop-zone=""
@@ -101,9 +101,9 @@ export function DropZone({ onChoose, onFiles }: { onChoose: () => void; onFiles:
     >
       <HalftoneField dragging={dragging} />
       <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-sm group-data-[dragging]:-translate-y-1 group-data-[dragging]:scale-105 group-data-[dragging]:text-foreground transition-[color,transform] duration-300 group-hover:text-foreground"><Film className="size-6" aria-hidden="true" /></span>
-      <span className="mt-5 text-base font-medium text-foreground">Drop videos here</span>
+      <span className="mt-5 text-base font-medium text-foreground">Drop {noun}s here</span>
       <span className="mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">or choose them from this device. They’re processed in this tab, one at a time.</span>
-      <ActionLabel className="mt-5">Choose videos</ActionLabel>
+      <ActionLabel className="mt-5">Choose {noun}s</ActionLabel>
     </button>
   )
 }
@@ -137,10 +137,13 @@ type PanelProps = {
   onTime?: (time: number) => void
   /** Replaces the plain player once the selected file has been read (the editing tools draw over the video). */
   preview?: (item: VideoItem) => React.ReactNode
+  /** Which files the picker offers, and the line under the heading. Videos when absent. */
+  accept?: { types: string; hint: string; noun: "video" | "GIF" }
 }
 
 /** The drop zone, then the selected file's player and the list of files with their status. */
-export function VideoFilesPanel({ batch, heading, controls, result, detail, workingLabel, playerRef, onTime, preview }: PanelProps) {
+export function VideoFilesPanel({ batch, heading, controls, result, detail, workingLabel, playerRef, onTime, preview, accept }: PanelProps) {
+  const noun = accept?.noun ?? "video"
   const inputRef = React.useRef<HTMLInputElement>(null)
   const { items, running, selected } = batch
   const total = items.reduce((sum, item) => sum + item.file.size, 0)
@@ -156,20 +159,20 @@ export function VideoFilesPanel({ batch, heading, controls, result, detail, work
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
           <h2 id="video-files-heading" className="text-[13px]/[18px] font-medium">{heading}</h2>
-          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} video${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "MP4, MOV, WebM, MKV, AVI and more."}</p>
+          <p className="mt-1 text-[12px]/[16px] text-muted-foreground">{items.length ? `${items.length} ${noun}${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : accept?.hint ?? "MP4, MOV, WebM, MKV, AVI and more."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex gap-2">
-            <ActionButton tone="secondary" size="md" onClick={batch.clear} disabled={running} aria-label="Remove all videos"><X className="size-4" aria-hidden="true" /> Clear</ActionButton>
-            <ActionButton tone="secondary" size="md" onClick={choose} disabled={running}><Upload className="size-4" aria-hidden="true" /> Add videos</ActionButton>
+            <ActionButton tone="secondary" size="md" onClick={batch.clear} disabled={running} aria-label={`Remove all ${noun}s`}><X className="size-4" aria-hidden="true" /> Clear</ActionButton>
+            <ActionButton tone="secondary" size="md" onClick={choose} disabled={running}><Upload className="size-4" aria-hidden="true" /> Add {noun}s</ActionButton>
           </div>
         )}
       </div>
-      <input ref={inputRef} className="sr-only" type="file" accept={VIDEO_ACCEPT} multiple aria-label="Choose videos" tabIndex={-1} onChange={(event) => { if (event.target.files) batch.add(event.target.files); event.target.value = "" }} />
+      <input ref={inputRef} className="sr-only" type="file" accept={accept?.types ?? VIDEO_ACCEPT} multiple aria-label={`Choose ${noun}s`} tabIndex={-1} onChange={(event) => { if (event.target.files) batch.add(event.target.files); event.target.value = "" }} />
 
       {items.length === 0 ? (
         <div className="p-4 sm:p-5">
-          <DropZone onChoose={choose} onFiles={(files) => { if (!running) batch.add(files) }} />
+          <DropZone noun={noun} onChoose={choose} onFiles={(files) => { if (!running) batch.add(files) }} />
         </div>
       ) : (
         <div className="space-y-4 p-3 sm:p-5">
@@ -265,7 +268,7 @@ type ActionsProps = {
 }
 
 /** Run, cancel, overall progress and downloads, at the bottom of the settings panel. */
-export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary, disabled }: ActionsProps) {
+export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary, disabled, noun = "video" }: ActionsProps & { noun?: "video" | "GIF" }) {
   const { items, running, finished, notice, zipping, outputs } = batch
   const runnable = items.filter((item) => (item.status === "ready" || item.status === "failed") && item.probe).length
   const probing = items.some((item) => item.status === "probing")
@@ -281,17 +284,17 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
       {running ? (
         <>
           <div className="space-y-2" aria-live="polite">
-            <p className="flex items-center justify-between text-[11px] text-muted-foreground"><span>{workingVerb} video {Math.min(queueTotal, settled + 1)} of {queueTotal}</span><span className="tabular-nums">{Math.round(overall * 100)}%</span></p>
+            <p className="flex items-center justify-between text-[11px] text-muted-foreground"><span>{workingVerb} {noun} {Math.min(queueTotal, settled + 1)} of {queueTotal}</span><span className="tabular-nums">{Math.round(overall * 100)}%</span></p>
             <ProgressBar value={overall} label="Overall progress" />
           </div>
           <ActionButton tone="secondary" onClick={batch.cancel} className="w-full"><Square className="size-3.5" aria-hidden="true" /> Cancel</ActionButton>
         </>
       ) : runnable > 0 ? (
         <ActionButton tone={onlyFailed && finished.length ? "secondary" : "primary"} onClick={onRun} disabled={disabled || probing} className="w-full">
-          {onlyFailed ? "Retry" : verb} {runnable} video{runnable === 1 ? "" : "s"}
+          {onlyFailed ? "Retry" : verb} {runnable} {noun}{runnable === 1 ? "" : "s"}
         </ActionButton>
       ) : probing ? (
-        <ActionButton tone="primary" disabled className="w-full"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Reading videos</ActionButton>
+        <ActionButton tone="primary" disabled className="w-full"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Reading {noun}s</ActionButton>
       ) : null}
       {!running && outputs.length > 0 && (
         <ActionButton tone={runnable > 0 && !onlyFailed ? "secondary" : "primary"} onClick={() => void batch.downloadZip(outputs, zipName)} disabled={zipping} className="w-full">
@@ -299,7 +302,7 @@ export function BatchActions({ batch, verb, workingVerb, onRun, zipName, summary
           {outputs.length > 1 ? `Download all ${outputs.length} (ZIP)` : "Download"}
         </ActionButton>
       )}
-      {!items.length && <p className="text-[11px] leading-5 text-muted-foreground">Add videos to start.</p>}
+      {!items.length && <p className="text-[11px] leading-5 text-muted-foreground">Add {noun}s to start.</p>}
       {notice && <BatchNotice notice={notice} />}
       <div className="flex items-start gap-2 pt-1 text-[11px] leading-4 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />

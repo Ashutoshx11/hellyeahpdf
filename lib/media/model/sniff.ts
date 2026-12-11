@@ -26,6 +26,8 @@ export function sniffFfmpegContainer(bytes: Uint8Array): string | null {
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WAVE") return "wav"
   if (ascii(bytes, 0, 3) === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return "mp3"
   if (ascii(bytes, 0, 4) === "fLaC") return "flac"
+  // Animated GIFs: ffmpeg reads them as video (GIF to MP4).
+  if (ascii(bytes, 0, 4) === "GIF8") return "gif"
   if (ascii(bytes, 0, 4) === "FORM" && ascii(bytes, 8, 4) === "AIFF") return "aiff"
   return null
 }

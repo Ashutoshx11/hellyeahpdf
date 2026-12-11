@@ -264,6 +264,7 @@ export type VideoBatch = ReturnType<typeof useVideoBatch>
 function defaultFinish(item: VideoItem, result: MediaResult, name: string): Partial<VideoItem> {
   if (result.kind === "transcode") return { output: new File([result.blob], name, { type: result.blob.type }) }
   if (result.kind === "edit") return { output: new File([result.blob], name, { type: result.blob.type }), edited: { width: result.width, height: result.height, duration: result.duration, start: result.start, cut: result.cut } }
+  if (result.kind === "concat") return { output: new File([result.blob], name, { type: result.blob.type }), edited: { width: result.width, height: result.height, duration: result.duration, start: 0, cut: "exact" } }
   if (result.kind === "gif") return { output: new File([result.blob], name, { type: "image/gif" }), gif: { frames: result.frames, width: result.width, height: result.height } }
   if (result.kind === "frames") {
     return { frames: result.frames.map((frame) => ({ time: frame.time, width: frame.width, height: frame.height, file: new File([frame.blob], frameName(item.file.name, frame.time, formatOf(frame.blob.type)), { type: frame.blob.type }) })) }

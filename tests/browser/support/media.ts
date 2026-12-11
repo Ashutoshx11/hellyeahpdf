@@ -28,9 +28,11 @@ export type VideoSpec = {
    * crops and pads can be checked pixel by pixel; "corner" is a still screen where only a small box near the top
    * right corner changes, from 2 s to 3.5 s (like typing into a search field); "pointer" is a light app with a mouse
    * pointer that moves to (0.6, 0.5) from 1 to 2 s, where a button turns blue at 2.6 s, then to (0.3, 0.7) from 3 to
-   * 3.8 s, where a panel opens at 4.4 s (two clicks); the default is moving shapes and noise.
+   * 3.8 s, where a panel opens at 4.4 s (two clicks); "thirds" is red for the first third of the clip, green for the
+   * second and blue for the last, so the order of time can be read from the colour; the default is moving shapes and
+   * noise.
    */
-  pattern?: "noise" | "quadrants" | "solid" | "corner" | "box" | "pointer"
+  pattern?: "noise" | "quadrants" | "solid" | "corner" | "box" | "pointer" | "thirds"
   /** For "solid": the colour every frame is filled with; for "box": the colour of a box over the middle 40% of a black frame. */
   color?: string
   /** Pitch of the test tone, 440 Hz by default. */
@@ -63,6 +65,13 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
         context.fillRect(0, 0, spec.width, spec.height)
         context.fillStyle = spec.color ?? "#ff0000"
         context.fillRect(spec.width * 0.3, spec.height * 0.3, spec.width * 0.4, spec.height * 0.4)
+        await video.add(t, 1 / spec.fps)
+        continue
+      }
+      if (spec.pattern === "thirds") {
+        const part = Math.min(2, Math.floor((t / spec.seconds) * 3))
+        context.fillStyle = ["#ff0000", "#00ff00", "#0000ff"][part]
+        context.fillRect(0, 0, spec.width, spec.height)
         await video.add(t, 1 / spec.fps)
         continue
       }

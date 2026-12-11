@@ -6,7 +6,7 @@ import { CONTAINER, formatTime, outputName } from "../../../lib/media/model/form
 import { evenDown, isIdentityLayout, turnedSize, type AspectPreset, type Size } from "../../../lib/media/model/geometry.ts"
 import { clampRange } from "../../../lib/media/model/timing.ts"
 import type { MediaProbe, TimeRange } from "../../../lib/media/model/types.ts"
-import { clampSpeed, keyframeCut, outputFps, retimedDuration } from "../../../lib/media/model/video-edit.ts"
+import { clampSpeed, keyframeCut, outputFps, retimedDuration, reverseLengthError } from "../../../lib/media/model/video-edit.ts"
 import type { Planned } from "./jobs.ts"
 
 export type EditFormat = "mp4" | "webm"
@@ -99,6 +99,57 @@ export function speedJob(options: SpeedOptions, probe: MediaProbe, fileName: str
   return {
     job: { kind: "edit", container: options.format, video: settings.video, audio: probe.audio && options.audio === "keep" ? settings.audio : null, speed, cut: "exact" },
     name: outputName(fileName, `${speed}x`, CONTAINER[options.format].extension),
+  }
+}
+
+/* ------------------------------------------------------------ reverse */
+
+export type ReverseOptions = {
+  /** "reverse" plays the sound backwards too; "mute" drops it. */
+  audio: "reverse" | "mute"
+  format: EditFormat
+}
+
+export const REVERSE_DEFAULTS: ReverseOptions = { audio: "reverse", format: "mp4" }
+
+export function reverseJob(options: ReverseOptions, probe: MediaProbe, fileName: string): Planned {
+  if (!probe.video) return { error: "This file has no video track." }
+  const fps = outputFps(probe.video.fps)
+  const tooLong = reverseLengthError(probe.video, fps, probe.duration)
+  if (tooLong) return { error: tooLong }
+  const settings = encodeSettings(options.format, probe.video, fps)
+  return {
+    job: { kind: "edit", container: options.format, video: settings.video, audio: probe.audio && options.audio === "reverse" ? settings.audio : null, cut: "exact", reverse: true },
+    name: outputName(fileName, "reversed", CONTAINER[options.format].extension),
+  }
+}
+
+/* ------------------------------------------------------------ loop (and GIF to video) */
+
+export type LoopOptions = { times: number; format: EditFormat }
+
+export const LOOP_DEFAULTS: LoopOptions = { times: 3, format: "mp4" }
+export const MAX_LOOPS = 20
+/** Longer than this and a loop is better made by the player than by a file. */
+export const MAX_LOOP_SECONDS = 60 * 60
+
+export const clampLoops = (times: number) => Math.min(MAX_LOOPS, Math.max(1, Math.round(Number.isFinite(times) ? times : 1)))
+
+/**
+ * The clip played `times` times in a row, as one file: the merge engine with the same clip repeated, so it works
+ * on both engines. GIFs go through it too (read by ffmpeg), which is how GIF to MP4 is made.
+ */
+export function loopJob(options: LoopOptions, file: File, probe: MediaProbe, suffix: string): Planned {
+  if (!probe.video) return { error: "This file has no video track." }
+  const times = clampLoops(options.times)
+  if (probe.duration <= 0) return { error: "This file’s length couldn’t be read." }
+  if (probe.duration * times > MAX_LOOP_SECONDS) return { error: `That would be ${formatTime(probe.duration * times)} long. Loops are made up to ${formatTime(MAX_LOOP_SECONDS)}; choose fewer.` }
+  const size = { width: evenDown(probe.video.width), height: evenDown(probe.video.height) }
+  const fps = outputFps(probe.video.fps)
+  const settings = encodeSettings(options.format, size, fps)
+  return {
+    job: { kind: "concat", clips: Array.from({ length: times }, () => ({ file })), container: options.format, video: settings.video, audio: probe.audio ? settings.audio : null, width: size.width, height: size.height, fit: "contain", fps },
+    name: outputName(file.name, suffix, CONTAINER[options.format].extension),
   }
 }
 
