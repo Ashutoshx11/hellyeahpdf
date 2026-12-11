@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "./support/test"
 
-import { makeVideo, pixelsAt, serveMediabunny } from "./support/media"
+import { audioStats, makeVideo, pixelsAt, probe, serveMediabunny } from "./support/media"
 
 // The Demo Recorder's clicks: placed with K and a press on the preview, drawn as a click effect and a styled cursor
 // in the preview and in the exported MP4, zoomed to, and deleted.
@@ -28,7 +28,8 @@ const WHITE = [255, 255, 255]
 async function openWhiteVideo(page: Page) {
   await page.goto("/tools/screen-recorder")
   await expect(page.getByRole("heading", { name: "Demo Recorder" })).toBeVisible()
-  const buffer = await makeVideo(page, { container: "mp4", video: "avc", audio: "opus", width: 1280, height: 720, seconds: 4, fps: 30, pattern: "solid", color: "#ffffff" })
+  // No sound of its own, so whatever the export has is the clicks.
+  const buffer = await makeVideo(page, { container: "mp4", video: "avc", audio: null, width: 1280, height: 720, seconds: 4, fps: 30, pattern: "solid", color: "#ffffff" })
   await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name: "demo.mp4", mimeType: "video/mp4", buffer })
   await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
 }
@@ -62,9 +63,12 @@ test("a click placed on the preview shows its effect and a styled cursor, in the
   expect(Math.abs(marker.x + marker.width / 2 - at.x)).toBeLessThan(2)
   expect(Math.abs(marker.y + marker.height / 2 - at.y)).toBeLessThan(2)
 
-  // The Clicks tab: no effect, a blue dot cursor. On the click, the dot is where the press was.
+  // The Clicks tab: a new project draws a mouse pointer with a ripple and a click sound.
   await page.keyboard.press("Escape")
   await page.getByRole("tab", { name: "Clicks", exact: true }).click()
+  await expect(page.getByRole("group", { name: "Cursor" }).getByRole("button", { name: "Arrow" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("group", { name: "Sound" }).getByRole("button", { name: "Mouse" })).toHaveAttribute("aria-pressed", "true")
+  // No effect and a blue dot cursor, to check pixels: on the click, the dot is where the press was.
   await expect(page.getByTestId("click-list").getByRole("button")).toHaveCount(1)
   await page.getByRole("group", { name: "Effect" }).getByRole("button", { name: "None" }).click()
   await page.getByRole("group", { name: "Cursor" }).getByRole("button", { name: "Dot" }).click()
@@ -94,6 +98,13 @@ test("a click placed on the preview shows its effect and a styled cursor, in the
   expect(away[0], `spotlight ${away}`).toBeLessThan(200)
   const [before] = await pixelsAt(page, bytes, 0.05, [[Math.round(0.3 * 1280), Math.round(0.35 * 720)]])
   expect(near(before, WHITE, 16), `before ${before}`).toBe(true)
+
+  // The click is heard: a silent recording gets a sound track, loud at the click and quiet elsewhere.
+  expect((await probe(page, bytes)).audio?.codec).toBe("aac")
+  const click = await audioStats(page, bytes, 0.97, 1.12)
+  const quiet = await audioStats(page, bytes, 0.2, 0.8)
+  expect(click.rms, `click ${click.rms}`).toBeGreaterThan(0.02)
+  expect(quiet.rms, `quiet ${quiet.rms}`).toBeLessThan(0.002)
 })
 
 test("Zoom to clicks adds a zoom on each group of clicks, and Delete removes a click", async ({ page }) => {
@@ -107,6 +118,21 @@ test("Zoom to clicks adds a zoom on each group of clicks, and Delete removes a c
   await page.keyboard.press("Escape")
   const clicks = page.getByTestId("click-lane").locator("[data-lane=click]")
   await expect(clicks).toHaveCount(2)
+
+  // Playing past the two clicks plays the click sound twice.
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    ;(window as unknown as { clicksHeard: number }).clicksHeard = 0
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      (window as unknown as { clicksHeard: number }).clicksHeard++
+      return start.apply(this, args)
+    }
+  })
+  await page.getByTestId("play").focus()
+  await page.keyboard.press("Home")
+  await page.getByTestId("play").click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { clicksHeard: number }).clicksHeard), { timeout: 5_000 }).toBe(2)
+  await page.getByTestId("play").click()
 
   await page.getByRole("tab", { name: "Clicks", exact: true }).click()
   await page.getByRole("button", { name: "Zoom to clicks" }).click()
