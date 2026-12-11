@@ -14,7 +14,8 @@ test("LaTeX compiles to a PDF in the browser, with readable errors and a Word co
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   const remote: string[] = []
-  page.on("request", (request) => { if (!request.url().startsWith("http://localhost") && !request.url().startsWith("http://127.0.0.1") && !request.url().startsWith("blob:") && !request.url().startsWith("data:")) remote.push(request.url()) })
+  const site = new URL(test.info().project.use.baseURL!).origin
+  page.on("request", (request) => { const url = new URL(request.url()); if (/^https?:$/.test(url.protocol) && url.origin !== site) remote.push(request.url()) })
 
   await page.goto("/tools/latex-editor")
   await expect(page.getByText("Press Compile PDF", { exact: true })).toBeVisible()
