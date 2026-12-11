@@ -18,7 +18,9 @@ import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
 import { makeClick, sortClicks } from "../model/cursor"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
 import { useScreenEditor, type SaveState, type ScreenEditor } from "../hooks/use-screen-editor"
-import { readActivity } from "../lib/jobs"
+import { readActivity, readClicks } from "../lib/jobs"
+import { newClicks, toClickMarks } from "../model/click-finder"
+import { lookOf, sourceRect } from "../model/look"
 import { DEFAULT_WALLPAPER, outputSize } from "../model/layout"
 import { wallpaper, wallpaperUrl } from "@/lib/graphics/wallpapers"
 import { packProject, unpackProject } from "../lib/project-file"
@@ -117,6 +119,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
   const [exporting, setExporting] = React.useState(false)
   const [busy, setBusy] = React.useState<{ label: string; value: number } | null>(null)
   const [suggesting, setSuggesting] = React.useState(false)
+  const [findingClicks, setFindingClicks] = React.useState(false)
   const [showShortcuts, setShowShortcuts] = React.useState(false)
   const shortcuts = useShortcuts()
   const { probe, stacked } = useStacked()
@@ -197,6 +200,26 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
       addText: () => addAnnotation((range) => ({ ...range, kind: "text", stick: defaultStick("text"), text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
       addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", stick: defaultStick("arrow"), x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 8 })),
       addImage: () => imageInput.current?.click(),
+      findingClicks,
+      suggestClicks: () => {
+        const current = latest.current.doc
+        // As with zooms: the take at the playhead is looked through, its times moved to where it sits.
+        const take = clipAt(placeClips(clipsOf(current)), now())
+        if (!take || !isTake(take)) return onNotice("Move the playhead onto a take to find its clicks.")
+        const blob = editor.media.get(take.clip.sources.screen.id)
+        if (!blob) return
+        const base = hasClips(current) ? take.start : 0
+        const range = hasClips(current) ? { start: take.clip.in, end: take.clip.out } : current.trim
+        setFindingClicks(true)
+        readClicks(blob, range.start, range.end).then((found) => {
+          const latestDoc = latest.current.doc
+          const shown = sourceRect(lookOf(latestDoc.style).crop, latestDoc.style.inset, 1, 1)
+          const marks = toClickMarks(newClicks(found, (latestDoc.clicks ?? []).map((click) => ({ start: click.start - base })), range.start, range.end), shown, base, latestDoc.trim.end)
+          if (!marks.length) return onNotice(found.length ? "Every click found is already on the timeline." : "No clicks found: nothing on screen reacted while the pointer rested. Add them by hand with K.")
+          commit((value) => ({ ...value, clicks: sortClicks([...(value.clicks ?? []), ...marks]) }))
+          onNotice(`Found ${marks.length} click${marks.length === 1 ? "" : "s"} where the screen reacted with the pointer resting. They’re guesses, so play them through and fix any that are off.`)
+        }, (error) => onNotice(error instanceof Error ? error.message : "Couldn’t look through the recording.", true)).finally(() => setFindingClicks(false))
+      },
       addClick: () => {
         const current = latest.current.doc
         const time = clamp(now(), current.trim.start, current.trim.end)
@@ -222,7 +245,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         select({ lane: "layout", id })
       },
     }
-  }, [player, commit, select, editor.media, suggesting, onNotice])
+  }, [player, commit, select, editor.media, suggesting, findingClicks, onNotice])
 
   async function withProgress(label: string, work: (onProgress: (value: number) => void) => Promise<void>) {
     setBusy({ label, value: 0 })

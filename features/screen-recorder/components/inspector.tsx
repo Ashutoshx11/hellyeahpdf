@@ -28,7 +28,7 @@ const TABS = [
 ] as const
 
 /** What the right panel's Zoom tab can do: add a zoom at the playhead, or look for places to zoom. */
-export type ZoomActions = { addZoom: () => void; suggestZooms: () => void; suggesting: boolean; addClick: () => void }
+export type ZoomActions = { addZoom: () => void; suggestZooms: () => void; suggesting: boolean; addClick: () => void; suggestClicks: () => void; findingClicks: boolean }
 
 /** The right panel: Zoom · Captions · Audio, or the selected timeline item's settings. */
 export function Inspector({ editor, doc, onNotice, zoomActions }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; zoomActions: ZoomActions }) {
@@ -46,7 +46,7 @@ export function Inspector({ editor, doc, onNotice, zoomActions }: { editor: Scre
           </div>
           <div id={panelId} role="tabpanel" aria-labelledby={`sr-inspector-tab-${tab}`} className="min-h-0 flex-1 @4xl:overflow-y-auto @4xl:overscroll-contain @4xl:[scrollbar-gutter:stable]">
             {tab === "zoom" && <ZoomPanel editor={editor} doc={doc} actions={zoomActions} />}
-            {tab === "cursor" && <CursorPanel editor={editor} doc={doc} onNotice={onNotice} addClick={zoomActions.addClick} />}
+            {tab === "cursor" && <CursorPanel editor={editor} doc={doc} onNotice={onNotice} actions={zoomActions} />}
             {tab === "captions" && <CaptionsPanel editor={editor} doc={doc} onNotice={onNotice} />}
             {tab === "audio" && <AudioPanel editor={editor} doc={doc} onNotice={onNotice} />}
           </div>
@@ -107,7 +107,7 @@ function ZoomPanel({ editor, doc, actions }: { editor: ScreenEditor; doc: Screen
 }
 
 /** Clicks (to jump to), click effects, the drawn cursor, and zooms that follow the clicks. */
-function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; addClick: () => void }) {
+function CursorPanel({ editor, doc, onNotice, actions }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; actions: ZoomActions }) {
   const player = React.useContext(PlayerContext)
   const cursor = cursorOf(doc.style)
   const clicks = doc.clicks ?? []
@@ -123,8 +123,10 @@ function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor
     <>
       <Section id="clicks" title="Clicks" action={<span className="text-[11px] text-muted-foreground tabular-nums">{clicks.length}</span>}>
         <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" className={softButton} onClick={addClick} title="Add a click at the playhead (K)"><Plus className="size-3.5" aria-hidden="true" /> Add click</button>
-          <button type="button" className={softButton} onClick={zoomToClicks} disabled={!clicks.length} title="Zoom in on each group of clicks"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom to clicks</button>
+          <button type="button" className={softButton} onClick={actions.addClick} title="Add a click at the playhead (K)"><Plus className="size-3.5" aria-hidden="true" /> Add click</button>
+          <button type="button" className={softButton} onClick={actions.suggestClicks} disabled={actions.findingClicks} title="Find the moments the screen reacted to a click, from the pointer in the recording">
+            <Sparkles className="size-3.5" aria-hidden="true" /> {actions.findingClicks ? "Looking…" : "Find clicks"}
+          </button>
         </div>
         {clicks.length ? (
           <ul className="space-y-1" data-testid="click-list">
@@ -140,8 +142,9 @@ function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor
             ))}
           </ul>
         ) : (
-          <p className="text-[11px] leading-4 text-muted-foreground">Move the playhead to where you clicked, press K, then press the spot on the preview. A browser can’t see your mouse while it records, so clicks are placed here.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">Find clicks looks for them in the recording. Or move the playhead to where you clicked, press K, and press the spot on the preview.</p>
         )}
+        {clicks.length > 0 && <button type="button" className={cn(softButton, "w-full")} onClick={zoomToClicks} title="Zoom in on each group of clicks"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom to clicks</button>}
       </Section>
       <Section id="click-look" title="Look">
         <Choice<CursorKind> label="Pointer" value={cursor.kind} onChange={(kind) => set({ kind })} options={CURSOR_KINDS.map((value) => ({ value, label: CURSOR_LABEL[value] }))} />

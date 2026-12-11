@@ -28,6 +28,8 @@ export type TimelineActions = {
   addArrow: () => void
   addImage: () => void
   addClick: () => void
+  suggestClicks: () => void
+  findingClicks: boolean
   hideCamera: () => void
   splitCamera: () => void
 }

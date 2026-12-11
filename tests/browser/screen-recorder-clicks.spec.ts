@@ -160,3 +160,32 @@ test("Zoom to clicks adds a zoom on each group of clicks, and Delete removes a c
   await page.keyboard.press("Control+z")
   await expect(clicks).toHaveCount(2)
 })
+
+test("Find clicks finds where the pointer clicked in the recording", async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto("/tools/screen-recorder")
+  const buffer = await makeVideo(page, { container: "mp4", video: "avc", audio: null, width: 1280, height: 720, seconds: 5.5, fps: 30, pattern: "pointer" })
+  await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name: "app.mp4", mimeType: "video/mp4", buffer })
+  await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
+  await page.getByRole("tab", { name: "Clicks", exact: true }).click()
+  await page.getByRole("button", { name: "Find clicks" }).click()
+  await expect(page.getByTestId("editor-notice")).toContainText("Found 2 clicks")
+  const clicks = page.getByTestId("click-lane").locator("[data-lane=click]")
+  await expect(clicks).toHaveCount(2)
+  const starts = await clicks.evaluateAll((items) => items.map((item) => Number(item.getAttribute("data-start"))))
+  expect(Math.abs(starts[0] - 2.5), `first at ${starts[0]}`).toBeLessThan(0.2)
+  expect(Math.abs(starts[1] - 4.3), `second at ${starts[1]}`).toBeLessThan(0.2)
+  // Each sits where the pointer rested.
+  for (const [index, x, y] of [[0, 0.6, 0.5], [1, 0.3, 0.7]] as const) {
+    await clicks.nth(index).click()
+    const [px, py] = (await page.getByTestId("click-position").textContent())!.split("·").map((part) => parseInt(part) / 100)
+    expect(Math.abs(px - x), `click ${index + 1} x ${px}`).toBeLessThan(0.04)
+    expect(Math.abs(py - y), `click ${index + 1} y ${py}`).toBeLessThan(0.05)
+    await page.keyboard.press("Escape")
+  }
+  // Looking again finds nothing new.
+  await page.getByRole("tab", { name: "Clicks", exact: true }).click()
+  await page.getByRole("button", { name: "Find clicks" }).click()
+  await expect(page.getByTestId("editor-notice")).toContainText("already on the timeline")
+  await expect(clicks).toHaveCount(2)
+})
