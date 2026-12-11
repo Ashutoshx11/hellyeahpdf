@@ -10,7 +10,7 @@
 
 export const SHORTCUT_ACTIONS = [
   "playPause", "stepBack", "stepForward", "stepBackSecond", "stepForwardSecond", "goStart", "goEnd",
-  "addZoom", "addCut", "addSpeed", "addText", "addArrow", "trimStart", "trimEnd", "deleteSelected", "deselect",
+  "addZoom", "addCut", "addSpeed", "addText", "addArrow", "addClick", "trimStart", "trimEnd", "deleteSelected", "deselect",
   "undo", "redo", "timelineZoomIn", "timelineZoomOut", "timelineFit", "fullScreen", "openShortcuts",
 ] as const
 
@@ -40,6 +40,7 @@ export const DEFAULT_SHORTCUTS: ShortcutsConfig = {
   addSpeed: { key: "s" },
   addText: { key: "t" },
   addArrow: { key: "a" },
+  addClick: { key: "k" },
   trimStart: { key: "[" },
   trimEnd: { key: "]" },
   deleteSelected: { key: "delete" },
@@ -66,6 +67,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   addSpeed: "Add a speed change",
   addText: "Add text",
   addArrow: "Add an arrow",
+  addClick: "Add a click",
   trimStart: "Trim the start to the playhead",
   trimEnd: "Trim the end to the playhead",
   deleteSelected: "Delete the selected item",
@@ -81,7 +83,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
 
 export const SHORTCUT_GROUPS: { title: string; actions: ShortcutAction[] }[] = [
   { title: "Playback", actions: ["playPause", "stepBack", "stepForward", "stepBackSecond", "stepForwardSecond", "goStart", "goEnd"] },
-  { title: "Editing", actions: ["addZoom", "addCut", "addSpeed", "addText", "addArrow", "trimStart", "trimEnd", "deleteSelected", "deselect", "undo", "redo"] },
+  { title: "Editing", actions: ["addZoom", "addCut", "addSpeed", "addText", "addArrow", "addClick", "trimStart", "trimEnd", "deleteSelected", "deselect", "undo", "redo"] },
   { title: "Timeline, view and help", actions: ["timelineZoomIn", "timelineZoomOut", "timelineFit", "fullScreen", "openShortcuts"] },
 ]
 

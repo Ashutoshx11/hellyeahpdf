@@ -1,6 +1,6 @@
 /**
  * Draws one finished frame with Canvas 2D: the background, the recording in its rounded frame with a shadow and the
- * zoom applied, the camera bubble, annotations (those that stick to the screen moved with the zoom) and captions. The preview on the page and the export worker call
+ * zoom applied, click effects and the drawn cursor, the camera bubble, annotations (those that stick to the screen moved with the zoom) and captions. The preview on the page and the export worker call
  * this same function, so the export matches the preview; only where the pictures come from differs (<video>
  * elements on the page, decoded VideoSamples in the worker).
  *
@@ -20,6 +20,7 @@ import { segments, sourceToProgram, type Segment } from "../model/timeline.ts"
 import { drawCaptions } from "./captions.ts"
 import { captionCues } from "../model/transcript.ts"
 import { cameraAt, cameraTransform, EASINGS, programZooms, WIDE, type Camera, type Rect } from "../model/zoom.ts"
+import { clickProgress, cursorAt, cursorOf } from "../model/cursor.ts"
 import { keyedCamera } from "./chroma.ts"
 import { drawFramedScreen, framedScreenRect, paddedRoom, type FrameCache } from "./frame.ts"
 
@@ -96,6 +97,7 @@ export function drawComposition(context: Context2D, scene: Scene, pictures: Pict
       context.globalAlpha = 1
     }
   }
+  drawClicks(context, doc, time, camera, width, height, split?.screen)
   drawCamera(context, scene, pictures.camera, program, width, height, split)
   const pin = noteTransform(doc, camera, width, height, split?.screen)
   for (const annotation of doc.annotations) drawAnnotation(context, scene, annotation, pictures, time, program, width, height, annotation.stick ? pin : null)
@@ -381,4 +383,167 @@ function splitFrame(scene: Scene, pictures: Pictures, program: number, width: nu
     return { screen: framedScreenRect(doc, width, height, room), room, camera, mix: at.mix }
   }
   return { screen: lerpRect(screenRect(doc, width, height), rects.screen, at.mix), camera, mix: at.mix }
+}
+
+/* ------------------------------------------------------------ Clicks and cursor */
+
+/** The classic pointer, tip at 0,0, 18 units tall. */
+const ARROW: [number, number][] = [[0, 0], [0, 15.6], [3.7, 12.2], [6.3, 18], [8.9, 16.9], [6.4, 11.3], [11.2, 11.3]]
+
+const rgba = (hex: string, alpha: number) => {
+  const value = parseInt(hex.slice(1), 16)
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${Math.max(0, Math.min(1, alpha))})`
+}
+const easeOut = (t: number) => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3
+
+/**
+ * Click effects and the drawn cursor (model/cursor.ts), on the recording: they move and grow with the zoom, as the
+ * recording's own pixels do, and are clipped to its box.
+ */
+function drawClicks(context: Context2D, doc: ScreenProject, time: number, camera: Camera, width: number, height: number, frame = screenRect(doc, width, height)) {
+  const clicks = doc.clicks
+  if (!clicks?.length) return
+  const style = cursorOf(doc.style)
+  const pose = style.kind === "none" ? null : cursorAt(clicks, time)
+  const active = style.effect === "none" ? [] : clicks.flatMap((click) => { const progress = clickProgress(click, time); return progress === null ? [] : [{ click, progress }] })
+  if (!pose && !active.length) return
+  const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
+  const point = (x: number, y: number) => [(frame.x + x * frame.width) * scale + tx, (frame.y + y * frame.height) * scale + ty] as const
+  // One unit: the height of the pointer at size 1, a share of the recording's height so it reads at any resolution.
+  const unit = frame.height * 0.04 * style.size * scale
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  roundRect(context, frame.x * scale + tx, frame.y * scale + ty, frame.width * scale, frame.height * scale, at1080(doc.style.radius, width, height) * scale)
+  context.clip()
+  for (const { click, progress } of active) {
+    const [cx, cy] = point(click.x, click.y)
+    drawEffect(context, style.effect, style.color, cx, cy, unit, progress, click.end - click.start, { x: frame.x * scale + tx, y: frame.y * scale + ty, width: frame.width * scale, height: frame.height * scale })
+  }
+  if (pose) {
+    const [cx, cy] = point(pose.x, pose.y)
+    drawPointer(context, style.kind, style.color, style.highlight, cx, cy, unit, pose.press, pose.opacity)
+  }
+  context.restore()
+}
+
+function drawEffect(context: Context2D, effect: string, color: string, x: number, y: number, unit: number, progress: number, length: number, box: Rect) {
+  // Ripples and rings are quick whatever the click's length; a spotlight holds for all of it.
+  const quick = Math.min(1, (progress * length) / Math.min(length, 0.7))
+  const radius = unit * 1.6
+  context.save()
+  if (effect === "ripple") {
+    for (const delay of [0, 0.22]) {
+      const t = (quick - delay) / (1 - delay)
+      if (t <= 0 || t >= 1) continue
+      context.strokeStyle = rgba(color, (1 - t) * 0.95)
+      context.lineWidth = Math.max(1, unit * 0.16 * (1 - t * 0.5))
+      context.beginPath()
+      context.arc(x, y, radius * (0.25 + easeOut(t) * 0.95), 0, Math.PI * 2)
+      context.stroke()
+    }
+    if (quick < 1) {
+      context.fillStyle = rgba(color, 0.3 * (1 - quick))
+      context.beginPath()
+      context.arc(x, y, radius * 0.4, 0, Math.PI * 2)
+      context.fill()
+    }
+  } else if (effect === "ring") {
+    if (quick < 1) {
+      const grow = quick < 0.35 ? 0.55 + 0.6 * easeOut(quick / 0.35) : 1.15 - 0.15 * easeOut((quick - 0.35) / 0.65)
+      context.strokeStyle = rgba(color, quick < 0.55 ? 1 : 1 - (quick - 0.55) / 0.45)
+      context.lineWidth = Math.max(1.5, unit * 0.22)
+      context.shadowColor = "rgba(0, 0, 0, 0.25)"
+      context.shadowBlur = unit * 0.3
+      context.beginPath()
+      context.arc(x, y, radius * 0.62 * grow, 0, Math.PI * 2)
+      context.stroke()
+    }
+  } else if (effect === "pulse") {
+    if (quick < 1) {
+      context.fillStyle = rgba(color, 0.5 * (1 - quick))
+      context.beginPath()
+      context.arc(x, y, radius * (0.3 + 0.9 * easeOut(quick)), 0, Math.PI * 2)
+      context.fill()
+    }
+  } else if (effect === "spotlight") {
+    // Dims the recording around the click: in over the first quarter second, out over the last.
+    const seconds = progress * length
+    const fade = Math.min(1, seconds / 0.25, (length - seconds) / 0.3)
+    context.fillStyle = `rgba(0, 0, 0, ${0.5 * Math.max(0, fade)})`
+    context.beginPath()
+    context.rect(box.x, box.y, box.width, box.height)
+    context.arc(x, y, radius * (1.6 + 0.25 * (1 - easeOut(seconds / 0.35))), 0, Math.PI * 2, true)
+    context.fill("evenodd")
+    context.strokeStyle = rgba(color, 0.9 * Math.max(0, fade))
+    context.lineWidth = Math.max(1, unit * 0.1)
+    context.beginPath()
+    context.arc(x, y, radius * 1.6, 0, Math.PI * 2)
+    context.stroke()
+  }
+  context.restore()
+}
+
+function drawPointer(context: Context2D, kind: string, color: string, highlight: boolean, x: number, y: number, unit: number, press: number, opacity: number) {
+  context.save()
+  context.globalAlpha = opacity
+  if (highlight) {
+    const glow = context.createRadialGradient(x, y, 0, x, y, unit * 1.3)
+    glow.addColorStop(0, rgba(color, 0.45))
+    glow.addColorStop(0.7, rgba(color, 0.25))
+    glow.addColorStop(1, rgba(color, 0))
+    context.fillStyle = glow
+    context.beginPath()
+    context.arc(x, y, unit * 1.3, 0, Math.PI * 2)
+    context.fill()
+  }
+  const squeeze = 1 - 0.16 * press
+  if (kind === "arrow" || kind === "light") {
+    const k = (unit / 18) * squeeze
+    context.translate(x, y)
+    context.scale(k, k)
+    context.beginPath()
+    ARROW.forEach(([px, py], index) => (index ? context.lineTo(px, py) : context.moveTo(px, py)))
+    context.closePath()
+    context.lineJoin = "round"
+    context.shadowColor = "rgba(0, 0, 0, 0.35)"
+    context.shadowBlur = 2.2
+    context.shadowOffsetY = 1
+    context.lineWidth = 1.5
+    context.strokeStyle = kind === "arrow" ? "#ffffff" : "#111111"
+    context.stroke()
+    context.shadowColor = "transparent"
+    context.fillStyle = kind === "arrow" ? "#111111" : "#ffffff"
+    context.fill()
+    context.stroke()
+  } else if (kind === "dot") {
+    const radius = unit * 0.32 * squeeze
+    context.shadowColor = "rgba(0, 0, 0, 0.35)"
+    context.shadowBlur = unit * 0.25
+    context.fillStyle = "#ffffff"
+    context.beginPath()
+    context.arc(x, y, radius + Math.max(1, unit * 0.07), 0, Math.PI * 2)
+    context.fill()
+    context.shadowColor = "transparent"
+    context.fillStyle = color
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fill()
+  } else if (kind === "touch") {
+    const radius = unit * 0.75 * squeeze
+    context.fillStyle = `rgba(255, 255, 255, ${0.3 + 0.25 * press})`
+    context.strokeStyle = "rgba(255, 255, 255, 0.85)"
+    context.lineWidth = Math.max(1, unit * 0.08)
+    context.shadowColor = "rgba(0, 0, 0, 0.3)"
+    context.shadowBlur = unit * 0.3
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fill()
+    context.shadowColor = "transparent"
+    context.stroke()
+    context.fillStyle = rgba(color, 0.55)
+    context.beginPath()
+    context.arc(x, y, radius * 0.45, 0, Math.PI * 2)
+    context.fill()
+  }
+  context.restore()
 }

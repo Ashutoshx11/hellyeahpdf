@@ -15,6 +15,7 @@ import { clamp, createProject, defaultStick, fileStem, makeId, PROJECT_EXTENSION
 import { addCut, freeSlot, programDuration, segments, setSpeed } from "../model/timeline"
 import { clipAt, clipsOf, hasClips, isTake, placeClips, trimTake, updateClip } from "../model/takes"
 import { DEFAULT_ZOOM_SCALE, defaultRamp } from "../model/zoom"
+import { makeClick, sortClicks } from "../model/cursor"
 import { suggestZooms, toZoomRegion } from "../model/suggest"
 import { useScreenEditor, type SaveState, type ScreenEditor } from "../hooks/use-screen-editor"
 import { readActivity } from "../lib/jobs"
@@ -196,6 +197,15 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
       addText: () => addAnnotation((range) => ({ ...range, kind: "text", stick: defaultStick("text"), text: "Your text", x: 0.5, y: 0.14, size: 0.055, color: "#ffffff", bold: true, box: true, animation: "pop" })),
       addArrow: () => addAnnotation((range) => ({ ...range, kind: "arrow", stick: defaultStick("arrow"), x: 0.36, y: 0.32, x2: 0.5, y2: 0.48, color: "#f43f5e", width: 8 })),
       addImage: () => imageInput.current?.click(),
+      addClick: () => {
+        const current = latest.current.doc
+        const time = clamp(now(), current.trim.start, current.trim.end)
+        if (current.trim.end - time < 0.2) return onNotice("There’s no room for a click at the very end. Move the playhead back a little.")
+        const click = makeClick(current.clicks ?? [], time, current.trim.end)
+        commit((value) => ({ ...value, clicks: sortClicks([...(value.clicks ?? []), click]) }))
+        select({ lane: "click", id: click.id })
+        player?.pause()
+      },
       hideCamera: () => {
         const slot = place(latest.current.doc.cameraHidden, 3)
         if (!slot) return
@@ -329,6 +339,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         case "addSpeed": event.preventDefault(); actions.addSpeed(); break
         case "addText": event.preventDefault(); actions.addText(); break
         case "addArrow": event.preventDefault(); actions.addArrow(); break
+        case "addClick": event.preventDefault(); actions.addClick(); break
         case "trimStart":
         case "trimEnd": {
           event.preventDefault()
@@ -383,7 +394,7 @@ function Workspace({ editor, doc, route }: { editor: ScreenEditor; doc: ScreenPr
         {hasTake && <SaveStatus state={editor.saveState} />}
       </span>
     )
-    : "Record, edit and export, on this device"
+    : "Record a demo, polish it and export, on this device"
 
   // Side by side, the aspect ratio and resolution sit in the middle of the bar; stacked, before Export; on a phone, on a row of their own.
   const outputMenus = (

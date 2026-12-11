@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Columns2, Gauge, ImagePlus, Maximize2, Minus, MoveUpRight, Pause, Play, Plus, Scissors, SkipBack, Sparkles, Type, VideoOff, ZoomIn } from "lucide-react"
+import { Columns2, Gauge, ImagePlus, Maximize2, Minus, MousePointerClick, MoveUpRight, Pause, Play, Plus, Scissors, SkipBack, Sparkles, Type, VideoOff, ZoomIn } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -27,6 +27,7 @@ export type TimelineActions = {
   addText: () => void
   addArrow: () => void
   addImage: () => void
+  addClick: () => void
   hideCamera: () => void
   splitCamera: () => void
 }
@@ -74,6 +75,7 @@ function laneList(doc: ScreenProject, lane: Lane): LaneList {
     case "camera": return { list: doc.cameraHidden, set: (value, list) => ({ ...value, cameraHidden: list }), solid: true }
     case "annotation": return { list: doc.annotations, set: (value, list) => ({ ...value, annotations: list as ScreenProject["annotations"] }), solid: false }
     case "layout": return { list: doc.cameraLayouts ?? [], set: (value, list) => ({ ...value, cameraLayouts: list as NonNullable<ScreenProject["cameraLayouts"]> }), solid: true }
+    case "click": return { list: doc.clicks ?? [], set: (value, list) => ({ ...value, clicks: list as NonNullable<ScreenProject["clicks"]> }), solid: false }
     // Clips have their own lane (ClipLane).
     case "clip": return { list: [], set: (value) => value, solid: false }
   }
@@ -199,7 +201,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   const snapTargets = (base: ScreenProject, skip: string) => {
     const edges = [0, duration, base.trim.start, base.trim.end, player?.time ?? 0]
     for (const placed of placeClips(clipsOf(base))) edges.push(placed.start, placed.end)
-    for (const lane of ["zoom", "speed", "cut", "camera", "layout", "annotation"] as Lane[]) for (const item of laneList(base, lane).list) if (item.id !== skip) edges.push(item.start, item.end)
+    for (const lane of ["zoom", "speed", "cut", "camera", "layout", "annotation", "click"] as Lane[]) for (const item of laneList(base, lane).list) if (item.id !== skip) edges.push(item.start, item.end)
     return edges
   }
   const snap = (value: number, targets: number[]) => {
@@ -289,6 +291,8 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
   const width = Math.max(view.width, duration * zoom + 48)
   const { major, list: tickList } = ticks(view.left / zoom, (view.left + view.width) / zoom, zoom)
   const notes = rows(doc.annotations)
+  const clicks = doc.clicks ?? []
+  const clickRows = rows(clicks)
   const takes = placeClips(clipsOf(doc)).filter(isTake)
   const cameras = takes.flatMap((item) => placedSources(item).filter((source) => source.kind === "camera"))
   const hasCamera = cameras.length > 0
@@ -327,6 +331,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
     { id: "speed", label: "Speed", rows: 1, tone: styles.speed },
     ...(hasCamera ? [{ id: "camera", label: "Camera", rows: 1, tone: styles.camera }] : []),
     { id: "note", label: "Notes", rows: notes.count, tone: styles.note },
+    { id: "click", label: "Clicks", rows: clickRows.count, tone: styles.click },
     ...(hasAudio ? [{ id: "audio", label: "Sound", rows: 1, tone: styles.audio }] : []),
     ...(doc.music ? [{ id: "music", label: "Music", rows: 1, tone: styles.music }] : []),
   ]
@@ -356,6 +361,7 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
           {tool("Text", <Type className="size-3.5" aria-hidden="true" />, actions.addText, "Text at the playhead", "addText")}
           {tool("Arrow", <MoveUpRight className="size-3.5" aria-hidden="true" />, actions.addArrow, "Arrow at the playhead", "addArrow")}
           {tool("Image", <ImagePlus className="size-3.5" aria-hidden="true" />, actions.addImage, "Image at the playhead")}
+          {tool("Click", <MousePointerClick className="size-3.5" aria-hidden="true" />, actions.addClick, "Click effect at the playhead", "addClick")}
           {hasCamera && divider}
           {hasCamera && tool("Hide camera", <VideoOff className="size-3.5" aria-hidden="true" />, actions.hideCamera, "Hide the camera from the playhead")}
           {hasCamera && tool("Split screen", <Columns2 className="size-3.5" aria-hidden="true" />, actions.splitCamera, "Screen and camera side by side from the playhead (stacked in 9:16)")}
@@ -442,6 +448,10 @@ export function Timeline({ editor, doc, player, actions }: { editor: ScreenEdito
 
               <div className={styles.lane} style={{ height: `calc(var(--lane) * ${notes.count})` }} onPointerDown={laneDown}>
                 {doc.annotations.length ? doc.annotations.map((item) => pill("annotation", item, styles.note, item.kind === "text" ? item.text.split("\n")[0] || "Text" : item.kind === "arrow" ? "Arrow" : doc.images[item.assetId]?.name ?? "Image", item.kind === "text" ? "Text" : item.kind === "arrow" ? "Arrow" : "Image", { top: `calc(var(--lane) * ${notes.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 8px)" })) : empty(<>{key("addText")} for text, {key("addArrow")} for an arrow</>)}
+              </div>
+
+              <div className={styles.lane} style={{ height: `calc(var(--lane) * ${clickRows.count})` }} onPointerDown={laneDown} data-testid="click-lane">
+                {clicks.length ? clicks.map((item, index) => pill("click", item, styles.click, `${index + 1}`, `Click ${index + 1}`, { top: `calc(var(--lane) * ${clickRows.row.get(item.id) ?? 0} + 3px)`, bottom: "auto", height: "calc(var(--lane) - 8px)" })) : empty(<>{key("addClick")} adds a click effect where you clicked</>)}
               </div>
 
               {hasAudio && <AudioLane doc={doc} peaks={editor.peaks} zoom={zoom} view={view} />}

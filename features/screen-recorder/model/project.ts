@@ -43,6 +43,16 @@ export type ArrowAnnotation = Note & { kind: "arrow"; x: number; y: number; x2: 
 export type ImageAnnotation = Note & { kind: "image"; assetId: string; x: number; y: number; width: number }
 export type Annotation = TextAnnotation | ArrowAnnotation | ImageAnnotation
 
+/**
+ * A click: when (`start`; the effect lasts until `end`) and where, 0–1 of the recording as it shows (after any
+ * crop), like a zoom's target. See model/cursor.ts.
+ */
+export type ClickMark = Range & { x: number; y: number }
+export type CursorKind = "none" | "arrow" | "light" | "dot" | "touch"
+export type ClickEffect = "none" | "ripple" | "ring" | "pulse" | "spotlight"
+/** `size`: 0.5–3 × the usual; `color`: the dot, touch, highlight and click effects; `highlight`: a soft glow under the cursor. */
+export type CursorStyle = { kind: CursorKind; size: number; color: string; effect: ClickEffect; highlight: boolean }
+
 export type Background =
   | { kind: "wallpaper"; id: string }
   | { kind: "solid"; color: string }
@@ -89,6 +99,8 @@ export type Style = {
   micVolume: number
   /** Frame, 3D camera, crop and green-screen key (model/look.ts). Absent in older projects: no frame, flat, uncropped. */
   look?: Look
+  /** The drawn cursor and click effects (model/cursor.ts). Absent in older projects: the defaults. */
+  cursor?: CursorStyle
 }
 
 /** One word of the transcript. Times are source seconds; `phrase` is which of Whisper's phrases it came from. */
@@ -117,6 +129,8 @@ export type ScreenProject = {
   music?: Music | null
   /** Stretches where the screen and camera are split (model/split.ts). */
   cameraLayouts?: LayoutRegion[]
+  /** Clicks, for click effects and the drawn cursor (model/cursor.ts). */
+  clicks?: ClickMark[]
   /** The entry this project is saved as in Recordings (lib/library.ts), once it has been saved there. */
   libraryId?: string
 }
@@ -158,7 +172,7 @@ export function makeId() {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-export function createProject(name = "Screen recording"): ScreenProject {
+export function createProject(name = "My demo"): ScreenProject {
   return {
     version: DOCUMENT_VERSION,
     name,
@@ -179,7 +193,7 @@ export function createProject(name = "Screen recording"): ScreenProject {
 export function withTake(doc: ScreenProject, sources: ScreenProject["sources"], name?: string): ScreenProject {
   const duration = sources.screen?.duration ?? 0
   const { clips: _clips, ...rest } = doc
-  return pruneImages({ ...rest, name: name ?? doc.name, sources, trim: { start: 0, end: duration }, cuts: [], speeds: [], zooms: [], annotations: [], cameraHidden: [], transcript: null, cameraLayouts: [] })
+  return pruneImages({ ...rest, name: name ?? doc.name, sources, trim: { start: 0, end: duration }, cuts: [], speeds: [], zooms: [], annotations: [], cameraHidden: [], transcript: null, cameraLayouts: [], clicks: [] })
 }
 
 /** The ids of every file the project needs (sources and images). */
@@ -202,7 +216,7 @@ export const isHexColor = (value: unknown): value is string => typeof value === 
 
 /** "My demo" → "My-demo", for file names. */
 export function fileStem(name: string) {
-  return name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "screen-recording"
+  return name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "demo"
 }
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))

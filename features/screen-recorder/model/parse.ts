@@ -9,8 +9,9 @@
 
 import {
   ASPECTS, CAMERA_POSITIONS, defaultStick, DOCUMENT_VERSION, isHexColor, MAX_RAMP, MAX_SPEED, MAX_ZOOM, MIN_SPEED, MIN_ZOOM, PROJECT_FORMAT, RESOLUTIONS,
-  type Annotation, type Background, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
+  type Annotation, type Background, type ClickMark, type ImageAsset, type Range, type ScreenProject, type Source, type SourceKind, type SpeedRegion, type Style, type Word, type ZoomRegion,
 } from "./project.ts"
+import { cleanCursor, DEFAULT_CURSOR } from "./cursor.ts"
 import { parseLook } from "./look.ts"
 import { MAX_SPEED_RAMP } from "./ramps.ts"
 import { cleanCaptionLook, type CaptionLook, type CaptionTranslation } from "./captions-style.ts"
@@ -76,9 +77,9 @@ export function serializeProject(doc: ScreenProject): string {
 /** Reads project.json text; throws ProjectError with the reason when it can't be opened. */
 export function parseProject(json: string): ScreenProject {
   let value: unknown
-  try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t a Screen Recorder project: project.json isn’t valid JSON.") }
-  if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t a Screen Recorder project.")
-  if (!VERSIONS.includes(value.version as number)) throw new ProjectError(`This project was saved by another version of the Screen Recorder (format ${String(value.version)}).`)
+  try { value = JSON.parse(json) } catch { throw new ProjectError("This isn’t a Demo Recorder project: project.json isn’t valid JSON.") }
+  if (!isObject(value) || value.format !== PROJECT_FORMAT) throw new ProjectError("This isn’t a Demo Recorder project.")
+  if (!VERSIONS.includes(value.version as number)) throw new ProjectError(`This project was saved by another version of the Demo Recorder (format ${String(value.version)}).`)
   return parseDocument(value.project)
 }
 
@@ -123,10 +124,15 @@ export function parseDocument(value: unknown): ScreenProject {
   })
   const annotations = list(value.annotations, "The annotation list").map((raw, index) => parseAnnotation(raw, `Annotation ${index + 1}`, range, images))
   const cameraHidden = list(value.cameraHidden, "The camera list").map((raw, index) => range(raw, `Hidden camera ${index + 1}`))
+  const clicks: ClickMark[] = value.clicks === undefined ? [] : list(value.clicks, "The click list", 5000).map((raw, index) => {
+    const what = `Click ${index + 1}`
+    const item = raw as Json
+    return { ...range(raw, what), x: number(item.x, 0, 1, `${what}’s position`), y: number(item.y, 0, 1, `${what}’s position`) }
+  })
   const cameraLayouts: LayoutRegion[] = value.cameraLayouts === undefined ? [] : list(value.cameraLayouts, "The layout list").map((raw, index) => ({ ...range(raw, `Split screen ${index + 1}`), layout: oneOf((raw as Json).layout, ["side", "stack"] as const, `Split screen ${index + 1}’s layout`) }))
   return {
     version: DOCUMENT_VERSION,
-    name: string(value.name, 120, "The project name") || "Screen recording",
+    name: string(value.name, 120, "The project name") || "My demo",
     sources, images, trim, cuts, speeds, zooms, annotations, cameraHidden,
     style: parseStyle(value.style, images),
     transcript: value.transcript === null || value.transcript === undefined ? null : parseTranscript(value.transcript),
@@ -134,6 +140,7 @@ export function parseDocument(value: unknown): ScreenProject {
     ...(clips?.length ? { clips } : {}),
     ...(value.music === undefined ? {} : { music: value.music === null ? null : parseMusic(value.music, ids) }),
     ...(value.cameraLayouts === undefined ? {} : { cameraLayouts }),
+    ...(value.clicks === undefined ? {} : { clicks }),
     ...(typeof value.libraryId === "string" && ID.test(value.libraryId) ? { libraryId: value.libraryId } : {}),
   }
 }
@@ -193,7 +200,7 @@ function parseMusic(raw: unknown, ids: Set<string>): Music {
   const file = raw.file
   const name = string(file.name, 260, "The music’s name")
   const type = string(file.type, 100, `The type of “${name}”`)
-  if (!MUSIC_TYPE.test(type)) throw new ProjectError(`“${name}” isn’t a sound file the Screen Recorder takes.`)
+  if (!MUSIC_TYPE.test(type)) throw new ProjectError(`“${name}” isn’t a sound file the Demo Recorder takes.`)
   const duck = raw.duck
   return {
     file: { id: id(file.id, `“${name}”`, ids), name, type, size: number(file.size, 0, 4 * 1024 ** 3, `The size of “${name}”`), duration: number(file.duration, 0.05, LONG, `The length of “${name}”`) },
@@ -214,7 +221,7 @@ function parseSource(raw: unknown, kind: SourceKind, ids: Set<string>): Source {
   if (!isObject(raw) || raw.kind !== kind) throw new ProjectError(`The ${kind} recording is damaged.`)
   const name = string(raw.name, 260, `The ${kind} recording’s name`)
   const type = string(raw.type, 100, `The type of “${name}”`)
-  if (!MEDIA_TYPE[kind].test(type)) throw new ProjectError(`“${name}” has a type (${type}) the Screen Recorder doesn’t take.`)
+  if (!MEDIA_TYPE[kind].test(type)) throw new ProjectError(`“${name}” has a type (${type}) the Demo Recorder doesn’t take.`)
   const audioOnly = kind === "mic"
   return {
     id: id(raw.id, `“${name}”`, ids), kind, name, type,
@@ -305,6 +312,7 @@ function parseStyle(raw: unknown, images: Record<string, ImageAsset>): Style {
     screenVolume: number(raw.screenVolume, 0, 2, "The recording’s volume"),
     micVolume: number(raw.micVolume, 0, 2, "The microphone’s volume"),
     ...lookField(raw.look),
+    ...(raw.cursor === undefined ? {} : { cursor: cleanCursor(raw.cursor) ?? DEFAULT_CURSOR }),
   }
 }
 

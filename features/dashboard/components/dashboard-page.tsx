@@ -42,7 +42,7 @@ const quickTools: { name: string; href: string; icon: IconType; accent: string; 
   { name: "Remove Background", href: "/tools/remove-background", icon: PiSelectionBackground, accent: "[--tool-accent:#c0619a]" },
   { name: "Video Editor", href: "/tools/video-editor", icon: PiMonitorPlay, accent: "[--tool-accent:#7b68d6]" },
   { name: "Edit PDF & Add Signature", href: "/tools/edit-pdf", icon: PiPencilSimpleLine, accent: "[--tool-accent:#dd626c]" },
-  { name: "Screen Recorder", href: "/tools/screen-recorder", icon: PiVideoCamera, accent: "[--tool-accent:#c4703f]" },
+  { name: "Demo Recorder", href: "/tools/screen-recorder", icon: PiVideoCamera, accent: "[--tool-accent:#c4703f]" },
   { name: "Screenshot Editor", href: "/tools/design-editor", icon: PiPaintBrush, accent: "[--tool-accent:#b45ec4]" },
   { name: "PDF to Word", href: "/tools/pdf-to-word", icon: PiFileText, accent: "[--tool-accent:#6476ca]" },
 ]

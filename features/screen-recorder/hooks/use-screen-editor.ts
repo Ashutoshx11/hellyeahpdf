@@ -16,7 +16,7 @@ import { discardTake } from "../lib/takes"
 import type { Peaks } from "../worker/protocol"
 
 export type SaveState = "idle" | "saving" | "saved" | "failed" | "off"
-export type Lane = "zoom" | "cut" | "speed" | "annotation" | "camera" | "clip" | "layout"
+export type Lane = "zoom" | "cut" | "speed" | "annotation" | "camera" | "clip" | "layout" | "click"
 export type Selection = { lane: Lane; id: string } | null
 
 const AUTOSAVE_DELAY = 600
@@ -223,7 +223,7 @@ export function useScreenEditor() {
 }
 
 function exists(doc: ScreenProject, selection: NonNullable<Selection>) {
-  const list: { id: string }[] = { zoom: doc.zooms, cut: doc.cuts, speed: doc.speeds, annotation: doc.annotations, camera: doc.cameraHidden, clip: clipsOf(doc), layout: doc.cameraLayouts ?? [] }[selection.lane]
+  const list: { id: string }[] = { zoom: doc.zooms, cut: doc.cuts, speed: doc.speeds, annotation: doc.annotations, camera: doc.cameraHidden, clip: clipsOf(doc), layout: doc.cameraLayouts ?? [], click: doc.clicks ?? [] }[selection.lane]
   return list.some((item) => item.id === selection.id)
 }
 

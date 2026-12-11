@@ -26,8 +26,8 @@ export async function packProject(doc: ScreenProject, blobs: Map<string, Blob>):
 export async function unpackProject(file: Blob): Promise<{ doc: ScreenProject; blobs: Map<string, Blob> }> {
   try {
     const opened = await openZipProject(file, {
-      notZip: "This file isn’t a Screen Recorder project (.hyscreen), or it’s damaged.",
-      noProject: "This file isn’t a Screen Recorder project: it has no project.json.",
+      notZip: "This file isn’t a Demo Recorder project (.hyscreen), or it’s damaged.",
+      noProject: "This file isn’t a Demo Recorder project: it has no project.json.",
     })
     const doc = parseProject(opened.json)
     const blobs = new Map<string, Blob>()

@@ -4,7 +4,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-import type { Annotation, ScreenProject, ZoomRegion } from "../model/project"
+import type { Annotation, ClickMark, ScreenProject, ZoomRegion } from "../model/project"
 import { segments, sourceToProgram } from "../model/timeline"
 import { CaptionHandle } from "./caption-handle"
 import { cameraAt, cameraTransform, programZooms, type Rect } from "../model/zoom"
@@ -77,12 +77,14 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
   const selection = editor.selection
   const zoom = selection?.lane === "zoom" ? doc.zooms.find((item) => item.id === selection.id) ?? null : null
   const annotation = selection?.lane === "annotation" ? doc.annotations.find((item) => item.id === selection.id) ?? null : null
+  const click = selection?.lane === "click" ? doc.clicks?.find((item) => item.id === selection.id) ?? null : null
   const picking = Boolean(zoom) && !playing && !cropping
 
   React.useEffect(() => { player?.setWide(picking || cropping) }, [player, picking, cropping])
 
   const frame = { left, top, width: cssW, height: cssH }
   const timing = React.useMemo(() => { const segs = segments(doc); return { segs, zooms: programZooms(doc, segs) } }, [doc])
+  const zoomed = cssW > 0 && !picking ? noteTransform(doc, cameraAt(timing.zooms, sourceToProgram(timing.segs, playhead)), cssW, cssH) : NO_PIN
   const pin = annotation?.stick && !picking && cssW > 0 ? noteTransform(doc, cameraAt(timing.zooms, sourceToProgram(timing.segs, playhead)), cssW, cssH) : NO_PIN
   return (
     <div ref={box} className={cn(styles.stage, "relative h-full min-h-0 w-full overflow-hidden")} data-testid="stage">
@@ -98,6 +100,7 @@ export function Stage({ editor, doc, onPlayer }: { editor: ScreenEditor; doc: Sc
       {picking && zoom && cssW > 0 && <ZoomPicker editor={editor} doc={doc} zoom={zoom} frame={frame} />}
       {cropping && !playing && cssW > 0 && <CropOverlay editor={editor} doc={doc} frame={frame} />}
       {!playing && !picking && !cropping && cssW > 0 && <CaptionHandle editor={editor} doc={doc} frame={frame} />}
+      {click && !playing && !cropping && cssW > 0 && <ClickPicker editor={editor} doc={doc} click={click} frame={frame} pin={zoomed} />}
       {annotation && !playing && !cropping && cssW > 0 && <AnnotationHandles editor={editor} doc={doc} annotation={annotation} frame={frame} pin={pin} />}
     </div>
   )
@@ -160,6 +163,37 @@ function ZoomPicker({ editor, doc, zoom, frame }: { editor: ScreenEditor; doc: S
         <span className="absolute -top-6 left-0 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">{zoom.scale}×</span>
         <span className="absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#3b82f6]" />
       </div>
+    </div>
+  )
+}
+
+/**
+ * Placing the selected click: press (or drag) on the preview where the click happened. The preview shows the zoom at
+ * the playhead, so the point is taken back through it (`pin`) to the recording.
+ */
+function ClickPicker({ editor, doc, click, frame, pin }: { editor: ScreenEditor; doc: ScreenProject; click: ClickMark; frame: Frame; pin: NoteTransform }) {
+  const last = React.useRef<ScreenProject | null>(null)
+  const W = 1000
+  const H = W / (frame.width / frame.height)
+  const rect = screenRect(doc, W, H)
+  const update = (sx: number, sy: number) => {
+    const [x, y] = unpinPoint(pin, sx, sy)
+    const base = editor.present ?? doc
+    const fx = Math.min(1, Math.max(0, (x * W - rect.x) / rect.width))
+    const fy = Math.min(1, Math.max(0, (y * H - rect.y) / rect.height))
+    const next = { ...base, clicks: (base.clicks ?? []).map((item) => (item.id === click.id ? { ...item, x: round(fx), y: round(fy) } : item)) }
+    last.current = next
+    editor.preview(next)
+  }
+  const handlers = useFrameDrag(frame, (x, y) => update(x, y), () => { if (last.current) editor.commit(last.current); last.current = null })
+  const [px, py] = pinPoint(pin, (rect.x + click.x * rect.width) / W, (rect.y + click.y * rect.height) / H)
+  return (
+    <div className="absolute inset-0 cursor-crosshair touch-none" {...handlers} data-testid="click-picker" aria-label="Place the click: press where you clicked in the recording" role="application">
+      <span className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white">Press where you clicked</span>
+      <span className="pointer-events-none absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.4),0_2px_8px_rgba(0,0,0,0.35)]"
+        style={{ left: frame.left + px * frame.width, top: frame.top + py * frame.height }} data-testid="click-marker" data-x={click.x} data-y={click.y}>
+        <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+      </span>
     </div>
   )
 }
