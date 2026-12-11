@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { cleanCursor, clickProgress, cursorAt, DEFAULT_CURSOR, makeClick, zoomsForClicks } from "../../../features/screen-recorder/model/cursor.ts"
+import { cleanCursor, clickProgress, clickSamples, clickSoundTimes, cursorAt, DEFAULT_CURSOR, makeClick, zoomsForClicks } from "../../../features/screen-recorder/model/cursor.ts"
+import { addCut, segments } from "../../../features/screen-recorder/model/timeline.ts"
 import { parseProject, serializeProject } from "../../../features/screen-recorder/model/parse.ts"
 import { createProject, withTake, type ClickMark, type ScreenProject } from "../../../features/screen-recorder/model/project.ts"
 import { insertClips, makeTake, moveClip } from "../../../features/screen-recorder/model/takes.ts"
@@ -91,7 +92,7 @@ test("zoom to clicks: clicks close together share a zoom, and existing zooms are
 })
 
 test("clicks and the cursor style are saved and read back; older projects open without them", () => {
-  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { kind: "dot", size: 2, color: "#ff0000", effect: "spotlight", highlight: true } } }
+  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { kind: "dot", size: 2, color: "#ff0000", effect: "spotlight", highlight: true, sound: "soft", volume: 1.2 } } }
   const back = parseProject(serializeProject(doc))
   assert.deepEqual(back.clicks, doc.clicks)
   assert.deepEqual(back.style.cursor, doc.style.cursor)
@@ -116,4 +117,29 @@ test("clicks move with their take when the takes are reordered", () => {
   const swapped = moveClip(two, two.clips![1].id, 0)
   // The first take now starts after the 5 s one.
   assert.equal(swapped.clicks![0].start, 9)
+})
+
+test("each click is heard at its moment in the finished video; clicks that are cut aren't heard", () => {
+  const doc = { ...project(), clicks: [click("a", 2, 0.5, 0.5), click("b", 5, 0.5, 0.5), click("c", 9, 0.5, 0.5)] }
+  assert.deepEqual(clickSoundTimes(doc, segments(doc)), [2, 5, 9])
+  // A cut from 4 to 6 drops the click at 5 and brings the one at 9 two seconds earlier.
+  const cut = { ...doc, cuts: addCut([], 4, 6) }
+  assert.deepEqual(clickSoundTimes(cut, segments(cut)), [2, 7])
+  const silent = { ...doc, style: { ...doc.style, cursor: { ...DEFAULT_CURSOR, sound: "none" as const } } }
+  assert.deepEqual(clickSoundTimes(silent, segments(silent)), [])
+})
+
+test("the click sound is a press and a quieter release, the same every time", () => {
+  for (const sound of ["mouse", "soft"] as const) {
+    const samples = clickSamples(sound, 48_000)
+    assert.equal(samples.length, Math.round(48_000 * 0.13))
+    close(Math.max(...samples.map(Math.abs)), 0.9, 1e-6)
+    const level = (from: number, to: number) => Math.max(...samples.slice(Math.round(from * 48_000), Math.round(to * 48_000)).map(Math.abs))
+    const press = level(0, 0.01)
+    const release = level(0.075, 0.085)
+    assert.ok(release > 0.1 && release < press, `${sound}: press ${press}, release ${release}`)
+    // Silent between the two.
+    assert.ok(level(0.05, 0.074) < 0.01, `${sound} gap ${level(0.05, 0.074)}`)
+    assert.deepEqual(clickSamples(sound, 48_000), samples)
+  }
 })

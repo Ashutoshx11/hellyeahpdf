@@ -11,7 +11,7 @@
  *   (VP9/Opus) or GIF (gifenc, as lib/media does). Every take is read with its own decoders and drawn with the
  *   frame composer the preview uses (render/frame.ts: takes, title cards, crossfades). Sound is each take's
  *   recording and microphone, cut and time-stretched to match the picture, plus the background music with its
- *   fades and ducking (model/music.ts), mixed at 48 kHz.
+ *   fades and ducking (model/music.ts) and the click sounds (model/cursor.ts), mixed at 48 kHz.
  */
 
 import {
@@ -24,6 +24,7 @@ import { encodeGif } from "../../../lib/media/worker/gif.ts"
 import { blobTarget, ensureAac, openInput } from "../../../lib/media/worker/webcodecs.ts"
 import { outputSize, wallpaper } from "../model/layout.ts"
 import { loadWallpaper } from "../../../lib/graphics/wallpapers.ts"
+import { clickSamples, clickSoundTimes, cursorOf } from "../model/cursor.ts"
 import { musicGain, musicPosition, planMusic, voiceSources, type MusicPlan } from "../model/music.ts"
 import type { ScreenProject, Source } from "../model/project.ts"
 import { diffFrames, toGrey, type ActivitySample } from "../model/suggest.ts"
@@ -321,7 +322,7 @@ class Soundtrack {
   private done = 0
   position = 0
 
-  constructor(private segs: Segment[], private inputs: (segment: Segment) => AudioInput[], private joins: Join[], private music: MusicTrack | null) {}
+  constructor(private segs: Segment[], private inputs: (segment: Segment) => AudioInput[], private joins: Join[], private music: MusicTrack | null, private clicks: ClickTrack | null = null) {}
 
   private bounds(segment: Segment) {
     return { first: Math.round(segment.programStart * RATE), last: Math.round(segment.programEnd * RATE) }
@@ -363,12 +364,37 @@ class Soundtrack {
       }
     }
     this.music?.mixInto(mix, this.position, count)
+    this.clicks?.mixInto(mix, this.position, count)
     this.position += count
     return mix
   }
 
   close() {
     this.voices.forEach((voice) => voice.close())
+  }
+}
+
+/** The click sound (model/cursor.ts) laid on the video at each click's moment, the same samples the preview plays. */
+class ClickTrack {
+  constructor(private starts: number[], private samples: Float32Array, private gain: number) {}
+
+  static make(doc: ScreenProject, segs: Segment[]) {
+    const style = cursorOf(doc.style)
+    const times = clickSoundTimes(doc, segs)
+    if (!times.length || style.sound === "none") return null
+    return new ClickTrack(times.map((time) => Math.round(time * RATE)), clickSamples(style.sound, RATE), style.volume)
+  }
+
+  mixInto(mix: Float32Array[], position: number, count: number) {
+    for (const start of this.starts) {
+      const first = Math.max(position, start)
+      const last = Math.min(position + count, start + this.samples.length)
+      for (let frame = first; frame < last; frame++) {
+        const value = this.samples[frame - start] * this.gain
+        mix[0][frame - position] += value
+        mix[1][frame - position] += value
+      }
+    }
   }
 }
 
@@ -561,7 +587,8 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
       const plan = planMusic(doc, scene.segs, levels, duration)
       if (plan) music = await MusicTrack.open(musicInput, plan, duration)
     }
-    const hasAudio = [...takeAudio.values()].some((list) => list.length > 0) || music !== null
+    const clickTrack = ClickTrack.make(doc, scene.segs)
+    const hasAudio = [...takeAudio.values()].some((list) => list.length > 0) || music !== null || clickTrack !== null
     const mp4 = settings.format === "mp4"
     if (hasAudio && mp4) await ensureAac()
 
@@ -578,7 +605,7 @@ async function exportVideo(doc: ScreenProject, media: Record<string, Blob>, sett
         const placed = clipAt(composition.placed, (segment.sourceStart + segment.sourceEnd) / 2)
         return placed ? takeAudio.get(placed.clip.id) ?? [] : []
       }
-      soundtrack = hasAudio ? new Soundtrack(scene.segs, inputsFor, composition.joins, music) : null
+      soundtrack = hasAudio ? new Soundtrack(scene.segs, inputsFor, composition.joins, music, clickTrack) : null
       const total = Math.round((frames / fps) * RATE)
       const pump = async (until: number) => {
         if (!soundtrack || !audioSource) return

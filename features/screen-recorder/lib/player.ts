@@ -9,6 +9,7 @@
  * While paused, the elements in view are seeked to the exact time and the frame is drawn once they've all landed.
  */
 
+import { clickSamples, clickSoundTimes, cursorOf } from "../model/cursor"
 import { outputSize, wallpaper } from "../model/layout"
 import { musicGain, musicPosition, planMusic, type MusicPlan } from "../model/music"
 import type { ScreenProject, SourceKind } from "../model/project"
@@ -50,6 +51,9 @@ export class ScreenPlayer {
   private active: string | null = null
   private wall = 0
   private program = 0
+  /** Program time up to which click sounds have been played. */
+  private heard = 0
+  private clickBuffer: { key: string; buffer: AudioBuffer } | null = null
   time = 0
   playing = false
   /** Show the whole frame, ignoring zooms (while a zoom's target is picked). */
@@ -371,6 +375,8 @@ export class ScreenPlayer {
     if (this.time < segment.sourceStart) this.time = segment.sourceStart
     this.playing = true
     this.activate(this.time)
+    // A click right at the playhead is heard too.
+    this.heard = this.program - 0.05
     this.emit()
     const tick = () => {
       if (!this.playing) return
@@ -450,11 +456,39 @@ export class ScreenPlayer {
     }
     this.time = time
     this.program = sourceToProgram(segs, time)
+    this.playClicks(this.program)
     this.prepareNext(this.program)
     this.applyVolumes(this.program)
     this.syncMusic(this.program)
     this.draw()
     this.emit()
+  }
+
+  /** Plays the click sound for every click passed since the last frame (none after a jump). */
+  private playClicks(program: number) {
+    const from = this.heard
+    this.heard = program
+    if (!this.audio || program <= from || program - from > 0.5) return
+    const style = cursorOf(this.doc.style)
+    if (style.sound === "none") return
+    const times = clickSoundTimes(this.doc, this.segs).filter((time) => time > from && time <= program)
+    if (!times.length) return
+    const key = `${style.sound}:${this.audio.sampleRate}`
+    if (this.clickBuffer?.key !== key) {
+      const samples = clickSamples(style.sound, this.audio.sampleRate)
+      const buffer = this.audio.createBuffer(1, samples.length, this.audio.sampleRate)
+      buffer.copyToChannel(samples, 0)
+      this.clickBuffer = { key, buffer }
+    }
+    const gain = this.audio.createGain()
+    gain.gain.value = style.volume
+    gain.connect(this.audio.destination)
+    for (let index = 0; index < times.length; index++) {
+      const source = this.audio.createBufferSource()
+      source.buffer = this.clickBuffer.buffer
+      source.connect(gain)
+      source.start()
+    }
   }
 
   /** Keeps the take blending in or out (or coming up next) parked on the frame it will show. */
