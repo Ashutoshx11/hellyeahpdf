@@ -255,6 +255,51 @@ export const toolGuides: Partial<Record<string, ToolGuide>> = {
     ],
   },
 
+  "rotate-image": {
+    heading: "How to rotate and flip images",
+    steps: [
+      "Add one image or a whole batch. JPG, PNG, WebP, AVIF, GIF and BMP all work.",
+      "Press Left or Right to turn them a quarter at a time, and Flip to mirror them. The preview shows the result.",
+      "Keep the same format, or save as JPG, PNG, WebP or AVIF.",
+      "Rotate, then download each image or all of them as one ZIP.",
+    ],
+    faq: [
+      { q: "Are my images uploaded?", a: PRIVATE_IMAGES },
+      { q: "Why does my sideways phone photo look fine here?", a: "Phones often save photos sideways with a note saying which way is up. The tool reads that note, so the saved image is upright everywhere, even with no turn chosen." },
+      { q: "Does rotating lower the quality?", a: "PNG stays lossless. JPG, WebP and AVIF are saved again at the quality you set; 92% looks the same as the original to most people." },
+    ],
+  },
+
+  "watermark-image": {
+    heading: "How to watermark images",
+    steps: [
+      "Add the photos you want to protect, as many as you like.",
+      "Type your text, or choose a logo (a PNG with a transparent background looks best).",
+      "Set the size, opacity and angle, and pick a corner, the centre, or Repeat across the image.",
+      "Check the preview, watermark them all, and download each image or a ZIP.",
+    ],
+    faq: [
+      { q: "Are my images or logo uploaded?", a: PRIVATE_IMAGES },
+      { q: "Will the watermark be the same size on every photo?", a: "It's sized as a share of each photo, so it looks the same on a small and a large picture." },
+      { q: "Can someone remove the watermark?", a: "A watermark repeated across the image, at an angle, is much harder to crop or paint out than one in a corner." },
+    ],
+  },
+
+  "photo-filters": {
+    heading: "How to add filters to photos",
+    steps: [
+      "Add one photo or a whole batch.",
+      "Pick a look such as Vivid, Warm, Black & white or Sepia.",
+      "Fine-tune brightness, contrast, saturation and warmth while you watch the preview.",
+      "Apply the filter to every photo, then download them one by one or as a ZIP.",
+    ],
+    faq: [
+      { q: "Are my photos uploaded?", a: PRIVATE_IMAGES },
+      { q: "Does it work on many photos at once?", a: "Yes. Every photo gets the same settings, so a whole set keeps one look." },
+      { q: "Is the original changed?", a: "No. You download a new copy; the photo on your device stays as it was." },
+    ],
+  },
+
   "remove-background": {
     heading: "How to remove a background from a photo",
     steps: [

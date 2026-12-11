@@ -2,9 +2,10 @@
 
 import { keepFormat, type OutputFormat, type SniffedFormat } from "./formats.ts"
 import { centeredCrop, planResize, toPixels, type RelativeRect, type RenderPlan, type ResizeOptions, type Size } from "./geometry.ts"
+import { turnedSize, type AdjustSpec, type TurnSpec, type WatermarkSpec } from "./effects.ts"
 import type { MetadataKind } from "./metadata.ts"
 
-export type ToolKind = "compress" | "convert" | "resize" | "crop" | "strip" | "remove-background" | "upscale"
+export type ToolKind = "compress" | "convert" | "resize" | "crop" | "strip" | "rotate" | "watermark" | "adjust" | "remove-background" | "upscale"
 
 /** "Same as original" or a fixed format. */
 export type FormatChoice = OutputFormat | "keep"
@@ -22,6 +23,9 @@ export type ImageJob =
   | { kind: "resize"; resize: ResizeOptions; format: FormatChoice; quality: number }
   | { kind: "crop"; crop: CropSpec; format: FormatChoice; quality: number }
   | { kind: "strip" }
+  | { kind: "rotate"; turn: TurnSpec; format: FormatChoice; quality: number }
+  | { kind: "watermark"; mark: WatermarkSpec; format: FormatChoice; quality: number }
+  | { kind: "adjust"; adjust: AdjustSpec; format: FormatChoice; quality: number }
 
 export type JobResult = {
   blob: Blob
@@ -64,6 +68,7 @@ export function planJob(job: ImageJob, size: Size): RenderPlan {
     const source = job.crop.box ? toPixels(job.crop.box, size) : centeredCrop(size, job.crop.aspect)
     return { source, width: source.width, height: source.height }
   }
+  if (job.kind === "rotate") return { source: { x: 0, y: 0, width: size.width, height: size.height }, ...turnedSize(size, job.turn.turn) }
   return { source: { x: 0, y: 0, width: size.width, height: size.height }, width: size.width, height: size.height }
 }
 
@@ -76,7 +81,7 @@ export function backgroundFor(job: ImageJob) {
   return job.kind === "convert" && /^#[0-9a-f]{6}$/i.test(job.background) ? job.background : "#ffffff"
 }
 
-const SUFFIX: Record<ToolKind, string> = { compress: "compressed", convert: "converted", resize: "resized", crop: "cropped", strip: "clean", "remove-background": "no-bg", upscale: "upscaled" }
+const SUFFIX: Record<ToolKind, string> = { compress: "compressed", convert: "converted", resize: "resized", crop: "cropped", strip: "clean", rotate: "rotated", watermark: "watermarked", adjust: "edited", "remove-background": "no-bg", upscale: "upscaled" }
 
 /**
  * The output's name suffix. A conversion to a new format just changes the extension (photo.png → photo.jpg);
