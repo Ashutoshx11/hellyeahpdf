@@ -3,7 +3,7 @@ import { test } from "node:test"
 import JSZip from "jszip"
 
 import type { PageTextItem } from "../../../lib/document-runtime/preview/contracts.ts"
-import { writeDocx } from "../../../features/pdf-to-word/model/docx-writer.ts"
+import { writeDocx } from "../../../lib/document-runtime/writers/docx.ts"
 import { blocksOf, bodyFontSize, hasSelectableText, linesOf } from "../../../lib/document-runtime/text/layout.ts"
 
 const run = (text: string, x: number, y: number, fontSize = 11, width = text.length * fontSize * 0.5): PageTextItem => ({ text, x, y, width, fontSize, endsLine: false })

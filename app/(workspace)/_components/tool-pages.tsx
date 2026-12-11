@@ -26,6 +26,7 @@ export const ProtectPdfPage = dynamic(() => import("@/features/protect-pdf/compo
 export const EditPdfPage = dynamic(() => import("@/features/edit-pdf/components/edit-pdf-page").then((m) => m.EditPdfPage))
 export const PdfToImagesPage = dynamic(() => import("@/features/pdf-to-images/components/pdf-to-images-page").then((m) => m.PdfToImagesPage))
 export const OcrPdfPage = dynamic(() => import("@/features/ocr-pdf/components/ocr-pdf-page").then((m) => m.OcrPdfPage))
+export const LatexEditorPage = dynamic(() => import("@/features/latex-editor/components/latex-editor-page").then((m) => m.LatexEditorPage))
 export const TextToPdfPage = dynamic(() => import("@/features/text-to-pdf/components/text-to-pdf-page").then((m) => m.TextToPdfPage))
 export const EditMetadataPage = dynamic(() => import("@/features/edit-metadata/components/edit-metadata-page").then((m) => m.EditMetadataPage))
 export const PdfToWordPage = dynamic(() => import("@/features/pdf-to-word/components/pdf-to-word-page").then((m) => m.PdfToWordPage))

@@ -74,6 +74,7 @@ const EXTENSIONS: Record<string, FileFormat[]> = {
   doc: ["office", "docx"], docx: ["office", "docx"], xls: ["office", "xlsx"], xlsx: ["office", "xlsx"], ppt: ["office", "pptx"], pptx: ["office", "pptx"],
   odt: ["office", "odt"], ods: ["office", "odt"], odp: ["office", "odt"], rtf: ["office", "docx"],
   txt: ["text", "txt"], md: ["text", "md"], markdown: ["text", "md"], csv: ["text", "csv"],
+  tex: ["text", "tex"], ltx: ["text", "tex"], latex: ["text", "tex"],
   zip: ["zip"], json: ["json"],
 }
 
@@ -88,6 +89,7 @@ const MIME_FAMILIES: [RegExp, FileFormat[]][] = [
   [/^audio\//, ["audio"]],
   [/^text\/plain$/, ["text", "txt"]],
   [/^text\/markdown$/, ["text", "md"]],
+  [/^(text|application)\/x-(la)?tex$/, ["text", "tex"]],
   [/^application\/(zip|x-zip-compressed)$/, ["zip"]],
 ]
 

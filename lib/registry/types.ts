@@ -20,11 +20,11 @@ export type FileFormat =
   | "video" | "mp4" | "webm" | "mov"
   | "audio" | "mp3" | "wav" | "ogg" | "m4a"
   | "office" | "docx" | "xlsx" | "pptx" | "odt"
-  | "text" | "txt" | "md" | "csv"
+  | "text" | "txt" | "md" | "csv" | "tex"
   | "zip" | "json"
 
 export type Engine =
-  | "pdf-lib" | "pdfjs" | "pdfium" | "qpdf" | "tesseract" | "libreoffice" | "docx"
+  | "pdf-lib" | "pdfjs" | "pdfium" | "qpdf" | "tesseract" | "libreoffice" | "docx" | "busytex"
   | "canvas" | "webcodecs" | "ffmpeg" | "onnx" | "rnnoise" | "webrtc" | "browser"
 
 /** Browser features a tool needs; the UI checks them and explains when one is missing. */

@@ -75,6 +75,21 @@ export const toolGuides: Partial<Record<string, ToolGuide>> = {
     ],
   },
 
+  "latex-editor": {
+    heading: "How to compile LaTeX to PDF",
+    steps: [
+      "Start from a template (resume, article or letter), paste your own LaTeX, or open a .tex file.",
+      "Add any pictures, .bib or .sty files your document uses.",
+      "Press Compile PDF, or Ctrl+Enter. The first time, the LaTeX engine downloads once (about 41 MB).",
+      "Check the preview, then press Download PDF. Save .tex keeps your source and Word (.docx) makes an editable copy.",
+    ],
+    faq: [
+      { q: "Is my document uploaded?", a: "No. LaTeX runs inside this browser tab as WebAssembly, so your source, pictures and PDF never leave your device." },
+      { q: "Which packages work?", a: "pdfLaTeX with common packages such as TikZ, amsmath, hyperref, geometry, enumitem, titlesec, fontawesome5, moderncv and beamer, plus BibTeX for .bib files. XeLaTeX, fontspec and Biber aren't supported." },
+      { q: "What happens when there's an error?", a: "Each error is listed with its line number and a hint. Press the line number to jump to it in the editor." },
+    ],
+  },
+
   "images-to-pdf": {
     heading: "How to convert images to PDF",
     steps: [

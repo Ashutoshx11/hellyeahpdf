@@ -1,6 +1,6 @@
 import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from "docx"
 
-import type { Block } from "../../../lib/document-runtime/text/layout.ts"
+import type { Block } from "../text/layout.ts"
 
 const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: "BFBFBF" }
 
