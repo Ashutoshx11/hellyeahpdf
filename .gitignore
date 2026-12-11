@@ -70,5 +70,5 @@ next-env.d.ts
 /public/harfbuzz/
 # Generated from the pinned @ffmpeg/core by predev/prebuild (~31 MB).
 /public/ffmpeg/
-# Generated from the pinned BusyTeX release by predev/prebuild (~41 MB gzipped; the download is cached in node_modules/.cache).
+# Generated from the pinned BusyTeX release and TeX Live packages by predev/prebuild (~770 MB, mostly on-demand TeX files; downloads are cached in node_modules/.cache).
 /public/latex/

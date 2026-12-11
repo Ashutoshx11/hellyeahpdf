@@ -107,10 +107,13 @@ compatible with this project's AGPL-3.0.
 ## LaTeX engine
 
 The LaTeX Editor compiles with [BusyTeX](https://github.com/TeXlyre/texlyre-busytex) (texlyre-busytex 1.4.1,
-AGPL-3.0-or-later, from [busytex](https://github.com/busytex/busytex) by Vadim Kantorov): pdfTeX, BibTeX and kpathsea
-built to one WebAssembly file. The release's `busytex.js`, `busytex.wasm`, `busytex_pipeline.js` and `busytex_worker.js`
-are served unmodified from `public/latex/<version>/`. The TeX Live files are a subset of the release's
-`texlive-extra` package, picked by `scripts/latex/bundle.txt` and repacked by `scripts/sync-latex-assets.mjs`; each keeps
+AGPL-3.0-or-later, from [busytex](https://github.com/busytex/busytex) by Vadim Kantorov): pdfTeX, XeTeX, BibTeX,
+makeindex, xdvipdfmx and kpathsea built to one WebAssembly file, plus [Biber](https://github.com/plk/biber)
+(Artistic-2.0) built with Perl for WebAssembly. The release's engine files and Biber are served unmodified from
+`public/latex/<version>/`. The TeX Live 2026 files come from the release's `texlive-extra` package: a subset picked by
+`scripts/latex/bundle.txt` is preloaded, and the rest is served one file at a time from `public/latex/<version>/tl/`.
+Packages that set lacks (IEEEtran, algorithms, physics, mhchem, newtx, Roboto and others, listed in
+`scripts/latex/extra-packages.json`) come unmodified from the frozen TeX Live 2025 archive. Every TeX Live file keeps
 its own licence (LPPL, GPL, OFL and others, listed in TeX Live's `LICENSE.TL` and `LICENSE.CTAN`, which ship with it).
 `public/latex/<version>/NOTICE.txt` points to the sources.
 

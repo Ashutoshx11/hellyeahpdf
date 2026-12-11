@@ -1,6 +1,18 @@
 import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { expect, test } from "./support/test"
 import JSZip from "jszip"
+
+async function pdfText(bytes: Uint8Array) {
+  const load = createRequire(join(process.cwd(), "package.json"))
+  const pdfjs = await import(pathToFileURL(load.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href)
+  const document = await pdfjs.getDocument({ data: bytes.slice(), useWorkerFetch: false, isEvalSupported: false }).promise
+  const texts: string[] = []
+  for (let number = 1; number <= document.numPages; number += 1) texts.push((await (await document.getPage(number)).getTextContent()).items.map((item: { str?: string }) => item.str ?? "").join(" "))
+  return texts.join("\n")
+}
 
 const BROKEN = String.raw`\documentclass{article}
 \begin{document}
@@ -60,4 +72,60 @@ test("opening a .tex file loads it into the editor and names the download after 
   await page.getByLabel("Open a .tex file").setInputFiles({ name: "notes.tex", mimeType: "application/x-tex", buffer: Buffer.from(BROKEN) })
   await expect(page.getByRole("textbox", { name: "LaTeX source" })).toHaveValue(BROKEN)
   await expect(page.getByLabel("File name")).toHaveValue("notes")
+})
+
+const PAPER = String.raw`\documentclass[conference]{IEEEtran}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[style=ieee]{biblatex}
+\addbibresource{refs.bib}
+\begin{document}
+\title{On-demand packages}
+\maketitle
+As shown in \cite{knuth84}.
+\begin{algorithm}\caption{Count}\begin{algorithmic}\State $x \gets 1$\end{algorithmic}\end{algorithm}
+\printbibliography
+\end{document}
+`
+const REFS = "@book{knuth84, author={Donald Knuth}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}\n"
+
+test("packages beyond the preloaded set, Biber and XeLaTeX all work, with no request for a file the site lacks", async ({ page }) => {
+  test.setTimeout(300_000)
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const onDemand: Array<{ url: string; status: number }> = []
+  page.context().on("response", (response) => { if (response.url().includes("/latex/1.4.1/tl/")) onDemand.push({ url: response.url(), status: response.status() }) })
+
+  await page.goto("/tools/latex-editor")
+  const editor = page.getByRole("textbox", { name: "LaTeX source" })
+  await page.getByLabel("Add pictures, .bib or .sty files").setInputFiles({ name: "refs.bib", mimeType: "text/plain", buffer: Buffer.from(REFS) })
+  await editor.fill(PAPER)
+  await editor.press("Control+Enter")
+  await expect(page.getByText("Compiled", { exact: true })).toBeVisible({ timeout: 240_000 })
+  const pending = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download PDF" }).click()
+  const text = await pdfText(new Uint8Array(await readFile((await (await pending).path())!)))
+  expect(text).toContain("On-demand packages")
+  expect(text).toContain("Knuth")
+  expect(text).toContain("Algorithm 1")
+  // IEEEtran and algorithms came from tl/; nothing was asked for that the site doesn't have.
+  expect(onDemand.some(({ url }) => url.endsWith("/IEEEtran.cls"))).toBe(true)
+  expect(onDemand.some(({ url }) => url.endsWith("/algorithm.sty"))).toBe(true)
+  expect(onDemand.filter(({ status }) => status !== 200)).toEqual([])
+
+  // fontspec switches Automatic to XeLaTeX.
+  await editor.fill(String.raw`\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\begin{document}
+Price: ₹100, café.
+\end{document}
+`)
+  await expect(page.getByText("Using XeLaTeX, for fontspec.", { exact: false })).toBeVisible()
+  await editor.press("Control+Enter")
+  await expect(page.getByText("Compiled", { exact: true })).toBeVisible({ timeout: 240_000 })
+  const xetex = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download PDF" }).click()
+  expect(await pdfText(new Uint8Array(await readFile((await (await xetex).path())!)))).toContain("café")
+  expect(errors).toEqual([])
 })
