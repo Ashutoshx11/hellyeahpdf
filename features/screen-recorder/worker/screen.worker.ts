@@ -4,6 +4,7 @@
  * - prepare: reads a recording's length, size and tracks, and rewrites a MediaRecorder WebM (which has no length
  *   or index) into a seekable one, copying the packets.
  * - peaks: the sound's waveform, min and max per bucket.
+ * - clicks: greyscale frames about ten times a second, for Suggest clicks (model/click-finder.ts).
  * - activity: small greyscale frames a few times a second, each compared with the last (frame differencing), for
  *   "Suggest zooms".
  * - export: renders the finished video frame by frame with the same drawing code as the preview (render/draw.ts)
@@ -28,6 +29,7 @@ import { clickSamples, clickSoundTimes, cursorOf } from "../model/cursor.ts"
 import { musicGain, musicPosition, planMusic, voiceSources, type MusicPlan } from "../model/music.ts"
 import type { ScreenProject, Source } from "../model/project.ts"
 import { diffFrames, toGrey, type ActivitySample } from "../model/suggest.ts"
+import { ClickFinder, type FoundClick } from "../model/click-finder.ts"
 import { rampProgramAt, rampSourceAt } from "../model/ramps.ts"
 import { clipAt, isTake, joinGain, placedSources, type Join, type Placed, type TakeClip } from "../model/takes.ts"
 import { programDuration, programToSource, type Segment } from "../model/timeline.ts"
@@ -152,6 +154,43 @@ async function activity(blob: Blob, start: number, end: number): Promise<Activit
       report(index / times.length)
     }
     return samples
+  } finally {
+    input.dispose()
+  }
+}
+
+/* ----------------------------------------------------------------- clicks */
+
+/** Greyscale frames about ten times a second (fewer for long recordings, at most 3000), fed to the click finder. */
+async function findClicks(blob: Blob, start: number, end: number): Promise<FoundClick[]> {
+  const input = openInput(blob)
+  try {
+    const track = await input.getPrimaryVideoTrack()
+    if (!track) throw new JobError("This recording has no picture to look at.")
+    if (!(await track.canDecode())) throw new JobError("This browser can’t decode this recording’s video.")
+    // Wide enough that the pointer is a few pixels across.
+    const width = 320
+    const height = Math.max(8, Math.round((width * (await track.getDisplayHeight())) / Math.max(1, await track.getDisplayWidth())))
+    const step = Math.max(0.1, (end - start) / 3000)
+    const times: number[] = []
+    for (let time = start; time < end; time += step) times.push(time)
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext("2d", { willReadFrequently: true })
+    if (!context) throw new JobError("This browser can’t read video frames in a worker.")
+    const finder = new ClickFinder(width, height)
+    let index = 0
+    for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
+      const time = times[index++]
+      if (!sample) continue
+      try {
+        sample.draw(context, 0, 0, width, height)
+      } finally {
+        sample.close()
+      }
+      finder.add(time, toGrey(context.getImageData(0, 0, width, height).data))
+      report(index / times.length)
+    }
+    return finder.clicks()
   } finally {
     input.dispose()
   }
@@ -660,6 +699,7 @@ scope.onmessage = async (event) => {
       const result = await peaks(request.blob, request.perSecond)
       scope.postMessage({ type: "peaks", result }, [result.min.buffer, result.max.buffer])
     } else if (request.kind === "activity") scope.postMessage({ type: "activity", result: await activity(request.blob, request.start, request.end) })
+    else if (request.kind === "clicks") scope.postMessage({ type: "clicks", result: await findClicks(request.blob, request.start, request.end) })
     else scope.postMessage({ type: "exported", result: await exportVideo(request.project, request.media, request.settings) })
   } catch (error) {
     if (!(error instanceof JobError)) console.error(error)

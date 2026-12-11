@@ -1,3 +1,4 @@
+import type { FoundClick } from "../model/click-finder.ts"
 import type { ActivitySample } from "../model/suggest.ts"
 import type { ScreenProject } from "../model/project.ts"
 
@@ -12,6 +13,7 @@ export type WorkerRequest =
   | { kind: "prepare"; blob: Blob; remux: boolean }
   | { kind: "peaks"; blob: Blob; perSecond: number }
   | { kind: "activity"; blob: Blob; start: number; end: number }
+  | { kind: "clicks"; blob: Blob; start: number; end: number }
   | { kind: "export"; project: ScreenProject; media: Record<string, Blob>; settings: ExportSettings }
 
 export type Prepared = { blob: Blob; duration: number; width: number; height: number; hasAudio: boolean; hasVideo: boolean }
@@ -24,5 +26,6 @@ export type WorkerReply =
   | { type: "prepared"; result: Prepared }
   | { type: "peaks"; result: Peaks }
   | { type: "activity"; result: ActivitySample[] }
+  | { type: "clicks"; result: FoundClick[] }
   | { type: "exported"; result: Exported }
   | { type: "error"; message: string }

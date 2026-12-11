@@ -1,6 +1,7 @@
 /** The page's side of the worker: one job per worker, cancelled (and freed) by aborting the signal. */
 
 import type { Exported, ExportSettings, Peaks, Prepared, WorkerReply, WorkerRequest } from "../worker/protocol.ts"
+import type { FoundClick } from "../model/click-finder.ts"
 import type { ActivitySample } from "../model/suggest.ts"
 import type { ScreenProject } from "../model/project.ts"
 
@@ -47,5 +48,6 @@ function run<T>(request: WorkerRequest, done: (reply: WorkerReply) => T | undefi
 export const prepareMedia = (blob: Blob, remux: boolean, options?: Options) => run<Prepared>({ kind: "prepare", blob, remux }, (reply) => (reply.type === "prepared" ? reply.result : undefined), options)
 export const readPeaks = (blob: Blob, options?: Options) => run<Peaks>({ kind: "peaks", blob, perSecond: 100 }, (reply) => (reply.type === "peaks" ? reply.result : undefined), options)
 export const readActivity = (blob: Blob, start: number, end: number, options?: Options) => run<ActivitySample[]>({ kind: "activity", blob, start, end }, (reply) => (reply.type === "activity" ? reply.result : undefined), options)
+export const readClicks = (blob: Blob, start: number, end: number, options?: Options) => run<FoundClick[]>({ kind: "clicks", blob, start, end }, (reply) => (reply.type === "clicks" ? reply.result : undefined), options)
 export const exportProject = (project: ScreenProject, media: Record<string, Blob>, settings: ExportSettings, options?: Options) =>
   run<Exported>({ kind: "export", project, media, settings }, (reply) => (reply.type === "exported" ? reply.result : undefined), options)

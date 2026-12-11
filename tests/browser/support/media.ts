@@ -26,9 +26,11 @@ export type VideoSpec = {
   /**
    * "quadrants" paints four flat colours (red top left, green top right, blue bottom left, white bottom right) so
    * crops and pads can be checked pixel by pixel; "corner" is a still screen where only a small box near the top
-   * right corner changes, from 2 s to 3.5 s (like typing into a search field); the default is moving shapes and noise.
+   * right corner changes, from 2 s to 3.5 s (like typing into a search field); "pointer" is a light app with a mouse
+   * pointer that moves to (0.6, 0.5) from 1 to 2 s, where a button turns blue at 2.6 s, then to (0.3, 0.7) from 3 to
+   * 3.8 s, where a panel opens at 4.4 s (two clicks); the default is moving shapes and noise.
    */
-  pattern?: "noise" | "quadrants" | "solid" | "corner" | "box"
+  pattern?: "noise" | "quadrants" | "solid" | "corner" | "box" | "pointer"
   /** For "solid": the colour every frame is filled with; for "box": the colour of a box over the middle 40% of a black frame. */
   color?: string
   /** Pitch of the test tone, 440 Hz by default. */
@@ -81,6 +83,31 @@ export async function makeVideo(page: Page, spec: VideoSpec) {
           context.fillStyle = "#f9fafb"
           context.fillRect(w * 0.825, h * 0.05, w * 0.13 * ((t - 2) / 1.5 + 1 / 45), h * 0.14)
         }
+        await video.add(t, 1 / spec.fps)
+        continue
+      }
+      if (spec.pattern === "pointer") {
+        const { width: w, height: h } = spec
+        const ease = (from: number, to: number, a: number, b: number) => from + (to - from) * Math.min(1, Math.max(0, (t - a) / (b - a)))
+        const [px, py] = t < 3 ? [ease(0.2, 0.6, 1, 2), ease(0.2, 0.5, 1, 2)] : [ease(0.6, 0.3, 3, 3.8), ease(0.5, 0.7, 3, 3.8)]
+        context.fillStyle = "#e5e7eb"; context.fillRect(0, 0, w, h)
+        context.fillStyle = "#cbd5e1"; context.fillRect(0, 0, w, h * 0.08)
+        context.fillStyle = t >= 2.6 ? "#2563eb" : "#f8fafc"; context.fillRect(w * 0.52, h * 0.45, w * 0.16, h * 0.1)
+        if (t >= 4.4) { context.fillStyle = "#334155"; context.fillRect(w * 0.08, h * 0.15, w * 0.5, h * 0.45) }
+        // The pointer: a black arrow with a white edge, 24 px tall.
+        const arrow = [[0, 0], [0, 15.6], [3.7, 12.2], [6.3, 18], [8.9, 16.9], [6.4, 11.3], [11.2, 11.3]]
+        context.save()
+        context.translate(px * w, py * h)
+        context.scale(24 / 18, 24 / 18)
+        context.beginPath()
+        arrow.forEach(([x, y], at) => (at ? context.lineTo(x, y) : context.moveTo(x, y)))
+        context.closePath()
+        context.lineWidth = 1.5
+        context.strokeStyle = "#ffffff"
+        context.fillStyle = "#000000"
+        context.fill()
+        context.stroke()
+        context.restore()
         await video.add(t, 1 / spec.fps)
         continue
       }

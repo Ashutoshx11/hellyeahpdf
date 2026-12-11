@@ -22,8 +22,10 @@ const previewPixel = (page: Page, fx: number, fy: number) => page.getByTestId("p
   return [data[0], data[1], data[2]]
 }, [fx, fy])
 const near = (a: number[], b: number[], tolerance = 30) => a.every((value, index) => Math.abs(value - b[index]) <= tolerance)
-const BLUE = [59, 130, 246]
 const WHITE = [255, 255, 255]
+/** Points just inside the drawn pointer when its tip is on (0.3, 0.35), as fractions of a 16:9 frame. */
+const INSIDE: [number, number][] = [[0.304, 0.368], [0.303, 0.372], [0.306, 0.366]]
+const dark = (pixels: number[][]) => pixels.some((pixel) => pixel.every((value) => value < 80))
 
 async function openWhiteVideo(page: Page) {
   await page.goto("/tools/screen-recorder")
@@ -63,29 +65,37 @@ test("a click placed on the preview shows its effect and a styled cursor, in the
   expect(Math.abs(marker.x + marker.width / 2 - at.x)).toBeLessThan(2)
   expect(Math.abs(marker.y + marker.height / 2 - at.y)).toBeLessThan(2)
 
-  // The Clicks tab: a new project draws a mouse pointer with a ripple and a click sound.
+  // The Clicks tab: a new project draws a dark pointer, a subtle ring and a mouse click sound.
   await page.keyboard.press("Escape")
   await page.getByRole("tab", { name: "Clicks", exact: true }).click()
-  await expect(page.getByRole("group", { name: "Cursor" }).getByRole("button", { name: "Arrow" })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.getByRole("group", { name: "Sound" }).getByRole("button", { name: "Mouse" })).toHaveAttribute("aria-pressed", "true")
-  // No effect and a blue dot cursor, to check pixels: on the click, the dot is where the press was.
   await expect(page.getByTestId("click-list").getByRole("button")).toHaveCount(1)
-  await page.getByRole("group", { name: "Effect" }).getByRole("button", { name: "None" }).click()
-  await page.getByRole("group", { name: "Cursor" }).getByRole("button", { name: "Dot" }).click()
+  const pointer = page.getByRole("group", { name: "Pointer" })
+  const effect = page.getByRole("group", { name: "Click", exact: true })
+  await expect(pointer.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true")
+  await expect(effect.getByRole("button", { name: "Subtle" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("group", { name: "Sound" }).getByRole("button", { name: "Mouse" })).toHaveAttribute("aria-pressed", "true")
+  // On the click, the pointer's tip is where the press was (no ring, to check its pixels).
+  await effect.getByRole("button", { name: "None" }).click()
   await seek(page, 1)
-  await expect.poll(() => previewPixel(page, 0.3, 0.35).then((pixel) => near(pixel, BLUE))).toBe(true)
-  // Before it comes in, there's no cursor, just the white recording.
+  const inside = () => Promise.all(INSIDE.map(([fx, fy]) => previewPixel(page, fx, fy)))
+  await expect.poll(() => inside().then(dark)).toBe(true)
+  // Before it comes in, there's no pointer, just the white recording.
   await seek(page, 0)
-  await expect.poll(() => previewPixel(page, 0.3, 0.35).then((pixel) => near(pixel, WHITE, 8))).toBe(true)
+  await expect.poll(() => inside().then(dark)).toBe(false)
+  // Off draws none.
+  await pointer.getByRole("button", { name: "Off" }).click()
+  await seek(page, 1)
+  await expect.poll(() => inside().then(dark)).toBe(false)
+  await pointer.getByRole("button", { name: "Dark" }).click()
 
   // A spotlight dims the recording away from the click while it plays.
-  await page.getByRole("group", { name: "Effect" }).getByRole("button", { name: "Spotlight" }).click()
+  await effect.getByRole("button", { name: "Spotlight" }).click()
   await seek(page, 1, 15)
   await expect.poll(() => previewPixel(page, 0.7, 0.6).then((pixel) => pixel[0] < 200)).toBe(true)
   await seek(page, 3)
   await expect.poll(() => previewPixel(page, 0.7, 0.6).then((pixel) => near(pixel, WHITE, 8))).toBe(true)
 
-  // The export draws the same: the dot on the click, the spotlight around it.
+  // The export draws the same: the pointer on the click, the spotlight around it.
   await page.getByTestId("export").click()
   const dialog = page.getByRole("dialog", { name: "Export video" })
   await dialog.getByRole("button", { name: "720p" }).click()
@@ -93,11 +103,13 @@ test("a click placed on the preview shows its effect and a styled cursor, in the
   await expect(dialog.getByTestId("export-result")).toBeVisible({ timeout: 100_000 })
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: /^Download/ }).click()])
   const bytes = new Uint8Array(await readFile((await download.path())!))
-  const [dot, away] = await pixelsAt(page, bytes, 1.5, [[Math.round(0.3 * 1280), Math.round(0.35 * 720)], [Math.round(0.7 * 1280), Math.round(0.6 * 720)]])
-  expect(near(dot, BLUE, 40), `dot ${dot}`).toBe(true)
+  const toPixels = (points: [number, number][]) => points.map(([fx, fy]) => [Math.round(fx * 1280), Math.round(fy * 720)] as [number, number])
+  const onClick = await pixelsAt(page, bytes, 1.5, toPixels(INSIDE))
+  expect(dark(onClick), `pointer ${onClick.join(" ")}`).toBe(true)
+  const [away] = await pixelsAt(page, bytes, 1.5, toPixels([[0.7, 0.6]]))
   expect(away[0], `spotlight ${away}`).toBeLessThan(200)
-  const [before] = await pixelsAt(page, bytes, 0.05, [[Math.round(0.3 * 1280), Math.round(0.35 * 720)]])
-  expect(near(before, WHITE, 16), `before ${before}`).toBe(true)
+  const before = await pixelsAt(page, bytes, 0.05, toPixels(INSIDE))
+  expect(before.every((pixel) => near(pixel, WHITE, 16)), `before ${before.join(" ")}`).toBe(true)
 
   // The click is heard: a silent recording gets a sound track, loud at the click and quiet elsewhere.
   expect((await probe(page, bytes)).audio?.codec).toBe("aac")
@@ -146,5 +158,34 @@ test("Zoom to clicks adds a zoom on each group of clicks, and Delete removes a c
   await page.keyboard.press("Delete")
   await expect(clicks).toHaveCount(1)
   await page.keyboard.press("Control+z")
+  await expect(clicks).toHaveCount(2)
+})
+
+test("Find clicks finds where the pointer clicked in the recording", async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto("/tools/screen-recorder")
+  const buffer = await makeVideo(page, { container: "mp4", video: "avc", audio: null, width: 1280, height: 720, seconds: 5.5, fps: 30, pattern: "pointer" })
+  await page.locator('input[aria-label="Choose a screen recording or project"]').setInputFiles({ name: "app.mp4", mimeType: "video/mp4", buffer })
+  await expect(page.getByTestId("preview-canvas")).toHaveAttribute("data-ready", "true")
+  await page.getByRole("tab", { name: "Clicks", exact: true }).click()
+  await page.getByRole("button", { name: "Find clicks" }).click()
+  await expect(page.getByTestId("editor-notice")).toContainText("Found 2 clicks")
+  const clicks = page.getByTestId("click-lane").locator("[data-lane=click]")
+  await expect(clicks).toHaveCount(2)
+  const starts = await clicks.evaluateAll((items) => items.map((item) => Number(item.getAttribute("data-start"))))
+  expect(Math.abs(starts[0] - 2.5), `first at ${starts[0]}`).toBeLessThan(0.2)
+  expect(Math.abs(starts[1] - 4.3), `second at ${starts[1]}`).toBeLessThan(0.2)
+  // Each sits where the pointer rested.
+  for (const [index, x, y] of [[0, 0.6, 0.5], [1, 0.3, 0.7]] as const) {
+    await clicks.nth(index).click()
+    const [px, py] = (await page.getByTestId("click-position").textContent())!.split("·").map((part) => parseInt(part) / 100)
+    expect(Math.abs(px - x), `click ${index + 1} x ${px}`).toBeLessThan(0.04)
+    expect(Math.abs(py - y), `click ${index + 1} y ${py}`).toBeLessThan(0.05)
+    await page.keyboard.press("Escape")
+  }
+  // Looking again finds nothing new.
+  await page.getByRole("tab", { name: "Clicks", exact: true }).click()
+  await page.getByRole("button", { name: "Find clicks" }).click()
+  await expect(page.getByTestId("editor-notice")).toContainText("already on the timeline")
   await expect(clicks).toHaveCount(2)
 })
