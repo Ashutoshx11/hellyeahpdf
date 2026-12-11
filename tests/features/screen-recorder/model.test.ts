@@ -57,7 +57,7 @@ test("the project round-trips through project.json and damaged files are refused
   assert.throws(() => parseDocument({ ...doc, annotations: [{ ...doc.annotations[0], stick: "yes" }] }), /sticks to the screen/)
 
   assert.throws(() => parseProject("{"), ProjectError)
-  assert.throws(() => parseProject(JSON.stringify({ format: "hellyeah-video-editor", version: 1, project: doc })), /isn’t a Screen Recorder project/)
+  assert.throws(() => parseProject(JSON.stringify({ format: "hellyeah-video-editor", version: 1, project: doc })), /isn’t a Demo Recorder project/)
   assert.throws(() => parseProject(JSON.stringify({ format: "hellyeah-screen-recorder", version: 9, project: doc })), /another version/)
   assert.throws(() => parseDocument({ ...doc, speeds: [{ id: "s", start: 1, end: 2, speed: 9 }] }), /speed is missing or out of range/)
   assert.throws(() => parseDocument({ ...doc, cuts: [{ id: "c1", start: 1, end: 2 }, { id: "c1", start: 3, end: 4 }] }), /repeated id/)

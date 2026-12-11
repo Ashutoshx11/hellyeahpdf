@@ -150,7 +150,7 @@ test("the sidebar's tool search shows where focus is", async ({ page }) => {
 test("the home page lists every working tool and nothing planned", async ({ page }) => {
   await page.goto("/dashboard")
   const toolkit = page.getByRole("region", { name: "Every tool" })
-  for (const name of ["POS Billing", "GST Filing Prep", "Alternate & Mix", "Flip / Mirror", "Crop & Resize", "PDF to ZIP", "Screen Recorder", "Device Mockups", "Screenshot Editor"]) {
+  for (const name of ["POS Billing", "GST Filing Prep", "Alternate & Mix", "Flip / Mirror", "Crop & Resize", "PDF to ZIP", "Demo Recorder", "Device Mockups", "Screenshot Editor"]) {
     await expect(toolkit.getByRole("link").filter({ hasText: name }).first()).toBeVisible()
   }
   await expect(toolkit.getByText("Planned", { exact: true })).toHaveCount(0)

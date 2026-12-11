@@ -1,12 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, AudioLines, Captions, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
+import { ArrowLeft, MousePointer2, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
 
 import { PanelTabs } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
-import { MAX_SPEED, MIN_SPEED, type Annotation, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
+import { MAX_SPEED, MIN_SPEED, type Annotation, type ClickEffect, type CursorKind, type CursorStyle, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
+import { CLICK_EFFECTS, CURSOR_KINDS, CURSOR_LABEL, cursorOf, EFFECT_LABEL, MAX_CLICK, MAX_CURSOR_SIZE, MIN_CLICK, MIN_CURSOR_SIZE, zoomsForClicks } from "../model/cursor"
 import { playsNone, setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
@@ -17,15 +18,17 @@ import { CameraModeChoice, ClipEditor, MusicPanel } from "./full-video"
 import { PlayerContext } from "./player-context"
 import { Choice, ColorRow, Section, SliderRow, softButton, SwitchRow, clock } from "./ui"
 
-type Tab = "zoom" | "captions" | "audio"
+type Tab = "zoom" | "cursor" | "captions" | "audio"
+// Four tabs: words only, so "Captions" fits the panel's narrowest width.
 const TABS = [
-  { value: "zoom", label: "Zoom", icon: ZoomIn },
-  { value: "captions", label: "Captions", icon: Captions },
-  { value: "audio", label: "Audio", icon: AudioLines },
+  { value: "zoom", label: "Zoom" },
+  { value: "cursor", label: "Clicks" },
+  { value: "captions", label: "Captions" },
+  { value: "audio", label: "Audio" },
 ] as const
 
 /** What the right panel's Zoom tab can do: add a zoom at the playhead, or look for places to zoom. */
-export type ZoomActions = { addZoom: () => void; suggestZooms: () => void; suggesting: boolean }
+export type ZoomActions = { addZoom: () => void; suggestZooms: () => void; suggesting: boolean; addClick: () => void }
 
 /** The right panel: Zoom · Captions · Audio, or the selected timeline item's settings. */
 export function Inspector({ editor, doc, onNotice, zoomActions }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; zoomActions: ZoomActions }) {
@@ -43,6 +46,7 @@ export function Inspector({ editor, doc, onNotice, zoomActions }: { editor: Scre
           </div>
           <div id={panelId} role="tabpanel" aria-labelledby={`sr-inspector-tab-${tab}`} className="min-h-0 flex-1 @4xl:overflow-y-auto @4xl:overscroll-contain @4xl:[scrollbar-gutter:stable]">
             {tab === "zoom" && <ZoomPanel editor={editor} doc={doc} actions={zoomActions} />}
+            {tab === "cursor" && <CursorPanel editor={editor} doc={doc} onNotice={onNotice} addClick={zoomActions.addClick} />}
             {tab === "captions" && <CaptionsPanel editor={editor} doc={doc} onNotice={onNotice} />}
             {tab === "audio" && <AudioPanel editor={editor} doc={doc} onNotice={onNotice} />}
           </div>
@@ -97,6 +101,61 @@ function ZoomPanel({ editor, doc, actions }: { editor: ScreenEditor; doc: Screen
       <Section id="zoom-motion" title="Motion">
         <SwitchRow label="Motion blur on zooms" checked={doc.style.motionBlur} onChange={(motionBlur) => set({ motionBlur })} />
         <p className="text-[11px] leading-4 text-muted-foreground">Pick a zoom on the timeline to set its depth, easing and target. The 3D camera is under Frame.</p>
+      </Section>
+    </>
+  )
+}
+
+/** Clicks (to jump to), click effects, the drawn cursor, and zooms that follow the clicks. */
+function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor; doc: ScreenProject; onNotice: (text: string, error?: boolean) => void; addClick: () => void }) {
+  const player = React.useContext(PlayerContext)
+  const cursor = cursorOf(doc.style)
+  const clicks = doc.clicks ?? []
+  const set = (patch: Partial<CursorStyle>, key?: string) => editor.commit((value) => ({ ...value, style: { ...value.style, cursor: { ...cursorOf(value.style), ...patch } } }), key)
+  const live = (patch: Partial<CursorStyle>) => { const base = editor.present ?? doc; editor.preview({ ...base, style: { ...base.style, cursor: { ...cursorOf(base.style), ...patch } } }) }
+  const zoomToClicks = () => {
+    const found = zoomsForClicks(clicks, doc.zooms, doc.trim)
+    if (!found.length) return onNotice(clicks.length ? "Every click already has a zoom." : "Add clicks first: each group of clicks gets a zoom.")
+    editor.commit((value) => ({ ...value, zooms: [...value.zooms, ...found].sort((a, b) => a.start - b.start) }))
+    onNotice(`Added ${found.length} zoom${found.length === 1 ? "" : "s"} on your clicks. Clicks close together share one.`)
+  }
+  return (
+    <>
+      <Section id="clicks" title="Clicks" action={<span className="text-[11px] text-muted-foreground tabular-nums">{clicks.length}</span>}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button type="button" className={softButton} onClick={addClick} title="Add a click at the playhead (K)"><Plus className="size-3.5" aria-hidden="true" /> Add click</button>
+          <button type="button" className={softButton} onClick={zoomToClicks} disabled={!clicks.length} title="Zoom in on each group of clicks"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom to clicks</button>
+        </div>
+        {clicks.length ? (
+          <ul className="space-y-1" data-testid="click-list">
+            {clicks.map((click, index) => (
+              <li key={click.id}>
+                <button type="button" onClick={() => { player?.pause(); player?.seek(click.start + 0.001); editor.select({ lane: "click", id: click.id }) }}
+                  className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-foreground/[0.02] px-2.5 text-left text-[12px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring @4xl:h-9">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--sr-click)] text-[11px] font-semibold text-[var(--timeline-ink)] tabular-nums">{index + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">Click</span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{clock(click.start)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] leading-4 text-muted-foreground">Move the playhead to where you clicked, press K, then press the spot on the preview. A browser can’t see your mouse while it records, so clicks are placed here.</p>
+        )}
+      </Section>
+      <Section id="click-effect" title="Click effect">
+        <Choice<ClickEffect> label="Effect" hideLabel value={cursor.effect} columns={3} onChange={(effect) => set({ effect })} options={CLICK_EFFECTS.map((value) => ({ value, label: EFFECT_LABEL[value] }))} />
+        <ColorRow label="Colour" value={cursor.color} onChange={(color) => set({ color })} />
+      </Section>
+      <Section id="cursor" title="Cursor">
+        <Choice<CursorKind> label="Cursor" hideLabel value={cursor.kind} columns={5} onChange={(kind) => set({ kind })} options={CURSOR_KINDS.map((value) => ({ value, label: CURSOR_LABEL[value] }))} />
+        {cursor.kind !== "none" && (
+          <>
+            <SliderRow label="Size" value={cursor.size} min={MIN_CURSOR_SIZE} max={MAX_CURSOR_SIZE} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(size) => live({ size })} onCommit={(size) => set({ size })} />
+            <SwitchRow label="Highlight" checked={cursor.highlight} onChange={(highlight) => set({ highlight })} />
+          </>
+        )}
+        <p className="flex gap-1.5 text-[11px] leading-4 text-muted-foreground"><MousePointer2 className="mt-px size-3 shrink-0" aria-hidden="true" />A drawn cursor that glides from click to click and presses on each. Your real cursor is in the recording too, so it suits videos recorded without one, or pick Off and keep just the click effects.</p>
       </Section>
     </>
   )
@@ -184,6 +243,29 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
     range = split
     title = "Split screen"
     body = <CameraModeChoice editor={editor} doc={doc} lane="layout" id={split.id} />
+  } else if (selection.lane === "click") {
+    const click = doc.clicks!.find((item) => item.id === selection.id)!
+    range = click
+    const index = doc.clicks!.indexOf(click)
+    const change = (length: number, commit: boolean) => {
+      const base = editor.present ?? doc
+      const next = { ...base, clicks: (base.clicks ?? []).map((item) => (item.id === click.id ? { ...item, end: Math.min(base.trim.end, item.start + length) } : item)) }
+      if (commit) editor.commit(next, "click-length")
+      else editor.preview(next)
+    }
+    title = `Click ${index + 1}`
+    body = (
+      <>
+        <Section title="Where">
+          <p className="text-[11px] leading-4 text-muted-foreground">Press the spot on the preview where you clicked. Drag the click on the timeline to change when.</p>
+          <p className="font-mono text-[11px] text-muted-foreground tabular-nums" data-testid="click-position">{Math.round(click.x * 100)}% · {Math.round(click.y * 100)}%</p>
+        </Section>
+        <Section title="Effect">
+          <SliderRow label="Length" value={Math.round((click.end - click.start) * 10) / 10} min={MIN_CLICK} max={MAX_CLICK} step={0.1} format={(value) => `${value.toFixed(1)} s`} onChange={(value) => change(value, false)} onCommit={(value) => change(value, true)} />
+          <p className="text-[11px] leading-4 text-muted-foreground">The effect ({EFFECT_LABEL[cursorOf(doc.style).effect]}) and the cursor ({CURSOR_LABEL[cursorOf(doc.style).kind]}) are the same for every click. Change them in the Clicks tab.</p>
+        </Section>
+      </>
+    )
   } else {
     const annotation = doc.annotations.find((item) => item.id === selection.id)!
     range = annotation
@@ -214,6 +296,7 @@ export function removeItem(doc: ScreenProject, lane: NonNullable<ScreenEditor["s
     case "camera": return { ...doc, cameraHidden: doc.cameraHidden.filter((item) => item.id !== id) }
     case "annotation": return { ...doc, annotations: doc.annotations.filter((item) => item.id !== id) }
     case "layout": return { ...doc, cameraLayouts: (doc.cameraLayouts ?? []).filter((item) => item.id !== id) }
+    case "click": return { ...doc, clicks: (doc.clicks ?? []).filter((item) => item.id !== id) }
     // The only take stays (start a new project instead).
     case "clip": return clipsOf(doc).some((clip) => clip.kind === "take" && clip.id !== id) ? removeClip(doc, id) : doc
   }

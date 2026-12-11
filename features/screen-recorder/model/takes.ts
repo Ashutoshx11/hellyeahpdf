@@ -149,6 +149,7 @@ export function relayout(doc: ScreenProject, next: Clip[]): ScreenProject {
     annotations: ranges(doc.annotations),
     cameraHidden: ranges(doc.cameraHidden),
     cameraLayouts: doc.cameraLayouts ? ranges(doc.cameraLayouts) : doc.cameraLayouts,
+    clicks: doc.clicks ? ranges(doc.clicks) : doc.clicks,
     transcript,
   }
 }

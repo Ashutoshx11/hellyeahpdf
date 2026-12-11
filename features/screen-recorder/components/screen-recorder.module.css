@@ -14,6 +14,7 @@
   --sr-cut: var(--timeline-coral);
   --sr-camera: var(--timeline-violet);
   --sr-note: var(--timeline-amber);
+  --sr-click: oklch(0.82 0.09 128);
   --sr-title: oklch(0.8 0.085 345);
   --sr-music: oklch(0.8 0.075 200);
   --sr-audio: color-mix(in oklab, var(--foreground) 38%, transparent);
@@ -137,6 +138,7 @@
 .speed { --c: var(--sr-speed); }
 .camera { --c: var(--sr-camera); }
 .note { --c: var(--sr-note); }
+.click { --c: var(--sr-click); }
 .music { --c: var(--sr-music); }
 .audio { --c: var(--sr-audio); }
 .cut {
