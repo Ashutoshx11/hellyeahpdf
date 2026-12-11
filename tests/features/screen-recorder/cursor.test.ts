@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { cleanCursor, clickProgress, clickSamples, clickSoundTimes, cursorAt, DEFAULT_CURSOR, makeClick, zoomsForClicks } from "../../../features/screen-recorder/model/cursor.ts"
+import { cleanCursor, clickProgress, clickSamples, clickSoundTimes, DEFAULT_CURSOR, makeClick, zoomsForClicks } from "../../../features/screen-recorder/model/cursor.ts"
 import { addCut, segments } from "../../../features/screen-recorder/model/timeline.ts"
 import { parseProject, serializeProject } from "../../../features/screen-recorder/model/parse.ts"
 import { createProject, withTake, type ClickMark, type ScreenProject } from "../../../features/screen-recorder/model/project.ts"
@@ -13,52 +13,6 @@ const click = (id: string, start: number, x: number, y: number, length = 1): Cli
 function project(duration = 20): ScreenProject {
   return withTake(createProject(), { screen: { id: "screen-1", kind: "screen", name: "take.webm", type: "video/webm", size: 1, duration, width: 1920, height: 1080, hasAudio: false, offset: 0 }, camera: null, mic: null })
 }
-
-test("the cursor isn't drawn without clicks, nor long before the first or after the last", () => {
-  assert.equal(cursorAt([], 3), null)
-  const clicks = [click("a", 2, 0.2, 0.3), click("b", 6, 0.8, 0.7)]
-  assert.equal(cursorAt(clicks, 0.5), null)
-  assert.equal(cursorAt(clicks, 9), null)
-  assert.ok(cursorAt(clicks, 1.5))
-  assert.ok(cursorAt(clicks, 7))
-})
-
-test("the cursor is on each click when it happens, and rests there until it moves on", () => {
-  const clicks = [click("b", 6, 0.8, 0.7), click("a", 2, 0.2, 0.3)]
-  for (const [time, x, y] of [[2, 0.2, 0.3], [3.5, 0.2, 0.3], [6, 0.8, 0.7], [7, 0.8, 0.7]] as const) {
-    const pose = cursorAt(clicks, time)!
-    close(pose.x, x, 1e-9, `x at ${time}`)
-    close(pose.y, y, 1e-9, `y at ${time}`)
-  }
-  // On its way, it is somewhere between the two.
-  const moving = cursorAt(clicks, 5.6)!
-  assert.ok(moving.x > 0.2 && moving.x < 0.8, `x ${moving.x}`)
-})
-
-test("the cursor moves smoothly: no jump bigger than a step's share of the way", () => {
-  const clicks = [click("a", 1, 0.1, 0.1), click("b", 1.6, 0.9, 0.9), click("c", 4, 0.5, 0.2)]
-  let previous = cursorAt(clicks, 0.2)!
-  for (let time = 0.2; time <= 5; time += 1 / 60) {
-    const pose = cursorAt(clicks, time)
-    if (!pose) continue
-    assert.ok(Math.hypot(pose.x - previous.x, pose.y - previous.y) < 0.12, `jump at ${time.toFixed(3)}`)
-    previous = pose
-  }
-})
-
-test("the cursor presses on a click, then lets go", () => {
-  const clicks = [click("a", 2, 0.5, 0.5)]
-  assert.equal(cursorAt(clicks, 1.9)!.press, 0)
-  assert.ok(cursorAt(clicks, 2.07)!.press > 0.9)
-  assert.equal(cursorAt(clicks, 2.5)!.press, 0)
-})
-
-test("the cursor fades in and out", () => {
-  const clicks = [click("a", 2, 0.5, 0.5)]
-  assert.ok(cursorAt(clicks, 1.15)!.opacity < 0.5)
-  assert.equal(cursorAt(clicks, 2)!.opacity, 1)
-  assert.ok(cursorAt(clicks, 3.35)!.opacity < 0.5)
-})
 
 test("a click's effect runs from its start to its end", () => {
   const item = click("a", 2, 0.5, 0.5, 0.8)
@@ -92,7 +46,7 @@ test("zoom to clicks: clicks close together share a zoom, and existing zooms are
 })
 
 test("clicks and the cursor style are saved and read back; older projects open without them", () => {
-  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { kind: "light", size: 2, effect: "spotlight", sound: "soft", volume: 1.2 } } }
+  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { size: 2, effect: "spotlight", sound: "soft", volume: 1.2 } } }
   const back = parseProject(serializeProject(doc))
   assert.deepEqual(back.clicks, doc.clicks)
   assert.deepEqual(back.style.cursor, doc.style.cursor)
@@ -106,8 +60,9 @@ test("clicks and the cursor style are saved and read back; older projects open w
 
 test("damaged cursor settings fall back to the defaults, one setting at a time", () => {
   assert.deepEqual(cleanCursor({ kind: "laser", size: 99, effect: "spotlight", sound: "soft" }), { ...DEFAULT_CURSOR, size: 3, effect: "spotlight", sound: "soft" })
-  // Styles the first version had become a dark pointer and a subtle ring; colour and highlight are dropped.
-  assert.deepEqual(cleanCursor({ kind: "touch", size: 1.5, color: "#ff0000", effect: "ripple", highlight: true, sound: "mouse", volume: 0.7 }), { kind: "arrow", size: 1.5, effect: "subtle", sound: "mouse", volume: 0.7 })
+  // Older styles become a subtle ring; the pointer kind, colour and highlight are dropped.
+  assert.deepEqual(cleanCursor({ kind: "touch", size: 1.5, color: "#ff0000", effect: "ripple", highlight: true, sound: "mouse", volume: 0.7 }), { size: 1.5, effect: "subtle", sound: "mouse", volume: 0.7 })
+  assert.deepEqual(cleanCursor({ kind: "arrow", size: 1.2, effect: "subtle", sound: "mouse", volume: 0.7 }), DEFAULT_CURSOR)
   assert.equal(cleanCursor(null), undefined)
 })
 

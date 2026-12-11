@@ -6,8 +6,8 @@ import { ArrowLeft, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
 import { PanelTabs } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
-import { MAX_SPEED, MIN_SPEED, type Annotation, type ClickEffect, type ClickSound, type CursorKind, type CursorStyle, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
-import { CLICK_EFFECTS, CLICK_SOUNDS, CURSOR_KINDS, CURSOR_LABEL, cursorOf, EFFECT_LABEL, MAX_CLICK, MAX_CLICK_VOLUME, MAX_CURSOR_SIZE, MIN_CLICK, MIN_CURSOR_SIZE, SOUND_LABEL, zoomsForClicks } from "../model/cursor"
+import { MAX_SPEED, MIN_SPEED, type Annotation, type ClickEffect, type ClickSound, type CursorStyle, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
+import { CLICK_EFFECTS, CLICK_SOUNDS, cursorOf, EFFECT_LABEL, MAX_CLICK, MAX_CLICK_VOLUME, MAX_CURSOR_SIZE, MIN_CLICK, MIN_CURSOR_SIZE, SOUND_LABEL, zoomsForClicks } from "../model/cursor"
 import { playsNone, setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
@@ -147,12 +147,10 @@ function CursorPanel({ editor, doc, onNotice, actions }: { editor: ScreenEditor;
         {clicks.length > 0 && <button type="button" className={cn(softButton, "w-full")} onClick={zoomToClicks} title="Zoom in on each group of clicks"><ZoomIn className="size-3.5" aria-hidden="true" /> Zoom to clicks</button>}
       </Section>
       <Section id="click-look" title="Look">
-        <Choice<CursorKind> label="Pointer" value={cursor.kind} onChange={(kind) => set({ kind })} options={CURSOR_KINDS.map((value) => ({ value, label: CURSOR_LABEL[value] }))} />
-        {cursor.kind !== "none" && <SliderRow label="Size" value={cursor.size} min={MIN_CURSOR_SIZE} max={MAX_CURSOR_SIZE} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(size) => live({ size })} onCommit={(size) => set({ size })} />}
         <Choice<ClickEffect> label="Click" value={cursor.effect} onChange={(effect) => set({ effect })} options={CLICK_EFFECTS.map((value) => ({ value, label: EFFECT_LABEL[value] }))} />
+        {cursor.effect !== "none" && <SliderRow label="Size" value={cursor.size} min={MIN_CURSOR_SIZE} max={MAX_CURSOR_SIZE} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(size) => live({ size })} onCommit={(size) => set({ size })} />}
         <Choice<ClickSound> label="Sound" value={cursor.sound} onChange={(sound) => set({ sound })} options={CLICK_SOUNDS.map((value) => ({ value, label: SOUND_LABEL[value] }))} />
         {cursor.sound !== "none" && <SliderRow label="Volume" value={Math.round(cursor.volume * 100)} min={0} max={Math.round(MAX_CLICK_VOLUME * 100)} step={5} format={(value) => `${value}%`} onChange={(value) => live({ volume: value / 100 })} onCommit={(value) => set({ volume: value / 100 })} />}
-        <p className="text-[11px] leading-4 text-muted-foreground">If your own cursor shows in the recording, set the pointer to Off.</p>
       </Section>
     </>
   )
@@ -259,7 +257,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
         </Section>
         <Section title="Effect">
           <SliderRow label="Length" value={Math.round((click.end - click.start) * 10) / 10} min={MIN_CLICK} max={MAX_CLICK} step={0.1} format={(value) => `${value.toFixed(1)} s`} onChange={(value) => change(value, false)} onCommit={(value) => change(value, true)} />
-          <p className="text-[11px] leading-4 text-muted-foreground">The pointer, ring and sound are the same for every click: change them in the Clicks tab.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">The ring and sound are the same for every click: change them in the Clicks tab.</p>
         </Section>
       </>
     )
