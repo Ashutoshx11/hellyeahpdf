@@ -59,6 +59,7 @@ export const CREDITS: Array<{ name: string; use: string; license: string; href: 
   { name: "BusyTeX (texlyre-busytex)", use: "LaTeX Editor: pdfTeX, XeTeX and BibTeX compiled to WebAssembly", license: "AGPL-3.0-or-later", href: "https://github.com/TeXlyre/texlyre-busytex" },
   { name: "Biber", use: "LaTeX Editor: biblatex bibliographies", license: "Artistic-2.0", href: "https://github.com/plk/biber" },
   { name: "TeX Live", use: "LaTeX Editor: the packages, classes and fonts", license: "Free licences (LPPL, GPL, OFL and others; see TeX Live's LICENSE.TL)", href: "https://tug.org/texlive/" },
+  { name: "CodeMirror", use: "LaTeX Editor: the code editor, its LaTeX mode, search and autocompletion", license: "MIT", href: "https://codemirror.net" },
   { name: "docx", use: "PDF to Word and LaTeX Editor", license: "MIT", href: "https://github.com/dolanmiu/docx" },
   { name: "React Flow", use: "Workflow Builder canvas", license: "MIT", href: "https://github.com/xyflow/xyflow" },
   { name: "JSZip", use: "ZIP downloads", license: "MIT or GPL-3.0 (used under MIT)", href: "https://github.com/Stuk/jszip" },

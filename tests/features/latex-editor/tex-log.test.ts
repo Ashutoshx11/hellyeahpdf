@@ -70,3 +70,20 @@ test("pdfTeX's own errors and missing languages get a plain hint", () => {
   const unicode = parseTexLog("! LaTeX Error: Unicode character ₹ (U+20B9)\n               not set up for use with LaTeX.\n")
   assert.match(unicode.errors[0].hint ?? "", /XeLaTeX/)
 })
+
+test("errors and warnings in an \\input file point at that file; after it closes, back to main.tex", () => {
+  const main = "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\nIntro (with a parenthesis) text.\n\\input{chapters/two}\nBack in main \\badmain{x}.\n\\end{document}\n"
+  const inside = parseTexLog(log("two-files"), { "main.tex": main, "chapters/two.tex": "\\section{Second (part)}\nDelta \\undefinedthing{y} here.\nSee \\ref{nowhere}.\n" })
+  assert.equal(inside.errors.length, 1)
+  assert.deepEqual({ file: inside.errors[0].file, line: inside.errors[0].line }, { file: "chapters/two.tex", line: 2 })
+
+  const after = parseTexLog(log("after-input"), { "main.tex": main, "chapters/two.tex": "\\section{Second (part)}\nDelta here.\nSee \\ref{nowhere}.\n" })
+  assert.deepEqual(after.errors.map(({ file, line }) => ({ file, line })), [{ file: "main.tex", line: 6 }])
+  const undefinedRef = after.warnings.find((warning) => warning.message.includes("nowhere"))
+  assert.deepEqual({ file: undefinedRef?.file, line: undefinedRef?.line }, { file: "chapters/two.tex", line: 3 })
+})
+
+test("a missing package is found in whichever file loads it", () => {
+  const { errors } = parseTexLog(log("missing"), { "main.tex": "\\documentclass{article}\n\\input{preamble}\n\\begin{document}\nHi\n\\end{document}\n", "preamble.tex": "\\usepackage{amsmath}\n\\usepackage{physics}\n" })
+  assert.deepEqual({ file: errors[0].file, line: errors[0].line }, { file: "preamble.tex", line: 2 })
+})
