@@ -48,11 +48,10 @@ export type Annotation = TextAnnotation | ArrowAnnotation | ImageAnnotation
  * crop), like a zoom's target. See model/cursor.ts.
  */
 export type ClickMark = Range & { x: number; y: number }
-export type CursorKind = "none" | "arrow" | "light"
 export type ClickEffect = "none" | "subtle" | "spotlight"
 export type ClickSound = "none" | "mouse" | "soft"
-/** `kind`: a dark or light pointer, or none; `size`: 0.5–3 × the usual; `sound`: what each click sounds like, at `volume` (0–1.5). */
-export type CursorStyle = { kind: CursorKind; size: number; effect: ClickEffect; sound: ClickSound; volume: number }
+/** `size`: the click effect, 0.5–3 × the usual; `sound`: what each click sounds like, at `volume` (0–1.5). */
+export type CursorStyle = { size: number; effect: ClickEffect; sound: ClickSound; volume: number }
 
 export type Background =
   | { kind: "wallpaper"; id: string }
