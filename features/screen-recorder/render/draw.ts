@@ -429,7 +429,9 @@ function drawClicks(context: Context2D, doc: ScreenProject, time: number, camera
 function drawEffect(context: Context2D, effect: string, color: string, x: number, y: number, unit: number, progress: number, length: number, box: Rect) {
   // Ripples and rings are quick whatever the click's length; a spotlight holds for all of it.
   const quick = Math.min(1, (progress * length) / Math.min(length, 0.7))
-  const radius = unit * 1.6
+  // Small, around the pointer's tip, the way a real click reads; a spotlight lights a wider circle.
+  const radius = unit * 0.95
+  const spot = unit * 2.6
   context.save()
   if (effect === "ripple") {
     for (const delay of [0, 0.22]) {
@@ -472,12 +474,12 @@ function drawEffect(context: Context2D, effect: string, color: string, x: number
     context.fillStyle = `rgba(0, 0, 0, ${0.5 * Math.max(0, fade)})`
     context.beginPath()
     context.rect(box.x, box.y, box.width, box.height)
-    context.arc(x, y, radius * (1.6 + 0.25 * (1 - easeOut(seconds / 0.35))), 0, Math.PI * 2, true)
+    context.arc(x, y, spot * (1 + 0.15 * (1 - easeOut(seconds / 0.35))), 0, Math.PI * 2, true)
     context.fill("evenodd")
     context.strokeStyle = rgba(color, 0.9 * Math.max(0, fade))
     context.lineWidth = Math.max(1, unit * 0.1)
     context.beginPath()
-    context.arc(x, y, radius * 1.6, 0, Math.PI * 2)
+    context.arc(x, y, spot, 0, Math.PI * 2)
     context.stroke()
   }
   context.restore()

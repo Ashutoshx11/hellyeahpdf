@@ -6,8 +6,8 @@ import { ArrowLeft, MousePointer2, Plus, Sparkles, Trash2, ZoomIn } from "lucide
 import { PanelTabs } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
 
-import { MAX_SPEED, MIN_SPEED, type Annotation, type ClickEffect, type CursorKind, type CursorStyle, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
-import { CLICK_EFFECTS, CURSOR_KINDS, CURSOR_LABEL, cursorOf, EFFECT_LABEL, MAX_CLICK, MAX_CURSOR_SIZE, MIN_CLICK, MIN_CURSOR_SIZE, zoomsForClicks } from "../model/cursor"
+import { MAX_SPEED, MIN_SPEED, type Annotation, type ClickEffect, type ClickSound, type CursorKind, type CursorStyle, type ScreenProject, type Style, type ZoomEasing } from "../model/project"
+import { CLICK_EFFECTS, CLICK_SOUNDS, CURSOR_KINDS, CURSOR_LABEL, cursorOf, EFFECT_LABEL, MAX_CLICK, MAX_CLICK_VOLUME, MAX_CURSOR_SIZE, MIN_CLICK, MIN_CURSOR_SIZE, SOUND_LABEL, zoomsForClicks } from "../model/cursor"
 import { playsNone, setSpeed } from "../model/timeline"
 import { SpeedRampRow } from "./speed-ramp-row"
 import { defaultRamp, EASING_LABEL, ZOOM_DEPTHS } from "../model/zoom"
@@ -155,7 +155,12 @@ function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor
             <SwitchRow label="Highlight" checked={cursor.highlight} onChange={(highlight) => set({ highlight })} />
           </>
         )}
-        <p className="flex gap-1.5 text-[11px] leading-4 text-muted-foreground"><MousePointer2 className="mt-px size-3 shrink-0" aria-hidden="true" />A drawn cursor that glides from click to click and presses on each. Your real cursor is in the recording too, so it suits videos recorded without one, or pick Off and keep just the click effects.</p>
+        <p className="flex gap-1.5 text-[11px] leading-4 text-muted-foreground"><MousePointer2 className="mt-px size-3 shrink-0" aria-hidden="true" />The cursor glides from click to click and presses on each, like a real mouse. If your own cursor shows in the recording too, pick Off and keep the effects and sound.</p>
+      </Section>
+      <Section id="click-sound" title="Click sound">
+        <Choice<ClickSound> label="Sound" hideLabel value={cursor.sound} columns={3} onChange={(sound) => set({ sound })} options={CLICK_SOUNDS.map((value) => ({ value, label: SOUND_LABEL[value] }))} />
+        {cursor.sound !== "none" && <SliderRow label="Volume" value={Math.round(cursor.volume * 100)} min={0} max={Math.round(MAX_CLICK_VOLUME * 100)} step={5} format={(value) => `${value}%`} onChange={(value) => live({ volume: value / 100 })} onCommit={(value) => set({ volume: value / 100 })} />}
+        <p className="text-[11px] leading-4 text-muted-foreground">Heard on every click, in the preview and the exported video.</p>
       </Section>
     </>
   )
