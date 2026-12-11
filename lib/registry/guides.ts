@@ -78,15 +78,16 @@ export const toolGuides: Partial<Record<string, ToolGuide>> = {
   "latex-editor": {
     heading: "How to compile LaTeX to PDF",
     steps: [
-      "Start from a template (resume, article or letter), paste your own LaTeX, or open a .tex file.",
-      "Add any pictures, .bib or .sty files your document uses.",
-      "Press Compile PDF, or Ctrl+Enter. The first time, the LaTeX engine downloads once (about 41 MB).",
-      "Check the preview, then press Download PDF. Save .tex keeps your source and Word (.docx) makes an editable copy.",
+      "Start from a template (resume, article or letter), paste your own LaTeX, or open a .tex file or a project ZIP (such as an Overleaf download).",
+      "Add any pictures, .bib, .sty or chapter files your document uses, or make new ones with the + beside the file tabs.",
+      "Press Compile, or Ctrl+Enter. The first time, the LaTeX engine downloads once (about 41 MB). After that the PDF updates as you type.",
+      "Check the preview, then press Download PDF. ZIP keeps the whole project and Word (.docx) makes an editable copy.",
     ],
     faq: [
       { q: "Is my document uploaded?", a: "No. LaTeX runs inside this browser tab as WebAssembly, so your source, pictures and PDF never leave your device." },
       { q: "Which packages and engines work?", a: "pdfLaTeX and XeLaTeX (with fontspec and polyglossia), BibTeX, Biber and makeindex, and TeX Live's packages: the common ones load with the engine and the rest download the first time a document uses them. LuaLaTeX and shell escape (minted) aren't supported." },
-      { q: "What happens when there's an error?", a: "Each error is listed with its line number and a hint. Press the line number to jump to it in the editor." },
+      { q: "What happens when there's an error?", a: "Each error is listed with its file, line number and a hint, and the line is underlined in the editor. Press the line number to jump to it." },
+      { q: "Can I jump between the PDF and the source?", a: "Yes. Double-click a place in the PDF to open its source line, or press Find in PDF to see where the line you're on ended up." },
     ],
   },
 
