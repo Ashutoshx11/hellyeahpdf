@@ -24,6 +24,7 @@ const eslintConfig = defineConfig([
     "public/harfbuzz/**",
     "public/ffmpeg/**",
     "public/ort/**",
+    "public/latex/**",
     "public/sw.js",
     "test-results/**",
     "playwright-report/**",

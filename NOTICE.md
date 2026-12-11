@@ -104,6 +104,16 @@ When WebCodecs can't handle a file they fall back to [ffmpeg.wasm](https://githu
 from `public/ffmpeg/<version>/`, whose `NOTICE.txt` points to its source and build scripts. GPL-2.0-or-later is
 compatible with this project's AGPL-3.0.
 
+## LaTeX engine
+
+The LaTeX Editor compiles with [BusyTeX](https://github.com/TeXlyre/texlyre-busytex) (texlyre-busytex 1.4.1,
+AGPL-3.0-or-later, from [busytex](https://github.com/busytex/busytex) by Vadim Kantorov): pdfTeX, BibTeX and kpathsea
+built to one WebAssembly file. The release's `busytex.js`, `busytex.wasm`, `busytex_pipeline.js` and `busytex_worker.js`
+are served unmodified from `public/latex/<version>/`. The TeX Live files are a subset of the release's
+`texlive-extra` package, picked by `scripts/latex/bundle.txt` and repacked by `scripts/sync-latex-assets.mjs`; each keeps
+its own licence (LPPL, GPL, OFL and others, listed in TeX Live's `LICENSE.TL` and `LICENSE.CTAN`, which ship with it).
+`public/latex/<version>/NOTICE.txt` points to the sources.
+
 ## Speech tools
 
 - transformers.js (`@huggingface/transformers`, Apache-2.0) and ONNX Runtime Web (`onnxruntime-web`, MIT).

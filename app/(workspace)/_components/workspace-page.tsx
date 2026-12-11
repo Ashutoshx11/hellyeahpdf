@@ -55,6 +55,7 @@ import {
   SpeechToTextPage,
   StarredPage,
   TextToPdfPage,
+  LatexEditorPage,
   TrimAudioPage,
   UnlockPdfPage,
   UpscaleImagePage,
@@ -131,6 +132,7 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/pdf-to-images") return <PdfToImagesPage route={route} />
   if (route.path === "/tools/ocr-pdf") return <OcrPdfPage route={route} />
   if (route.path === "/tools/text-to-pdf") return <TextToPdfPage route={route} />
+  if (route.path === "/tools/latex-editor") return <LatexEditorPage route={route} />
   if (route.path === "/tools/edit-metadata") return <EditMetadataPage route={route} />
   if (route.path === "/tools/pdf-to-word") return <PdfToWordPage key={route.path} route={route} />
   if (route.path === "/tools/pdf-to-text") return <PdfToWordPage key={route.path} route={route} format="txt" />

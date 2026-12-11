@@ -99,7 +99,7 @@ export function PdfToWordPage({ route, format = "docx" }: { route: WorkspaceRout
       if (format === "txt") blob = new Blob([plainText(blocks)], { type: "text/plain;charset=utf-8" })
       else {
         // The Word writer is loaded only when someone converts.
-        const { writeDocx } = await import("../model/docx-writer")
+        const { writeDocx } = await import("@/lib/document-runtime/writers/docx")
         blob = await writeDocx(blocks, source.file.name.replace(/\.pdf$/i, ""))
       }
       const result = { blob, fileName: `${stem(source.file.name)}.${format}`, paragraphs: blocks.flat().length }
