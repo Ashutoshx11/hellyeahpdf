@@ -101,7 +101,7 @@ const CONTAINER_NAMES: [RegExp, string][] = [
 
 const MIME_FOR: Record<string, string> = {
   mp4: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", flv: "video/x-flv",
-  wmv: "video/x-ms-wmv", ts: "video/mp2t", mpg: "video/mpeg", ogg: "video/ogg", mp3: "audio/mpeg", wav: "audio/wav", "3gp": "video/3gpp",
+  wmv: "video/x-ms-wmv", ts: "video/mp2t", mpg: "video/mpeg", ogg: "video/ogg", mp3: "audio/mpeg", wav: "audio/wav", "3gp": "video/3gpp", gif: "image/gif",
 }
 
 const clock = (text: string) => {

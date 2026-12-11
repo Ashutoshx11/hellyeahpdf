@@ -361,6 +361,64 @@ export const toolGuides: Partial<Record<string, ToolGuide>> = {
     ],
   },
 
+  "mute-video": {
+    heading: "How to remove sound from a video",
+    steps: [
+      "Add one video or several. MP4, MOV, WebM, MKV and AVI all work.",
+      "Press Mute. The picture is copied as it is, so it takes seconds and loses nothing.",
+      "Download each silent video, or all of them as one ZIP.",
+    ],
+    faq: [
+      { q: "Are my videos uploaded?", a: PRIVATE_VIDEO },
+      { q: "Does muting lower the video quality?", a: "No. H.264 and VP9 video is copied without re-encoding, so the picture is exactly the same. Only the sound track is left out." },
+      { q: "Can I remove the sound from just one part?", a: "Not here: the whole sound track goes. To keep sound in some parts, use the Video Editor." },
+    ],
+  },
+
+  "reverse-video": {
+    heading: "How to reverse a video",
+    steps: [
+      "Add the video you want to play backwards.",
+      "Choose whether the sound plays backwards too or is muted, and MP4 or WebM.",
+      "Press Reverse. The clip is prepared first, then read from its last frame to its first.",
+      "Watch the result on the page and download it.",
+    ],
+    faq: [
+      { q: "Are my videos uploaded?", a: PRIVATE_VIDEO },
+      { q: "How long can the video be?", a: "A few minutes at 1080p, and less at 4K. The page tells you if a clip is too long; trim it first with Trim & Crop." },
+      { q: "Can I make a boomerang?", a: "Reverse the clip, then join the original and the reversed copy with Merge Videos." },
+    ],
+  },
+
+  "loop-video": {
+    heading: "How to loop a video",
+    steps: [
+      "Add one or more short clips.",
+      "Choose how many times each plays in a row: 2, 3, 5, 10, or any number up to 20.",
+      "Press Loop and download the longer video, or a ZIP of them all.",
+    ],
+    faq: [
+      { q: "Are my videos uploaded?", a: PRIVATE_VIDEO },
+      { q: "Is there a gap or jump between repeats?", a: "No. The copies are joined frame to frame, and the sound runs straight on." },
+      { q: "How long can the result be?", a: "Up to an hour. For longer loops, set your player to repeat instead." },
+    ],
+  },
+
+  "gif-to-video": {
+    heading: "How to convert a GIF to MP4",
+    steps: [
+      "Add one GIF or many.",
+      "Choose MP4 (plays everywhere) or WebM, and how many times the GIF plays in the video.",
+      "Press Convert. GIFs are read with the compatibility engine, which downloads once.",
+      "Download each video, or all of them as one ZIP.",
+    ],
+    faq: [
+      { q: "Are my GIFs uploaded?", a: PRIVATE_VIDEO },
+      { q: "Why turn a GIF into a video?", a: "The video is usually many times smaller and sharper, and many sites and apps take videos where they don't take GIFs." },
+      { q: "What happens to transparent parts?", a: "MP4 has no transparency, so they become black." },
+    ],
+  },
+
   "extract-audio": {
     heading: "How to extract audio from a video",
     steps: [

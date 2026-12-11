@@ -3,7 +3,8 @@
  * OffscreenCanvas with the plan's crop, turn, flip, scale and pad, and encoded at a fixed frame rate; sound is
  * decoded in pieces, converted to 48 kHz stereo, time-stretched when the speed changes, and encoded alongside.
  * Nothing holds more than a frame or a few hundred milliseconds of sound, so long and HD clips stay within memory.
- * A plain keyframe cut skips all that and copies packets with Mediabunny's Conversion.
+ * A plain keyframe cut skips all that and copies packets with Mediabunny's Conversion. Reversing is two passes (see
+ * reverseEdit).
  */
 
 import {
@@ -19,7 +20,7 @@ import { safeColor, type FramePlan } from "../model/geometry.ts"
 import { PcmConverter, TimeStretcher } from "../model/time-stretch.ts"
 import { clampRange } from "../model/timing.ts"
 import type { MediaProbe } from "../model/types.ts"
-import { EDIT_CHANNELS, EDIT_SAMPLE_RATE, planConcat, planEdit, segmentFrameTimes, type Segment, type SegmentPlan } from "../model/video-edit.ts"
+import { EDIT_CHANNELS, EDIT_SAMPLE_RATE, planConcat, planEdit, reverseIntraBitrate, segmentFrameTimes, type Segment, type SegmentPlan } from "../model/video-edit.ts"
 import { blobTarget, ensureAac, openInput, type Report } from "./webcodecs.ts"
 
 type Clip = { file: Blob; probe: MediaProbe }
@@ -176,12 +177,21 @@ async function pumpSegmentAudio(input: Input | null, segment: Segment, emit: (pl
 }
 
 /** Renders segments of these clips (in order) into one file. */
-async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "mp4" | "webm"; video: EditVideoSettings; audio: EditAudioSettings | null; overlay?: CaptionOverlay }, report: Report) {
+type RenderSettings = {
+  container: "mp4" | "webm"
+  video: EditVideoSettings
+  audio: EditAudioSettings | null
+  overlay?: CaptionOverlay
+  /** Seconds between keyframes; 0 makes every frame one. Mediabunny's default (2 s) when absent. */
+  keyFrameInterval?: number
+}
+
+async function render(clips: Clip[], plan: SegmentPlan, settings: RenderSettings, report: Report) {
   if (plan.hasAudio && settings.audio?.codec === "aac") await ensureAac()
   const inputs = clips.map((clip) => openInput(clip.file))
   const { output, blob } = makeOutput(settings.container)
   try {
-    const videoSource = new VideoSampleSource({ codec: settings.video.codec, quality: quality(settings.video), sizeChangeBehavior: "deny" })
+    const videoSource = new VideoSampleSource({ codec: settings.video.codec, quality: quality(settings.video), sizeChangeBehavior: "deny", keyFrameInterval: settings.keyFrameInterval })
     output.addVideoTrack(videoSource, { frameRate: plan.fps })
     const audioSource = plan.hasAudio && settings.audio ? new AudioSampleSource({ codec: settings.audio.codec, quality: new Quality({ bitrate: settings.audio.bitrate ?? 128_000 }) }) : null
     if (audioSource) output.addAudioTrack(audioSource)
@@ -272,6 +282,7 @@ async function render(clips: Clip[], plan: SegmentPlan, settings: { container: "
 
 export async function edit(file: Blob, job: EditJob, probe: MediaProbe, report: Report) {
   if (job.cut === "keyframe") return copyCut(file, job, probe, report)
+  if (job.reverse) return reverseEdit(file, job, probe, report)
   const plan = planEdit(job, probe)
   const blob = await render([{ file, probe }], plan, job, report)
   return { blob, width: plan.width, height: plan.height, duration: plan.duration, start: plan.segments[0].start }
@@ -281,6 +292,103 @@ export async function concat(clips: Clip[], job: ConcatJob, report: Report) {
   const plan = planConcat(job, clips.map((clip) => clip.probe))
   const blob = await render(clips, plan, job, report)
   return { blob, width: plan.width, height: plan.height, duration: plan.duration, fps: plan.fps, hasAudio: plan.hasAudio }
+}
+
+/**
+ * Plays an edit backwards in two passes, so memory stays small whatever the frame size. First the edit is rendered
+ * forward, without sound, with every frame a keyframe, so any frame can be decoded on its own. Then that file is read
+ * from its last frame to its first and encoded again with the job's settings. The sound is decoded whole (48 kHz
+ * stereo is about 23 MB a minute), turned round, and written alongside, a second ahead of the picture at most.
+ */
+async function reverseEdit(file: Blob, job: EditJob, probe: MediaProbe, report: Report) {
+  const plan = planEdit(job, probe)
+  const segment = plan.segments[0]
+  const forward = await render([{ file, probe }], plan, { container: job.container, video: { codec: job.video.codec, bitrate: reverseIntraBitrate(plan, plan.fps, job.video.bitrate) }, audio: null, keyFrameInterval: 0 }, (value) => report(value * 0.5))
+
+  let sound: Float32Array[] | null = null
+  if (plan.hasAudio && job.audio) {
+    const original = openInput(file)
+    try {
+      const pieces: Float32Array[][] = []
+      await pumpSegmentAudio(original, segment, async (planes) => { pieces.push(planes.map((plane) => plane.slice())) })
+      sound = Array.from({ length: EDIT_CHANNELS }, (_, channel) => {
+        const whole = new Float32Array(segment.audioFrames)
+        let at = 0
+        for (const piece of pieces) { whole.set(piece[channel], at); at += piece[channel].length }
+        return whole.reverse()
+      })
+    } finally {
+      original.dispose()
+    }
+    if (job.audio.codec === "aac") await ensureAac()
+  }
+
+  const input = openInput(forward)
+  const { output, blob } = makeOutput(job.container)
+  try {
+    const videoSource = new VideoSampleSource({ codec: job.video.codec, quality: quality(job.video), sizeChangeBehavior: "deny" })
+    output.addVideoTrack(videoSource, { frameRate: plan.fps })
+    const audioSource = sound && job.audio ? new AudioSampleSource({ codec: job.audio.codec, quality: new Quality({ bitrate: job.audio.bitrate ?? 128_000 }) }) : null
+    if (audioSource) output.addAudioTrack(audioSource)
+    await output.start()
+
+    let written = 0
+    const writeSoundUntil = async (frames: number) => {
+      if (!audioSource || !sound) return
+      while (written < Math.min(frames, sound[0].length)) {
+        const count = Math.min(EDIT_SAMPLE_RATE / 4, Math.min(frames, sound[0].length) - written)
+        const data = new Float32Array(count * EDIT_CHANNELS)
+        sound.forEach((plane, channel) => data.set(plane.subarray(written, written + count), channel * count))
+        const sample = new AudioSample({ data, format: "f32-planar", numberOfChannels: EDIT_CHANNELS, sampleRate: EDIT_SAMPLE_RATE, timestamp: written / EDIT_SAMPLE_RATE })
+        try {
+          await audioSource.add(sample)
+        } finally {
+          sample.close()
+        }
+        written += count
+      }
+    }
+
+    const track = await input.getPrimaryVideoTrack()
+    if (!track) throw new MediaJobError("The reversed video couldn’t be read back.")
+    const first = await track.getFirstTimestamp()
+    // The forward file has a frame at every k/fps; take them last to first.
+    const times = Array.from({ length: plan.frames }, (_, index) => Math.max(first, (plan.frames - 1 - index) / plan.fps + 1e-4))
+    let frame = 0
+    let last: VideoSample | null = null
+    try {
+      for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
+        // A missing frame holds the one before it.
+        const out = sample ?? last?.clone() ?? null
+        if (sample) { last?.close(); last = sample.clone() }
+        if (out) {
+          out.setTimestamp(frame / plan.fps)
+          out.setDuration(1 / plan.fps)
+          try {
+            await videoSource.add(out)
+          } finally {
+            out.close()
+          }
+        }
+        frame++
+        report(0.5 + Math.min(0.49, (frame / plan.frames) * 0.5))
+        await writeSoundUntil(Math.round(((frame + plan.fps) / plan.fps) * EDIT_SAMPLE_RATE))
+      }
+    } finally {
+      last?.close()
+    }
+    await writeSoundUntil(Infinity)
+    videoSource.close()
+    audioSource?.close()
+    await output.finalize()
+    report(1)
+    return { blob: blob(), width: plan.width, height: plan.height, duration: plan.duration, start: segment.start }
+  } catch (error) {
+    if (output.state !== "finalized") await output.cancel().catch(() => undefined)
+    throw error
+  } finally {
+    input.dispose()
+  }
 }
 
 /**

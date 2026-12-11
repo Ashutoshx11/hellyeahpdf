@@ -8,7 +8,8 @@ import type { ConcatJob, EditJob } from "../model/edit-types.ts"
 import { CONTAINER } from "../model/formats.ts"
 import { outputFile, parseProgressTime } from "../model/ffmpeg-args.ts"
 import type { MediaProbe } from "../model/types.ts"
-import { planConcat, planEdit } from "../model/video-edit.ts"
+import { MediaJobError } from "../model/errors.ts"
+import { ffmpegReverseError, planConcat, planEdit } from "../model/video-edit.ts"
 import { extensionOf, failed, loadCore, take } from "./ffmpeg.ts"
 import type { Report } from "./webcodecs.ts"
 
@@ -46,6 +47,8 @@ async function result(code: number, log: string, output: string, container: "mp4
 
 export async function edit(file: Named, job: EditJob, probe: MediaProbe, report: Report, loading: Report) {
   const plan = planEdit(job, probe)
+  const tooBig = job.reverse && probe.video ? ffmpegReverseError(plan.frames, probe.video) : null
+  if (tooBig) throw new MediaJobError(tooBig)
   const output = outputFile(job.container)
   const { code, log } = await runFiles([file], ([input]) => editArgs(job, probe, input, output), { report, duration: plan.duration, loading })
   const blob = await result(code, log, output, job.container)

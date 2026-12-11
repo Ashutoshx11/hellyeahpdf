@@ -6,7 +6,7 @@ import { canEncodeAudio } from "../../../lib/media/model/paths.ts"
 import { clampRange, evenlySpaced, everyInterval, planGif } from "../../../lib/media/model/timing.ts"
 import type { FrameFormat, MediaCapabilities, MediaJob, MediaPath, MediaProbe, OutputContainer, TimeRange } from "../../../lib/media/model/types.ts"
 
-export type VideoToolKind = "compress" | "convert" | "gif" | "audio" | "frames" | "trim" | "speed" | "social" | "merge"
+export type VideoToolKind = "compress" | "convert" | "gif" | "audio" | "frames" | "trim" | "speed" | "social" | "merge" | "mute" | "reverse" | "loop" | "gif-video"
 
 export type Planned = { job: MediaJob; name: string } | { error: string }
 
@@ -101,6 +101,23 @@ export function convertJob(options: ConvertOptions, probe: MediaProbe, fileName:
   return {
     job: { kind: "transcode", container: options.format, video: { codec: spec.video[0], quality: 0.8, copy: true }, audio: probe.audio ? { codec: spec.audio[0], bitrate: 160_000, copy: true } : null },
     name: outputName(fileName, sameExtension ? "converted" : "", spec.extension),
+  }
+}
+
+/* ------------------------------------------------------------ mute */
+
+/**
+ * The same video without its sound. The picture is copied as it is when it's already in the output's codec (H.264
+ * into MP4, VP9 into WebM), which is lossless and takes seconds; WebM stays WebM, everything else becomes MP4.
+ */
+export function muteJob(probe: MediaProbe, fileName: string): Planned {
+  if (!probe.video) return { error: "This file has no video track." }
+  if (!probe.audio) return { error: "This video has no sound already." }
+  const container: "mp4" | "webm" = probe.container === "webm" ? "webm" : "mp4"
+  const spec = CONTAINER[container]
+  return {
+    job: { kind: "transcode", container, video: { codec: spec.video[0], quality: 0.8, copy: true }, audio: null },
+    name: outputName(fileName, "muted", spec.extension),
   }
 }
 

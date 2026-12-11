@@ -193,6 +193,7 @@ export function chooseEditPath(job: EditJob | ConcatJob, probes: MediaProbe[], c
     const choice = chooseEditPath({ ...job, overlay: undefined }, probes, caps)
     return choice.path === "ffmpeg" ? { path: null, reason: `${choice.reason}. Burning captions in needs WebCodecs, so try a recent Chrome, Edge or Safari, or an MP4 or WebM file.` } : choice
   }
+  if (job.kind === "edit" && job.reverse && job.cut === "keyframe") return { path: null, reason: "Reversing needs re-encoding. Choose an exact cut." }
   if (!probes.length) return { path: null, reason: "Add at least one video." }
   const noVideo = probes.findIndex((probe) => !probe.video)
   if (noVideo >= 0) return { path: null, reason: probes.length > 1 ? `Clip ${noVideo + 1} has no video track.` : "This file has no video track." }
@@ -217,6 +218,37 @@ export function chooseEditPath(job: EditJob | ConcatJob, probes: MediaProbe[], c
     if (needsDecode.length && !encodesAudio(job.audio.codec, caps)) return viaFfmpeg(`This browser can’t encode ${codecLabel(job.audio.codec)} audio`, caps)
   }
   return { path: "webcodecs", reason: "" }
+}
+
+/**
+ * Bits per second for the in-between file of a reverse (WebCodecs path), where every frame is a keyframe: about
+ * 0.15 bits a pixel, twice over, so the second encode starts from a clean picture.
+ */
+export function reverseIntraBitrate(size: { width: number; height: number }, fps: number, bitrate = 0) {
+  return Math.round(Math.max(bitrate, size.width * size.height * fps * 0.15) * 2)
+}
+
+/** The in-between file of a reverse is kept in memory; past this, the clip is too long to reverse in a tab. */
+export const REVERSE_MAX_BYTES = 800_000_000
+
+/** A message when this clip is too long to reverse at this size, else null. */
+export function reverseLengthError(size: { width: number; height: number }, fps: number, seconds: number) {
+  const bytes = (reverseIntraBitrate(size, fps) * seconds) / 8
+  if (bytes <= REVERSE_MAX_BYTES) return null
+  const most = Math.floor((REVERSE_MAX_BYTES * 8) / reverseIntraBitrate(size, fps))
+  return `Reversing works on clips up to about ${most} s at ${size.width} × ${size.height}. Trim this one first, or make it smaller.`
+}
+
+/**
+ * ffmpeg's reverse filter holds every decoded frame (about 1.5 bytes a pixel) in WebAssembly memory, which tops out
+ * at a few GB; this keeps it well under. A message when this clip is too big for it, else null.
+ */
+export const FFMPEG_REVERSE_BYTES = 1_200_000_000
+
+export function ffmpegReverseError(frames: number, size: { width: number; height: number }) {
+  if (frames * size.width * size.height * 1.5 <= FFMPEG_REVERSE_BYTES) return null
+  const seconds = Math.max(1, Math.floor((FFMPEG_REVERSE_BYTES / (size.width * size.height * 1.5)) / 30))
+  return `This browser reverses video with the compatibility engine, which holds the whole clip in memory: at ${size.width} × ${size.height} it takes about ${seconds} s. Trim the clip first, or try a recent Chrome, Edge or Safari.`
 }
 
 /** Output seconds for a range at a speed, for showing before running. */

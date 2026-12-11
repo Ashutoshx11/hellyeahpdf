@@ -58,19 +58,20 @@ function audioEncoder(audio: EditAudioSettings) {
 const mp4Flags = (container: string) => (container === "mp4" ? ["-movflags", "+faststart"] : [])
 
 /** Sound from input `index` (or silence) made exactly `duration` output seconds long, at the output's rate and layout. */
-function audioChain(segment: Segment, index: number, output: string, duration: number) {
+function audioChain(segment: Segment, index: number, output: string, duration: number, reverse = false) {
   const format = `aresample=${EDIT_SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`
   if (segment.silent) return `anullsrc=r=${EDIT_SAMPLE_RATE}:cl=stereo,${format},atrim=duration=${seconds(duration)}[${output}]`
   const tempo = segment.speed !== 1 ? `,${atempoChain(segment.speed)}` : ""
-  return `[${index}:a:0]asetpts=PTS-STARTPTS,${format}${tempo},apad,atrim=duration=${seconds(duration)}[${output}]`
+  return `[${index}:a:0]asetpts=PTS-STARTPTS,${format}${tempo},apad,atrim=duration=${seconds(duration)}${reverse ? ",areverse" : ""}[${output}]`
 }
 
 /** The picture of input `index`: from its start, retimed, at the output rate, laid out, exactly `frames` long. */
-function videoChain(segment: Segment, index: number, fps: number, output: string) {
+function videoChain(segment: Segment, index: number, fps: number, output: string, reverse = false) {
   const retime = segment.speed === 1 ? "setpts=PTS-STARTPTS" : `setpts=(PTS-STARTPTS)/${segment.speed}`
   const laid = `l${index}`
   return [
-    `[${index}:v:0]${retime},fps=${fps}[t${index}]`,
+    // ffmpeg's reverse holds every frame of the clip in memory; ffmpeg-edit.ts checks the clip is small enough.
+    `[${index}:v:0]${retime},fps=${fps}${reverse ? ",reverse,setpts=PTS-STARTPTS" : ""}[t${index}]`,
     layoutFilter(segment.frame, `t${index}`, laid, String(index)),
     // A clip whose last frame comes early holds it, so the picture is never shorter than its sound.
     `[${laid}]format=yuv420p,tpad=stop=-1:stop_mode=clone,trim=end_frame=${segment.frames},setpts=PTS-STARTPTS[${output}]`,
@@ -89,8 +90,8 @@ export function editArgs(job: EditJob, probe: MediaProbe, input: string, output:
     const audio = keepAudio ? ["-map", "0:a:0", ...(sameAudio ? ["-c:a", "copy"] : audioEncoder(job.audio!))] : ["-an"]
     return [...inputArgs(segment, input), "-map_metadata", "-1", "-map", "0:v:0", "-c:v", "copy", ...audio, "-avoid_negative_ts", "make_zero", ...mp4Flags(job.container), output]
   }
-  const graph = [videoChain(segment, 0, plan.fps, "v")]
-  if (keepAudio) graph.push(audioChain(segment, 0, "a", plan.duration))
+  const graph = [videoChain(segment, 0, plan.fps, "v", job.reverse)]
+  if (keepAudio) graph.push(audioChain(segment, 0, "a", plan.duration, job.reverse))
   return [
     ...inputArgs(segment, input), "-map_metadata", "-1", "-filter_complex", graph.join(";"),
     "-map", "[v]", ...videoEncoder(job.video), "-r", String(plan.fps),

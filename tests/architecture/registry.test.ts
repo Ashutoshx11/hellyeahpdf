@@ -121,8 +121,8 @@ test("the Image Studio's create tools work, each with its own page, and are no l
 })
 
 test("the Video Studio's tools work on the media engine, each with its own page, and the studio is open", () => {
-  const convertIds = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames"]
-  const editIds = ["trim-video", "merge-videos", "video-speed", "social-resize-video"]
+  const convertIds = ["compress-video", "convert-video", "video-to-gif", "extract-audio", "extract-frames", "gif-to-video"]
+  const editIds = ["trim-video", "merge-videos", "video-speed", "social-resize-video", "mute-video", "reverse-video", "loop-video"]
   const ids = [...convertIds, ...editIds]
   // Automatic Subtitles is a speech tool and the Video Editor a timeline; each has its own test below.
   const video = studioTools("video").filter((tool) => tool.id !== "auto-subtitles" && tool.id !== "video-editor")
@@ -142,9 +142,15 @@ test("the Video Studio's tools work on the media engine, each with its own page,
   assert.equal(searchTools("slow motion")[0].id, "video-speed")
   assert.equal(searchTools("instagram story")[0].id, "social-resize-video")
   assert.equal(searchTools("stitch clips")[0].id, "merge-videos")
+  assert.equal(searchTools("silent video")[0].id, "mute-video")
+  assert.equal(searchTools("play backwards")[0].id, "reverse-video")
+  assert.equal(searchTools("repeat video")[0].id, "loop-video")
+  assert.equal(searchTools("gif to mp4")[0].id, "gif-to-video")
   assert.ok(searchTools("crop").some((tool) => tool.id === "trim-video"))
   const forClips = toolsForFiles([{ name: "a.mov", type: "video/quicktime" }, { name: "b.mkv", type: "" }]).map((tool) => tool.id)
-  for (const id of ids) assert.ok(forClips.includes(id), id)
+  for (const id of ids.filter((id) => id !== "gif-to-video")) assert.ok(forClips.includes(id), id)
+  assert.ok(!forClips.includes("gif-to-video"), "GIF to MP4 takes GIFs, not videos")
+  assert.ok(toolsForFiles([{ name: "a.gif", type: "image/gif" }]).some((tool) => tool.id === "gif-to-video"))
   assert.equal(studioForPath("/tools/extract-frames"), "video")
   assert.equal(studioForPath("/tools/merge-videos"), "video")
 })

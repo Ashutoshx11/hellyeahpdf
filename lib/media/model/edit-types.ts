@@ -63,6 +63,8 @@ export type EditJob = {
   cut: "exact" | "keyframe"
   /** Drawn over every frame (captions burned in). Needs an exact cut on the WebCodecs path. */
   overlay?: CaptionOverlay
+  /** Plays backwards, picture and sound. Needs an exact cut. */
+  reverse?: boolean
 }
 
 export type ConcatClip = { file: Blob & { name?: string }; range?: TimeRange }
