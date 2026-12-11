@@ -92,7 +92,7 @@ test("zoom to clicks: clicks close together share a zoom, and existing zooms are
 })
 
 test("clicks and the cursor style are saved and read back; older projects open without them", () => {
-  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { kind: "dot", size: 2, color: "#ff0000", effect: "spotlight", highlight: true, sound: "soft", volume: 1.2 } } }
+  const doc: ScreenProject = { ...project(), clicks: [click("click-1", 2, 0.25, 0.5)], style: { ...project().style, cursor: { kind: "light", size: 2, effect: "spotlight", sound: "soft", volume: 1.2 } } }
   const back = parseProject(serializeProject(doc))
   assert.deepEqual(back.clicks, doc.clicks)
   assert.deepEqual(back.style.cursor, doc.style.cursor)
@@ -105,7 +105,9 @@ test("clicks and the cursor style are saved and read back; older projects open w
 })
 
 test("damaged cursor settings fall back to the defaults, one setting at a time", () => {
-  assert.deepEqual(cleanCursor({ kind: "laser", size: 99, color: "red", effect: "ring", highlight: "yes" }), { ...DEFAULT_CURSOR, size: 3, effect: "ring" })
+  assert.deepEqual(cleanCursor({ kind: "laser", size: 99, effect: "spotlight", sound: "soft" }), { ...DEFAULT_CURSOR, size: 3, effect: "spotlight", sound: "soft" })
+  // Styles the first version had become a dark pointer and a subtle ring; colour and highlight are dropped.
+  assert.deepEqual(cleanCursor({ kind: "touch", size: 1.5, color: "#ff0000", effect: "ripple", highlight: true, sound: "mouse", volume: 0.7 }), { kind: "arrow", size: 1.5, effect: "subtle", sound: "mouse", volume: 0.7 })
   assert.equal(cleanCursor(null), undefined)
 })
 

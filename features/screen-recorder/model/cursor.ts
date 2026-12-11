@@ -3,8 +3,8 @@
  *
  * A browser can't tell a page where the mouse is in another app or tab, so clicks are placed in the editor: each is a
  * moment on the timeline and a spot on the recording (0–1 of the recording as it shows, like a zoom's target). From
- * them the video gets click effects (a ripple, a ring, a pulse or a spotlight) and, if chosen, a drawn cursor that
- * glides from one click to the next and presses on each.
+ * them the video gets a drawn pointer that glides from one click to the next and dips on each, a subtle ring (or a
+ * spotlight) where it clicks, and a click sound.
  *
  * Plain maths, no DOM: the preview, the export worker and the unit tests all use it.
  */
@@ -13,7 +13,7 @@ import { clamp, makeId, type ClickEffect, type ClickMark, type ClickSound, type 
 import { sourceToProgram, type Segment } from "./timeline.ts"
 import { DEFAULT_ZOOM_SCALE, defaultRamp } from "./zoom.ts"
 
-export const DEFAULT_CURSOR: CursorStyle = { kind: "arrow", size: 1.5, color: "#3b82f6", effect: "ripple", highlight: false, sound: "mouse", volume: 0.7 }
+export const DEFAULT_CURSOR: CursorStyle = { kind: "arrow", size: 1.2, effect: "subtle", sound: "mouse", volume: 0.7 }
 export const MAX_CLICK_VOLUME = 1.5
 export const MIN_CURSOR_SIZE = 0.5
 export const MAX_CURSOR_SIZE = 3
@@ -22,11 +22,11 @@ export const CLICK_LENGTH = 1
 export const MIN_CLICK = 0.2
 export const MAX_CLICK = 4
 
-export const CURSOR_KINDS: CursorKind[] = ["none", "arrow", "light", "dot", "touch"]
-export const CURSOR_LABEL: Record<CursorKind, string> = { none: "Off", arrow: "Arrow", light: "Light", dot: "Dot", touch: "Touch" }
-export const CLICK_EFFECTS: ClickEffect[] = ["none", "ripple", "ring", "pulse", "spotlight"]
-export const EFFECT_LABEL: Record<ClickEffect, string> = { none: "None", ripple: "Ripple", ring: "Ring", pulse: "Pulse", spotlight: "Spotlight" }
-export const CLICK_SOUNDS: ClickSound[] = ["none", "mouse", "soft"]
+export const CURSOR_KINDS: CursorKind[] = ["arrow", "light", "none"]
+export const CURSOR_LABEL: Record<CursorKind, string> = { arrow: "Dark", light: "Light", none: "Off" }
+export const CLICK_EFFECTS: ClickEffect[] = ["subtle", "spotlight", "none"]
+export const EFFECT_LABEL: Record<ClickEffect, string> = { subtle: "Subtle", spotlight: "Spotlight", none: "None" }
+export const CLICK_SOUNDS: ClickSound[] = ["mouse", "soft", "none"]
 export const SOUND_LABEL: Record<ClickSound, string> = { none: "Off", mouse: "Mouse", soft: "Soft" }
 
 /** The project's cursor settings; projects saved before clicks existed have none. */
@@ -158,13 +158,13 @@ export function zoomsForClicks(clicks: ClickMark[], existing: ZoomRegion[], trim
 export function cleanCursor(raw: unknown): CursorStyle | undefined {
   if (typeof raw !== "object" || raw === null) return undefined
   const value = raw as Record<string, unknown>
+  // Styles from the first version (a dot, a touch circle; ripples, rings, pulses) fall back to a dark pointer and a subtle ring.
   const kind = CURSOR_KINDS.includes(value.kind as CursorKind) ? (value.kind as CursorKind) : DEFAULT_CURSOR.kind
   const effect = CLICK_EFFECTS.includes(value.effect as ClickEffect) ? (value.effect as ClickEffect) : DEFAULT_CURSOR.effect
   const size = typeof value.size === "number" && Number.isFinite(value.size) ? clamp(value.size, MIN_CURSOR_SIZE, MAX_CURSOR_SIZE) : DEFAULT_CURSOR.size
-  const color = typeof value.color === "string" && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : DEFAULT_CURSOR.color
   const sound = CLICK_SOUNDS.includes(value.sound as ClickSound) ? (value.sound as ClickSound) : DEFAULT_CURSOR.sound
   const volume = typeof value.volume === "number" && Number.isFinite(value.volume) ? clamp(value.volume, 0, MAX_CLICK_VOLUME) : DEFAULT_CURSOR.volume
-  return { kind, size, color, effect, highlight: value.highlight === true, sound, volume }
+  return { kind, size, effect, sound, volume }
 }
 
 /**

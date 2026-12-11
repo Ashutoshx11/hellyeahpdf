@@ -390,14 +390,12 @@ function splitFrame(scene: Scene, pictures: Pictures, program: number, width: nu
 /** The classic pointer, tip at 0,0, 18 units tall. */
 const ARROW: [number, number][] = [[0, 0], [0, 15.6], [3.7, 12.2], [6.3, 18], [8.9, 16.9], [6.4, 11.3], [11.2, 11.3]]
 
-const rgba = (hex: string, alpha: number) => {
-  const value = parseInt(hex.slice(1), 16)
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${Math.max(0, Math.min(1, alpha))})`
-}
 const easeOut = (t: number) => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3
+/** A subtle click's ring lasts this long, whatever the click's length. */
+const RING = 0.45
 
 /**
- * Click effects and the drawn cursor (model/cursor.ts), on the recording: they move and grow with the zoom, as the
+ * Click effects and the drawn pointer (model/cursor.ts), on the recording: they move and grow with the zoom, as the
  * recording's own pixels do, and are clipped to its box.
  */
 function drawClicks(context: Context2D, doc: ScreenProject, time: number, camera: Camera, width: number, height: number, frame = screenRect(doc, width, height)) {
@@ -409,143 +407,78 @@ function drawClicks(context: Context2D, doc: ScreenProject, time: number, camera
   if (!pose && !active.length) return
   const { scale, tx, ty } = cameraTransform(camera, frame, width, height)
   const point = (x: number, y: number) => [(frame.x + x * frame.width) * scale + tx, (frame.y + y * frame.height) * scale + ty] as const
-  // One unit: the height of the pointer at size 1, a share of the recording's height so it reads at any resolution.
+  // One unit: the pointer's height at size 1, a share of the recording's height so it reads at any resolution.
   const unit = frame.height * 0.04 * style.size * scale
+  const box = { x: frame.x * scale + tx, y: frame.y * scale + ty, width: frame.width * scale, height: frame.height * scale }
   context.save()
   context.setTransform(1, 0, 0, 1, 0, 0)
-  roundRect(context, frame.x * scale + tx, frame.y * scale + ty, frame.width * scale, frame.height * scale, at1080(doc.style.radius, width, height) * scale)
+  roundRect(context, box.x, box.y, box.width, box.height, at1080(doc.style.radius, width, height) * scale)
   context.clip()
   for (const { click, progress } of active) {
     const [cx, cy] = point(click.x, click.y)
-    drawEffect(context, style.effect, style.color, cx, cy, unit, progress, click.end - click.start, { x: frame.x * scale + tx, y: frame.y * scale + ty, width: frame.width * scale, height: frame.height * scale })
+    const seconds = progress * (click.end - click.start)
+    if (style.effect === "subtle") drawRing(context, cx, cy, unit, seconds)
+    else drawSpotlight(context, cx, cy, unit, seconds, click.end - click.start, box)
   }
   if (pose) {
     const [cx, cy] = point(pose.x, pose.y)
-    drawPointer(context, style.kind, style.color, style.highlight, cx, cy, unit, pose.press, pose.opacity)
+    drawPointer(context, style.kind === "light", cx, cy, unit, pose.press, pose.opacity)
   }
   context.restore()
 }
 
-function drawEffect(context: Context2D, effect: string, color: string, x: number, y: number, unit: number, progress: number, length: number, box: Rect) {
-  // Ripples and rings are quick whatever the click's length; a spotlight holds for all of it.
-  const quick = Math.min(1, (progress * length) / Math.min(length, 0.7))
-  // Small, around the pointer's tip, the way a real click reads; a spotlight lights a wider circle.
-  const radius = unit * 0.95
-  const spot = unit * 2.6
+/** One thin ring that opens from the pointer's tip and fades, the way a click reads on a desktop. */
+function drawRing(context: Context2D, x: number, y: number, unit: number, seconds: number) {
+  const t = seconds / RING
+  if (t >= 1) return
+  const radius = unit * (0.2 + 0.55 * easeOut(t))
+  const alpha = 1 - easeOut(t)
   context.save()
-  if (effect === "ripple") {
-    for (const delay of [0, 0.22]) {
-      const t = (quick - delay) / (1 - delay)
-      if (t <= 0 || t >= 1) continue
-      context.strokeStyle = rgba(color, (1 - t) * 0.95)
-      context.lineWidth = Math.max(1, unit * 0.16 * (1 - t * 0.5))
-      context.beginPath()
-      context.arc(x, y, radius * (0.25 + easeOut(t) * 0.95), 0, Math.PI * 2)
-      context.stroke()
-    }
-    if (quick < 1) {
-      context.fillStyle = rgba(color, 0.3 * (1 - quick))
-      context.beginPath()
-      context.arc(x, y, radius * 0.4, 0, Math.PI * 2)
-      context.fill()
-    }
-  } else if (effect === "ring") {
-    if (quick < 1) {
-      const grow = quick < 0.35 ? 0.55 + 0.6 * easeOut(quick / 0.35) : 1.15 - 0.15 * easeOut((quick - 0.35) / 0.65)
-      context.strokeStyle = rgba(color, quick < 0.55 ? 1 : 1 - (quick - 0.55) / 0.45)
-      context.lineWidth = Math.max(1.5, unit * 0.22)
-      context.shadowColor = "rgba(0, 0, 0, 0.25)"
-      context.shadowBlur = unit * 0.3
-      context.beginPath()
-      context.arc(x, y, radius * 0.62 * grow, 0, Math.PI * 2)
-      context.stroke()
-    }
-  } else if (effect === "pulse") {
-    if (quick < 1) {
-      context.fillStyle = rgba(color, 0.5 * (1 - quick))
-      context.beginPath()
-      context.arc(x, y, radius * (0.3 + 0.9 * easeOut(quick)), 0, Math.PI * 2)
-      context.fill()
-    }
-  } else if (effect === "spotlight") {
-    // Dims the recording around the click: in over the first quarter second, out over the last.
-    const seconds = progress * length
-    const fade = Math.min(1, seconds / 0.25, (length - seconds) / 0.3)
-    context.fillStyle = `rgba(0, 0, 0, ${0.5 * Math.max(0, fade)})`
-    context.beginPath()
-    context.rect(box.x, box.y, box.width, box.height)
-    context.arc(x, y, spot * (1 + 0.15 * (1 - easeOut(seconds / 0.35))), 0, Math.PI * 2, true)
-    context.fill("evenodd")
-    context.strokeStyle = rgba(color, 0.9 * Math.max(0, fade))
-    context.lineWidth = Math.max(1, unit * 0.1)
-    context.beginPath()
-    context.arc(x, y, spot, 0, Math.PI * 2)
-    context.stroke()
-  }
+  // White with a faint dark edge, so it shows on light and dark screens alike.
+  context.strokeStyle = `rgba(0, 0, 0, ${0.22 * alpha})`
+  context.lineWidth = Math.max(1.5, unit * 0.11)
+  context.beginPath()
+  context.arc(x, y, radius, 0, Math.PI * 2)
+  context.stroke()
+  context.strokeStyle = `rgba(255, 255, 255, ${0.85 * alpha})`
+  context.lineWidth = Math.max(1, unit * 0.06)
+  context.stroke()
   context.restore()
 }
 
-function drawPointer(context: Context2D, kind: string, color: string, highlight: boolean, x: number, y: number, unit: number, press: number, opacity: number) {
+/** Dims the recording around the click: in over the first quarter second, out over the last. */
+function drawSpotlight(context: Context2D, x: number, y: number, unit: number, seconds: number, length: number, box: Rect) {
+  const fade = Math.max(0, Math.min(1, seconds / 0.25, (length - seconds) / 0.3))
+  if (fade <= 0) return
+  context.save()
+  context.fillStyle = `rgba(0, 0, 0, ${0.45 * fade})`
+  context.beginPath()
+  context.rect(box.x, box.y, box.width, box.height)
+  context.arc(x, y, unit * 2.6 * (1 + 0.15 * (1 - easeOut(seconds / 0.35))), 0, Math.PI * 2, true)
+  context.fill("evenodd")
+  context.restore()
+}
+
+/** The pointer: dark with a white edge, or light with a dark edge; it dips a little as it clicks. */
+function drawPointer(context: Context2D, light: boolean, x: number, y: number, unit: number, press: number, opacity: number) {
+  const k = (unit / 18) * (1 - 0.14 * press)
   context.save()
   context.globalAlpha = opacity
-  if (highlight) {
-    const glow = context.createRadialGradient(x, y, 0, x, y, unit * 1.3)
-    glow.addColorStop(0, rgba(color, 0.45))
-    glow.addColorStop(0.7, rgba(color, 0.25))
-    glow.addColorStop(1, rgba(color, 0))
-    context.fillStyle = glow
-    context.beginPath()
-    context.arc(x, y, unit * 1.3, 0, Math.PI * 2)
-    context.fill()
-  }
-  const squeeze = 1 - 0.16 * press
-  if (kind === "arrow" || kind === "light") {
-    const k = (unit / 18) * squeeze
-    context.translate(x, y)
-    context.scale(k, k)
-    context.beginPath()
-    ARROW.forEach(([px, py], index) => (index ? context.lineTo(px, py) : context.moveTo(px, py)))
-    context.closePath()
-    context.lineJoin = "round"
-    context.shadowColor = "rgba(0, 0, 0, 0.35)"
-    context.shadowBlur = 2.2
-    context.shadowOffsetY = 1
-    context.lineWidth = 1.5
-    context.strokeStyle = kind === "arrow" ? "#ffffff" : "#111111"
-    context.stroke()
-    context.shadowColor = "transparent"
-    context.fillStyle = kind === "arrow" ? "#111111" : "#ffffff"
-    context.fill()
-    context.stroke()
-  } else if (kind === "dot") {
-    const radius = unit * 0.32 * squeeze
-    context.shadowColor = "rgba(0, 0, 0, 0.35)"
-    context.shadowBlur = unit * 0.25
-    context.fillStyle = "#ffffff"
-    context.beginPath()
-    context.arc(x, y, radius + Math.max(1, unit * 0.07), 0, Math.PI * 2)
-    context.fill()
-    context.shadowColor = "transparent"
-    context.fillStyle = color
-    context.beginPath()
-    context.arc(x, y, radius, 0, Math.PI * 2)
-    context.fill()
-  } else if (kind === "touch") {
-    const radius = unit * 0.75 * squeeze
-    context.fillStyle = `rgba(255, 255, 255, ${0.3 + 0.25 * press})`
-    context.strokeStyle = "rgba(255, 255, 255, 0.85)"
-    context.lineWidth = Math.max(1, unit * 0.08)
-    context.shadowColor = "rgba(0, 0, 0, 0.3)"
-    context.shadowBlur = unit * 0.3
-    context.beginPath()
-    context.arc(x, y, radius, 0, Math.PI * 2)
-    context.fill()
-    context.shadowColor = "transparent"
-    context.stroke()
-    context.fillStyle = rgba(color, 0.55)
-    context.beginPath()
-    context.arc(x, y, radius * 0.45, 0, Math.PI * 2)
-    context.fill()
-  }
+  context.translate(x, y)
+  context.scale(k, k)
+  context.beginPath()
+  ARROW.forEach(([px, py], index) => (index ? context.lineTo(px, py) : context.moveTo(px, py)))
+  context.closePath()
+  context.lineJoin = "round"
+  context.shadowColor = "rgba(0, 0, 0, 0.3)"
+  context.shadowBlur = 2
+  context.shadowOffsetY = 0.8
+  context.lineWidth = 1.5
+  context.strokeStyle = light ? "#111111" : "#ffffff"
+  context.stroke()
+  context.shadowColor = "transparent"
+  context.fillStyle = light ? "#ffffff" : "#111111"
+  context.fill()
+  context.stroke()
   context.restore()
 }

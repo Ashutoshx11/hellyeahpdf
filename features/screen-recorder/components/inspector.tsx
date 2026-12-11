@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, MousePointer2, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
+import { ArrowLeft, Plus, Sparkles, Trash2, ZoomIn } from "lucide-react"
 
 import { PanelTabs } from "@/components/studio-editor/kit"
 import { cn } from "@/lib/utils"
@@ -143,24 +143,13 @@ function CursorPanel({ editor, doc, onNotice, addClick }: { editor: ScreenEditor
           <p className="text-[11px] leading-4 text-muted-foreground">Move the playhead to where you clicked, press K, then press the spot on the preview. A browser can’t see your mouse while it records, so clicks are placed here.</p>
         )}
       </Section>
-      <Section id="click-effect" title="Click effect">
-        <Choice<ClickEffect> label="Effect" hideLabel value={cursor.effect} columns={3} onChange={(effect) => set({ effect })} options={CLICK_EFFECTS.map((value) => ({ value, label: EFFECT_LABEL[value] }))} />
-        <ColorRow label="Colour" value={cursor.color} onChange={(color) => set({ color })} />
-      </Section>
-      <Section id="cursor" title="Cursor">
-        <Choice<CursorKind> label="Cursor" hideLabel value={cursor.kind} columns={5} onChange={(kind) => set({ kind })} options={CURSOR_KINDS.map((value) => ({ value, label: CURSOR_LABEL[value] }))} />
-        {cursor.kind !== "none" && (
-          <>
-            <SliderRow label="Size" value={cursor.size} min={MIN_CURSOR_SIZE} max={MAX_CURSOR_SIZE} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(size) => live({ size })} onCommit={(size) => set({ size })} />
-            <SwitchRow label="Highlight" checked={cursor.highlight} onChange={(highlight) => set({ highlight })} />
-          </>
-        )}
-        <p className="flex gap-1.5 text-[11px] leading-4 text-muted-foreground"><MousePointer2 className="mt-px size-3 shrink-0" aria-hidden="true" />The cursor glides from click to click and presses on each, like a real mouse. If your own cursor shows in the recording too, pick Off and keep the effects and sound.</p>
-      </Section>
-      <Section id="click-sound" title="Click sound">
-        <Choice<ClickSound> label="Sound" hideLabel value={cursor.sound} columns={3} onChange={(sound) => set({ sound })} options={CLICK_SOUNDS.map((value) => ({ value, label: SOUND_LABEL[value] }))} />
+      <Section id="click-look" title="Look">
+        <Choice<CursorKind> label="Pointer" value={cursor.kind} onChange={(kind) => set({ kind })} options={CURSOR_KINDS.map((value) => ({ value, label: CURSOR_LABEL[value] }))} />
+        {cursor.kind !== "none" && <SliderRow label="Size" value={cursor.size} min={MIN_CURSOR_SIZE} max={MAX_CURSOR_SIZE} step={0.1} format={(value) => `${value.toFixed(1)}×`} onChange={(size) => live({ size })} onCommit={(size) => set({ size })} />}
+        <Choice<ClickEffect> label="Click" value={cursor.effect} onChange={(effect) => set({ effect })} options={CLICK_EFFECTS.map((value) => ({ value, label: EFFECT_LABEL[value] }))} />
+        <Choice<ClickSound> label="Sound" value={cursor.sound} onChange={(sound) => set({ sound })} options={CLICK_SOUNDS.map((value) => ({ value, label: SOUND_LABEL[value] }))} />
         {cursor.sound !== "none" && <SliderRow label="Volume" value={Math.round(cursor.volume * 100)} min={0} max={Math.round(MAX_CLICK_VOLUME * 100)} step={5} format={(value) => `${value}%`} onChange={(value) => live({ volume: value / 100 })} onCommit={(value) => set({ volume: value / 100 })} />}
-        <p className="text-[11px] leading-4 text-muted-foreground">Heard on every click, in the preview and the exported video.</p>
+        <p className="text-[11px] leading-4 text-muted-foreground">If your own cursor shows in the recording, set the pointer to Off.</p>
       </Section>
     </>
   )
@@ -267,7 +256,7 @@ function ItemEditor({ editor, doc }: { editor: ScreenEditor; doc: ScreenProject 
         </Section>
         <Section title="Effect">
           <SliderRow label="Length" value={Math.round((click.end - click.start) * 10) / 10} min={MIN_CLICK} max={MAX_CLICK} step={0.1} format={(value) => `${value.toFixed(1)} s`} onChange={(value) => change(value, false)} onCommit={(value) => change(value, true)} />
-          <p className="text-[11px] leading-4 text-muted-foreground">The effect ({EFFECT_LABEL[cursorOf(doc.style).effect]}) and the cursor ({CURSOR_LABEL[cursorOf(doc.style).kind]}) are the same for every click. Change them in the Clicks tab.</p>
+          <p className="text-[11px] leading-4 text-muted-foreground">The pointer, ring and sound are the same for every click: change them in the Clicks tab.</p>
         </Section>
       </>
     )
