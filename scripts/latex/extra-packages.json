@@ -1,0 +1,288 @@
+{
+  "about": "Popular LaTeX packages that TeX Live 2026's 'extra' set (shipped by BusyTeX) lacks, taken from the frozen TeX Live 2025 archive. Only packages with no file in the extra set are listed, so versions never mix. Each archive is checked against TeX Live's own sha512 (texlive.tlpdb 'containerchecksum'). maps: font map files merged into pdftex.map, as TeX Live's updmap would. See scripts/latex/README.md.",
+  "mirrors": [
+    "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2025/tlnet-final/archive/",
+    "https://ftp.tu-chemnitz.de/pub/tug/historic/systems/texlive/2025/tlnet-final/archive/",
+    "https://mirrors.tuna.tsinghua.edu.cn/tex-historic-archive/systems/texlive/2025/tlnet-final/archive/"
+  ],
+  "packages": {
+    "algorithms": {
+      "revision": 78116,
+      "license": "lgpl2.1",
+      "sha512": "74c07d44eea44c9f4915e63f6093ee4a92bcebafeece086c5e08a2a7c1415403f0fea81dac855c8ab93bf750df65196f0825a6a1e2ef27a5c4825d8f29089462"
+    },
+    "algorithmicx": {
+      "revision": 78116,
+      "license": "lppl",
+      "sha512": "a6c3f4c17720f95b8138769a010844180cb49d494d4ae24067d8abf05740172860c4f955c1ad22b1905284c6adcbdda4116bdbad995dfee1eecd46d816231c78"
+    },
+    "algorithm2e": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "0e1e6c608a3be6f038dda052559ba6143bbac8387e2108dad4fb8bbe4cb4af1b230c58311fcd1c02dccc7c7d34f92c20bd3b2ff81218a290c8802d12ab2a1867"
+    },
+    "ieeetran": {
+      "revision": 59672,
+      "license": "lppl1.3",
+      "sha512": "d688e4be2d145652c16b028cccd05ec5f41a94ca190caff0c6b3fbadaa5c859516a28e4555569d072dd1d550c8794c1ddaaefecce49945284dd304938360f419"
+    },
+    "physics": {
+      "revision": 74247,
+      "license": "lppl",
+      "sha512": "dc929ccb814c7ac480a631f3c0bc143cff1627eeae9a4cd8a058ea634563bc1d7bd078775f5e6b24c0ef8e2dcff28cdf0f8940162f777bc283370b42da13214f"
+    },
+    "mhchem": {
+      "revision": 69639,
+      "license": "lppl1.3c",
+      "sha512": "5b85541e565ad80891ba56375bb3c2d6720c7e0acc9e96d611626eace4daafeb078fe08fe4e6db4875823bf570f8af1dd4b319d38b41fc4c3ae9696772e7996a"
+    },
+    "chemgreek": {
+      "revision": 77677,
+      "license": "lppl1.3",
+      "sha512": "248d6e5912bfd63aa3956f6d2f9c9807713f588c90c1738e159e9ff2363155562ae5e18d21487a42c98b92099e0ec981d5fc20d6eea4456bed5846cc8dd52be7"
+    },
+    "nicematrix": {
+      "revision": 78222,
+      "license": "lppl1.3",
+      "sha512": "3698a358bb91cd87475d0c9e3f8e8d510ee9d958d987ae35d8bfd16ba1f6b91bfaf2a41c764ce142c5369d06985ce36d47e38fb46ec08cfbc54f4ddfdf86aabc"
+    },
+    "apacite": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "0a5beed819bf20ef0dd479cfbf778a5fb0994302bf91c3a9dced6356d3b46c6f471b1e76cc9fc80c354abce9021bc55bb2727992b3365cd39d51663fa9577edb"
+    },
+    "dirtree": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "9576f06c260c516f71b82367e93a68bb6822c2d9ff6b15d54dcc800bacaeca0d929979a1ec682fc0d163f567384602a605cae113be9fca21e89bef570f3a39c7"
+    },
+    "qtree": {
+      "revision": 15878,
+      "license": "lppl",
+      "sha512": "9f381007c2526f51483d7c190cd7cf86cb399e95475841900ffa8f522d3da71f4f451b42562783d756e252e513ca1f9e9e8586517057a8f6b881cbbecb5c3987"
+    },
+    "biblatex-apa": {
+      "revision": 76158,
+      "license": "lppl1.3c",
+      "sha512": "a221d318d9db67c72014bd502f7c7cc3db7bbe2ef803302a34c6c12ac9c28b4f624a5e30dd414a93b67f3efed240a924127d4d5e03db1b8bb7868b919fdf6503"
+    },
+    "biblatex-ieee": {
+      "revision": 75952,
+      "license": "lppl1.3c",
+      "sha512": "45990eadff3b49a5af3036bc6ab197bc14d2e7abc9719449dba38b9f40c876f7ec872ec1bbb7931bc23f02556dcdba0554005f8689bb332ba6674fcbfb7cc8d4"
+    },
+    "bytefield": {
+      "revision": 77677,
+      "license": "lppl1.3a",
+      "sha512": "ed2fe3bc6fb990ecdf4ceef31726c7996f8ed49a976cade761531f1e56d86a03446b581dc63f25d0b07366f30c45d2a4c693a82524ada3db58d8a60a8142fe1c"
+    },
+    "karnaugh-map": {
+      "revision": 61614,
+      "license": "cc-by-sa-3",
+      "sha512": "789421645939ff491e3ee00aa06813a5e194108c2d55a5e06ffb4dba593a095352ec54c5194ef8ac536f4226007d2323a923ada94966b5cdbd147117856ba680"
+    },
+    "mathdots": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "3b24ca6de1d97030a85e03396e6fc856061f54c2d805b533d47295ea66771f529320bab928fdd2bea3814855b45e8c615e7952546d4991ce151794b3acb016ae"
+    },
+    "simplekv": {
+      "revision": 77677,
+      "license": "lppl1.3c",
+      "sha512": "55bac0197e9c6ecb8655e06d2ffdff0290df138dd83dc5f690b8fb494f4d326d046996698a8568ad29ceca5f5009374104cda96f384f23a46936cb01502cd491"
+    },
+    "babel-german": {
+      "revision": 77819,
+      "license": "lppl1.3",
+      "sha512": "f8dc445725b1dd2c34e12adb6a87c9c8762de7e72993baa180a84c639eda1faca79812bfa00f98a043b5473f64248bd2521054ce002629f2d96233670947233d"
+    },
+    "babel-french": {
+      "revision": 77677,
+      "license": "lppl1.3c",
+      "sha512": "df94b259c34bfc4360c5b716ac9181d869c36e3b0ea69ad6803cab0de8eae158fa02a34913fafe1c041ed89834de3b3afd745cd698345570e37853787d1083c1"
+    },
+    "babel-spanish": {
+      "revision": 77677,
+      "license": "lppl1.3",
+      "sha512": "c455cd28b5c532369f398eadd552b83eb9028c359681a2aabf3692a73036aa015ab46188bc335d28268de86090f529c981f77f84b388f38f6525850b5d730122"
+    },
+    "babel-italian": {
+      "revision": 77371,
+      "license": "lppl1.3c",
+      "sha512": "0b7eb3f2b8115c8b4b170cdf7b0d16d465d20aac5f38c76716a206e63cb2c7e72365465843bd3a7bd5ddb95389be43346ddc450e009e69b43ceb52ba69deb6e5"
+    },
+    "babel-portuges": {
+      "revision": 77677,
+      "license": "lppl1.3",
+      "sha512": "96100816833dad45d19c1a85acfd912d9ccd4c29450acab3566c5ab71a178c326bb5c34063752cbfaa247ba34309940ee2f0a4a5ba1e59b7c04efdd30d820473"
+    },
+    "babel-dutch": {
+      "revision": 77677,
+      "license": "lppl1.3",
+      "sha512": "cf411805f007b3c7dd90b3188ff629b60de46b3b9e0e5ac5d571096025e6e086c8a1280a34b87ccc86fe838f67d9bbd238465dc8967077f432eda6a04efadaa2"
+    },
+    "kastrup": {
+      "revision": 15878,
+      "license": "other-free",
+      "sha512": "d7cbd22ead6633284e9d114d90b2cb47924bfeb10c15eb350e4c2f82b883930c953410362313cdf8ac476a68cfa3a9b020217097909504b97a8ecd7addbc8d97"
+    },
+    "doublestroke": {
+      "revision": 77677,
+      "license": "other-free",
+      "sha512": "6841b23e6c2faaa45acbb578ec578f4762f12be8462842d1b27db19371194813e191c955a837bbd726d4e424693c1339e77bb2ce78143e1099483c97f751a6ae",
+      "maps": [
+        "dstroke.map"
+      ]
+    },
+    "esvect": {
+      "revision": 77677,
+      "license": "gpl",
+      "sha512": "abc39ddf927cc8119463ed1590a7f5866512efc60f65ea1596f7d9fe00299c64945c42f4ebf88238d71f8ba802f72bb61c51124395addf92f967a91ba79e1249",
+      "maps": [
+        "esvect.map"
+      ]
+    },
+    "fontawesome": {
+      "revision": 48145,
+      "license": "lppl1.3",
+      "sha512": "e08643104006c9e14c40bb965b4401a8fe296f43e5f39b285cd19d5aa0ed33602cc0eb6ffcc996e1d6e5aaa57dd906903324626ee40facdcb3cedc5216a3deb6",
+      "maps": [
+        "fontawesome.map"
+      ]
+    },
+    "fourier": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "ab47d5b9884c4d1e76eb88934a9012a19c0ea1e81cbadc469c43a717d39a68f3990d20fe68048a21f8300dddb2d3f73d5b654a3a9d9770d50e4468307aae771c",
+      "maps": [
+        "fourier-utopia-expert.map",
+        "fourier.map"
+      ]
+    },
+    "inconsolata": {
+      "revision": 77677,
+      "license": "ofl apache2 lppl1.3",
+      "sha512": "be94f1b500430765601a5f2decb8a4e0bbcdcf819c1bc010847fc42bed7b8e5b6d09e6323ec836d3d588dab889a4d80c74f8d3a7b9c535d7cd4377dbf0843191",
+      "maps": [
+        "zi4.map"
+      ]
+    },
+    "kpfonts": {
+      "revision": 77677,
+      "license": "lppl gpl",
+      "sha512": "41fc3704605ffd3fbe1548aa1fcfaaeb8f760f88305b1d7e9202bece1536c2f3c803f84c76a0e6fe79342b9ead590694d86aaaf5df5e9e6362c383b8704189cd",
+      "maps": [
+        "kpfonts.map"
+      ]
+    },
+    "newpx": {
+      "revision": 77677,
+      "license": "lppl gfl",
+      "sha512": "b30fc096da4b1a8b377a8f6a78f86c497228237b103c4788a95112f9aee3f3a13872cefb68edb9d447f9f9e95789c167825b5787b38d7c3a2b588536bdcdd575",
+      "maps": [
+        "newpx.map"
+      ]
+    },
+    "newtx": {
+      "revision": 78116,
+      "license": "lppl1.3",
+      "sha512": "df2f3bec88e32c8aed5c0cf49a960fd3c6b6cedcb5de2866a6a69763fa9d7ce38778a6ad21299d8fa3c64b77bf26e4a6dbabb6adb971f849c653c2d5f6aea975",
+      "maps": [
+        "newtx.map"
+      ]
+    },
+    "opensans": {
+      "revision": 77677,
+      "license": "apache2 lppl1.3c",
+      "sha512": "d0a7a5e7779659a739b693ed7d595ed21e7f5839df69be686f6a4e4713b7d5eeb8f268a6f6c479696313deb621f41f07b727912ec8aa2efe739817d75d9b972e",
+      "maps": [
+        "opensans.map"
+      ]
+    },
+    "raleway": {
+      "revision": 77677,
+      "license": "ofl lppl1.3",
+      "sha512": "bd046f19af0ba8017eb55b82f2f7c5fb3bc2392a6319c40c55165691d9bdca4df697774b2de966ceaf77f8b4735f26a32ae55ea960d6742e5c43f02fdc4432d2",
+      "maps": [
+        "Raleway.map"
+      ]
+    },
+    "roboto": {
+      "revision": 77677,
+      "license": "apache2 ofl lppl",
+      "sha512": "e3d0f5ca5a6386886523f6cecc8986719a56b733f4780f853002665cbe6789a4d09a9c18cdf650a41fc57feb5ae059d87d11cb6b4ad92f648edf861b39c889dc",
+      "maps": [
+        "roboto.map"
+      ]
+    },
+    "lato": {
+      "revision": 77677,
+      "license": "ofl lppl1.3c",
+      "sha512": "ebad3da6f803a473d53dada18f9b83ed5b73f32a8903c12aaf4ac16ba436ddc832f8d68f90ab033ac8770d01345f99fb3808935bd9ee4c2f44780a79304907a0",
+      "maps": [
+        "lato.map"
+      ]
+    },
+    "fira": {
+      "revision": 77677,
+      "license": "ofl lppl",
+      "sha512": "ebc56c024c781713addf897204c94b747ed0d7e3e27989b0a10227a7e989405e27a0003181aba500a4d59220ee6723a3f0d9c7c475949e31a00eb2f1cf8f211a",
+      "maps": [
+        "fira.map"
+      ]
+    },
+    "sourcecodepro": {
+      "revision": 77677,
+      "license": "ofl lppl",
+      "sha512": "6d897bc41cccad86fc67a9c29032ce836d8c1fb81b49fd73a67499be9ca4b8466c3cd830cfdf69aff2ee26e01ec0c8ecb61655ef60345c138577ceb0a4d64d7a",
+      "maps": [
+        "SourceCodePro.map"
+      ]
+    },
+    "sourcesanspro": {
+      "revision": 77677,
+      "license": "ofl lppl1.3",
+      "sha512": "e5bb130db933e3b058bebf1de8e388286852f076759b8bb02ac49e3efb0be62df0f4d3a313fdca47d6bcb0d04d1c81f2c30912bd6d8892b13de9a1da51986b02",
+      "maps": [
+        "SourceSansPro.map"
+      ]
+    },
+    "sourceserifpro": {
+      "revision": 77677,
+      "license": "ofl lppl1.3",
+      "sha512": "4f9c6880aea557d107b18ea6a9d81ec95bd6b2c04c4730e71a1a56b52d54e65a672791a9a7fe6454d8f697932f5a211ce688cd9968771224e8178e9835b1bb57",
+      "maps": [
+        "SourceSerifPro.map"
+      ]
+    },
+    "stmaryrd": {
+      "revision": 77677,
+      "license": "lppl",
+      "sha512": "dce12a6cc8f809c857b9e97a358c0df56028ffa8939f989430dc5823ab6b803427eba9a69591ec991151a74365a0bd114474f7eae16d3fde65d9765cbc94b951",
+      "maps": [
+        "stmaryrd.map"
+      ]
+    },
+    "xcharter": {
+      "revision": 71564,
+      "license": "other-free lppl1.3",
+      "sha512": "10215b476401e94c1910272dc9873530f519f3389827d3079abed0fe58f264a721b0c96e4144594cbdbf4c96e1837b9cbeafee7ab9198d1bfdb7e04241c66599",
+      "maps": [
+        "XCharter.map"
+      ]
+    },
+    "ebgaramond": {
+      "revision": 77677,
+      "license": "ofl lppl",
+      "sha512": "ff94feb8686797d604b78c2aba8f681482083c7cb48c3cfdea6364f9d036eff7b439bfacac3d55689a4f6e2a30b082df1371ccd6948be705a328ebc6e5120f81",
+      "maps": [
+        "EBGaramond.map"
+      ]
+    },
+    "ly1": {
+      "revision": 63565,
+      "license": "lppl",
+      "sha512": "79ec3f1971587a3266d3351cf4d97e44d7871ace695c7f229b92c819f1334c2032a3c906a2e7e74e98fea5f01ef4dabac9c2dbdbecf68f0d5512c637288e8297"
+    }
+  }
+}

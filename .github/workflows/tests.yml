@@ -37,11 +37,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # The LaTeX engine's pinned release archive (~500 MB) is downloaded once and kept here.
+      # The LaTeX engine's pinned release (~500 MB) and TeX Live packages (~95 MB) are downloaded once and kept here.
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/hellyeah-latex
-          key: latex-${{ hashFiles('scripts/sync-latex-assets.mjs') }}
+          key: latex-${{ hashFiles('scripts/sync-latex-assets.mjs', 'scripts/latex/extra-packages.json') }}
       # Also syncs the pinned pdf.js and qpdf assets into /public (prebuild).
       - run: npm run build
       # Playwright starts `next start` itself (see playwright.config.ts).

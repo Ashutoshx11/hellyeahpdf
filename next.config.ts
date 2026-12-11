@@ -18,6 +18,10 @@ const SITE = "https://www.hellyeahtools.com";
 const OLD_HOST = "hellyeahpdf.vercel.app";
 
 const nextConfig: NextConfig = {
+  // The LaTeX engine asks for a missing TeX file as /latex/<version>/tl/<kpathsea format>/<name>; there is one copy per name.
+  async rewrites() {
+    return [{ source: "/latex/:version(\\d+\\.\\d+\\.\\d+)/tl/:format(\\d+)/:name", destination: "/latex/:version/tl/:name" }];
+  },
   devIndicators: false,
   turbopack: {
     root: process.cwd(),

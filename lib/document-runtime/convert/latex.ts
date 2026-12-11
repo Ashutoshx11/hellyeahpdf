@@ -1,35 +1,46 @@
-// LaTeX → PDF with BusyTeX: pdfTeX from TeX Live 2026 compiled to WebAssembly (texlyre-busytex, AGPL-3.0-or-later).
-// It is browser-only and loaded on first use: the engine (~13 MB) and HellYeah's TeX Live bundle (~28 MB) are
-// fetched gzipped from /latex/<version>/ (scripts/sync-latex-assets.mjs) and stay in the browser's cache.
-// Nothing leaves the device: the engine has no network access of its own, and shell escape is off.
+// LaTeX → PDF with BusyTeX: pdfTeX and XeTeX from TeX Live 2026 compiled to WebAssembly (texlyre-busytex,
+// AGPL-3.0-or-later). It is browser-only and loaded on first use from this site's /latex/<version>/
+// (scripts/sync-latex-assets.mjs): the engine (~13 MB) and the common TeX files (~28 MB) up front, the XeLaTeX
+// format and fonts (~27 MB) on the first XeLaTeX compile, Biber (~31 MB) on the first biblatex compile, and any
+// other TeX Live file one at a time when a document asks for it (by file name, from /latex/<version>/tl/).
+// Documents never leave the device, and shell escape is off.
 
-// Must match BUSYTEX_VERSION and BUNDLE in scripts/sync-latex-assets.mjs.
+// Must match BUSYTEX_VERSION, BUNDLE and XETEX_BUNDLE in scripts/sync-latex-assets.mjs.
 export const LATEX_VERSION = "1.4.1"
-export const LATEX_BUNDLE = "texlive-hellyeah-1"
+export const LATEX_BUNDLE = "texlive-hellyeah-3"
+export const XETEX_BUNDLE = "texlive-hellyeah-xetex-1"
 const BASE = `/latex/${LATEX_VERSION}`
 
+export type LatexEngineName = "pdflatex" | "xelatex"
 export type LatexFile = { path: string; contents: string | Uint8Array }
-export type LatexResult = { pdf: Uint8Array | null; log: string; exitCode: number }
+/** `synctex` is the gzipped SyncTeX data that links PDF positions to source lines. */
+export type LatexResult = { pdf: Uint8Array | null; synctex: Uint8Array | null; log: string; exitCode: number }
 export type EngineProgress = { loaded: number; total: number }
+export type CompileOptions = { engine?: LatexEngineName; onProgress?: (progress: EngineProgress) => void }
+
+const DRIVER: Record<LatexEngineName, string> = { pdflatex: "pdftex_bibtex8", xelatex: "xetex_bibtex8_dvipdfmx" }
+const BUNDLES: Record<LatexEngineName, string[]> = { pdflatex: [`${LATEX_BUNDLE}.js`], xelatex: [`${LATEX_BUNDLE}.js`, `${XETEX_BUNDLE}.js`] }
 
 /** A compile that hasn't finished in this long is stuck (an endless macro loop, say); the engine restarts. */
-export const COMPILE_TIMEOUT_MS = 90_000
+export const COMPILE_TIMEOUT_MS = 120_000
 
 type WorkerMessage = {
   print?: string
   initialized?: unknown
   exception?: string
-  latexData?: EngineProgress
+  latexData?: EngineProgress & { name?: string }
   latexDataError?: string
   pdf?: Uint8Array | null
+  synctex?: Uint8Array | null
   log?: string
   exit_code?: number
   logs?: Array<{ cmd: string; log: string; stdout: string; stderr: string; exit_code: number }>
 }
 
-type Engine = { worker: Worker; wasmUrl: string; busy: Promise<unknown> }
+type Engine = { name: LatexEngineName; worker: Worker; wasmUrl: string; busy: Promise<unknown> }
 
-let ready: Promise<Engine> | null = null
+// One engine at a time: pdfLaTeX and XeLaTeX need different files preloaded, and each holds a few hundred MB.
+let current: { name: LatexEngineName; ready: Promise<Engine> } | null = null
 
 /** Fetches a gzipped file with byte-level progress and returns a URL to the decompressed copy. */
 async function decompressedUrl(path: string, type: string, onBytes: (loaded: number, total: number) => void) {
@@ -44,46 +55,62 @@ async function decompressedUrl(path: string, type: string, onBytes: (loaded: num
   return URL.createObjectURL(new Blob([blob], { type }))
 }
 
-/** One engine per tab: the first call downloads it (about 41 MB, once), later compiles reuse it. */
-export function loadLatexEngine(onProgress: (progress: EngineProgress) => void = () => {}) {
-  ready ??= (async () => {
-    const parts = { wasm: { loaded: 0, total: 0 }, data: { loaded: 0, total: 0 } }
-    const report = () => onProgress({ loaded: parts.wasm.loaded + parts.data.loaded, total: parts.wasm.total + parts.data.total })
-    const worker = new Worker(`${BASE}/busytex_worker.js`)
+const absolute = (path: string) => new URL(path, self.location.href).href
+
+/** Starts (or reuses) the engine for `name`; the first start downloads its files, later ones come from the cache. */
+export function loadLatexEngine(name: LatexEngineName = "pdflatex", onProgress: (progress: EngineProgress) => void = () => {}) {
+  if (current?.name === name) return current.ready
+  // The other engine stops once any compile it is running has finished.
+  if (current) void current.ready.then((engine) => engine.busy.catch(() => undefined).then(() => stopEngine(engine)), () => undefined)
+  const ready = (async () => {
+    const parts = new Map<string, EngineProgress>()
+    const report = () => {
+      let loaded = 0, total = 0
+      for (const part of parts.values()) { loaded += part.loaded; total += part.total }
+      onProgress({ loaded, total })
+    }
+    const worker = new Worker(`${BASE}/hellyeah-worker.js`)
     let wasmUrl = ""
     try {
       const initialized = new Promise<void>((resolve, reject) => {
         worker.addEventListener("message", ({ data }: MessageEvent<WorkerMessage>) => {
-          if (data.latexData) { parts.data = data.latexData; report() }
+          if (data.latexData) { parts.set(data.latexData.name ?? "data", data.latexData); report() }
           if (data.latexDataError) reject(new Error(`The LaTeX files couldn’t be downloaded: ${data.latexDataError}`))
           if (data.exception) reject(new Error(data.exception))
           if (data.initialized) resolve()
         })
         worker.addEventListener("error", (event) => { event.preventDefault(); reject(new Error(event.message || "The LaTeX engine failed to start.")) })
       })
-      wasmUrl = await decompressedUrl(`${BASE}/busytex.wasm.gz`, "application/wasm", (loaded, total) => { parts.wasm = { loaded, total }; report() })
-      const bundle = [`${LATEX_BUNDLE}.js`]
+      wasmUrl = await decompressedUrl(`${BASE}/busytex.wasm.gz`, "application/wasm", (loaded, total) => { parts.set("wasm", { loaded, total }); report() })
       worker.postMessage({
-        busytex_js: "busytex.js", busytex_wasm: wasmUrl, preload_data_packages_js: bundle, data_packages_js: bundle,
-        texmf_local: [], preload: true, verbose: "silent", driver: "pdftex_bibtex8",
+        busytex_js: "busytex.js", busytex_wasm: wasmUrl, preload_data_packages_js: BUNDLES[name], data_packages_js: BUNDLES[name],
+        texmf_local: [], preload: true, verbose: "silent", driver: DRIVER[name],
+        // Biber is fetched only when a biblatex document first needs it.
+        biber_js: absolute(`${BASE}/biber.js`), biber_wasm: absolute(`${BASE}/biber.wasm`), biber_data: absolute(`${BASE}/biber.data`),
       })
       await initialized
-      return { worker, wasmUrl, busy: Promise.resolve() }
+      return { name, worker, wasmUrl, busy: Promise.resolve() }
     } catch (error) {
       worker.terminate()
       if (wasmUrl) URL.revokeObjectURL(wasmUrl)
       throw error
     }
   })()
+  const entry = { name, ready }
+  current = entry
   // A failed load (offline, blocked) can be retried later.
-  ready.catch(() => { ready = null })
+  ready.catch(() => { if (current === entry) current = null })
   return ready
 }
 
-function resetEngine(engine: Engine) {
+function stopEngine(engine: Engine) {
   engine.worker.terminate()
   URL.revokeObjectURL(engine.wasmUrl)
-  ready = null
+}
+
+function resetEngine(engine: Engine) {
+  stopEngine(engine)
+  if (current?.name === engine.name) current = null
 }
 
 /** A path inside the project: no leading slash, no "..", no empty or hidden-control segments. */
@@ -92,12 +119,24 @@ export function safeProjectPath(path: string) {
   return parts.join("/")
 }
 
+const textOf = (file: LatexFile) => (typeof file.contents === "string" ? file.contents : "")
+const uncommented = (source: string) => source.replace(/(^|[^\\])%.*$/gm, "$1")
+
+/** biblatex uses Biber unless the document picks backend=bibtex; BusyTeX only notices an explicit backend=biber. */
+export function usesBiber(files: LatexFile[]) {
+  return files.some((file) => {
+    const source = uncommented(textOf(file))
+    const load = source.match(/\\(?:usepackage|RequirePackage)\s*(\[[^\]]*\])?\s*\{[^}]*\bbiblatex\b[^}]*\}/)
+    return Boolean(load) && !/backend\s*=\s*bibtex/.test(load?.[1] ?? "")
+  })
+}
+
 /**
- * Compiles `mainPath` with pdfLaTeX, running BibTeX when there is a .bib file and repeating passes until
+ * Compiles `mainPath`, running BibTeX or Biber and makeindex when the document uses them and repeating passes until
  * references settle. Compiles run one at a time; a stuck or crashed engine is replaced for the next one.
  */
-export async function compileLatex(files: LatexFile[], mainPath: string, onProgress?: (progress: EngineProgress) => void): Promise<LatexResult> {
-  const engine = await loadLatexEngine(onProgress)
+export async function compileLatex(files: LatexFile[], mainPath: string, { engine: engineName = "pdflatex", onProgress }: CompileOptions = {}): Promise<LatexResult> {
+  const engine = await loadLatexEngine(engineName, onProgress)
   const previous = engine.busy
   const run = previous.catch(() => undefined).then(() => new Promise<LatexResult>((resolve, reject) => {
     const timer = setTimeout(() => { cleanup(); resetEngine(engine); reject(new Error("Compiling took too long, so it was stopped. Check for a command that repeats forever, then try again.")) }, COMPILE_TIMEOUT_MS)
@@ -105,16 +144,20 @@ export async function compileLatex(files: LatexFile[], mainPath: string, onProgr
       if (data.exception) { cleanup(); resetEngine(engine); reject(new Error(`The LaTeX engine stopped: ${data.exception.split("\n")[0]}`)); return }
       if (!("exit_code" in data)) return
       cleanup()
-      resolve({ pdf: data.pdf && data.pdf.length ? data.pdf : null, log: texLogOf(data), exitCode: data.exit_code ?? 1 })
+      resolve({ pdf: data.pdf && data.pdf.length ? data.pdf : null, synctex: data.synctex && data.synctex.length ? data.synctex : null, log: texLogOf(data), exitCode: data.exit_code ?? 1 })
     }
     const onError = (event: ErrorEvent) => { event.preventDefault(); cleanup(); resetEngine(engine); reject(new Error(`The LaTeX engine crashed: ${event.message || "unknown error"}. Try again.`)) }
     function cleanup() { clearTimeout(timer); engine.worker.removeEventListener("message", onMessage); engine.worker.removeEventListener("error", onError) }
     engine.worker.addEventListener("message", onMessage)
     engine.worker.addEventListener("error", onError)
     const project = files.map(({ path, contents }) => ({ path: safeProjectPath(path), contents })).filter(({ path }) => path)
+    const biber = usesBiber(project)
     engine.worker.postMessage({
-      files: project, main_tex_path: safeProjectPath(mainPath), bibtex: project.some(({ path }) => path.toLowerCase().endsWith(".bib")),
-      makeindex: null, rerun: null, verbose: "silent", driver: "pdftex_bibtex8", data_packages_js: [`${LATEX_BUNDLE}.js`],
+      files: project, main_tex_path: safeProjectPath(mainPath),
+      bibtex: project.some(({ path }) => path.toLowerCase().endsWith(".bib")) || null, biber: biber || null,
+      makeindex: null, rerun: null, verbose: "silent", driver: DRIVER[engine.name], data_packages_js: BUNDLES[engine.name],
+      // Missing TeX Live files are fetched by name from this site (the engine has no other network access).
+      remote_endpoint: absolute(`${BASE}/tl`),
     })
   }))
   engine.busy = run
@@ -124,7 +167,8 @@ export async function compileLatex(files: LatexFile[], mainPath: string, onProgr
 /** The TeX log of the last pass (where errors are), or what the engine printed if TeX never wrote one. */
 function texLogOf(data: WorkerMessage) {
   const logs = data.logs ?? []
-  const tex = [...logs].reverse().find((entry) => entry.log)
+  const tex = [...logs].reverse().find((entry) => entry.log && !/^(bibtex|biber|makeindex|xdvipdfmx)/.test(entry.cmd))
+  const output = logs.map((entry) => [entry.stdout, entry.stderr].filter(Boolean).join("\n")).filter(Boolean).join("\n")
   if (tex) return tex.log
-  return logs.map((entry) => [entry.stdout, entry.stderr].filter(Boolean).join("\n")).filter(Boolean).join("\n") || data.log || ""
+  return output || data.log || ""
 }

@@ -85,7 +85,7 @@ export const toolGuides: Partial<Record<string, ToolGuide>> = {
     ],
     faq: [
       { q: "Is my document uploaded?", a: "No. LaTeX runs inside this browser tab as WebAssembly, so your source, pictures and PDF never leave your device." },
-      { q: "Which packages work?", a: "pdfLaTeX with common packages such as TikZ, amsmath, hyperref, geometry, enumitem, titlesec, fontawesome5, moderncv and beamer, plus BibTeX for .bib files. XeLaTeX, fontspec and Biber aren't supported." },
+      { q: "Which packages and engines work?", a: "pdfLaTeX and XeLaTeX (with fontspec and polyglossia), BibTeX, Biber and makeindex, and TeX Live's packages: the common ones load with the engine and the rest download the first time a document uses them. LuaLaTeX and shell escape (minted) aren't supported." },
       { q: "What happens when there's an error?", a: "Each error is listed with its line number and a hint. Press the line number to jump to it in the editor." },
     ],
   },

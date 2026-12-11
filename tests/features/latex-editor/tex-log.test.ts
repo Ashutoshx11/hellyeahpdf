@@ -59,3 +59,14 @@ test("project paths can't climb out of the project or start at the root", () => 
   assert.equal(safeProjectPath("./a/./b.tex"), "a/b.tex")
   assert.equal(safeProjectPath(".."), "")
 })
+
+test("pdfTeX's own errors and missing languages get a plain hint", () => {
+  const font = parseTexLog("!pdfTeX error: /bin/busytex (file bbm10): Font bbm10 at 600 not found\n ==> Fatal error occurred, no output PDF file produced!\n")
+  assert.equal(font.errors.length, 1)
+  assert.equal(font.errors[0].message, "pdfTeX error: Font bbm10 at 600 not found")
+  assert.match(font.errors[0].hint ?? "", /no outline version/)
+  const babel = parseTexLog("! Package babel Error: Unknown option 'klingon'. Either you misspelled it\n(babel)                or the language definition file klingon.ldf\n")
+  assert.match(babel.errors[0].hint ?? "", /provide\*=\*/)
+  const unicode = parseTexLog("! LaTeX Error: Unicode character ₹ (U+20B9)\n               not set up for use with LaTeX.\n")
+  assert.match(unicode.errors[0].hint ?? "", /XeLaTeX/)
+})
