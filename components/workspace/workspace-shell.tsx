@@ -68,6 +68,24 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     return () => observer.disconnect()
   }, [])
 
+  // A file dropped where no drop zone takes it would make the browser open it in this tab, leaving the app and
+  // whatever is in progress. Drop zones handle (and cancel) their own events first; a file drag nothing took is
+  // refused here, so the cursor shows "no drop" and nothing happens.
+  React.useEffect(() => {
+    const isFileDrag = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false
+    const refuse = (event: DragEvent) => {
+      if (event.defaultPrevented || !isFileDrag(event)) return
+      event.preventDefault()
+      if (event.type === "dragover" && event.dataTransfer) event.dataTransfer.dropEffect = "none"
+    }
+    window.addEventListener("dragover", refuse)
+    window.addEventListener("drop", refuse)
+    return () => {
+      window.removeEventListener("dragover", refuse)
+      window.removeEventListener("drop", refuse)
+    }
+  }, [])
+
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
       const savedWidth = getSavedWidth()
