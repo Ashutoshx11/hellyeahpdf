@@ -7,6 +7,7 @@ import { FORMAT_LABEL, MIME, sniffFormat, type OutputFormat, type SniffedFormat 
 import { canvasLimitError } from "../model/geometry.ts"
 import { backgroundFor, HIGH_QUALITY, outputFormatFor, planJob, qualityFor, type ImageJob, type JobResult, type Stage } from "../model/jobs.ts"
 import { inspectMetadata, MetadataError, stripMetadata } from "../model/metadata.ts"
+import { paintJob } from "./paint.ts"
 
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement
 type Context2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D
@@ -71,7 +72,14 @@ async function render(file: Blob, input: SniffedFormat, draw: Draw, surface: Sur
   progress("decoding")
   const bitmap = await decode(file, input)
   let canvas: AnyCanvas | null = null
+  let logo: ImageBitmap | null = null
   try {
+    const mark = draw.job.kind === "watermark" ? draw.job.mark : null
+    if (mark?.kind === "logo" && mark.logo) {
+      logo = await createImageBitmap(mark.logo).catch(() => {
+        throw new ImageJobError("decode", "The logo couldn’t be opened. Try a PNG or JPG.")
+      })
+    }
     const sourceWidth = bitmap.width
     const sourceHeight = bitmap.height
     const plan = planJob(draw.job, { width: sourceWidth, height: sourceHeight })
@@ -85,10 +93,7 @@ async function render(file: Blob, input: SniffedFormat, draw: Draw, surface: Sur
       context.fillStyle = draw.background
       context.fillRect(0, 0, plan.width, plan.height)
     }
-    context.imageSmoothingEnabled = true
-    context.imageSmoothingQuality = "high"
-    const { source } = plan
-    context.drawImage(bitmap, source.x, source.y, source.width, source.height, 0, 0, plan.width, plan.height)
+    paintJob(context, bitmap, draw.job, plan, { logo })
     bitmap.close()
     progress("encoding")
     let blob: Blob
@@ -102,6 +107,7 @@ async function render(file: Blob, input: SniffedFormat, draw: Draw, surface: Sur
     return { blob, width: plan.width, height: plan.height, sourceWidth, sourceHeight }
   } finally {
     bitmap.close()
+    logo?.close()
     if (canvas) release(canvas)
   }
 }

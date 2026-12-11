@@ -382,10 +382,10 @@ test("leaving the page mid-batch stops its worker", async ({ page }) => {
 
 test("the Image Studio lists its working tools", async ({ page }) => {
   await page.goto("/image")
-  for (const name of ["Compress Images", "Convert Images", "Resize Images", "Crop Images", "Remove Image Metadata", "Passport Photo", "Collage Maker", "Image to SVG", "Image Editor", "Remove Background", "Upscale Image", "Remove Objects"]) {
+  for (const name of ["Compress Images", "Convert Images", "Resize Images", "Crop Images", "Rotate & Flip Images", "Remove Image Metadata", "Passport Photo", "Collage Maker", "Image to SVG", "Image Editor", "Watermark Images", "Photo Filters", "Remove Background", "Upscale Image", "Remove Objects"]) {
     await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", /\/tools\//)
   }
-  await expect(page.getByText(/12 working tools/)).toBeVisible()
+  await expect(page.getByText(/15 working tools/)).toBeVisible()
 })
 
 test("an image tool keeps its images and results after leaving the page and after a reload", async ({ page }) => {
@@ -401,4 +401,131 @@ test("an image tool keeps its images and results after leaving the page and afte
   await expect(row(page, "kept.jpg")).toContainText("800 × 600 → 400 × 300")
   const out = await downloadFrom(page, () => page.getByRole("button", { name: "Download kept-resized.jpg" }).click())
   expect(await decode(page, out.bytes)).toMatchObject({ width: 400, height: 300 })
+})
+
+/** A white PNG with a red square in its top-left corner, so turns and flips can be told apart. */
+async function cornerImage(page: Page, width: number, height: number) {
+  const base64 = await page.evaluate(async ({ width, height }) => {
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext("2d")!
+    context.fillStyle = "#ffffff"
+    context.fillRect(0, 0, width, height)
+    context.fillStyle = "#ff0000"
+    context.fillRect(0, 0, 60, 60)
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())
+    return btoa(String.fromCharCode(...bytes))
+  }, { width, height })
+  return new Uint8Array(Buffer.from(base64, "base64"))
+}
+
+/** Red pixels in each quarter of an image (top-left, top-right, bottom-left, bottom-right), and how grey it is. */
+async function redByQuarter(page: Page, bytes: Uint8Array) {
+  return page.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))]))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext("2d")!
+    context.drawImage(bitmap, 0, 0)
+    const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+    const quarters = [0, 0, 0, 0]
+    let spread = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4
+        const [r, g, b] = [data[at], data[at + 1], data[at + 2]]
+        spread = Math.max(spread, Math.max(r, g, b) - Math.min(r, g, b))
+        if (r > 190 && g < 90 && b < 90) quarters[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)]++
+      }
+    }
+    return { quarters, spread, width, height }
+  }, Buffer.from(bytes).toString("base64"))
+}
+
+test("rotate & flip: right turns a quarter clockwise and swaps the sides; flip mirrors; the preview follows", async ({ page }) => {
+  await open(page, "/tools/rotate-image")
+  const corner = await cornerImage(page, 400, 200)
+  await add(page, [file("corner.png", corner, "image/png")])
+  await expect(page.getByTestId("effect-preview")).toBeVisible()
+  await page.getByRole("button", { name: "Rotate right" }).click()
+  await expect(page.getByTestId("turn-summary")).toHaveText("Turned 90° right.")
+  await expect.poll(() => page.getByTestId("effect-preview").evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height])).toEqual([200, 400])
+  await page.getByRole("button", { name: "Rotate 1 image" }).click()
+  await expect(row(page, "corner.png")).toContainText("Saved at 200 × 400")
+  const turned = await downloadFrom(page, () => page.getByRole("button", { name: "Download corner-rotated.png" }).click())
+  expect(turned.name).toBe("corner-rotated.png")
+  // Clockwise: the top-left corner ends up top-right.
+  expect(await redByQuarter(page, turned.bytes)).toMatchObject({ width: 200, height: 400, quarters: [0, 3600, 0, 0] })
+
+  await page.getByRole("button", { name: "Rotate left" }).click()
+  await page.getByRole("button", { name: "Flip left to right" }).click()
+  await expect(page.getByTestId("turn-summary")).toHaveText("Flipped left to right.")
+  await page.getByRole("button", { name: "Rotate 1 image" }).click()
+  await expect(row(page, "corner.png")).toContainText("Saved at 400 × 200")
+  const flipped = await downloadFrom(page, () => page.getByRole("button", { name: "Download corner-rotated.png" }).click())
+  expect(await redByQuarter(page, flipped.bytes)).toMatchObject({ width: 400, height: 200, quarters: [0, 3600, 0, 0] })
+})
+
+test("watermark: text in a chosen spot, repeated across, and a logo, at the same place as the preview", async ({ page }) => {
+  await open(page, "/tools/watermark-image")
+  // A plain white picture, so only the watermark is red.
+  const white = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(800, 600)
+    const context = canvas.getContext("2d")!
+    context.fillStyle = "#ffffff"
+    context.fillRect(0, 0, 800, 600)
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())
+    return btoa(String.fromCharCode(...bytes))
+  })
+  await add(page, [file("white.png", new Uint8Array(Buffer.from(white, "base64")), "image/png")])
+  await page.getByLabel("Text").fill("HELLO WORLD")
+  await page.locator('input[type="color"]').fill("#ff0000")
+  await page.getByLabel("Opacity").fill("100")
+  await page.getByRole("button", { name: "Bottom right" }).click()
+  await page.getByRole("button", { name: "Watermark 1 image" }).click()
+  await expect(page.locator('li[data-image-status="done"]')).toHaveCount(1)
+  const corner = await downloadFrom(page, () => page.getByRole("button", { name: "Download white-watermarked.png" }).click())
+  const placed = await redByQuarter(page, corner.bytes)
+  expect(placed.quarters[3]).toBeGreaterThan(200)
+  expect(placed.quarters.slice(0, 3)).toEqual([0, 0, 0])
+
+  await page.getByRole("button", { name: "Repeat across the image" }).click()
+  await page.getByRole("button", { name: "Watermark 1 image" }).click()
+  await expect(page.locator('li[data-image-status="done"]')).toHaveCount(1)
+  const tiled = await downloadFrom(page, () => page.getByRole("button", { name: "Download white-watermarked.png" }).click())
+  for (const count of (await redByQuarter(page, tiled.bytes)).quarters) expect(count).toBeGreaterThan(100)
+
+  // A logo in the top-left corner.
+  await page.getByRole("button", { name: "Logo", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Watermark 1 image" })).toBeDisabled()
+  const logo = await canvasImage(page, { width: 200, height: 200, type: "image/png", alpha: true })
+  await page.locator('input[aria-label="Choose logo"]').setInputFiles([file("logo.png", logo, "image/png")])
+  await expect(page.getByTestId("logo-name")).toHaveText("logo.png")
+  await page.getByRole("button", { name: "Top left" }).click()
+  await page.getByRole("button", { name: "Watermark 1 image" }).click()
+  await expect(page.locator('li[data-image-status="done"]')).toHaveCount(1)
+  const branded = await downloadFrom(page, () => page.getByRole("button", { name: "Download white-watermarked.png" }).click())
+  const logoAt = await redByQuarter(page, branded.bytes)
+  expect(logoAt.quarters[0]).toBeGreaterThan(1000)
+  expect(logoAt.quarters.slice(1)).toEqual([0, 0, 0])
+})
+
+test("photo filters: black & white makes a colour photo grey, and a batch downloads as a ZIP", async ({ page }) => {
+  await open(page, "/tools/photo-filters")
+  const one = await canvasImage(page, { width: 600, height: 400, type: "image/png" })
+  const two = await canvasImage(page, { width: 300, height: 300, type: "image/jpeg" })
+  await add(page, [file("one.png", one, "image/png"), file("two.jpg", two, "image/jpeg")])
+  expect((await redByQuarter(page, one)).spread).toBeGreaterThan(100)
+  await page.getByRole("button", { name: "Black & white" }).click()
+  await expect(page.getByRole("button", { name: "B&W" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByTestId("effect-preview")).toBeVisible()
+  await page.getByRole("button", { name: "Apply to 2 images" }).click()
+  await expect(page.locator('li[data-image-status="done"]')).toHaveCount(2)
+  const grey = await downloadFrom(page, () => page.getByRole("button", { name: "Download one-edited.png" }).click())
+  expect(isPng(grey.bytes)).toBe(true)
+  expect(await redByQuarter(page, grey.bytes)).toMatchObject({ width: 600, height: 400, spread: 0 })
+  const zip = await downloadFrom(page, () => page.getByRole("button", { name: "Download all 2 (ZIP)" }).click())
+  expect(Object.keys((await JSZip.loadAsync(zip.bytes)).files).sort()).toEqual(["one-edited.png", "two-edited.jpg"])
+
+  // Original: nothing to apply.
+  await page.getByRole("button", { name: "Original" }).click()
+  await expect(page.getByRole("button", { name: "Apply to 2 images" })).toBeDisabled()
 })

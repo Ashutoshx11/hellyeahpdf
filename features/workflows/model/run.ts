@@ -93,7 +93,7 @@ export function pageList(indexes: number[]) {
 
 const describe = (files: File[]) => plural(files.length, "file")
 
-const imageTool: Record<ImageJob["kind"], ToolKind> = { compress: "compress", convert: "convert", resize: "resize", crop: "crop", strip: "strip" }
+const imageTool: Record<ImageJob["kind"], ToolKind> = { compress: "compress", convert: "convert", resize: "resize", crop: "crop", strip: "strip", rotate: "rotate", watermark: "watermark", adjust: "adjust" }
 const isOutputFormat = (format: string): format is OutputFormat => format === "jpeg" || format === "png" || format === "webp" || format === "avif"
 
 /** The file a download node saves: one file as it is, several (or a ZIP node) packed into a ZIP. */

@@ -18,6 +18,9 @@ import {
   ConvertImagePage,
   ConvertVideoPage,
   CropImagePage,
+  PhotoFiltersPage,
+  RotateImagePage,
+  WatermarkImagePage,
   DashboardContent,
   DesignEditorPage,
   EditMetadataPage,
@@ -143,6 +146,9 @@ export function WorkspacePage({ route }: { route: WorkspaceRoute }) {
   if (route.path === "/tools/convert-image") return <ConvertImagePage route={route} />
   if (route.path === "/tools/resize-image") return <ResizeImagePage route={route} />
   if (route.path === "/tools/crop-image") return <CropImagePage route={route} />
+  if (route.path === "/tools/rotate-image") return <RotateImagePage route={route} />
+  if (route.path === "/tools/watermark-image") return <WatermarkImagePage route={route} />
+  if (route.path === "/tools/photo-filters") return <PhotoFiltersPage route={route} />
   if (route.path === "/tools/remove-image-metadata") return <RemoveImageMetadataPage route={route} />
   if (route.path === "/tools/passport-photo") return <PassportPhotoPage route={route} />
   if (route.path === "/tools/collage") return <CollagePage route={route} />
